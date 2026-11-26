@@ -107,7 +107,10 @@ async function executeRequest(url: string, options: RequestInit, method: string)
         headers['Authorization'] = `Bearer ${token}`;
       }
 
-      const response = await fetch(url, {
+      const apiBase = (process.env.NEXT_PUBLIC_API_URL || '').replace(/\/$/, '');
+      const requestUrl = (apiBase && url.startsWith('/')) ? `${apiBase}${url}` : url;
+
+      const response = await fetch(requestUrl, {
         ...options,
         headers,
       });
