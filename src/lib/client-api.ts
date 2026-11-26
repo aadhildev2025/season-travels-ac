@@ -1,0 +1,136 @@
+interface CacheEntry {
+  data: any;
+  timestamp: number;
+}
+
+const apiCache = new Map<string, CacheEntry>();
+const inFlightRequests = new Map<string, Promise<any>>();
+const FRESH_CACHE_TTL_MS = 60 * 1000; // 60 seconds completely fresh
+const STALE_CACHE_TTL_MS = 10 * 60 * 1000; // 10 minutes stale-while-revalidate
+
+export function clearApiCache() {
+  apiCache.clear();
+}
+
+export function getCachedApiData<T = any>(url: string): T | null {
+  const entry = apiCache.get(url);
+  if (entry && entry.data) return entry.data;
+
+  // Fuzzy match fallback: if exact URL not found, match by base endpoint and companyId
+  const [base, queryString] = url.split('?');
+  if (queryString) {
+    const params = new URLSearchParams(queryString);
+    const compId = params.get('companyId');
+    for (const [key, val] of apiCache.entries()) {
+      if (key.startsWith(base)) {
+        if (!compId || key.includes(`companyId=${compId}`)) {
+          return val.data;
+        }
+      }
+    }
+  }
+  return null;
+}
+
+export function getCachedData<T = any>(url: string): T | null {
+  const result = getCachedApiData(url);
+  if (!result) return null;
+  if (result.success && result.data !== undefined) {
+    return result.data as T;
+  }
+  return result as T;
+}
+
+export function hasCachedApiData(url: string): boolean {
+  const result = getCachedApiData(url);
+  return !!(result && result.success);
+}
+
+export function prefetchApi(url: string) {
+  if (typeof window === 'undefined') return;
+  const cached = apiCache.get(url);
+  const now = Date.now();
+  if (cached && now - cached.timestamp < FRESH_CACHE_TTL_MS) {
+    return;
+  }
+  fetchApi(url).catch(() => {});
+}
+
+export async function fetchApi<T = any>(
+  url: string,
+  options: RequestInit = {}
+): Promise<{ success: boolean; data?: T; token?: string; user?: any; companies?: any; error?: string; [key: string]: any }> {
+  const method = (options.method || 'GET').toUpperCase();
+
+  // Clear cache on write operations (POST, PUT, DELETE, PATCH)
+  if (method !== 'GET') {
+    apiCache.clear();
+  }
+
+  // Check cache for GET requests
+  const now = Date.now();
+  if (method === 'GET') {
+    const cached = apiCache.get(url);
+    if (cached) {
+      // If within fresh window, return cached immediately (0ms)
+      if (now - cached.timestamp < FRESH_CACHE_TTL_MS) {
+        return cached.data;
+      }
+      // If within stale window, return cached immediately (0ms) and revalidate in background
+      if (now - cached.timestamp < STALE_CACHE_TTL_MS) {
+        if (!inFlightRequests.has(url)) {
+          executeRequest(url, options, method);
+        }
+        return cached.data;
+      }
+    }
+
+    // Reuse in-flight GET requests to eliminate duplicate simultaneous fetches
+    if (inFlightRequests.has(url)) {
+      return inFlightRequests.get(url)!;
+    }
+  }
+
+  return executeRequest(url, options, method);
+}
+
+async function executeRequest(url: string, options: RequestInit, method: string) {
+  const requestPromise = (async () => {
+    try {
+      const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null;
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+        ...(options.headers as Record<string, string>),
+      };
+
+      if (token) {
+        headers['Authorization'] = `Bearer ${token}`;
+      }
+
+      const response = await fetch(url, {
+        ...options,
+        headers,
+      });
+
+      const result = await response.json();
+
+      if (method === 'GET' && result.success) {
+        apiCache.set(url, { data: result, timestamp: Date.now() });
+      }
+
+      return result;
+    } catch (error: any) {
+      return { success: false, error: error.message || 'Network request failed' };
+    } finally {
+      if (method === 'GET') {
+        inFlightRequests.delete(url);
+      }
+    }
+  })();
+
+  if (method === 'GET') {
+    inFlightRequests.set(url, requestPromise);
+  }
+
+  return requestPromise;
+}

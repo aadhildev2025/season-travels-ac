@@ -1,0 +1,26 @@
+import { NextRequest } from 'next/server';
+import { connectToDatabase } from '@/lib/db';
+import { AuditLog } from '@/models';
+import { verifyApiAuth, jsonError, jsonSuccess } from '@/lib/auth';
+
+export async function GET(req: NextRequest) {
+  try {
+    const auth = verifyApiAuth(req);
+    if (!auth) return jsonError('Unauthorized', 401);
+
+    const { searchParams } = new URL(req.url);
+    const companyId = searchParams.get('companyId');
+    const moduleName = searchParams.get('module');
+
+    await connectToDatabase();
+
+    const query: any = {};
+    if (companyId) query.companyId = companyId;
+    if (moduleName) query.module = moduleName;
+
+    const logs = await AuditLog.find(query).sort({ timestamp: -1 }).limit(200);
+    return jsonSuccess(logs);
+  } catch (error: any) {
+    return jsonError(error.message, 500);
+  }
+}

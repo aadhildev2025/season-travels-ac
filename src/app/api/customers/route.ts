@@ -1,0 +1,145 @@
+import { NextRequest } from 'next/server';
+import { connectToDatabase } from '@/lib/db';
+import { Customer } from '@/models';
+import { verifyApiAuth, hasCompanyAccess, jsonError, jsonSuccess } from '@/lib/auth';
+import { recordAuditLog } from '@/lib/audit';
+
+export async function GET(req: NextRequest) {
+  try {
+    const auth = verifyApiAuth(req);
+    if (!auth) return jsonError('Unauthorized', 401);
+
+    const { searchParams } = new URL(req.url);
+    const companyId = searchParams.get('companyId');
+    const search = searchParams.get('search') || '';
+    const page = parseInt(searchParams.get('page') || '1');
+    const limit = parseInt(searchParams.get('limit') || '50');
+
+    if (!companyId) return jsonError('companyId parameter is required', 400);
+
+    if (!hasCompanyAccess(auth, companyId)) {
+      return jsonError('Forbidden: No access to requested company', 403);
+    }
+
+    await connectToDatabase();
+
+    const query: any = { companyId };
+    if (search) {
+      query.$or = [
+        { fullName: { $regex: search, $options: 'i' } },
+        { companyName: { $regex: search, $options: 'i' } },
+        { customerId: { $regex: search, $options: 'i' } },
+        { email: { $regex: search, $options: 'i' } },
+        { mobile: { $regex: search, $options: 'i' } },
+      ];
+    }
+
+    const total = await Customer.countDocuments(query);
+    const customers = await Customer.find(query)
+      .sort({ createdAt: -1 })
+      .skip((page - 1) * limit)
+      .limit(limit);
+
+    return jsonSuccess({
+      customers,
+      pagination: {
+        total,
+        page,
+        limit,
+        pages: Math.ceil(total / limit),
+      },
+    });
+  } catch (error: any) {
+    return jsonError(error.message, 500);
+  }
+}
+
+export async function POST(req: NextRequest) {
+  try {
+    const auth = verifyApiAuth(req);
+    if (!auth) return jsonError('Unauthorized', 401);
+
+    const body = await req.json();
+    const { companyId, fullName, companyName, email, mobile, altPhone, address, country, preferredCurrency, taxId, notes } = body;
+
+    if (!companyId || !fullName || !email || !mobile || !preferredCurrency) {
+      return jsonError('companyId, fullName, email, mobile, and preferredCurrency are required', 400);
+    }
+
+    if (!hasCompanyAccess(auth, companyId)) {
+      return jsonError('Forbidden: No access to company', 403);
+    }
+
+    await connectToDatabase();
+
+    const count = await Customer.countDocuments({ companyId });
+    const customerId = `CUST-${companyId.slice(-3).toUpperCase()}-${String(count + 1).padStart(4, '0')}`;
+
+    const customer = await Customer.create({
+      customerId,
+      companyId,
+      fullName,
+      companyName,
+      email,
+      mobile,
+      altPhone,
+      address: address || 'N/A',
+      country: country || 'Sweden',
+      preferredCurrency,
+      taxId,
+      notes,
+      status: 'ACTIVE',
+    });
+
+    await recordAuditLog({
+      userId: auth.userId,
+      userName: auth.email,
+      companyId,
+      action: 'CREATE_CUSTOMER',
+      module: 'CUSTOMERS',
+      recordId: customer._id.toString(),
+      newValues: { customerId, fullName, email },
+    });
+
+    return jsonSuccess(customer, 201);
+  } catch (error: any) {
+    return jsonError(error.message, 500);
+  }
+}
+
+export async function PUT(req: NextRequest) {
+  try {
+    const auth = verifyApiAuth(req);
+    if (!auth) return jsonError('Unauthorized', 401);
+
+    const body = await req.json();
+    const { _id, ...updateData } = body;
+
+    if (!_id) return jsonError('Customer ID is required', 400);
+
+    await connectToDatabase();
+    const existing = await Customer.findById(_id);
+    if (!existing) return jsonError('Customer not found', 404);
+
+    if (!hasCompanyAccess(auth, existing.companyId)) {
+      return jsonError('Forbidden: No access to company', 403);
+    }
+
+    const updated = await Customer.findByIdAndUpdate(_id, updateData, { new: true });
+
+    await recordAuditLog({
+      userId: auth.userId,
+      userName: auth.email,
+      companyId: existing.companyId,
+      action: 'UPDATE_CUSTOMER',
+      module: 'CUSTOMERS',
+      recordId: _id,
+      oldValues: { fullName: existing.fullName, email: existing.email },
+      newValues: updateData,
+    });
+
+    return jsonSuccess(updated);
+  } catch (error: any) {
+    return jsonError(error.message, 500);
+  }
+}

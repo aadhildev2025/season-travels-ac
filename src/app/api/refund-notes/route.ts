@@ -1,0 +1,144 @@
+import { NextRequest } from 'next/server';
+import { connectToDatabase } from '@/lib/db';
+import { RefundNote, Company, FinancialYear, AccountingTransaction } from '@/models';
+import { verifyApiAuth, hasCompanyAccess, jsonError, jsonSuccess } from '@/lib/auth';
+import { recordAuditLog } from '@/lib/audit';
+
+export async function GET(req: NextRequest) {
+  try {
+    const auth = verifyApiAuth(req);
+    if (!auth) return jsonError('Unauthorized', 401);
+
+    const { searchParams } = new URL(req.url);
+    const companyId = searchParams.get('companyId');
+    const financialYearId = searchParams.get('financialYearId');
+
+    if (!companyId) return jsonError('companyId parameter is required', 400);
+
+    if (!hasCompanyAccess(auth, companyId)) {
+      return jsonError('Forbidden: No access to requested company', 403);
+    }
+
+    await connectToDatabase();
+
+    const query: any = { companyId };
+    if (financialYearId && financialYearId !== 'ALL') {
+      query.financialYearId = financialYearId;
+    }
+
+    const refundNotes = await RefundNote.find(query).sort({ createdAt: -1 });
+    return jsonSuccess(refundNotes);
+  } catch (error: any) {
+    return jsonError(error.message, 500);
+  }
+}
+
+export async function POST(req: NextRequest) {
+  try {
+    const auth = verifyApiAuth(req);
+    if (!auth) return jsonError('Unauthorized', 401);
+
+    const body = await req.json();
+    const {
+      companyId,
+      financialYearId,
+      customerId,
+      vendorId,
+      invoiceId,
+      ticketId,
+      refundDate,
+      currency,
+      exchangeRate = 1,
+      originalAmount,
+      refundAmount,
+      refundFee = 0,
+      refundReason,
+    } = body;
+
+    if (!companyId || !financialYearId || !customerId || !refundAmount || !refundReason) {
+      return jsonError('Missing required refund note fields', 400);
+    }
+
+    if (!hasCompanyAccess(auth, companyId)) {
+      return jsonError('Forbidden: No access to company', 403);
+    }
+
+    await connectToDatabase();
+
+    const fy = await FinancialYear.findById(financialYearId);
+    if (!fy) return jsonError('Financial Year not found', 404);
+    if (fy.status === 'CLOSED' && !['SUPER_ADMIN', 'COMPANY_ADMIN', 'ACCOUNTANT'].includes(auth.role)) {
+      return jsonError('Financial year is closed.', 403);
+    }
+
+    const company = await Company.findById(companyId);
+    if (!company) return jsonError('Company not found', 404);
+
+    const count = await RefundNote.countDocuments({ companyId });
+    const nextNum = (company.startingNumbers?.refundNote || 1000) + count;
+    const prefix = company.prefixes?.refundNote || 'RN';
+    const refundNumber = `${prefix}-${nextNum}`;
+
+    const numOrig = Number(originalAmount) || Number(refundAmount);
+    const numRef = Number(refundAmount);
+    const numFee = Number(refundFee) || 0;
+    const netRefund = numRef - numFee;
+    const numRate = Number(exchangeRate) || 1;
+
+    const refundNote = await RefundNote.create({
+      refundNumber,
+      companyId,
+      financialYearId,
+      customerId,
+      vendorId,
+      invoiceId,
+      ticketId,
+      refundDate: refundDate || new Date().toISOString().split('T')[0],
+      currency,
+      exchangeRate: numRate,
+      baseCurrency: company.defaultCurrency,
+      originalAmount: numOrig,
+      refundAmount: numRef,
+      refundFee: numFee,
+      netRefundAmount: netRefund,
+      baseRefundAmount: numRef * numRate,
+      baseRefundFee: numFee * numRate,
+      refundReason,
+      status: 'REFUNDED',
+      createdBy: auth.userId,
+    });
+
+    // Accounting Entry (Refund Expense / Bank -> Customer Receivable)
+    await AccountingTransaction.create({
+      transactionNumber: `TX-${Date.now()}`,
+      companyId,
+      financialYearId,
+      transactionDate: refundNote.refundDate,
+      sourceModule: 'REFUND',
+      sourceId: refundNote._id.toString(),
+      description: `Refund Note ${refundNumber} processed: ${refundReason}`,
+      accountDebit: 'Refund Expense / Cash',
+      accountCredit: 'Accounts Receivable',
+      amount: netRefund,
+      currency,
+      exchangeRate: numRate,
+      baseCurrency: company.defaultCurrency,
+      baseAmount: netRefund * numRate,
+      createdBy: auth.userId,
+    });
+
+    await recordAuditLog({
+      userId: auth.userId,
+      userName: auth.email,
+      companyId,
+      action: 'CREATE_REFUND_NOTE',
+      module: 'REFUNDS',
+      recordId: refundNote._id.toString(),
+      newValues: { refundNumber, netRefundAmount: netRefund, refundReason },
+    });
+
+    return jsonSuccess(refundNote, 201);
+  } catch (error: any) {
+    return jsonError(error.message, 500);
+  }
+}

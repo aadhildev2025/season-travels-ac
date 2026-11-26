@@ -1,0 +1,282 @@
+import { NextRequest } from 'next/server';
+import { connectToDatabase } from '@/lib/db';
+import {
+  Invoice,
+  Payment,
+  CreditNote,
+  RefundNote,
+  Ticket,
+  Expense,
+  Quotation,
+  Customer,
+  Vendor,
+  Company,
+  User
+} from '@/models';
+import { verifyApiAuth, hasCompanyAccess, jsonError, jsonSuccess } from '@/lib/auth';
+
+export async function GET(req: NextRequest) {
+  try {
+    const auth = verifyApiAuth(req);
+    if (!auth) return jsonError('Unauthorized', 401);
+
+    const { searchParams } = new URL(req.url);
+    const companyId = searchParams.get('companyId');
+    const financialYearId = searchParams.get('financialYearId');
+    const reportType = searchParams.get('type') || 'dashboard';
+    const startDate = searchParams.get('startDate');
+    const endDate = searchParams.get('endDate');
+
+    if (!companyId) return jsonError('companyId parameter is required', 400);
+
+    if (!hasCompanyAccess(auth, companyId)) {
+      return jsonError('Forbidden: No access to requested company', 403);
+    }
+
+    await connectToDatabase();
+
+    const company = await Company.findById(companyId);
+    const baseCurrency = company?.defaultCurrency || 'SEK';
+
+    const baseFilter: any = { companyId };
+    if (financialYearId && financialYearId !== 'ALL') {
+      baseFilter.financialYearId = financialYearId;
+    }
+
+    // 1. DASHBOARD OVERVIEW REPORT
+    if (reportType === 'dashboard') {
+      const todayStr = new Date().toISOString().split('T')[0];
+      const monthStartStr = `${todayStr.slice(0, 7)}-01`;
+
+      const [
+        invoices,
+        payments,
+        creditNotes,
+        refundNotes,
+        tickets,
+        expenses,
+        quotations,
+        customersCount,
+        vendorsCount
+      ] = await Promise.all([
+        Invoice.find({ ...baseFilter, paymentStatus: { $ne: 'CANCELLED' } }),
+        Payment.find({ ...baseFilter }),
+        CreditNote.find({ ...baseFilter, status: { $ne: 'CANCELLED' } }),
+        RefundNote.find({ ...baseFilter, status: { $ne: 'CANCELLED' } }),
+        Ticket.find({ ...baseFilter, status: { $ne: 'CANCELLED' } }),
+        Expense.find({ ...baseFilter }),
+        Quotation.find({ ...baseFilter }),
+        Customer.countDocuments({ companyId }),
+        Vendor.countDocuments({ companyId }),
+      ]);
+
+      const todayInvoices = invoices.filter(i => i.invoiceDate === todayStr);
+      const monthInvoices = invoices.filter(i => i.invoiceDate >= monthStartStr);
+
+      const todaySales = todayInvoices.reduce((acc, i) => acc + i.totalAmount, 0);
+      const monthlySales = monthInvoices.reduce((acc, i) => acc + i.totalAmount, 0);
+      const yearlySales = invoices.reduce((acc, i) => acc + i.totalAmount, 0);
+
+      const totalRevenue = invoices.reduce((acc, i) => acc + i.totalAmount, 0);
+      const totalVendorCost = invoices.reduce((acc, i) => acc + i.vendorCostTotal, 0);
+      const grossProfit = invoices.reduce((acc, i) => acc + i.profitTotal, 0);
+      const totalExpenses = expenses.reduce((acc, e) => acc + e.amount, 0);
+      const netProfit = grossProfit - totalExpenses;
+
+      const customerOutstanding = invoices.reduce((acc, i) => acc + i.outstandingAmount, 0);
+
+      const ticketSalesCost = tickets.reduce((acc, t) => acc + t.vendorCost, 0);
+      const vendorPayments = payments.filter(p => p.entityType === 'VENDOR').reduce((acc, p) => acc + p.amount, 0);
+      const vendorOutstanding = Math.max(0, ticketSalesCost - vendorPayments);
+
+      const pendingQuotations = quotations.filter(q => ['DRAFT', 'SENT'].includes(q.status)).length;
+      const recentInvoices = invoices.slice(-5).reverse();
+      const recentQuotations = quotations.slice(-5).reverse();
+      const recentPayments = payments.slice(-5).reverse();
+
+      return jsonSuccess({
+        currency: baseCurrency,
+        todaySales,
+        monthlySales,
+        yearlySales,
+        totalRevenue,
+        grossProfit,
+        totalExpenses,
+        netProfit,
+        customerOutstanding,
+        vendorOutstanding,
+        ticketsSold: tickets.length,
+        pendingQuotations,
+        customersCount,
+        vendorsCount,
+        refundsCount: refundNotes.length,
+        creditNotesCount: creditNotes.length,
+        recentInvoices,
+        recentQuotations,
+        recentPayments,
+      });
+    }
+
+    // 2. PROFIT & LOSS REPORT (Section 37)
+    if (reportType === 'pnl') {
+      const [invoices, refundNotes, expenses] = await Promise.all([
+        Invoice.find({ ...baseFilter, paymentStatus: { $ne: 'CANCELLED' } }),
+        RefundNote.find({ ...baseFilter, status: { $ne: 'CANCELLED' } }),
+        Expense.find({ ...baseFilter }),
+      ]);
+
+      const ticketSalesRevenue = invoices.reduce((acc, i) => acc + i.totalAmount, 0);
+      const serviceFeesRevenue = invoices.reduce((acc, i) => acc + i.taxAmount, 0);
+      const totalRevenue = ticketSalesRevenue + serviceFeesRevenue;
+
+      const vendorTicketCost = invoices.reduce((acc, i) => acc + i.vendorCostTotal, 0);
+      const refundCosts = refundNotes.reduce((acc, r) => acc + r.netRefundAmount, 0);
+      const totalDirectCosts = vendorTicketCost + refundCosts;
+
+      const grossProfit = totalRevenue - totalDirectCosts;
+
+      const categoryExpenses: Record<string, number> = {};
+      let totalExpenses = 0;
+
+      expenses.forEach(e => {
+        categoryExpenses[e.category] = (categoryExpenses[e.category] || 0) + e.amount;
+        totalExpenses += e.amount;
+      });
+
+      const netProfit = grossProfit - totalExpenses;
+
+      return jsonSuccess({
+        currency: baseCurrency,
+        revenue: {
+          ticketSales: ticketSalesRevenue,
+          serviceFees: serviceFeesRevenue,
+          totalRevenue,
+        },
+        directCosts: {
+          vendorTicketCost,
+          refundCosts,
+          totalDirectCosts,
+        },
+        grossProfit,
+        expenses: {
+          byCategory: categoryExpenses,
+          totalExpenses,
+        },
+        netProfit,
+      });
+    }
+
+    // 3. SALES BY STAFF REPORT (Section 39)
+    if (reportType === 'staff-sales') {
+      const [tickets, invoices, users] = await Promise.all([
+        Ticket.find({ ...baseFilter, status: { $ne: 'CANCELLED' } }),
+        Invoice.find({ ...baseFilter, paymentStatus: { $ne: 'CANCELLED' } }),
+        User.find({}),
+      ]);
+
+      const userMap = new Map(users.map(u => [u._id.toString(), u.name]));
+      const staffStats: Record<string, { staffName: string; ticketsSold: number; sales: number; vendorCost: number; profit: number }> = {};
+
+      tickets.forEach(tk => {
+        const staffName = userMap.get(tk.createdBy) || 'Staff Member';
+        if (!staffStats[staffName]) {
+          staffStats[staffName] = { staffName, ticketsSold: 0, sales: 0, vendorCost: 0, profit: 0 };
+        }
+        staffStats[staffName].ticketsSold += 1;
+        staffStats[staffName].sales += tk.sellingPrice;
+        staffStats[staffName].vendorCost += tk.vendorCost;
+        staffStats[staffName].profit += tk.profit;
+      });
+
+      return jsonSuccess({
+        currency: baseCurrency,
+        staffReport: Object.values(staffStats),
+      });
+    }
+
+    // 4. CUSTOMER OUTSTANDING REPORT (Section 40)
+    if (reportType === 'customer-outstanding') {
+      const [customers, invoices, payments, creditNotes, refundNotes] = await Promise.all([
+        Customer.find({ companyId }),
+        Invoice.find({ ...baseFilter, paymentStatus: { $ne: 'CANCELLED' } }),
+        Payment.find({ ...baseFilter, entityType: 'CUSTOMER' }),
+        CreditNote.find({ ...baseFilter, status: { $ne: 'CANCELLED' } }),
+        RefundNote.find({ ...baseFilter, status: { $ne: 'CANCELLED' } }),
+      ]);
+
+      const customerReport = customers.map(c => {
+        const custInvoices = invoices.filter(i => i.customerId === c.customerId);
+        const custPayments = payments.filter(p => p.entityId === c.customerId);
+        const custCN = creditNotes.filter(cn => cn.customerId === c.customerId);
+        const custRN = refundNotes.filter(rn => rn.customerId === c.customerId);
+
+        const totalInvoiced = custInvoices.reduce((acc, i) => acc + i.totalAmount, 0);
+        const totalPaid = custPayments.reduce((acc, p) => acc + p.amount, 0);
+        const totalCreditNotes = custCN.reduce((acc, cn) => acc + cn.amount, 0);
+        const totalRefunds = custRN.reduce((acc, rn) => acc + rn.netRefundAmount, 0);
+        const outstanding = totalInvoiced - totalPaid - totalCreditNotes + totalRefunds;
+
+        return {
+          customerId: c.customerId,
+          customerName: c.fullName,
+          companyName: c.companyName || 'N/A',
+          email: c.email,
+          mobile: c.mobile,
+          invoiceCount: custInvoices.length,
+          totalInvoiced,
+          totalPaid,
+          creditNotes: totalCreditNotes,
+          refunds: totalRefunds,
+          outstanding: Math.max(0, outstanding),
+        };
+      });
+
+      return jsonSuccess({
+        currency: baseCurrency,
+        customerReport,
+      });
+    }
+
+    // 5. VENDOR OUTSTANDING REPORT (Section 41)
+    if (reportType === 'vendor-outstanding') {
+      const [vendors, tickets, payments, refundNotes] = await Promise.all([
+        Vendor.find({ companyId }),
+        Ticket.find({ ...baseFilter, status: { $ne: 'CANCELLED' } }),
+        Payment.find({ ...baseFilter, entityType: 'VENDOR' }),
+        RefundNote.find({ ...baseFilter, status: { $ne: 'CANCELLED' } }),
+      ]);
+
+      const vendorReport = vendors.map(v => {
+        const vTickets = tickets.filter(t => t.vendorId === v.vendorId);
+        const vPayments = payments.filter(p => p.entityId === v.vendorId);
+        const vRefunds = refundNotes.filter(r => r.vendorId === v.vendorId);
+
+        const totalVendorCost = vTickets.reduce((acc, t) => acc + t.vendorCost, 0);
+        const totalPaid = vPayments.reduce((acc, p) => acc + p.amount, 0);
+        const totalRefunds = vRefunds.reduce((acc, r) => acc + r.originalAmount, 0);
+        const outstanding = totalVendorCost - totalPaid - totalRefunds;
+
+        return {
+          vendorId: v.vendorId,
+          vendorName: v.vendorName,
+          contactPerson: v.contactPerson,
+          email: v.email,
+          ticketCount: vTickets.length,
+          totalVendorCost,
+          totalPaid,
+          refunds: totalRefunds,
+          outstanding: Math.max(0, outstanding),
+        };
+      });
+
+      return jsonSuccess({
+        currency: baseCurrency,
+        vendorReport,
+      });
+    }
+
+    return jsonError('Invalid report type specified', 400);
+  } catch (error: any) {
+    return jsonError(error.message, 500);
+  }
+}

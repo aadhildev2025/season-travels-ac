@@ -1,0 +1,119 @@
+import { NextRequest } from 'next/server';
+import { connectToDatabase } from '@/lib/db';
+import { Quotation, Invoice, Company, AccountingTransaction } from '@/models';
+import { verifyApiAuth, hasCompanyAccess, jsonError, jsonSuccess } from '@/lib/auth';
+import { recordAuditLog } from '@/lib/audit';
+
+export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
+  try {
+    const auth = verifyApiAuth(req);
+    if (!auth) return jsonError('Unauthorized', 401);
+
+    const quotationId = params.id;
+    await connectToDatabase();
+
+    const quotation = await Quotation.findById(quotationId);
+    if (!quotation) return jsonError('Quotation not found', 404);
+
+    if (!hasCompanyAccess(auth, quotation.companyId)) {
+      return jsonError('Forbidden: No access to company', 403);
+    }
+
+    if (quotation.status === 'CONVERTED') {
+      return jsonError('Quotation has already been converted to an invoice.', 400);
+    }
+
+    const company = await Company.findById(quotation.companyId);
+    if (!company) return jsonError('Company not found', 404);
+
+    // Generate per-company Invoice Number
+    const invoiceCount = await Invoice.countDocuments({ companyId: quotation.companyId });
+    const nextNum = (company.startingNumbers?.invoice || 1000) + invoiceCount;
+    const prefix = company.prefixes?.invoice || 'INV';
+    const invoiceNumber = `${prefix}-${nextNum}`;
+
+    const invoiceDate = new Date().toISOString().split('T')[0];
+    const dueDate = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+
+    const invoiceItems = quotation.items.map((item) => ({
+      airlineName: item.airlineName,
+      flightNumber: item.flightNumber,
+      passengerName: item.passengerName,
+      route: item.route,
+      quantity: item.quantity,
+      unitPrice: item.baseFare + item.taxes + item.serviceFee,
+      discount: item.discount,
+      tax: item.taxes,
+      total: item.total,
+      vendorCost: item.vendorCost,
+      profit: item.profit,
+    }));
+
+    const invoice = await Invoice.create({
+      invoiceNumber,
+      companyId: quotation.companyId,
+      financialYearId: quotation.financialYearId,
+      customerId: quotation.customerId,
+      quotationId: quotation._id.toString(),
+      invoiceDate,
+      dueDate,
+      currency: quotation.currency,
+      exchangeRate: quotation.exchangeRate,
+      baseCurrency: quotation.baseCurrency,
+      items: invoiceItems,
+      subtotal: quotation.subtotal,
+      taxAmount: quotation.taxAmount,
+      discountAmount: quotation.discountAmount,
+      totalAmount: quotation.totalAmount,
+      paidAmount: 0,
+      outstandingAmount: quotation.totalAmount,
+      baseTotalAmount: quotation.baseTotalAmount,
+      basePaidAmount: 0,
+      baseOutstandingAmount: quotation.baseTotalAmount,
+      vendorCostTotal: quotation.vendorCostTotal,
+      profitTotal: quotation.profitTotal,
+      paymentStatus: 'ISSUED',
+      notes: quotation.notes,
+      terms: quotation.terms,
+      createdBy: auth.userId,
+    });
+
+    // Post Accounting Transaction (Accounts Receivable -> Sales Revenue)
+    await AccountingTransaction.create({
+      transactionNumber: `TX-${Date.now()}`,
+      companyId: quotation.companyId,
+      financialYearId: quotation.financialYearId,
+      transactionDate: invoiceDate,
+      sourceModule: 'INVOICE',
+      sourceId: invoice._id.toString(),
+      description: `Invoice ${invoiceNumber} created from Quotation ${quotation.quotationNumber}`,
+      accountDebit: 'Accounts Receivable',
+      accountCredit: 'Sales Revenue',
+      amount: quotation.totalAmount,
+      currency: quotation.currency,
+      exchangeRate: quotation.exchangeRate,
+      baseCurrency: quotation.baseCurrency,
+      baseAmount: quotation.baseTotalAmount,
+      createdBy: auth.userId,
+    });
+
+    // Update Quotation Status
+    quotation.status = 'CONVERTED';
+    quotation.convertedInvoiceId = invoice._id.toString();
+    await quotation.save();
+
+    await recordAuditLog({
+      userId: auth.userId,
+      userName: auth.email,
+      companyId: quotation.companyId,
+      action: 'CONVERT_QUOTATION_TO_INVOICE',
+      module: 'QUOTATIONS',
+      recordId: quotation._id.toString(),
+      newValues: { invoiceNumber, invoiceId: invoice._id.toString() },
+    });
+
+    return jsonSuccess(invoice, 201);
+  } catch (error: any) {
+    return jsonError(error.message, 500);
+  }
+}

@@ -1,0 +1,133 @@
+import { NextRequest } from 'next/server';
+import { connectToDatabase } from '@/lib/db';
+import { CreditNote, Company, FinancialYear, AccountingTransaction, Invoice } from '@/models';
+import { verifyApiAuth, hasCompanyAccess, jsonError, jsonSuccess } from '@/lib/auth';
+import { recordAuditLog } from '@/lib/audit';
+
+export async function GET(req: NextRequest) {
+  try {
+    const auth = verifyApiAuth(req);
+    if (!auth) return jsonError('Unauthorized', 401);
+
+    const { searchParams } = new URL(req.url);
+    const companyId = searchParams.get('companyId');
+    const financialYearId = searchParams.get('financialYearId');
+
+    if (!companyId) return jsonError('companyId parameter is required', 400);
+
+    if (!hasCompanyAccess(auth, companyId)) {
+      return jsonError('Forbidden: No access to requested company', 403);
+    }
+
+    await connectToDatabase();
+
+    const query: any = { companyId };
+    if (financialYearId && financialYearId !== 'ALL') {
+      query.financialYearId = financialYearId;
+    }
+
+    const creditNotes = await CreditNote.find(query).sort({ createdAt: -1 });
+    return jsonSuccess(creditNotes);
+  } catch (error: any) {
+    return jsonError(error.message, 500);
+  }
+}
+
+export async function POST(req: NextRequest) {
+  try {
+    const auth = verifyApiAuth(req);
+    if (!auth) return jsonError('Unauthorized', 401);
+
+    const body = await req.json();
+    const {
+      companyId,
+      financialYearId,
+      customerId,
+      invoiceId,
+      issueDate,
+      currency,
+      exchangeRate = 1,
+      amount,
+      reason,
+    } = body;
+
+    if (!companyId || !financialYearId || !customerId || !invoiceId || !amount || !reason) {
+      return jsonError('Missing required credit note fields', 400);
+    }
+
+    if (!hasCompanyAccess(auth, companyId)) {
+      return jsonError('Forbidden: No access to company', 403);
+    }
+
+    await connectToDatabase();
+
+    const fy = await FinancialYear.findById(financialYearId);
+    if (!fy) return jsonError('Financial Year not found', 404);
+    if (fy.status === 'CLOSED' && !['SUPER_ADMIN', 'COMPANY_ADMIN', 'ACCOUNTANT'].includes(auth.role)) {
+      return jsonError('Financial year is closed.', 403);
+    }
+
+    const company = await Company.findById(companyId);
+    if (!company) return jsonError('Company not found', 404);
+
+    const count = await CreditNote.countDocuments({ companyId });
+    const nextNum = (company.startingNumbers?.creditNote || 1000) + count;
+    const prefix = company.prefixes?.creditNote || 'CN';
+    const creditNoteNumber = `${prefix}-${nextNum}`;
+
+    const numAmount = Number(amount);
+    const numRate = Number(exchangeRate) || 1;
+
+    const creditNote = await CreditNote.create({
+      creditNoteNumber,
+      companyId,
+      financialYearId,
+      customerId,
+      invoiceId,
+      issueDate: issueDate || new Date().toISOString().split('T')[0],
+      currency,
+      exchangeRate: numRate,
+      baseCurrency: company.defaultCurrency,
+      amount: numAmount,
+      usedAmount: 0,
+      remainingAmount: numAmount,
+      baseAmount: numAmount * numRate,
+      reason,
+      status: 'ISSUED',
+      createdBy: auth.userId,
+    });
+
+    // Accounting Entry (Sales Returns/Adjustments -> Accounts Receivable)
+    await AccountingTransaction.create({
+      transactionNumber: `TX-${Date.now()}`,
+      companyId,
+      financialYearId,
+      transactionDate: creditNote.issueDate,
+      sourceModule: 'CREDIT_NOTE',
+      sourceId: creditNote._id.toString(),
+      description: `Credit Note ${creditNoteNumber} issued: ${reason}`,
+      accountDebit: 'Sales Allowances & Adjustments',
+      accountCredit: 'Accounts Receivable',
+      amount: numAmount,
+      currency,
+      exchangeRate: numRate,
+      baseCurrency: company.defaultCurrency,
+      baseAmount: numAmount * numRate,
+      createdBy: auth.userId,
+    });
+
+    await recordAuditLog({
+      userId: auth.userId,
+      userName: auth.email,
+      companyId,
+      action: 'CREATE_CREDIT_NOTE',
+      module: 'CREDIT_NOTES',
+      recordId: creditNote._id.toString(),
+      newValues: { creditNoteNumber, amount: numAmount, reason },
+    });
+
+    return jsonSuccess(creditNote, 201);
+  } catch (error: any) {
+    return jsonError(error.message, 500);
+  }
+}

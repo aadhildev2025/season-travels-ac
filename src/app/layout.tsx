@@ -1,0 +1,35 @@
+import type { Metadata } from 'next';
+import './globals.css';
+import { AppProvider } from '@/context/AppContext';
+import { TopProgressBar } from '@/components/ui/TopProgressBar';
+
+export const metadata: Metadata = {
+  title: 'Season Travels | Air Ticketing & Accounting Management System',
+  description: 'Enterprise Air Ticketing, Sales, Quotation, Invoicing, Vendor, Customer and Multi-Company Accounting Management System for Season Travels',
+  icons: {
+    icon: [
+      { url: '/favicon.ico' },
+      { url: '/favicon.png', type: 'image/png' },
+    ],
+    apple: [
+      { url: '/apple-icon.png' },
+    ],
+  },
+};
+
+export default function RootLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  return (
+    <html lang="en" suppressHydrationWarning>
+      <body className="bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-slate-100 antialiased selection:bg-sky-500 selection:text-white transition-colors duration-200">
+        <AppProvider>
+          <TopProgressBar />
+          {children}
+        </AppProvider>
+      </body>
+    </html>
+  );
+}
