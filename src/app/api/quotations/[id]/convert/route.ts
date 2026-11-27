@@ -41,8 +41,15 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
 
     if (!invoiceNumber) {
       invoiceNumber = `SVE-${nextNum}`;
-    } else if (!invoiceNumber.toUpperCase().startsWith('SVE')) {
-      invoiceNumber = `SVE-${invoiceNumber}`;
+    } else {
+      let clean = invoiceNumber.trim();
+      if (clean.toUpperCase().startsWith('SVE')) {
+        clean = clean.substring(3).trim();
+      }
+      if (clean.startsWith('-')) {
+        clean = clean.substring(1).trim();
+      }
+      invoiceNumber = `SVE-${clean}`;
     }
 
     // Check for duplicate invoiceNumber

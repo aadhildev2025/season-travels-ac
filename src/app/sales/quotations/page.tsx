@@ -65,6 +65,7 @@ function QuotationsContent() {
   const [selectedQuote, setSelectedQuote] = useState<any | null>(null);
   const [topNotification, setTopNotification] = useState<string | null>(null);
   const [invoiceNumInput, setInvoiceNumInput] = useState('');
+  const [convertModalQuote, setConvertModalQuote] = useState<any | null>(null);
 
   // Check query params for notification when redirected after saving
   useEffect(() => {
@@ -131,8 +132,15 @@ function QuotationsContent() {
   const handleConvert = async (quotationId: string, customNumber?: string) => {
     setConvertingId(quotationId);
     let invoiceNumber = (customNumber || '').trim();
-    if (invoiceNumber && !invoiceNumber.toUpperCase().startsWith('SVE')) {
-      invoiceNumber = `SVE-${invoiceNumber}`;
+    if (invoiceNumber) {
+      let clean = invoiceNumber;
+      if (clean.toUpperCase().startsWith('SVE')) {
+        clean = clean.substring(3).trim();
+      }
+      if (clean.startsWith('-')) {
+        clean = clean.substring(1).trim();
+      }
+      invoiceNumber = `SVE-${clean}`;
     }
 
     const res = await fetchApi(`/api/quotations/${quotationId}/convert`, {
@@ -153,6 +161,7 @@ function QuotationsContent() {
       setTopNotification(`✓ Quotation converted to Invoice ${createdInv?.invoiceNumber || invoiceNumber}`);
       setTimeout(() => setTopNotification(null), 3500);
       setInvoiceNumInput('');
+      setConvertModalQuote(null);
     } else {
       alert(`Conversion error: ${res.error}`);
     }
@@ -474,44 +483,6 @@ function QuotationsContent() {
               </span>
             </div>
 
-            {/* Convert to Invoice with SVE Number */}
-            {selectedQuote.status !== 'INVOICED' && selectedQuote.status !== 'CONVERTED' && (
-              <div className="bg-emerald-50/60 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-800/60 p-3.5 rounded-xl space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-emerald-950 dark:text-emerald-200">
-                    Convert to Official Invoice
-                  </span>
-                  <span className="text-[10px] text-emerald-700 dark:text-emerald-400 font-mono">
-                    Prefix: SVE
-                  </span>
-                </div>
-
-                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-                  <div className="relative flex-1 flex items-center rounded-xl border border-emerald-300 dark:border-emerald-700 bg-white dark:bg-slate-900 overflow-hidden shadow-xs focus-within:ring-2 focus-within:ring-emerald-500/30">
-                    <span className="px-3 py-2 bg-emerald-100 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-300 font-mono font-bold text-xs select-none border-r border-emerald-200 dark:border-emerald-800">
-                      SVE-
-                    </span>
-                    <input
-                      type="text"
-                      placeholder="Enter number (e.g. 1001)"
-                      value={invoiceNumInput}
-                      onChange={(e) => setInvoiceNumInput(e.target.value)}
-                      className="w-full bg-transparent px-3 py-2 text-xs font-mono font-bold text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none"
-                    />
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => handleConvert(selectedQuote._id, invoiceNumInput)}
-                    disabled={convertingId === selectedQuote._id}
-                    className="px-5 py-2.5 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 active:from-emerald-600 active:to-teal-600 text-slate-950 font-bold text-xs rounded-xl shadow-sm transition cursor-pointer disabled:opacity-50 flex items-center justify-center space-x-1.5 whitespace-nowrap"
-                  >
-                    <span>{convertingId === selectedQuote._id ? 'Converting...' : 'Convert to Invoice'}</span>
-                  </button>
-                </div>
-              </div>
-            )}
-
             {/* Modal Actions */}
             <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-3 border-t border-slate-200 dark:border-slate-800">
               <button
@@ -536,7 +507,18 @@ function QuotationsContent() {
                   </button>
                 )}
 
-                {(selectedQuote.status === 'INVOICED' || selectedQuote.status === 'CONVERTED') && (
+                {selectedQuote.status !== 'INVOICED' && selectedQuote.status !== 'CONVERTED' ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setInvoiceNumInput('');
+                      setConvertModalQuote(selectedQuote);
+                    }}
+                    className="px-4 py-2 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 active:from-emerald-600 active:to-teal-600 text-slate-950 font-bold text-xs rounded-xl shadow-sm transition cursor-pointer flex items-center space-x-1.5"
+                  >
+                    <span>Convert to Invoice</span>
+                  </button>
+                ) : (
                   <span className="text-xs text-emerald-700 dark:text-emerald-300 font-bold flex items-center space-x-1.5 px-3.5 py-2 bg-emerald-100 dark:bg-emerald-950/40 rounded-xl border border-emerald-300 dark:border-emerald-800">
                     <CheckCircle className="w-4 h-4 text-emerald-600" />
                     <span>Invoiced</span>
@@ -544,6 +526,96 @@ function QuotationsContent() {
                 )}
               </div>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Convert to Invoice Prompt Modal: asks for SVE invoice number */}
+      {convertModalQuote && (
+        <div className="fixed inset-0 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4 z-[60] animate-in fade-in">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 w-full max-w-md space-y-4 shadow-2xl">
+            <div className="flex justify-between items-start">
+              <div>
+                <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                  Convert to Invoice
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                  Generate invoice for quotation <span className="font-mono font-bold text-sky-600 dark:text-sky-400">{convertModalQuote.quotationNumber}</span>
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setConvertModalQuote(null)}
+                className="text-slate-400 hover:text-slate-700 dark:hover:text-white p-1 rounded-lg cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                handleConvert(convertModalQuote._id, invoiceNumInput);
+              }}
+              className="space-y-4"
+            >
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                  Invoice Number *
+                </label>
+                <div className="flex items-center rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 overflow-hidden focus-within:border-emerald-500 shadow-xs">
+                  <span className="px-3.5 py-2.5 bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-slate-200 font-mono font-bold text-xs select-none border-r border-slate-300 dark:border-slate-700">
+                    SVE
+                  </span>
+                  <input
+                    type="text"
+                    required
+                    autoFocus
+                    placeholder="Enter number (e.g. 1001)"
+                    value={invoiceNumInput}
+                    onChange={(e) => setInvoiceNumInput(e.target.value)}
+                    className="w-full bg-transparent px-3 py-2.5 text-xs font-mono font-bold text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none"
+                  />
+                </div>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1.5">
+                  Final Invoice Number:{' '}
+                  <strong className="font-mono text-emerald-600 dark:text-emerald-400">
+                    {(() => {
+                      const clean = invoiceNumInput.trim();
+                      if (!clean) return 'SVE-...';
+                      if (clean.toUpperCase().startsWith('SVE')) return clean.toUpperCase();
+                      if (clean.startsWith('-')) return `SVE${clean}`;
+                      return `SVE-${clean}`;
+                    })()}
+                  </strong>
+                </p>
+              </div>
+
+              <div className="bg-slate-50 dark:bg-slate-950/60 p-3 rounded-xl border border-slate-200 dark:border-slate-800 text-xs flex justify-between items-center">
+                <span className="text-slate-500">Invoice Total</span>
+                <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400 text-sm">
+                  {convertModalQuote.currency}{' '}
+                  {convertModalQuote.totalAmount?.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                </span>
+              </div>
+
+              <div className="flex items-center justify-end space-x-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setConvertModalQuote(null)}
+                  className="px-4 py-2 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 text-xs font-semibold rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={convertingId === convertModalQuote._id || !invoiceNumInput.trim()}
+                  className="px-5 py-2 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 active:from-emerald-600 active:to-teal-600 text-slate-950 font-bold text-xs rounded-xl shadow-sm transition cursor-pointer disabled:opacity-50"
+                >
+                  {convertingId === convertModalQuote._id ? 'Converting...' : 'Convert to Invoice'}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}
