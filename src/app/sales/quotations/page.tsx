@@ -237,19 +237,18 @@ function QuotationsContent() {
                     <th className="p-4">Customer Name</th>
                     <th className="p-4 text-center">Status</th>
                     <th className="p-4 text-right">Amount</th>
-                    <th className="p-4 text-center">Action</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800/50">
                   {loading ? (
                     <tr>
-                      <td colSpan={7} className="p-8 text-center text-slate-400 dark:text-slate-500">
+                      <td colSpan={6} className="p-8 text-center text-slate-400 dark:text-slate-500">
                         Loading quotations...
                       </td>
                     </tr>
                   ) : filteredQuotations.length === 0 ? (
                     <tr>
-                      <td colSpan={7} className="p-8 text-center text-slate-400 dark:text-slate-500 italic">
+                      <td colSpan={6} className="p-8 text-center text-slate-400 dark:text-slate-500 italic">
                         {search
                           ? `No quotations matching "${search}"`
                           : 'No quotations created yet. Click "Add Quotation" above to create one.'}
@@ -291,15 +290,8 @@ function QuotationsContent() {
                           </td>
 
                           {/* 4. Customer Name */}
-                          <td className="p-4 font-medium text-slate-900 dark:text-slate-100">
-                            <div className="font-semibold">{displayCustomerName}</div>
-                            {q.customerEmail &&
-                              q.customerEmail !== displayCustomerName &&
-                              !q.customerEmail.includes('@client.local') && (
-                                <div className="text-[10px] text-slate-400 font-normal">
-                                  {q.customerEmail}
-                                </div>
-                              )}
+                          <td className="p-4 font-semibold text-slate-900 dark:text-slate-100">
+                            {displayCustomerName}
                           </td>
 
                           {/* 5. Status */}
@@ -326,21 +318,6 @@ function QuotationsContent() {
                               minimumFractionDigits: 2,
                               maximumFractionDigits: 2,
                             })}
-                          </td>
-
-                          {/* 7. Action */}
-                          <td className="p-4 text-center whitespace-nowrap">
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setSelectedQuote(q);
-                              }}
-                              className="px-3 py-1 bg-slate-100 dark:bg-slate-800 hover:bg-sky-50 dark:hover:bg-sky-950/40 text-slate-600 dark:text-slate-300 hover:text-sky-600 dark:hover:text-sky-400 font-semibold text-[10px] rounded-lg transition inline-flex items-center space-x-1 border border-slate-200 dark:border-slate-700 cursor-pointer"
-                            >
-                              <Eye className="w-3 h-3" />
-                              <span>View</span>
-                            </button>
                           </td>
                         </tr>
                       );
@@ -396,7 +373,7 @@ function QuotationsContent() {
               <div>
                 <span className="text-slate-400 text-[10px] block">Customer</span>
                 <span className="font-semibold text-slate-900 dark:text-slate-100">
-                  {selectedQuote.customerName || selectedQuote.customerEmail}
+                  {selectedQuote.customerName || 'Customer'}
                 </span>
               </div>
               <div>

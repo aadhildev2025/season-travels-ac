@@ -149,12 +149,14 @@ export function generateQuotationPDF(quotation: any, company: any, customer: any
     doc.text(customer.companyName, 120, rightY);
     rightY += 5;
   }
-  if (customer?.email || quotation.customerEmail) {
-    doc.text(customer?.email || quotation.customerEmail, 120, rightY);
+  const emailToShow = customer?.email || quotation.customerEmail;
+  if (emailToShow && !emailToShow.includes('@client.local') && !emailToShow.includes('@customer.local') && !emailToShow.includes('@season.local')) {
+    doc.text(emailToShow, 120, rightY);
     rightY += 5;
   }
-  if (customer?.mobile || quotation.customerMobile) {
-    doc.text(`Tel: ${customer?.mobile || quotation.customerMobile}`, 120, rightY);
+  const telToShow = customer?.mobile || quotation.customerMobile;
+  if (telToShow && telToShow !== 'N/A') {
+    doc.text(`Tel: ${telToShow}`, 120, rightY);
   }
 
   // Items Table
