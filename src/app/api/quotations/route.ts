@@ -1,4 +1,5 @@
 import { NextRequest } from 'next/server';
+import mongoose from 'mongoose';
 import { connectToDatabase } from '@/lib/db';
 import { Quotation, Company, FinancialYear, Customer, Invoice } from '@/models';
 import { verifyApiAuth, hasCompanyAccess, jsonError, jsonSuccess } from '@/lib/auth';
@@ -25,7 +26,13 @@ export async function GET(req: NextRequest) {
     await connectToDatabase();
 
     if (id) {
-      const quotation = await Quotation.findOne({ _id: id, companyId });
+      let quotation = null;
+      if (mongoose.Types.ObjectId.isValid(id)) {
+        quotation = await Quotation.findOne({ _id: id, companyId });
+      }
+      if (!quotation) {
+        quotation = await Quotation.findOne({ quotationNumber: id, companyId });
+      }
       if (!quotation) return jsonError('Quotation not found', 404);
       return jsonSuccess(quotation);
     }
@@ -226,7 +233,13 @@ export async function PUT(req: NextRequest) {
     if (!quoteId) return jsonError('Quotation ID is required', 400);
 
     await connectToDatabase();
-    const existing = await Quotation.findById(quoteId);
+    let existing = null;
+    if (mongoose.Types.ObjectId.isValid(quoteId)) {
+      existing = await Quotation.findById(quoteId);
+    }
+    if (!existing) {
+      existing = await Quotation.findOne({ quotationNumber: quoteId });
+    }
     if (!existing) return jsonError('Quotation not found', 404);
 
     if (!hasCompanyAccess(auth, existing.companyId)) {
@@ -237,7 +250,7 @@ export async function PUT(req: NextRequest) {
 
     // 1. Update Quotation
     const updatedQuotation = await Quotation.findByIdAndUpdate(
-      quoteId,
+      existing._id,
       {
         ...(customerId ? { customerId } : {}),
         customerName: finalDisplayName || existing.customerName,
@@ -279,10 +292,21 @@ export async function PUT(req: NextRequest) {
       if (customerMobile !== undefined) custUpdate.mobile = customerMobile;
 
       if (Object.keys(custUpdate).length > 0) {
-        await Customer.findOneAndUpdate(
-          { companyId: existing.companyId, $or: [{ customerId: targetCustId }, { _id: targetCustId }] },
-          { $set: custUpdate }
-        );
+        let cust = null;
+        if (mongoose.Types.ObjectId.isValid(targetCustId)) {
+          cust = await Customer.findOne({
+            companyId: existing.companyId,
+            $or: [{ customerId: targetCustId }, { _id: targetCustId }],
+          });
+        } else {
+          cust = await Customer.findOne({
+            companyId: existing.companyId,
+            customerId: targetCustId,
+          });
+        }
+        if (cust) {
+          await Customer.findByIdAndUpdate(cust._id, { $set: custUpdate });
+        }
       }
     }
 
@@ -349,7 +373,13 @@ export async function PATCH(req: NextRequest) {
     if (!quoteId) return jsonError('Quotation ID is required', 400);
 
     await connectToDatabase();
-    const existing = await Quotation.findById(quoteId);
+    let existing = null;
+    if (mongoose.Types.ObjectId.isValid(quoteId)) {
+      existing = await Quotation.findById(quoteId);
+    }
+    if (!existing) {
+      existing = await Quotation.findOne({ quotationNumber: quoteId });
+    }
     if (!existing) return jsonError('Quotation not found', 404);
 
     if (!hasCompanyAccess(auth, existing.companyId)) {
@@ -359,7 +389,7 @@ export async function PATCH(req: NextRequest) {
     const updateData: any = { ...rest };
     if (status) updateData.status = status;
 
-    const updated = await Quotation.findByIdAndUpdate(quoteId, updateData, { new: true });
+    const updated = await Quotation.findByIdAndUpdate(existing._id, updateData, { new: true });
 
     await recordAuditLog({
       userId: auth.userId,
@@ -387,14 +417,20 @@ export async function DELETE(req: NextRequest) {
     if (!id) return jsonError('Quotation ID is required', 400);
 
     await connectToDatabase();
-    const existing = await Quotation.findById(id);
+    let existing = null;
+    if (mongoose.Types.ObjectId.isValid(id)) {
+      existing = await Quotation.findById(id);
+    }
+    if (!existing) {
+      existing = await Quotation.findOne({ quotationNumber: id });
+    }
     if (!existing) return jsonError('Quotation not found', 404);
 
     if (!hasCompanyAccess(auth, existing.companyId)) {
       return jsonError('Forbidden: No access to company', 403);
     }
 
-    await Quotation.findByIdAndDelete(id);
+    await Quotation.findByIdAndDelete(existing._id);
 
     await recordAuditLog({
       userId: auth.userId,
