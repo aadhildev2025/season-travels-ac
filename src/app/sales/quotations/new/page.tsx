@@ -1,0 +1,1148 @@
+'use client';
+
+import React, { useEffect, useState, useRef } from 'react';
+import { useRouter } from 'next/navigation';
+import Link from 'next/link';
+import { useApp } from '@/context/AppContext';
+import { Header } from '@/components/layout/Header';
+import { Sidebar } from '@/components/layout/Sidebar';
+import { CountryFlag } from '@/components/ui/CountryFlag';
+import { fetchApi, getCachedData } from '@/lib/client-api';
+import {
+  findAirlineByName,
+  findAirlineByIata,
+  getAirlineLogoUrl,
+  AIRLINE_DIRECTORY,
+} from '@/lib/countries';
+import {
+  FileText,
+  Plus,
+  Trash2,
+  ArrowLeft,
+  Save,
+  Send,
+  UserPlus,
+  X,
+  Sparkles,
+  Plane,
+  CheckCircle2,
+  Calendar,
+  DollarSign,
+  Briefcase,
+  User,
+  Tag,
+  Luggage,
+} from 'lucide-react';
+
+interface QuotationItemRow {
+  airlineCode: string;
+  airlineName: string;
+  logoUrl?: string;
+  flightNumber: string;
+  description: string;
+  baggage: string;
+  inclusions: string;
+  quantity: number;
+  rate: number;
+  discount: number;
+  total: number;
+  vendorCost: number;
+}
+
+export default function NewQuotationPage() {
+  const router = useRouter();
+  const { selectedCompany, selectedFY, user } = useApp();
+
+  const [customers, setCustomers] = useState<any[]>([]);
+  const [usersList, setUsersList] = useState<any[]>([]);
+  const [loadingInitial, setLoadingInitial] = useState(true);
+
+  // Form State
+  const [customerId, setCustomerId] = useState('');
+  const [customerName, setCustomerName] = useState('');
+  const [customerEmail, setCustomerEmail] = useState('');
+  const [customerMobile, setCustomerMobile] = useState('');
+  const [referenceNumber, setReferenceNumber] = useState('');
+  const [quotationNumber, setQuotationNumber] = useState('');
+  const [quotationDate, setQuotationDate] = useState(new Date().toISOString().split('T')[0]);
+  const [validUntil, setValidUntil] = useState(
+    new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString().split('T')[0]
+  );
+  const [salesperson, setSalesperson] = useState('');
+  const [subject, setSubject] = useState('');
+  const [notes, setNotes] = useState('');
+  const [terms, setTerms] = useState('');
+
+  // Item rows
+  const [items, setItems] = useState<QuotationItemRow[]>([
+    {
+      airlineCode: '',
+      airlineName: '',
+      logoUrl: '',
+      flightNumber: '',
+      description: '',
+      baggage: 'Baggage ** 7+40KG **',
+      inclusions: 'ONLINE CHECK IN & SEATS SELECTION INCLUDED',
+      quantity: 1,
+      rate: 0,
+      discount: 0,
+      total: 0,
+      vendorCost: 0,
+    },
+  ]);
+
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const [topNotification, setTopNotification] = useState<string | null>(null);
+
+  // Quick Add Customer Modal
+  const [customerModalOpen, setCustomerModalOpen] = useState(false);
+  const [customerType, setCustomerType] = useState<'INDIVIDUAL' | 'BUSINESS'>('INDIVIDUAL');
+  const [newFirstName, setNewFirstName] = useState('');
+  const [newLastName, setNewLastName] = useState('');
+  const [newCompanyName, setNewCompanyName] = useState('');
+  const [newDisplayName, setNewDisplayName] = useState('');
+  const [newEmail, setNewEmail] = useState('');
+  const [newMobile, setNewMobile] = useState('');
+  const [savingCustomer, setSavingCustomer] = useState(false);
+  const [customerModalError, setCustomerModalError] = useState('');
+
+  // Load initial data
+  useEffect(() => {
+    if (!selectedCompany?._id) return;
+
+    // 1. Fetch Customers
+    fetchApi(`/api/customers?companyId=${selectedCompany._id}&limit=200`).then((res) => {
+      if (res.success) {
+        setCustomers(res.data?.customers || []);
+      }
+    });
+
+    // 2. Fetch Users (for Salesperson dropdown)
+    fetchApi('/api/users').then((res) => {
+      if (res.success) {
+        setUsersList(res.data || []);
+      }
+    });
+
+    // 3. Fetch Next Quotation Number
+    fetchApi(`/api/quotations?companyId=${selectedCompany._id}&action=next-number`).then((res) => {
+      if (res.success && res.data?.quotationNumber) {
+        setQuotationNumber(res.data.quotationNumber);
+      }
+    });
+
+    // Set default salesperson to logged in user
+    if (user?.name) {
+      setSalesperson(user.name);
+    }
+
+    // Set default terms
+    if (selectedCompany?.termsAndConditions) {
+      setTerms(selectedCompany.termsAndConditions);
+    } else {
+      setTerms('Payment due within 14 days. Prices subject to airline availability.');
+    }
+
+    setLoadingInitial(false);
+  }, [selectedCompany, user]);
+
+  // When customer is selected from dropdown
+  const handleCustomerSelect = (id: string) => {
+    setCustomerId(id);
+    const selected = customers.find((c) => c._id === id || c.customerId === id);
+    if (selected) {
+      setCustomerName(selected.displayName || selected.fullName || '');
+      setCustomerEmail(selected.email || '');
+      setCustomerMobile(selected.mobile || '');
+    } else {
+      setCustomerName('');
+      setCustomerEmail('');
+      setCustomerMobile('');
+    }
+  };
+
+  // Auto update Display Name in Quick Add Customer Modal
+  useEffect(() => {
+    if (customerType === 'INDIVIDUAL') {
+      const full = [newFirstName.trim(), newLastName.trim()].filter(Boolean).join(' ');
+      setNewDisplayName(full);
+    } else {
+      setNewDisplayName(newCompanyName.trim() || newFirstName.trim());
+    }
+  }, [newFirstName, newLastName, newCompanyName, customerType]);
+
+  // Quick Add Customer Handler
+  const handleQuickAddCustomer = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newDisplayName.trim()) {
+      setCustomerModalError('Please enter customer first name or display name.');
+      return;
+    }
+    if (!selectedCompany?._id) {
+      setCustomerModalError('No company selected.');
+      return;
+    }
+    setSavingCustomer(true);
+    setCustomerModalError('');
+
+    const res = await fetchApi('/api/customers', {
+      method: 'POST',
+      body: JSON.stringify({
+        companyId: selectedCompany._id,
+        customerType,
+        firstName: newFirstName.trim(),
+        lastName: newLastName.trim(),
+        companyName: newCompanyName.trim(),
+        displayName: newDisplayName.trim(),
+        fullName: newDisplayName.trim(),
+        email: newEmail.trim() || `${newDisplayName.toLowerCase().replace(/[^a-z0-9]/g, '')}@client.local`,
+        mobile: newMobile.trim() || 'N/A',
+        preferredCurrency: selectedCompany.defaultCurrency || 'SEK',
+        country: selectedCompany.country || 'Sweden',
+        address: 'N/A',
+      }),
+    });
+
+    if (res.success && res.data) {
+      const added = res.data;
+      setCustomers((prev) => [added, ...prev]);
+      setCustomerId(added.customerId || added._id);
+      setCustomerName(added.displayName || added.fullName);
+      setCustomerEmail(added.email);
+      setCustomerMobile(added.mobile);
+      setCustomerModalOpen(false);
+
+      // Reset modal fields
+      setNewFirstName('');
+      setNewLastName('');
+      setNewCompanyName('');
+      setNewDisplayName('');
+      setNewEmail('');
+      setNewMobile('');
+      setCustomerType('INDIVIDUAL');
+    } else {
+      setCustomerModalError(res.error || 'Failed to save customer');
+    }
+    setSavingCustomer(false);
+  };
+
+  // Item table handlers
+  const handleItemChange = (index: number, field: keyof QuotationItemRow, value: any) => {
+    const updated = [...items];
+    const current = { ...updated[index], [field]: value };
+
+    // Calculate item total: (quantity * rate) - discount
+    const qty = Number(current.quantity) || 1;
+    const rate = Number(current.rate) || 0;
+    const disc = Number(current.discount) || 0;
+    current.total = Math.max(0, qty * rate - disc);
+
+    updated[index] = current;
+    setItems(updated);
+  };
+
+  // Airline Input in Item Row (handles IATA code or Airline Name)
+  const handleAirlineInput = (index: number, val: string) => {
+    const updated = [...items];
+    const current = { ...updated[index] };
+    const clean = val.trim();
+
+    // 1. If 2 chars: check IATA
+    if (clean.length === 2) {
+      const byIata = findAirlineByIata(clean);
+      if (byIata && byIata.name !== byIata.iata) {
+        current.airlineName = byIata.name;
+        current.airlineCode = byIata.iata;
+        current.logoUrl = byIata.logoUrl;
+        updated[index] = current;
+        setItems(updated);
+        return;
+      }
+    }
+
+    // 2. If name match
+    const byName = findAirlineByName(clean);
+    if (byName) {
+      current.airlineName = byName.name;
+      current.airlineCode = byName.iata;
+      current.logoUrl = byName.logoUrl;
+      updated[index] = current;
+      setItems(updated);
+      return;
+    }
+
+    current.airlineName = val;
+    current.airlineCode = clean.length === 2 ? clean.toUpperCase() : current.airlineCode;
+    current.logoUrl = clean.length === 2 ? getAirlineLogoUrl(clean) : current.logoUrl;
+    updated[index] = current;
+    setItems(updated);
+  };
+
+  const handleAirlineBlur = (index: number) => {
+    const updated = [...items];
+    const current = { ...updated[index] };
+    const clean = (current.airlineName || '').trim();
+    if (!clean) return;
+
+    const byIata = findAirlineByIata(clean);
+    if (byIata && byIata.name !== byIata.iata) {
+      current.airlineName = byIata.name;
+      current.airlineCode = byIata.iata;
+      current.logoUrl = byIata.logoUrl;
+      updated[index] = current;
+      setItems(updated);
+      return;
+    }
+
+    const byName = findAirlineByName(clean);
+    if (byName) {
+      current.airlineName = byName.name;
+      current.airlineCode = byName.iata;
+      current.logoUrl = byName.logoUrl;
+      updated[index] = current;
+      setItems(updated);
+    }
+  };
+
+  // Smart snippet inclusion appender
+  const appendInclusions = (index: number) => {
+    const updated = [...items];
+    const current = { ...updated[index] };
+    const baggageLine = 'Baggage ** 7+40KG **';
+    const checkinLine = 'ONLINE CHECK IN & SEATS SELECTION INCLUDED';
+
+    let desc = current.description.trim();
+    if (!desc.includes(baggageLine)) {
+      desc = desc ? `${desc}\n${baggageLine}` : baggageLine;
+    }
+    if (!desc.includes(checkinLine)) {
+      desc = `${desc}\n${checkinLine}`;
+    }
+
+    current.description = desc;
+    current.baggage = baggageLine;
+    current.inclusions = checkinLine;
+    updated[index] = current;
+    setItems(updated);
+  };
+
+  const addItemRow = () => {
+    setItems([
+      ...items,
+      {
+        airlineCode: '',
+        airlineName: '',
+        logoUrl: '',
+        flightNumber: '',
+        description: '',
+        baggage: 'Baggage ** 7+40KG **',
+        inclusions: 'ONLINE CHECK IN & SEATS SELECTION INCLUDED',
+        quantity: 1,
+        rate: 0,
+        discount: 0,
+        total: 0,
+        vendorCost: 0,
+      },
+    ]);
+  };
+
+  const removeItemRow = (index: number) => {
+    if (items.length <= 1) return;
+    setItems(items.filter((_, i) => i !== index));
+  };
+
+  // Totals
+  const subtotal = items.reduce((acc, it) => acc + (Number(it.quantity) || 1) * (Number(it.rate) || 0), 0);
+  const totalDiscount = items.reduce((acc, it) => acc + (Number(it.discount) || 0), 0);
+  const totalAmount = Math.max(0, subtotal - totalDiscount);
+
+  // Submit Handler: Draft vs Sent
+  const handleSaveQuotation = async (status: 'DRAFT' | 'SENT') => {
+    setError('');
+
+    if (!selectedCompany?._id || !selectedFY?._id) {
+      setError('Please select a company and an active Financial Year.');
+      return;
+    }
+
+    if (!customerId) {
+      setError('Please select or add a Customer.');
+      return;
+    }
+
+    if (!quotationNumber.trim()) {
+      setError('Quotation Number is required.');
+      return;
+    }
+
+    setSaving(true);
+
+    const payload = {
+      companyId: selectedCompany._id,
+      financialYearId: selectedFY._id,
+      quotationNumber: quotationNumber.trim(),
+      referenceNumber: referenceNumber.trim(),
+      customerId,
+      customerName: customerName.trim(),
+      customerEmail: customerEmail.trim() || 'client@season.local',
+      customerMobile: customerMobile.trim() || 'N/A',
+      salesperson: salesperson.trim(),
+      subject: subject.trim(),
+      quotationDate,
+      validUntil,
+      currency: selectedCompany.defaultCurrency,
+      exchangeRate: 1,
+      items: items.map((it) => ({
+        airlineCode: it.airlineCode,
+        airlineName: it.airlineName,
+        flightNumber: it.flightNumber,
+        description: it.description,
+        baggage: it.baggage,
+        inclusions: it.inclusions,
+        quantity: Number(it.quantity) || 1,
+        rate: Number(it.rate) || 0,
+        discount: Number(it.discount) || 0,
+        total: Number(it.total) || 0,
+        vendorCost: Number(it.vendorCost) || 0,
+        passengerName: customerName || 'Passenger',
+        route: it.description ? it.description.split('\n')[0].slice(0, 50) : 'Flight Booking',
+      })),
+      subtotal,
+      discountAmount: totalDiscount,
+      totalAmount,
+      notes,
+      terms,
+      status,
+    };
+
+    const res = await fetchApi('/api/quotations', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+
+    if (res.success) {
+      setTopNotification(
+        status === 'DRAFT'
+          ? '✓ Quotation saved as Draft successfully'
+          : '✓ Quotation saved and marked as Sent'
+      );
+      setTimeout(() => {
+        router.push(`/sales/quotations?saved=${status.toLowerCase()}`);
+      }, 900);
+    } else {
+      setError(res.error || 'Failed to save quotation.');
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="flex min-h-screen bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-slate-100 transition-colors duration-200">
+      <Sidebar />
+      <div className="flex-1 flex flex-col min-w-0">
+        <Header />
+
+        {/* Top Slide-down Notification Popup */}
+        {topNotification && (
+          <div className="fixed top-6 left-1/2 -translate-x-1/2 z-50 transition-all duration-300 animate-in fade-in slide-in-from-top-4">
+            <div className="flex items-center space-x-2 px-5 py-3 bg-emerald-600 text-white font-semibold text-xs rounded-2xl shadow-xl shadow-emerald-600/30 border border-emerald-400">
+              <CheckCircle2 className="w-4 h-4" />
+              <span>{topNotification}</span>
+            </div>
+          </div>
+        )}
+
+        <main className="p-8 space-y-6 flex-1 overflow-y-auto max-w-6xl mx-auto w-full">
+          {/* Breadcrumb & Navigation */}
+          <div className="flex items-center justify-between">
+            <Link
+              href="/sales/quotations"
+              className="flex items-center space-x-2 text-xs font-semibold text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              <span>Back to Quotations</span>
+            </Link>
+
+            <div className="flex items-center space-x-2">
+              <CountryFlag country={selectedCompany?.country} code={selectedCompany?.code} size="sm" />
+              <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                {selectedCompany?.name} ({selectedCompany?.defaultCurrency})
+              </span>
+            </div>
+          </div>
+
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-4">
+            <div>
+              <h1 className="text-xl font-bold text-slate-900 dark:text-white flex items-center space-x-2">
+                <FileText className="w-5 h-5 text-sky-600 dark:text-sky-400" />
+                <span>Create New Price Quotation</span>
+              </h1>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                Generate professional air ticket quotes with auto-detected airline logos and baggage inclusions
+              </p>
+            </div>
+
+            {/* Top Quick Actions */}
+            <div className="flex items-center space-x-2.5">
+              <button
+                type="button"
+                disabled={saving}
+                onClick={() => handleSaveQuotation('DRAFT')}
+                className="px-4 py-2 border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 font-semibold text-xs rounded-xl flex items-center space-x-1.5 transition cursor-pointer disabled:opacity-50"
+              >
+                <Save className="w-3.5 h-3.5 text-amber-500" />
+                <span>Save as Draft</span>
+              </button>
+
+              <button
+                type="button"
+                disabled={saving}
+                onClick={() => handleSaveQuotation('SENT')}
+                className="px-4 py-2 bg-sky-500 hover:bg-sky-600 active:bg-sky-700 text-white font-semibold text-xs rounded-xl flex items-center space-x-1.5 shadow-sm shadow-sky-500/20 transition cursor-pointer disabled:opacity-50"
+              >
+                <Send className="w-3.5 h-3.5" />
+                <span>Save & Send</span>
+              </button>
+            </div>
+          </div>
+
+          {error && (
+            <div className="p-3 bg-red-500/10 border border-red-500/30 text-red-600 dark:text-red-400 text-xs rounded-xl">
+              {error}
+            </div>
+          )}
+
+          {/* Quotation Header & Meta Form */}
+          <div className="glass-card p-6 rounded-2xl space-y-5">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-sky-600 dark:text-sky-400 flex items-center space-x-2">
+              <User className="w-4 h-4" />
+              <span>Customer & Quotation Details</span>
+            </h2>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {/* Customer Selection with Quick-Add */}
+              <div className="md:col-span-1">
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                    Customer Name *
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setCustomerModalOpen(true)}
+                    className="text-[11px] font-semibold text-sky-600 dark:text-sky-400 hover:text-sky-700 flex items-center space-x-1 cursor-pointer"
+                  >
+                    <Plus className="w-3 h-3" />
+                    <span>New Customer</span>
+                  </button>
+                </div>
+                <select
+                  value={customerId}
+                  onChange={(e) => handleCustomerSelect(e.target.value)}
+                  className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500 cursor-pointer"
+                >
+                  <option value="">-- Select Customer --</option>
+                  {customers.map((c) => (
+                    <option key={c._id || c.customerId} value={c.customerId || c._id}>
+                      {c.displayName || c.fullName} {c.companyName ? `(${c.companyName})` : ''} - {c.email || c.mobile}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Quote Number (Auto-generated & Editable) */}
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  Quote Number *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={quotationNumber}
+                  onChange={(e) => setQuotationNumber(e.target.value)}
+                  placeholder="e.g. QT-1001"
+                  className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs font-mono font-bold text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500"
+                />
+              </div>
+
+              {/* Reference Number */}
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  Reference Number
+                </label>
+                <input
+                  type="text"
+                  value={referenceNumber}
+                  onChange={(e) => setReferenceNumber(e.target.value)}
+                  placeholder="e.g. REF-2026-001 or Inquiry #"
+                  className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500"
+                />
+              </div>
+
+              {/* Quote Date (Current date default) */}
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  Quote Date *
+                </label>
+                <input
+                  type="date"
+                  required
+                  value={quotationDate}
+                  onChange={(e) => setQuotationDate(e.target.value)}
+                  className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500"
+                />
+              </div>
+
+              {/* Expiry Date */}
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  Expiry Date (Valid Until) *
+                </label>
+                <input
+                  type="date"
+                  required
+                  value={validUntil}
+                  onChange={(e) => setValidUntil(e.target.value)}
+                  className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500"
+                />
+              </div>
+
+              {/* Salesperson (Users of system) */}
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  Salesperson
+                </label>
+                <select
+                  value={salesperson}
+                  onChange={(e) => setSalesperson(e.target.value)}
+                  className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500 cursor-pointer"
+                >
+                  <option value="">-- Select Salesperson --</option>
+                  {usersList.length > 0 ? (
+                    usersList.map((u) => (
+                      <option key={u._id} value={u.name}>
+                        {u.name} ({u.role})
+                      </option>
+                    ))
+                  ) : (
+                    <option value={user?.name || 'Administrator'}>
+                      {user?.name || 'Administrator'}
+                    </option>
+                  )}
+                </select>
+              </div>
+
+              {/* Subject */}
+              <div className="md:col-span-3">
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  Subject
+                </label>
+                <input
+                  type="text"
+                  value={subject}
+                  onChange={(e) => setSubject(e.target.value)}
+                  placeholder="e.g. Flight Quotation for Colombo (CMB) - Economy Class Special Offer"
+                  className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Item Table Section */}
+          <div className="glass-card p-6 rounded-2xl space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="text-xs font-bold uppercase tracking-wider text-sky-600 dark:text-sky-400 flex items-center space-x-2">
+                  <Plane className="w-4 h-4" />
+                  <span>Quotation Flight Items & Options</span>
+                </h2>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                  Enter Airline code to auto-load official logo. Copy/paste flight segments and append baggage & check-in inclusions.
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={addItemRow}
+                className="px-3 py-1.5 bg-sky-50 dark:bg-sky-950/60 hover:bg-sky-100 text-sky-600 dark:text-sky-400 font-semibold text-xs rounded-xl flex items-center space-x-1.5 transition cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Add Item Option</span>
+              </button>
+            </div>
+
+            <div className="space-y-4">
+              {items.map((item, idx) => (
+                <div
+                  key={idx}
+                  className="p-4 bg-slate-50/70 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 rounded-2xl space-y-3 relative"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center space-x-2">
+                      <span className="w-5 h-5 rounded-full bg-sky-500 text-white flex items-center justify-center text-[10px]">
+                        {idx + 1}
+                      </span>
+                      <span>Flight Item / Option #{idx + 1}</span>
+                      {item.airlineCode && (
+                        <span className="px-2 py-0.5 rounded-md bg-sky-100 dark:bg-sky-950/80 text-sky-700 dark:text-sky-400 font-mono text-[10px] font-bold">
+                          {item.airlineCode}
+                        </span>
+                      )}
+                    </span>
+
+                    {items.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => removeItemRow(idx)}
+                        className="text-slate-400 hover:text-rose-600 p-1 rounded-lg transition cursor-pointer"
+                        title="Remove Item"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
+                    {/* Airline Code / Name with Logo Preview */}
+                    <div className="md:col-span-3">
+                      <label className="block text-[10px] font-semibold text-slate-500 dark:text-slate-400 mb-1">
+                        Airline Code / Name *
+                      </label>
+                      <div className="relative">
+                        <input
+                          type="text"
+                          required
+                          list={`airline-dir-${idx}`}
+                          placeholder="e.g. QR, EK, UL, 6E..."
+                          value={item.airlineName}
+                          onChange={(e) => handleAirlineInput(idx, e.target.value)}
+                          onBlur={() => handleAirlineBlur(idx)}
+                          className={`w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-2 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500 ${
+                            item.logoUrl ? 'pr-9' : ''
+                          }`}
+                        />
+                        <datalist id={`airline-dir-${idx}`}>
+                          {AIRLINE_DIRECTORY.map((al) => (
+                            <option key={al.iata} value={al.name}>
+                              {al.iata} ({al.icao}) • {al.country}
+                            </option>
+                          ))}
+                        </datalist>
+
+                        {item.logoUrl && (
+                          <div className="absolute right-2 top-1/2 -translate-y-1/2 w-6 h-6 rounded-md overflow-hidden bg-white border border-slate-200 p-0.5 flex items-center justify-center shadow-xs pointer-events-none">
+                            <img
+                              src={item.logoUrl}
+                              alt="Airline Logo"
+                              className="w-full h-full object-contain"
+                              onError={(e) => {
+                                (e.currentTarget as HTMLImageElement).style.display = 'none';
+                              }}
+                            />
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Flight Number */}
+                    <div className="md:col-span-2">
+                      <label className="block text-[10px] font-semibold text-slate-500 dark:text-slate-400 mb-1">
+                        Flight # (Optional)
+                      </label>
+                      <input
+                        type="text"
+                        placeholder="e.g. QR168"
+                        value={item.flightNumber}
+                        onChange={(e) => handleItemChange(idx, 'flightNumber', e.target.value.toUpperCase())}
+                        className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-2 text-xs text-slate-900 dark:text-slate-100 font-mono uppercase focus:outline-none focus:border-sky-500"
+                      />
+                    </div>
+
+                    {/* Quantity (Default 1) */}
+                    <div className="md:col-span-2">
+                      <label className="block text-[10px] font-semibold text-slate-500 dark:text-slate-400 mb-1">
+                        Quantity *
+                      </label>
+                      <input
+                        type="number"
+                        min="1"
+                        required
+                        value={item.quantity}
+                        onChange={(e) => handleItemChange(idx, 'quantity', Math.max(1, parseInt(e.target.value) || 1))}
+                        className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-2 text-xs text-slate-900 dark:text-slate-100 font-mono focus:outline-none focus:border-sky-500"
+                      />
+                    </div>
+
+                    {/* Rate (Manual Entry) */}
+                    <div className="md:col-span-2">
+                      <label className="block text-[10px] font-semibold text-slate-500 dark:text-slate-400 mb-1">
+                        Rate ({selectedCompany?.defaultCurrency}) *
+                      </label>
+                      <input
+                        type="number"
+                        min="0"
+                        step="any"
+                        required
+                        placeholder="0.00"
+                        value={item.rate || ''}
+                        onChange={(e) => handleItemChange(idx, 'rate', parseFloat(e.target.value) || 0)}
+                        className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-2 text-xs text-slate-900 dark:text-slate-100 font-mono focus:outline-none focus:border-sky-500"
+                      />
+                    </div>
+
+                    {/* Discount */}
+                    <div className="md:col-span-1">
+                      <label className="block text-[10px] font-semibold text-slate-500 dark:text-slate-400 mb-1">
+                        Discount
+                      </label>
+                      <input
+                        type="number"
+                        min="0"
+                        step="any"
+                        placeholder="0"
+                        value={item.discount || ''}
+                        onChange={(e) => handleItemChange(idx, 'discount', parseFloat(e.target.value) || 0)}
+                        className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-2 text-xs text-slate-900 dark:text-slate-100 font-mono focus:outline-none focus:border-sky-500"
+                      />
+                    </div>
+
+                    {/* Item Total (Calculated) */}
+                    <div className="md:col-span-2">
+                      <label className="block text-[10px] font-semibold text-slate-500 dark:text-slate-400 mb-1">
+                        Amount ({selectedCompany?.defaultCurrency})
+                      </label>
+                      <div className="w-full bg-slate-100 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 rounded-xl p-2 text-xs font-mono font-bold text-sky-600 dark:text-sky-400">
+                        {item.total.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Flight Segments & Description with Baggage / Inclusions Buttons */}
+                  <div className="space-y-1.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <label className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+                        Flight Segments & Inclusions (Paste from website / airline portal)
+                      </label>
+
+                      {/* Quick Insert Snippet Actions */}
+                      <div className="flex items-center space-x-1.5 flex-wrap">
+                        <button
+                          type="button"
+                          onClick={() => appendInclusions(idx)}
+                          className="px-2.5 py-1 bg-sky-100 dark:bg-sky-950/80 hover:bg-sky-200 text-sky-700 dark:text-sky-300 rounded-lg text-[10px] font-semibold flex items-center space-x-1 transition cursor-pointer"
+                        >
+                          <Sparkles className="w-3 h-3 text-sky-500" />
+                          <span>Auto-Append Inclusions</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const updated = [...items];
+                            const cur = updated[idx];
+                            cur.description = cur.description ? `${cur.description}\nBaggage ** 7+40KG **` : 'Baggage ** 7+40KG **';
+                            setItems(updated);
+                          }}
+                          className="px-2 py-0.5 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-amber-700 dark:text-amber-300 rounded-md text-[10px] font-medium transition cursor-pointer"
+                        >
+                          + Baggage ** 7+40KG **
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const updated = [...items];
+                            const cur = updated[idx];
+                            cur.description = cur.description ? `${cur.description}\nONLINE CHECK IN & SEATS SELECTION INCLUDED` : 'ONLINE CHECK IN & SEATS SELECTION INCLUDED';
+                            setItems(updated);
+                          }}
+                          className="px-2 py-0.5 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 text-emerald-700 dark:text-emerald-300 rounded-md text-[10px] font-medium transition cursor-pointer"
+                        >
+                          + ONLINE CHECK IN & SEATS SELECTION INCLUDED
+                        </button>
+                      </div>
+                    </div>
+
+                    <textarea
+                      rows={3}
+                      value={item.description}
+                      onChange={(e) => handleItemChange(idx, 'description', e.target.value)}
+                      placeholder="Paste segments from airline portal, e.g.&#10;Depart: ARN 14:00 -> Arrive: DOH 21:30 (QR168)&#10;Depart: DOH 01:45 -> Arrive: CMB 09:00 (QR664)&#10;Baggage ** 7+40KG **&#10;ONLINE CHECK IN & SEATS SELECTION INCLUDED"
+                      className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-slate-800 dark:text-slate-200 font-mono placeholder-slate-400 focus:outline-none focus:border-sky-500 leading-relaxed"
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Financial Summary */}
+            <div className="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-t border-slate-200 dark:border-slate-800">
+              <div className="text-xs text-slate-500 dark:text-slate-400">
+                <span>{items.length} flight option(s) in quotation</span>
+              </div>
+
+              <div className="flex items-center space-x-6 text-xs">
+                <div>
+                  <span className="text-slate-500 dark:text-slate-400">Subtotal: </span>
+                  <span className="font-mono font-semibold text-slate-800 dark:text-slate-200">
+                    {selectedCompany?.defaultCurrency} {subtotal.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                  </span>
+                </div>
+
+                {totalDiscount > 0 && (
+                  <div>
+                    <span className="text-rose-500">Discount: </span>
+                    <span className="font-mono font-semibold text-rose-600 dark:text-rose-400">
+                      -{selectedCompany?.defaultCurrency} {totalDiscount.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                    </span>
+                  </div>
+                )}
+
+                <div className="text-sm font-bold text-slate-900 dark:text-white flex items-center space-x-1.5 bg-sky-50 dark:bg-sky-950/60 px-3 py-1.5 rounded-xl border border-sky-200 dark:border-sky-800/80">
+                  <span>Grand Total:</span>
+                  <span className="text-sky-600 dark:text-sky-400 font-mono">
+                    {selectedCompany?.defaultCurrency} {totalAmount.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Notes & Terms */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="glass-card p-5 rounded-2xl space-y-2">
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                Customer Notes (Printed on Quote)
+              </label>
+              <textarea
+                rows={3}
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                placeholder="Special baggage instructions, check-in instructions, meal requests..."
+                className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500"
+              />
+            </div>
+
+            <div className="glass-card p-5 rounded-2xl space-y-2">
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                Terms & Conditions
+              </label>
+              <textarea
+                rows={3}
+                value={terms}
+                onChange={(e) => setTerms(e.target.value)}
+                placeholder="Payment due within 14 days. Prices subject to airline availability."
+                className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500"
+              />
+            </div>
+          </div>
+
+          {/* Bottom Action Footer */}
+          <div className="flex items-center justify-end space-x-3 pt-4 border-t border-slate-200 dark:border-slate-800">
+            <Link
+              href="/sales/quotations"
+              className="px-4 py-2.5 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-semibold text-xs rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+            >
+              Cancel
+            </Link>
+
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() => handleSaveQuotation('DRAFT')}
+              className="px-5 py-2.5 border border-amber-300 dark:border-amber-700/60 bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 text-amber-700 dark:text-amber-300 font-semibold text-xs rounded-xl flex items-center space-x-1.5 transition cursor-pointer disabled:opacity-50"
+            >
+              <Save className="w-4 h-4 text-amber-500" />
+              <span>{saving ? 'Saving...' : 'Save as Draft'}</span>
+            </button>
+
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() => handleSaveQuotation('SENT')}
+              className="px-6 py-2.5 bg-sky-500 hover:bg-sky-600 active:bg-sky-700 text-white font-semibold text-xs rounded-xl flex items-center space-x-1.5 shadow-md shadow-sky-500/20 transition cursor-pointer disabled:opacity-50"
+            >
+              <Send className="w-4 h-4" />
+              <span>{saving ? 'Sending...' : 'Save & Send'}</span>
+            </button>
+          </div>
+        </main>
+      </div>
+
+      {/* Quick Add Customer Modal */}
+      {customerModalOpen && (
+        <div className="fixed inset-0 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 w-full max-w-md space-y-4 shadow-2xl">
+            <div className="flex justify-between items-center border-b border-slate-200 dark:border-slate-800 pb-3">
+              <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center space-x-2">
+                <UserPlus className="w-4 h-4 text-sky-500" />
+                <span>Add New Customer</span>
+              </h3>
+              <button
+                type="button"
+                onClick={() => setCustomerModalOpen(false)}
+                className="text-slate-400 hover:text-slate-600 dark:hover:text-white cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {customerModalError && (
+              <div className="p-3 bg-red-500/10 border border-red-500/30 text-red-600 dark:text-red-400 text-xs rounded-xl">
+                {customerModalError}
+              </div>
+            )}
+
+            <form onSubmit={handleQuickAddCustomer} className="space-y-3.5">
+              {/* Customer Type Radio: Individual vs Business */}
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                  Customer Type *
+                </label>
+                <div className="flex items-center space-x-4">
+                  <label className="flex items-center space-x-2 text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer">
+                    <input
+                      type="radio"
+                      name="customerType"
+                      value="INDIVIDUAL"
+                      checked={customerType === 'INDIVIDUAL'}
+                      onChange={() => setCustomerType('INDIVIDUAL')}
+                      className="text-sky-500 focus:ring-sky-500"
+                    />
+                    <span>Individual</span>
+                  </label>
+
+                  <label className="flex items-center space-x-2 text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer">
+                    <input
+                      type="radio"
+                      name="customerType"
+                      value="BUSINESS"
+                      checked={customerType === 'BUSINESS'}
+                      onChange={() => setCustomerType('BUSINESS')}
+                      className="text-sky-500 focus:ring-sky-500"
+                    />
+                    <span>Business</span>
+                  </label>
+                </div>
+              </div>
+
+              {/* Names */}
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    First Name *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g. Astrid"
+                    value={newFirstName}
+                    onChange={(e) => setNewFirstName(e.target.value)}
+                    className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Last Name
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Lindgren"
+                    value={newLastName}
+                    onChange={(e) => setNewLastName(e.target.value)}
+                    className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500"
+                  />
+                </div>
+              </div>
+
+              {customerType === 'BUSINESS' && (
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Company Name
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Acme Corp AB"
+                    value={newCompanyName}
+                    onChange={(e) => setNewCompanyName(e.target.value)}
+                    className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500"
+                  />
+                </div>
+              )}
+
+              {/* Display Name (Auto-populated from First Name + selectable) */}
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  Display Name (Shown on Quotes & Invoices) *
+                </label>
+                <input
+                  type="text"
+                  required
+                  list="display-name-suggestions"
+                  placeholder="e.g. Astrid Lindgren"
+                  value={newDisplayName}
+                  onChange={(e) => setNewDisplayName(e.target.value)}
+                  className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-slate-900 dark:text-slate-100 font-semibold focus:outline-none focus:border-sky-500"
+                />
+                <datalist id="display-name-suggestions">
+                  {newFirstName && <option value={newFirstName} />}
+                  {newFirstName && newLastName && <option value={`${newFirstName} ${newLastName}`} />}
+                  {newFirstName && newLastName && <option value={`${newLastName}, ${newFirstName}`} />}
+                  {newCompanyName && <option value={newCompanyName} />}
+                </datalist>
+                <p className="text-[10px] text-slate-400 mt-0.5">
+                  This exact name will be saved and shown on your quotes table.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Email (Optional)
+                  </label>
+                  <input
+                    type="email"
+                    placeholder="client@gmail.com"
+                    value={newEmail}
+                    onChange={(e) => setNewEmail(e.target.value)}
+                    className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Mobile (Optional)
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="+46 70 123 4567"
+                    value={newMobile}
+                    onChange={(e) => setNewMobile(e.target.value)}
+                    className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500"
+                  />
+                </div>
+              </div>
+
+              <div className="flex items-center justify-end space-x-2.5 pt-3 border-t border-slate-200 dark:border-slate-800">
+                <button
+                  type="button"
+                  onClick={() => setCustomerModalOpen(false)}
+                  className="px-4 py-2 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 text-xs font-semibold rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingCustomer}
+                  className="px-5 py-2 bg-sky-500 hover:bg-sky-600 text-white text-xs font-semibold rounded-xl shadow-sm transition disabled:opacity-50"
+                >
+                  {savingCustomer ? 'Saving...' : 'Save & Select Customer'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

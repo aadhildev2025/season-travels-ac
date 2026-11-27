@@ -113,37 +113,78 @@ export function generateQuotationPDF(quotation: any, company: any, customer: any
   doc.setTextColor(15, 23, 42);
   doc.setFontSize(18);
   doc.setFont('helvetica', 'bold');
-  doc.text(`PRICE QUOTATION: ${quotation.quotationNumber}`, 14, 52);
+  doc.text(`PRICE QUOTATION: ${quotation.quotationNumber}`, 14, 50);
+  if (quotation.subject) {
+    doc.setFontSize(10);
+    doc.setFont('helvetica', 'normal');
+    doc.setTextColor(100, 116, 139);
+    doc.text(`Subject: ${quotation.subject}`, 14, 56);
+  }
 
   // Info Box
-  doc.setFontSize(9);
+  doc.setFontSize(8.5);
   doc.setFont('helvetica', 'normal');
-  doc.text(`Quotation Date: ${quotation.quotationDate}`, 14, 62);
-  doc.text(`Valid Until: ${quotation.validUntil}`, 14, 68);
-  doc.text(`Status: ${quotation.status}`, 14, 74);
-  doc.text(`Currency: ${quotation.currency}`, 14, 80);
+  doc.setTextColor(15, 23, 42);
+  let leftY = quotation.subject ? 62 : 58;
+  doc.text(`Quotation Date: ${quotation.quotationDate}`, 14, leftY);
+  doc.text(`Valid Until: ${quotation.validUntil}`, 14, leftY + 5);
+  if (quotation.referenceNumber) {
+    doc.text(`Ref Number: ${quotation.referenceNumber}`, 14, leftY + 10);
+    leftY += 5;
+  }
+  if (quotation.salesperson) {
+    doc.text(`Salesperson: ${quotation.salesperson}`, 14, leftY + 10);
+    leftY += 5;
+  }
+  doc.text(`Status: ${quotation.status}`, 14, leftY + 10);
+  doc.text(`Currency: ${quotation.currency}`, 14, leftY + 15);
 
   doc.setFont('helvetica', 'bold');
-  doc.text('QUOTED TO:', 120, 62);
+  doc.text('QUOTED TO:', 120, quotation.subject ? 62 : 58);
   doc.setFont('helvetica', 'normal');
-  doc.text(customer?.fullName || quotation.customerId, 120, 68);
-  if (customer?.companyName) doc.text(customer.companyName, 120, 74);
-  if (customer?.email || quotation.customerEmail) doc.text(customer?.email || quotation.customerEmail, 120, 80);
-  if (customer?.mobile || quotation.customerMobile) doc.text(`Tel: ${customer?.mobile || quotation.customerMobile}`, 120, 86);
+  const custName = quotation.customerName || customer?.displayName || customer?.fullName || quotation.customerId;
+  doc.text(custName, 120, (quotation.subject ? 62 : 58) + 5);
+  let rightY = (quotation.subject ? 62 : 58) + 10;
+  if (customer?.companyName) {
+    doc.text(customer.companyName, 120, rightY);
+    rightY += 5;
+  }
+  if (customer?.email || quotation.customerEmail) {
+    doc.text(customer?.email || quotation.customerEmail, 120, rightY);
+    rightY += 5;
+  }
+  if (customer?.mobile || quotation.customerMobile) {
+    doc.text(`Tel: ${customer?.mobile || quotation.customerMobile}`, 120, rightY);
+  }
 
   // Items Table
-  const tableHead = [['#', 'Passenger / Route', 'Flight Details', 'Qty', 'Unit Price', 'Total']];
-  const tableData = (quotation.items || []).map((item: any, idx: number) => [
-    idx + 1,
-    `${item.passengerName}\nRoute: ${item.route || (item.departureAirport ? `${item.departureAirport} -> ${item.arrivalAirport}` : 'Direct')}`,
-    `${item.airlineName || ''} ${item.flightNumber || ''}\nDep: ${item.departureDate || ''}`,
-    item.quantity || 1,
-    `${quotation.currency} ${(item.baseFare || item.total || 0).toLocaleString()}`,
-    `${quotation.currency} ${(item.total || 0).toLocaleString()}`,
-  ]);
+  const tableHead = [['#', 'Airline / Item', 'Flight Details & Inclusions', 'Qty', 'Rate', 'Total']];
+  const tableData = (quotation.items || []).map((item: any, idx: number) => {
+    const airlineInfo = [item.airlineName, item.airlineCode ? `(${item.airlineCode})` : ''].filter(Boolean).join(' ') || item.passengerName || 'Flight Option';
+    
+    const detailsParts: string[] = [];
+    if (item.route) detailsParts.push(`Route: ${item.route}`);
+    if (item.flightNumber) detailsParts.push(`Flight: ${item.flightNumber}`);
+    if (item.description) detailsParts.push(item.description);
+    if (item.baggage) detailsParts.push(item.baggage);
+    if (item.inclusions) detailsParts.push(item.inclusions);
+    if (detailsParts.length === 0) detailsParts.push('Scheduled Flight Booking');
+
+    const unitPrice = item.rate || item.baseFare || item.total || 0;
+    const itemTotal = item.total || (unitPrice * (item.quantity || 1) - (item.discount || 0));
+
+    return [
+      idx + 1,
+      airlineInfo,
+      detailsParts.join('\n'),
+      item.quantity || 1,
+      `${quotation.currency} ${unitPrice.toLocaleString()}${item.discount ? `\n(Disc: -${item.discount})` : ''}`,
+      `${quotation.currency} ${itemTotal.toLocaleString()}`,
+    ];
+  });
 
   autoTable(doc, {
-    startY: 95,
+    startY: Math.max(leftY + 22, rightY + 12, 85),
     head: tableHead,
     body: tableData,
     theme: 'grid',

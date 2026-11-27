@@ -38,15 +38,15 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
     const invoiceItems = quotation.items.map((item) => ({
       airlineName: item.airlineName,
       flightNumber: item.flightNumber,
-      passengerName: item.passengerName,
-      route: item.route,
-      quantity: item.quantity,
-      unitPrice: item.baseFare + item.taxes + item.serviceFee,
-      discount: item.discount,
-      tax: item.taxes,
-      total: item.total,
-      vendorCost: item.vendorCost,
-      profit: item.profit,
+      passengerName: item.passengerName || 'Passenger',
+      route: item.route || item.description || 'Flight Booking',
+      quantity: item.quantity || 1,
+      unitPrice: (item.rate || item.baseFare || item.total || 0) + (item.taxes || 0) + (item.serviceFee || 0),
+      discount: item.discount || 0,
+      tax: item.taxes || 0,
+      total: item.total || 0,
+      vendorCost: item.vendorCost || 0,
+      profit: item.profit || 0,
     }));
 
     const invoice = await Invoice.create({

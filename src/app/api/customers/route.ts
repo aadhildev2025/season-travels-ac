@@ -60,10 +60,31 @@ export async function POST(req: NextRequest) {
     if (!auth) return jsonError('Unauthorized', 401);
 
     const body = await req.json();
-    const { companyId, fullName, companyName, email, mobile, altPhone, address, country, preferredCurrency, taxId, notes } = body;
+    const {
+      companyId,
+      customerType = 'INDIVIDUAL',
+      firstName,
+      lastName,
+      displayName,
+      fullName: rawFullName,
+      companyName,
+      email: rawEmail,
+      mobile: rawMobile,
+      altPhone,
+      address,
+      country,
+      preferredCurrency,
+      taxId,
+      notes,
+    } = body;
 
-    if (!companyId || !fullName || !email || !mobile || !preferredCurrency) {
-      return jsonError('companyId, fullName, email, mobile, and preferredCurrency are required', 400);
+    const resolvedDisplayName = displayName || rawFullName || [firstName, lastName].filter(Boolean).join(' ') || companyName || 'New Customer';
+    const fullName = resolvedDisplayName;
+    const email = rawEmail || `${resolvedDisplayName.toLowerCase().replace(/[^a-z0-9]/g, '') || 'client'}@customer.local`;
+    const mobile = rawMobile || 'N/A';
+
+    if (!companyId || !fullName) {
+      return jsonError('companyId and customer Name are required', 400);
     }
 
     if (!hasCompanyAccess(auth, companyId)) {
@@ -78,6 +99,10 @@ export async function POST(req: NextRequest) {
     const customer = await Customer.create({
       customerId,
       companyId,
+      customerType: customerType.toUpperCase() === 'BUSINESS' ? 'BUSINESS' : 'INDIVIDUAL',
+      firstName: firstName || '',
+      lastName: lastName || '',
+      displayName: resolvedDisplayName,
       fullName,
       companyName,
       email,
@@ -85,7 +110,7 @@ export async function POST(req: NextRequest) {
       altPhone,
       address: address || 'N/A',
       country: country || 'Sweden',
-      preferredCurrency,
+      preferredCurrency: preferredCurrency || 'SEK',
       taxId,
       notes,
       status: 'ACTIVE',

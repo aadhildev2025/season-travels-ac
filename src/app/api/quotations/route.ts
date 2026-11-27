@@ -40,8 +40,11 @@ export async function GET(req: NextRequest) {
     if (search) {
       query.$or = [
         { quotationNumber: { $regex: search, $options: 'i' } },
+        { referenceNumber: { $regex: search, $options: 'i' } },
+        { customerName: { $regex: search, $options: 'i' } },
         { customerId: { $regex: search, $options: 'i' } },
         { customerEmail: { $regex: search, $options: 'i' } },
+        { subject: { $regex: search, $options: 'i' } },
       ];
     }
 
@@ -62,8 +65,13 @@ export async function POST(req: NextRequest) {
       companyId,
       financialYearId,
       customerId,
+      customerName,
       customerEmail,
       customerMobile,
+      referenceNumber,
+      quotationNumber: customQuotationNumber,
+      salesperson,
+      subject,
       quotationDate,
       validUntil,
       currency,
@@ -75,10 +83,11 @@ export async function POST(req: NextRequest) {
       totalAmount,
       notes,
       terms,
+      status: requestedStatus,
     } = body;
 
-    if (!companyId || !financialYearId || !customerId || !customerEmail || !totalAmount) {
-      return jsonError('Missing required quotation fields', 400);
+    if (!companyId || !financialYearId || !customerId || !totalAmount) {
+      return jsonError('Missing required quotation fields (companyId, financialYearId, customerId, totalAmount)', 400);
     }
 
     if (!hasCompanyAccess(auth, companyId)) {
@@ -96,11 +105,14 @@ export async function POST(req: NextRequest) {
     const company = await Company.findById(companyId);
     if (!company) return jsonError('Company not found', 404);
 
-    // Auto Number Generation per company
-    const count = await Quotation.countDocuments({ companyId });
-    const nextNum = (company.startingNumbers?.quotation || 1000) + count;
-    const prefix = company.prefixes?.quotation || 'QT';
-    const quotationNumber = `${prefix}-${nextNum}`;
+    // Auto Number Generation or Custom Number
+    let quotationNumber = customQuotationNumber && customQuotationNumber.trim();
+    if (!quotationNumber) {
+      const count = await Quotation.countDocuments({ companyId });
+      const nextNum = (company.startingNumbers?.quotation || 1000) + count;
+      const prefix = company.prefixes?.quotation || 'QT';
+      quotationNumber = `${prefix}-${nextNum}`;
+    }
 
     const numRate = Number(exchangeRate) || 1;
 
@@ -122,14 +134,18 @@ export async function POST(req: NextRequest) {
 
     const quotation = await Quotation.create({
       quotationNumber,
+      referenceNumber: referenceNumber || '',
+      customerName: customerName || '',
+      salesperson: salesperson || '',
+      subject: subject || '',
       companyId,
       financialYearId,
       customerId,
-      customerEmail,
+      customerEmail: customerEmail || 'customer@season.local',
       customerMobile: customerMobile || 'N/A',
       quotationDate: quotationDate || new Date().toISOString().split('T')[0],
       validUntil: validUntil || new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
-      currency,
+      currency: currency || company.defaultCurrency,
       exchangeRate: numRate,
       baseCurrency: company.defaultCurrency,
       items: processedItems,
@@ -142,7 +158,7 @@ export async function POST(req: NextRequest) {
       profitTotal,
       notes: notes || '',
       terms: terms || company.termsAndConditions || '',
-      status: 'DRAFT',
+      status: requestedStatus || 'DRAFT',
       createdBy: auth.userId,
     });
 
@@ -153,10 +169,85 @@ export async function POST(req: NextRequest) {
       action: 'CREATE_QUOTATION',
       module: 'QUOTATIONS',
       recordId: quotation._id.toString(),
-      newValues: { quotationNumber, totalAmount },
+      newValues: { quotationNumber, totalAmount, status: quotation.status },
     });
 
     return jsonSuccess(quotation, 201);
+  } catch (error: any) {
+    return jsonError(error.message, 500);
+  }
+}
+
+export async function PATCH(req: NextRequest) {
+  try {
+    const auth = verifyApiAuth(req);
+    if (!auth) return jsonError('Unauthorized', 401);
+
+    const body = await req.json();
+    const { id, _id, status, ...rest } = body;
+    const quoteId = id || _id;
+
+    if (!quoteId) return jsonError('Quotation ID is required', 400);
+
+    await connectToDatabase();
+    const existing = await Quotation.findById(quoteId);
+    if (!existing) return jsonError('Quotation not found', 404);
+
+    if (!hasCompanyAccess(auth, existing.companyId)) {
+      return jsonError('Forbidden: No access to company', 403);
+    }
+
+    const updateData: any = { ...rest };
+    if (status) updateData.status = status;
+
+    const updated = await Quotation.findByIdAndUpdate(quoteId, updateData, { new: true });
+
+    await recordAuditLog({
+      userId: auth.userId,
+      userName: auth.email,
+      companyId: existing.companyId,
+      action: 'UPDATE_QUOTATION_STATUS',
+      module: 'QUOTATIONS',
+      recordId: quoteId,
+      newValues: { status: updated?.status },
+    });
+
+    return jsonSuccess(updated);
+  } catch (error: any) {
+    return jsonError(error.message, 500);
+  }
+}
+
+export async function DELETE(req: NextRequest) {
+  try {
+    const auth = verifyApiAuth(req);
+    if (!auth) return jsonError('Unauthorized', 401);
+
+    const { searchParams } = new URL(req.url);
+    const id = searchParams.get('id') || searchParams.get('_id');
+    if (!id) return jsonError('Quotation ID is required', 400);
+
+    await connectToDatabase();
+    const existing = await Quotation.findById(id);
+    if (!existing) return jsonError('Quotation not found', 404);
+
+    if (!hasCompanyAccess(auth, existing.companyId)) {
+      return jsonError('Forbidden: No access to company', 403);
+    }
+
+    await Quotation.findByIdAndDelete(id);
+
+    await recordAuditLog({
+      userId: auth.userId,
+      userName: auth.email,
+      companyId: existing.companyId,
+      action: 'DELETE_QUOTATION',
+      module: 'QUOTATIONS',
+      recordId: id,
+      oldValues: { quotationNumber: existing.quotationNumber },
+    });
+
+    return jsonSuccess({ message: 'Quotation deleted successfully' });
   } catch (error: any) {
     return jsonError(error.message, 500);
   }

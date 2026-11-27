@@ -114,6 +114,10 @@ export interface ICustomer {
   _id?: string;
   customerId: string;
   companyId: string;
+  customerType?: 'INDIVIDUAL' | 'BUSINESS';
+  firstName?: string;
+  lastName?: string;
+  displayName?: string;
   fullName: string;
   companyName?: string;
   email: string;
@@ -208,27 +212,36 @@ export interface ITicket {
 }
 
 export interface IQuotationItem {
+  airlineCode?: string;
   airlineName?: string;
   flightNumber?: string;
   departureAirport?: string;
   arrivalAirport?: string;
   departureDate?: string;
   arrivalDate?: string;
-  passengerName: string;
-  route: string;
+  passengerName?: string;
+  route?: string;
+  description?: string;
+  baggage?: string;
+  inclusions?: string;
   quantity: number;
-  baseFare: number;
-  taxes: number;
-  serviceFee: number;
+  rate?: number;
+  baseFare?: number;
+  taxes?: number;
+  serviceFee?: number;
   discount: number;
   total: number;
-  vendorCost: number;
-  profit: number;
+  vendorCost?: number;
+  profit?: number;
 }
 
 export interface IQuotation {
   _id?: string;
   quotationNumber: string;
+  referenceNumber?: string;
+  customerName?: string;
+  salesperson?: string;
+  subject?: string;
   companyId: string;
   financialYearId: string;
   customerId: string;
@@ -245,8 +258,8 @@ export interface IQuotation {
   discountAmount: number;
   totalAmount: number;
   baseTotalAmount: number;
-  vendorCostTotal: number;
-  profitTotal: number;
+  vendorCostTotal?: number;
+  profitTotal?: number;
   notes?: string;
   terms?: string;
   status: 'DRAFT' | 'SENT' | 'ACCEPTED' | 'REJECTED' | 'EXPIRED' | 'CONVERTED' | 'CANCELLED';
