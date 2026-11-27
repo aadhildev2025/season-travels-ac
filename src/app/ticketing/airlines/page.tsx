@@ -6,7 +6,8 @@ import { Header } from '@/components/layout/Header';
 import { Sidebar } from '@/components/layout/Sidebar';
 import { CountryFlag } from '@/components/ui/CountryFlag';
 import { fetchApi, getCachedData, hasCachedApiData } from '@/lib/client-api';
-import { Plus, Plane, Save, X, Upload, Link as LinkIcon, Image as ImageIcon } from 'lucide-react';
+import { resolveCountry, findAirlinePreset, WORLD_COUNTRIES } from '@/lib/countries';
+import { Plus, Plane, Save, X, Upload, Link as LinkIcon, Image as ImageIcon, Sparkles } from 'lucide-react';
 
 export default function AirlinesPage() {
   const [airlines, setAirlines] = useState<any[]>(() => {
@@ -173,7 +174,16 @@ export default function AirlinesPage() {
                       required
                       placeholder="e.g. Qatar Airways"
                       value={name}
-                      onChange={(e) => setName(e.target.value)}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setName(val);
+                        const preset = findAirlinePreset(val);
+                        if (preset) {
+                          if (!iataCode) setIataCode(preset.iata);
+                          if (!icaoCode) setIcaoCode(preset.icao);
+                          if (!country) setCountry(preset.country);
+                        }
+                      }}
                       className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500"
                     />
                   </div>
@@ -187,7 +197,16 @@ export default function AirlinesPage() {
                         placeholder="QR"
                         maxLength={2}
                         value={iataCode}
-                        onChange={(e) => setIataCode(e.target.value.toUpperCase())}
+                        onChange={(e) => {
+                          const val = e.target.value.toUpperCase();
+                          setIataCode(val);
+                          const preset = findAirlinePreset(val);
+                          if (preset) {
+                            if (!name) setName(preset.name);
+                            if (!icaoCode) setIcaoCode(preset.icao);
+                            if (!country) setCountry(preset.country);
+                          }
+                        }}
                         className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-slate-900 dark:text-slate-100 font-mono uppercase focus:outline-none focus:border-sky-500"
                       />
                     </div>
@@ -207,15 +226,47 @@ export default function AirlinesPage() {
                   </div>
 
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Country *</label>
-                    <input
-                      type="text"
-                      required
-                      placeholder="Qatar"
-                      value={country}
-                      onChange={(e) => setCountry(e.target.value)}
-                      className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500"
-                    />
+                    <div className="flex items-center justify-between mb-1">
+                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                        Country (Name or Code) *
+                      </label>
+                      {country && resolveCountry(country) && (
+                        <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-medium flex items-center space-x-1">
+                          <Sparkles className="w-3 h-3 text-emerald-500" />
+                          <span>Flag detected: {resolveCountry(country)?.name} ({resolveCountry(country)?.code})</span>
+                        </span>
+                      )}
+                    </div>
+                    <div className="relative flex items-center">
+                      <div className="absolute left-3 flex items-center pointer-events-none">
+                        <CountryFlag country={country} size="md" />
+                      </div>
+                      <input
+                        type="text"
+                        list="airline-country-list"
+                        required
+                        placeholder="e.g. Qatar, QA, Sweden, SE, UAE..."
+                        value={country}
+                        onChange={(e) => setCountry(e.target.value)}
+                        onBlur={() => {
+                          const resolved = resolveCountry(country);
+                          if (resolved && country.trim().length <= 3) {
+                            setCountry(resolved.name);
+                          }
+                        }}
+                        className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl pl-11 pr-3 py-2.5 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500 transition"
+                      />
+                      <datalist id="airline-country-list">
+                        {WORLD_COUNTRIES.map((c) => (
+                          <option key={c.code} value={c.name}>
+                            {c.name} ({c.code})
+                          </option>
+                        ))}
+                      </datalist>
+                    </div>
+                    <p className="text-[10px] text-slate-400 mt-1">
+                      Type either country name (e.g. Qatar) or 2-letter ISO code (e.g. QA) to auto-render the flag.
+                    </p>
                   </div>
 
                   <div>

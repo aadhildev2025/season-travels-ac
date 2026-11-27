@@ -1,4 +1,5 @@
 import React from 'react';
+import { resolveCountry } from '@/lib/countries';
 
 interface CountryFlagProps {
   country?: string;
@@ -8,7 +9,8 @@ interface CountryFlagProps {
 }
 
 export function CountryFlag({ country = '', code = '', className = '', size = 'md' }: CountryFlagProps) {
-  const norm = (code || country).trim().toUpperCase();
+  const resolved = resolveCountry(code || country);
+  const norm = (resolved?.code || code || country).trim().toUpperCase();
 
   const sizeClasses = {
     sm: 'w-4 h-3',
@@ -271,10 +273,25 @@ export function CountryFlag({ country = '', code = '', className = '', size = 'm
     );
   }
 
-  // Fallback: Globe icon badge
+  // Automatic Flag for any other world country via ISO code
+  if (resolved?.code && /^[A-Z]{2}$/.test(resolved.code)) {
+    const iso = resolved.code.toLowerCase();
+    return (
+      <span className={`inline-block rounded-[3px] overflow-hidden shadow-sm border border-slate-300/40 dark:border-slate-700/60 flex-shrink-0 ${sizeClasses} ${className}`} title={resolved.name || norm}>
+        <img
+          src={`https://flagcdn.com/w40/${iso}.png`}
+          alt={resolved.name || norm}
+          className="w-full h-full object-cover block"
+          loading="lazy"
+        />
+      </span>
+    );
+  }
+
+  // Fallback: 2-letter uppercase badge
   return (
     <span className={`inline-flex items-center justify-center bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold text-[9px] rounded-[3px] border border-slate-300/40 dark:border-slate-700/60 flex-shrink-0 ${sizeClasses} ${className}`}>
-      {norm.slice(0, 2)}
+      {norm ? norm.slice(0, 2) : '🌐'}
     </span>
   );
 }
