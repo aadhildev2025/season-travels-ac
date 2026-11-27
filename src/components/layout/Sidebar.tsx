@@ -140,8 +140,13 @@ export function Sidebar() {
     },
   ];
 
-  // Idle background pre-warming of all routes & API data so transitions are instant (0ms)
+  // Background pre-warming of critical routes & API data
   useEffect(() => {
+    // In development mode, skip aggressive background pre-compilation to prevent dev server chunk race conditions (404s)
+    if (process.env.NODE_ENV === 'development') {
+      return;
+    }
+
     const warmUp = () => {
       router.prefetch('/');
       navGroups.forEach((group) => {
@@ -155,21 +160,8 @@ export function Sidebar() {
       if (compId) {
         prefetchApi(`/api/reports?companyId=${compId}&type=dashboard${fyQuery}`);
         prefetchApi(`/api/quotations?companyId=${compId}${fyQuery}`);
-        prefetchApi(`/api/quotations?companyId=${compId}`);
         prefetchApi(`/api/invoices?companyId=${compId}${fyQuery}`);
-        prefetchApi(`/api/invoices?companyId=${compId}`);
-        prefetchApi(`/api/payments?companyId=${compId}${fyQuery}`);
-        prefetchApi(`/api/payments?companyId=${compId}`);
-        prefetchApi(`/api/credit-notes?companyId=${compId}${fyQuery}`);
-        prefetchApi(`/api/refund-notes?companyId=${compId}${fyQuery}`);
         prefetchApi(`/api/tickets?companyId=${compId}${fyQuery}`);
-        prefetchApi(`/api/tickets?companyId=${compId}`);
-        prefetchApi('/api/airlines');
-        prefetchApi(`/api/customers?companyId=${compId}`);
-        prefetchApi(`/api/vendors?companyId=${compId}`);
-        prefetchApi(`/api/items?companyId=${compId}`);
-        prefetchApi(`/api/expenses?companyId=${compId}${fyQuery}`);
-        prefetchApi(`/api/reports?companyId=${compId}&type=pnl${fyQuery}`);
       }
     };
 
@@ -177,7 +169,7 @@ export function Sidebar() {
       if ('requestIdleCallback' in window) {
         (window as any).requestIdleCallback(warmUp);
       } else {
-        setTimeout(warmUp, 50);
+        setTimeout(warmUp, 1000);
       }
     }
   }, [selectedCompany?._id, selectedFY?._id]);
