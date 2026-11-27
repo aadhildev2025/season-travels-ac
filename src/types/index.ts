@@ -120,10 +120,10 @@ export interface ICustomer {
   displayName?: string;
   fullName: string;
   companyName?: string;
-  email: string;
-  mobile: string;
+  email?: string;
+  mobile?: string;
   altPhone?: string;
-  address: string;
+  address?: string;
   country: string;
   preferredCurrency: string;
   taxId?: string;

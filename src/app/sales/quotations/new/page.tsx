@@ -102,8 +102,6 @@ export default function NewQuotationPage() {
   const [newLastName, setNewLastName] = useState('');
   const [newCompanyName, setNewCompanyName] = useState('');
   const [newDisplayName, setNewDisplayName] = useState('');
-  const [newEmail, setNewEmail] = useState('');
-  const [newMobile, setNewMobile] = useState('');
   const [savingCustomer, setSavingCustomer] = useState(false);
   const [customerModalError, setCustomerModalError] = useState('');
 
@@ -196,11 +194,11 @@ export default function NewQuotationPage() {
         companyName: newCompanyName.trim(),
         displayName: newDisplayName.trim(),
         fullName: newDisplayName.trim(),
-        email: newEmail.trim() || `${newDisplayName.toLowerCase().replace(/[^a-z0-9]/g, '')}@client.local`,
-        mobile: newMobile.trim() || 'N/A',
+        email: '',
+        mobile: '',
         preferredCurrency: selectedCompany.defaultCurrency || 'SEK',
         country: selectedCompany.country || 'Sweden',
-        address: 'N/A',
+        address: '',
       }),
     });
 
@@ -209,8 +207,8 @@ export default function NewQuotationPage() {
       setCustomers((prev) => [added, ...prev]);
       setCustomerId(added.customerId || added._id);
       setCustomerName(added.displayName || added.fullName);
-      setCustomerEmail(added.email);
-      setCustomerMobile(added.mobile);
+      setCustomerEmail(added.email || '');
+      setCustomerMobile(added.mobile || '');
       setCustomerModalOpen(false);
 
       // Reset modal fields
@@ -218,8 +216,6 @@ export default function NewQuotationPage() {
       setNewLastName('');
       setNewCompanyName('');
       setNewDisplayName('');
-      setNewEmail('');
-      setNewMobile('');
       setCustomerType('INDIVIDUAL');
     } else {
       setCustomerModalError(res.error || 'Failed to save customer');
@@ -1091,34 +1087,6 @@ export default function NewQuotationPage() {
                 <p className="text-[10px] text-slate-400 mt-0.5">
                   This exact name will be saved and shown on your quotes table.
                 </p>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Email (Optional)
-                  </label>
-                  <input
-                    type="email"
-                    placeholder="client@gmail.com"
-                    value={newEmail}
-                    onChange={(e) => setNewEmail(e.target.value)}
-                    className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Mobile (Optional)
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="+46 70 123 4567"
-                    value={newMobile}
-                    onChange={(e) => setNewMobile(e.target.value)}
-                    className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500"
-                  />
-                </div>
               </div>
 
               <div className="flex items-center justify-end space-x-2.5 pt-3 border-t border-slate-200 dark:border-slate-800">

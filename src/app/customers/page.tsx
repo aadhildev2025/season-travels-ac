@@ -184,7 +184,7 @@ export default function CustomersPage() {
             <div className="relative flex-1">
               <input
                 type="text"
-                placeholder="Search Customer Name, Company, Email, Mobile..."
+                placeholder="Search Customer Name, Company, Customer ID..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 className="w-full bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl pl-9 pr-4 py-2 text-xs text-slate-900 dark:text-slate-200 focus:outline-none focus:border-sky-500 shadow-sm"
@@ -200,8 +200,6 @@ export default function CustomersPage() {
                   <th className="p-4">Customer ID</th>
                   <th className="p-4">Full Name</th>
                   <th className="p-4">Company Name</th>
-                  <th className="p-4">Email</th>
-                  <th className="p-4">Mobile</th>
                   <th className="p-4">Currency</th>
                   <th className="p-4 text-center">Actions</th>
                 </tr>
@@ -209,11 +207,11 @@ export default function CustomersPage() {
               <tbody className="divide-y divide-slate-200/60 dark:divide-slate-800/50">
                 {loading ? (
                   <tr>
-                    <td colSpan={7} className="p-8 text-center text-slate-400">Loading customers...</td>
+                    <td colSpan={5} className="p-8 text-center text-slate-400">Loading customers...</td>
                   </tr>
                 ) : customers.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="p-8 text-center text-slate-400 italic">No customers found.</td>
+                    <td colSpan={5} className="p-8 text-center text-slate-400 italic">No customers found.</td>
                   </tr>
                 ) : (
                   customers.map((c) => (
@@ -230,12 +228,6 @@ export default function CustomersPage() {
                       </td>
                       <td className="p-4 text-slate-600 dark:text-slate-300">
                         {c.companyName || 'N/A'}
-                      </td>
-                      <td className="p-4 text-slate-600 dark:text-slate-300">
-                        {c.email}
-                      </td>
-                      <td className="p-4 text-slate-500 dark:text-slate-400">
-                        {c.mobile}
                       </td>
                       <td className="p-4 font-mono text-emerald-600 dark:text-emerald-400 font-bold">
                         {c.preferredCurrency}
@@ -296,21 +288,6 @@ export default function CustomersPage() {
                       <span className="text-[10px] font-medium text-slate-400 uppercase tracking-wider block">Company</span>
                       <span className="font-semibold text-slate-800 dark:text-slate-200">
                         {selectedCustomerForAction.companyName || 'N/A'}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-3 pt-2 border-t border-slate-200/60 dark:border-slate-800/60">
-                    <div>
-                      <span className="text-[10px] font-medium text-slate-400 uppercase tracking-wider block">Email</span>
-                      <span className="text-slate-700 dark:text-slate-300 font-mono text-[11px] truncate block">
-                        {selectedCustomerForAction.email || 'N/A'}
-                      </span>
-                    </div>
-                    <div>
-                      <span className="text-[10px] font-medium text-slate-400 uppercase tracking-wider block">Mobile</span>
-                      <span className="text-slate-700 dark:text-slate-300 font-mono text-[11px] block">
-                        {selectedCustomerForAction.mobile || 'N/A'}
                       </span>
                     </div>
                   </div>
@@ -408,37 +385,10 @@ export default function CustomersPage() {
                     />
                   </div>
 
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Email *</label>
-                      <input
-                        type="email"
-                        required
-                        placeholder="lars@nordic.se"
-                        value={email}
-                        onChange={(e) => setEmail(e.target.value)}
-                        className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-slate-800 dark:text-slate-100"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Mobile *</label>
-                      <input
-                        type="text"
-                        required
-                        placeholder="+46 70 123 4567"
-                        value={mobile}
-                        onChange={(e) => setMobile(e.target.value)}
-                        className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-slate-800 dark:text-slate-100"
-                      />
-                    </div>
-                  </div>
-
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Address *</label>
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Address (Optional)</label>
                     <input
                       type="text"
-                      required
                       placeholder="Sveavägen 44, Stockholm"
                       value={address}
                       onChange={(e) => setAddress(e.target.value)}

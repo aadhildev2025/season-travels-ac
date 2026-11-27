@@ -80,8 +80,8 @@ export async function POST(req: NextRequest) {
 
     const resolvedDisplayName = displayName || rawFullName || [firstName, lastName].filter(Boolean).join(' ') || companyName || 'New Customer';
     const fullName = resolvedDisplayName;
-    const email = rawEmail || `${resolvedDisplayName.toLowerCase().replace(/[^a-z0-9]/g, '') || 'client'}@customer.local`;
-    const mobile = rawMobile || 'N/A';
+    const email = rawEmail || '';
+    const mobile = rawMobile || '';
 
     if (!companyId || !fullName) {
       return jsonError('companyId and customer Name are required', 400);
@@ -104,15 +104,15 @@ export async function POST(req: NextRequest) {
       lastName: lastName || '',
       displayName: resolvedDisplayName,
       fullName,
-      companyName,
+      companyName: companyName || '',
       email,
       mobile,
-      altPhone,
-      address: address || 'N/A',
+      altPhone: altPhone || '',
+      address: address || '',
       country: country || 'Sweden',
       preferredCurrency: preferredCurrency || 'SEK',
-      taxId,
-      notes,
+      taxId: taxId || '',
+      notes: notes || '',
       status: 'ACTIVE',
     });
 
