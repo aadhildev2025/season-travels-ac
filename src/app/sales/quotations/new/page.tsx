@@ -640,7 +640,6 @@ export default function NewQuotationPage() {
                   type="text"
                   value={subject}
                   onChange={(e) => setSubject(e.target.value)}
-                  placeholder="e.g. Flight Quotation for Colombo (CMB) - Economy Class Special Offer"
                   className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500"
                 />
               </div>
@@ -866,7 +865,7 @@ export default function NewQuotationPage() {
                       rows={3}
                       value={item.description}
                       onChange={(e) => handleItemChange(idx, 'description', e.target.value)}
-                      placeholder="Paste segments from airline portal, e.g.&#10;Depart: ARN 14:00 -> Arrive: DOH 21:30 (QR168)&#10;Depart: DOH 01:45 -> Arrive: CMB 09:00 (QR664)&#10;Baggage ** 7+40KG **&#10;ONLINE CHECK IN & SEATS SELECTION INCLUDED"
+                      placeholder="Paste flight segments here..."
                       className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-slate-800 dark:text-slate-200 font-mono placeholder-slate-400 focus:outline-none focus:border-sky-500 leading-relaxed"
                     />
                   </div>
