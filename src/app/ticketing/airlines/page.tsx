@@ -6,7 +6,15 @@ import { Header } from '@/components/layout/Header';
 import { Sidebar } from '@/components/layout/Sidebar';
 import { CountryFlag } from '@/components/ui/CountryFlag';
 import { fetchApi, getCachedData, hasCachedApiData } from '@/lib/client-api';
-import { resolveCountry, findAirlinePreset, getAirlineLogoUrl, WORLD_COUNTRIES } from '@/lib/countries';
+import {
+  resolveCountry,
+  findAirlineByName,
+  findAirlineByIata,
+  getAirlineLogoUrl,
+  WORLD_COUNTRIES,
+  AIRLINE_DIRECTORY,
+  AirlineItem
+} from '@/lib/countries';
 import { Plus, Plane, Save, X, Upload, Link as LinkIcon, Image as ImageIcon, Sparkles, Trash2 } from 'lucide-react';
 
 export default function AirlinesPage() {
@@ -29,6 +37,7 @@ export default function AirlinesPage() {
   const [icaoCode, setIcaoCode] = useState('');
   const [country, setCountry] = useState('');
   const [logoUrl, setLogoUrl] = useState('');
+  const [matchedAirline, setMatchedAirline] = useState<AirlineItem | null>(null);
   const [contactEmail, setContactEmail] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -70,6 +79,7 @@ export default function AirlinesPage() {
     setLogoUrl('');
     setContactEmail('');
     setError('');
+    setMatchedAirline(null);
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
@@ -205,28 +215,49 @@ export default function AirlinesPage() {
 
                 <form onSubmit={handleCreate} className="space-y-3">
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Airline Name *</label>
+                    <div className="flex items-center justify-between mb-1">
+                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                        Airline Name *
+                      </label>
+                      {matchedAirline && (
+                        <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-medium flex items-center space-x-1">
+                          <Sparkles className="w-3 h-3 text-emerald-500" />
+                          <span>Matched: {matchedAirline.iata} ({matchedAirline.icao}) • {matchedAirline.country}</span>
+                        </span>
+                      )}
+                    </div>
                     <div className="relative">
                       <input
                         type="text"
                         required
-                        placeholder="e.g. Qatar Airways"
+                        list="airline-name-list"
+                        placeholder="e.g. SriLankan Airlines, Qatar Airways..."
                         value={name}
                         onChange={(e) => {
                           const val = e.target.value;
                           setName(val);
-                          const preset = findAirlinePreset(val);
-                          if (preset) {
-                            if (!iataCode) setIataCode(preset.iata);
-                            if (!icaoCode) setIcaoCode(preset.icao);
-                            if (!country) setCountry(preset.country);
-                            if (!logoUrl && preset.logoUrl) setLogoUrl(preset.logoUrl);
+                          const matched = findAirlineByName(val);
+                          if (matched) {
+                            setMatchedAirline(matched);
+                            setIataCode(matched.iata);
+                            setIcaoCode(matched.icao);
+                            setCountry(matched.country);
+                            setLogoUrl(matched.logoUrl);
+                          } else {
+                            setMatchedAirline(null);
                           }
                         }}
                         className={`w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500 ${
                           logoUrl ? 'pr-11' : ''
                         }`}
                       />
+                      <datalist id="airline-name-list">
+                        {AIRLINE_DIRECTORY.map((a) => (
+                          <option key={a.iata} value={a.name}>
+                            {a.iata} ({a.icao}) - {a.country}
+                          </option>
+                        ))}
+                      </datalist>
                       {logoUrl && (
                         <div className="absolute right-2.5 top-1/2 -translate-y-1/2 w-6 h-6 rounded-md overflow-hidden bg-white border border-slate-200 p-0.5 flex items-center justify-center shadow-xs">
                           <img src={logoUrl} alt="Logo" className="w-full h-full object-contain" />
@@ -241,20 +272,20 @@ export default function AirlinesPage() {
                       <input
                         type="text"
                         required
-                        placeholder="QR"
+                        placeholder="UL"
                         maxLength={2}
                         value={iataCode}
                         onChange={(e) => {
                           const val = e.target.value.toUpperCase();
                           setIataCode(val);
-                          const preset = findAirlinePreset(val);
-                          if (preset) {
-                            if (!name) setName(preset.name);
-                            if (!icaoCode) setIcaoCode(preset.icao);
-                            if (!country) setCountry(preset.country);
-                            if (!logoUrl && preset.logoUrl) setLogoUrl(preset.logoUrl);
-                          } else if (val.length === 2 && !logoUrl) {
-                            setLogoUrl(getAirlineLogoUrl(val));
+                          if (val.length === 2) {
+                            const matched = findAirlineByIata(val);
+                            if (matched) {
+                              if (!name) setName(matched.name);
+                              if (!icaoCode || icaoCode.endsWith('X')) setIcaoCode(matched.icao);
+                              if (!country) setCountry(matched.country);
+                              setLogoUrl(matched.logoUrl);
+                            }
                           }
                         }}
                         className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-slate-900 dark:text-slate-100 font-mono uppercase focus:outline-none focus:border-sky-500"

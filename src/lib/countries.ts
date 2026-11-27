@@ -12,7 +12,7 @@ export const WORLD_COUNTRIES: CountryData[] = [
   { name: 'Sweden', code: 'SE', code3: 'SWE', currency: 'SEK' },
   { name: 'Denmark', code: 'DK', code3: 'DNK', currency: 'DKK' },
   { name: 'Italy', code: 'IT', code3: 'ITA', currency: 'EUR' },
-  { name: 'Sri Lanka', code: 'LK', code3: 'LKA', currency: 'LKR' },
+  { name: 'Sri Lanka', code: 'LK', code3: 'LKA', currency: 'LKR', aliases: ['CEYLON'] },
   { name: 'United Kingdom', code: 'GB', code3: 'GBR', currency: 'GBP', aliases: ['UK', 'BRITAIN', 'ENGLAND'] },
   { name: 'United States', code: 'US', code3: 'USA', currency: 'USD', aliases: ['USA', 'AMERICA'] },
   { name: 'Germany', code: 'DE', code3: 'DEU', currency: 'EUR', aliases: ['DEUTSCHLAND'] },
@@ -56,6 +56,7 @@ export const WORLD_COUNTRIES: CountryData[] = [
   { name: 'Portugal', code: 'PT', code3: 'PRT', currency: 'EUR' },
   { name: 'South Africa', code: 'ZA', code3: 'ZAF', currency: 'ZAR' },
   { name: 'Vietnam', code: 'VN', code3: 'VNM', currency: 'VND' },
+  { name: 'Bangladesh', code: 'BD', code3: 'BGD', currency: 'BDT' },
 ];
 
 /**
@@ -103,77 +104,191 @@ export function resolveCountry(input: string): CountryData | null {
   return null;
 }
 
-/**
- * Common airline presets to auto-detect country, IATA & ICAO codes from airline name
- */
-export const AIRLINE_PRESETS: {
-  match: RegExp;
-  name: string;
-  iata: string;
-  icao: string;
-  country: string;
-}[] = [
-  { match: /qatar/i, name: 'Qatar Airways', iata: 'QR', icao: 'QTR', country: 'Qatar' },
-  { match: /emirates/i, name: 'Emirates', iata: 'EK', icao: 'UAE', country: 'United Arab Emirates' },
-  { match: /etihad/i, name: 'Etihad Airways', iata: 'EY', icao: 'ETD', country: 'United Arab Emirates' },
-  { match: /flydubai/i, name: 'Flydubai', iata: 'FZ', icao: 'FDB', country: 'United Arab Emirates' },
-  { match: /scandinavian|sas\b/i, name: 'Scandinavian Airlines', iata: 'SK', icao: 'SAS', country: 'Sweden' },
-  { match: /srilankan|sri lanka/i, name: 'SriLankan Airlines', iata: 'UL', icao: 'ALK', country: 'Sri Lanka' },
-  { match: /turkish|turk hava/i, name: 'Turkish Airlines', iata: 'TK', icao: 'THY', country: 'Turkey' },
-  { match: /british airways|\bba\b/i, name: 'British Airways', iata: 'BA', icao: 'BAW', country: 'United Kingdom' },
-  { match: /lufthansa/i, name: 'Lufthansa', iata: 'LH', icao: 'DLH', country: 'Germany' },
-  { match: /singapore airlines|\bsia\b/i, name: 'Singapore Airlines', iata: 'SQ', icao: 'SIA', country: 'Singapore' },
-  { match: /air france/i, name: 'Air France', iata: 'AF', icao: 'AFR', country: 'France' },
-  { match: /klm/i, name: 'KLM Royal Dutch Airlines', iata: 'KL', icao: 'KLM', country: 'Netherlands' },
-  { match: /saudia|saudi arabian/i, name: 'Saudia', iata: 'SV', icao: 'SVA', country: 'Saudi Arabia' },
-  { match: /kuwait airways/i, name: 'Kuwait Airways', iata: 'KU', icao: 'KAC', country: 'Kuwait' },
-  { match: /oman air/i, name: 'Oman Air', iata: 'WY', icao: 'OMA', country: 'Oman' },
-  { match: /gulf air/i, name: 'Gulf Air', iata: 'GF', icao: 'GFA', country: 'Bahrain' },
-  { match: /swiss/i, name: 'SWISS', iata: 'LX', icao: 'SWR', country: 'Switzerland' },
-  { match: /austrian/i, name: 'Austrian Airlines', iata: 'OS', icao: 'AUA', country: 'Austria' },
-  { match: /norwegian/i, name: 'Norwegian Air', iata: 'DY', icao: 'NAX', country: 'Norway' },
-  { match: /finnair/i, name: 'Finnair', iata: 'AY', icao: 'FIN', country: 'Finland' },
-  { match: /ita airways|alitalia/i, name: 'ITA Airways', iata: 'AZ', icao: 'ITY', country: 'Italy' },
-  { match: /air india/i, name: 'Air India', iata: 'AI', icao: 'AIC', country: 'India' },
-  { match: /indigo/i, name: 'IndiGo', iata: '6E', icao: 'IGO', country: 'India' },
-  { match: /cathay/i, name: 'Cathay Pacific', iata: 'CX', icao: 'CPA', country: 'Hong Kong' },
-  { match: /malaysia airlines/i, name: 'Malaysia Airlines', iata: 'MH', icao: 'MAS', country: 'Malaysia' },
-  { match: /thai airways/i, name: 'Thai Airways', iata: 'TG', icao: 'THA', country: 'Thailand' },
-  { match: /japan airlines|\bjal\b/i, name: 'Japan Airlines', iata: 'JL', icao: 'JAL', country: 'Japan' },
-  { match: /all nippon|\bana\b/i, name: 'All Nippon Airways', iata: 'NH', icao: 'ANA', country: 'Japan' },
-  { match: /qantas/i, name: 'Qantas', iata: 'QF', icao: 'QFA', country: 'Australia' },
-  { match: /air canada/i, name: 'Air Canada', iata: 'AC', icao: 'ACA', country: 'Canada' },
-  { match: /united airlines/i, name: 'United Airlines', iata: 'UA', icao: 'UAL', country: 'United States' },
-  { match: /delta/i, name: 'Delta Air Lines', iata: 'DL', icao: 'DAL', country: 'United States' },
-  { match: /american airlines/i, name: 'American Airlines', iata: 'AA', icao: 'AAL', country: 'United States' },
-];
-
 export function getAirlineLogoUrl(iataOrIcao: string): string {
   if (!iataOrIcao) return '';
   const code = iataOrIcao.trim().toUpperCase();
   return `https://pics.avs.io/200/200/${code}.png`;
 }
 
-export function findAirlinePreset(input: string) {
-  if (!input || !input.trim()) return null;
-  const clean = input.trim();
-  const preset = AIRLINE_PRESETS.find((a) => a.match.test(clean) || a.iata === clean.toUpperCase()) || null;
-  if (preset) {
-    return {
-      ...preset,
-      logoUrl: getAirlineLogoUrl(preset.iata),
-    };
+export interface AirlineItem {
+  name: string;
+  iata: string;
+  icao: string;
+  country: string;
+  aliases?: string[];
+}
+
+/**
+ * Comprehensive global airline directory with correct IATA & ICAO codes
+ */
+export const AIRLINE_DIRECTORY: AirlineItem[] = [
+  // Sri Lanka
+  { name: 'SriLankan Airlines', iata: 'UL', icao: 'ALK', country: 'Sri Lanka', aliases: ['srilankan', 'sri lanka', 'sri lankan airlines', 'srilanka', 'air lanka'] },
+  { name: 'FitsAir', iata: '8D', icao: 'EXV', country: 'Sri Lanka', aliases: ['fitsair', 'fits air', 'expo aviation'] },
+  { name: 'Cinnamon Air', iata: 'C7', icao: 'CIN', country: 'Sri Lanka', aliases: ['cinnamon air', 'cinnamon'] },
+
+  // Middle East & Gulf
+  { name: 'Qatar Airways', iata: 'QR', icao: 'QTR', country: 'Qatar', aliases: ['qatar', 'qatar airways'] },
+  { name: 'Emirates', iata: 'EK', icao: 'UAE', country: 'United Arab Emirates', aliases: ['emirates', 'fly emirates', 'emirates airlines'] },
+  { name: 'Etihad Airways', iata: 'EY', icao: 'ETD', country: 'United Arab Emirates', aliases: ['etihad', 'etihad airways'] },
+  { name: 'Flydubai', iata: 'FZ', icao: 'FDB', country: 'United Arab Emirates', aliases: ['flydubai', 'fly dubai'] },
+  { name: 'Air Arabia', iata: 'G9', icao: 'ABY', country: 'United Arab Emirates', aliases: ['air arabia', 'airarabia'] },
+  { name: 'Gulf Air', iata: 'GF', icao: 'GFA', country: 'Bahrain', aliases: ['gulf air', 'gulfair'] },
+  { name: 'Kuwait Airways', iata: 'KU', icao: 'KAC', country: 'Kuwait', aliases: ['kuwait airways', 'kuwait air'] },
+  { name: 'Jazeera Airways', iata: 'J9', icao: 'JZR', country: 'Kuwait', aliases: ['jazeera', 'jazeera airways'] },
+  { name: 'Oman Air', iata: 'WY', icao: 'OMA', country: 'Oman', aliases: ['oman air', 'omanair'] },
+  { name: 'SalamAir', iata: 'OV', icao: 'OMS', country: 'Oman', aliases: ['salam air', 'salamair'] },
+  { name: 'Saudia', iata: 'SV', icao: 'SVA', country: 'Saudi Arabia', aliases: ['saudia', 'saudi airlines', 'saudi arabian airlines'] },
+  { name: 'Flynas', iata: 'XY', icao: 'KNE', country: 'Saudi Arabia', aliases: ['flynas', 'nas air'] },
+  { name: 'Middle East Airlines', iata: 'ME', icao: 'MEA', country: 'Lebanon', aliases: ['mea', 'middle east airlines'] },
+  { name: 'Royal Jordanian', iata: 'RJ', icao: 'RJA', country: 'Jordan', aliases: ['royal jordanian', 'jordanian'] },
+
+  // Europe & Scandinavia
+  { name: 'Scandinavian Airlines', iata: 'SK', icao: 'SAS', country: 'Sweden', aliases: ['sas', 'scandinavian airlines', 'scandinavian'] },
+  { name: 'British Airways', iata: 'BA', icao: 'BAW', country: 'United Kingdom', aliases: ['british airways', 'british'] },
+  { name: 'Virgin Atlantic', iata: 'VS', icao: 'VIR', country: 'United Kingdom', aliases: ['virgin atlantic', 'virgin'] },
+  { name: 'Turkish Airlines', iata: 'TK', icao: 'THY', country: 'Turkey', aliases: ['turkish', 'turkish airlines', 'turk hava', 'thy'] },
+  { name: 'Pegasus Airlines', iata: 'PC', icao: 'PGT', country: 'Turkey', aliases: ['pegasus', 'flypgs'] },
+  { name: 'Lufthansa', iata: 'LH', icao: 'DLH', country: 'Germany', aliases: ['lufthansa'] },
+  { name: 'Air France', iata: 'AF', icao: 'AFR', country: 'France', aliases: ['air france'] },
+  { name: 'KLM Royal Dutch Airlines', iata: 'KL', icao: 'KLM', country: 'Netherlands', aliases: ['klm', 'klm royal dutch'] },
+  { name: 'SWISS', iata: 'LX', icao: 'SWR', country: 'Switzerland', aliases: ['swiss', 'swiss international', 'swiss air'] },
+  { name: 'Austrian Airlines', iata: 'OS', icao: 'AUA', country: 'Austria', aliases: ['austrian', 'austrian airlines'] },
+  { name: 'Brussels Airlines', iata: 'SN', icao: 'BEL', country: 'Belgium', aliases: ['brussels airlines', 'brussels'] },
+  { name: 'Norwegian Air', iata: 'DY', icao: 'NAX', country: 'Norway', aliases: ['norwegian', 'norwegian air'] },
+  { name: 'Finnair', iata: 'AY', icao: 'FIN', country: 'Finland', aliases: ['finnair'] },
+  { name: 'ITA Airways', iata: 'AZ', icao: 'ITY', country: 'Italy', aliases: ['ita airways', 'ita', 'alitalia'] },
+  { name: 'Iberia', iata: 'IB', icao: 'IBE', country: 'Spain', aliases: ['iberia'] },
+  { name: 'TAP Air Portugal', iata: 'TP', icao: 'TAP', country: 'Portugal', aliases: ['tap', 'tap air portugal'] },
+  { name: 'LOT Polish Airlines', iata: 'LO', icao: 'LOT', country: 'Poland', aliases: ['lot', 'lot polish'] },
+  { name: 'Aer Lingus', iata: 'EI', icao: 'EIN', country: 'Ireland', aliases: ['aer lingus'] },
+  { name: 'Icelandair', iata: 'FI', icao: 'ICE', country: 'Iceland', aliases: ['icelandair'] },
+
+  // South Asia
+  { name: 'Air India', iata: 'AI', icao: 'AIC', country: 'India', aliases: ['air india', 'airindia'] },
+  { name: 'IndiGo', iata: '6E', icao: 'IGO', country: 'India', aliases: ['indigo', 'indigo airlines'] },
+  { name: 'SpiceJet', iata: 'SG', icao: 'SEJ', country: 'India', aliases: ['spicejet', 'spice jet'] },
+  { name: 'Vistara', iata: 'UK', icao: 'VTI', country: 'India', aliases: ['vistara'] },
+  { name: 'Biman Bangladesh Airlines', iata: 'BG', icao: 'BBC', country: 'Bangladesh', aliases: ['biman', 'biman bangladesh'] },
+  { name: 'US-Bangla Airlines', iata: 'BS', icao: 'UBG', country: 'Bangladesh', aliases: ['us bangla', 'us-bangla'] },
+  { name: 'Pakistan International Airlines', iata: 'PK', icao: 'PIA', country: 'Pakistan', aliases: ['pia', 'pakistan international'] },
+  { name: 'Maldivian', iata: 'Q2', icao: 'DQA', country: 'Maldives', aliases: ['maldivian'] },
+
+  // East & Southeast Asia
+  { name: 'Singapore Airlines', iata: 'SQ', icao: 'SIA', country: 'Singapore', aliases: ['singapore airlines', 'singapore air', 'sia'] },
+  { name: 'Scoot', iata: 'TR', icao: 'TGW', country: 'Singapore', aliases: ['scoot'] },
+  { name: 'Malaysia Airlines', iata: 'MH', icao: 'MAS', country: 'Malaysia', aliases: ['malaysia airlines', 'mas'] },
+  { name: 'AirAsia', iata: 'AK', icao: 'AXM', country: 'Malaysia', aliases: ['airasia', 'air asia'] },
+  { name: 'Thai Airways', iata: 'TG', icao: 'THA', country: 'Thailand', aliases: ['thai airways', 'thai'] },
+  { name: 'Bangkok Airways', iata: 'PG', icao: 'BKP', country: 'Thailand', aliases: ['bangkok airways'] },
+  { name: 'Cathay Pacific', iata: 'CX', icao: 'CPA', country: 'Hong Kong', aliases: ['cathay', 'cathay pacific'] },
+  { name: 'Japan Airlines', iata: 'JL', icao: 'JAL', country: 'Japan', aliases: ['japan airlines', 'jal'] },
+  { name: 'All Nippon Airways', iata: 'NH', icao: 'ANA', country: 'Japan', aliases: ['all nippon', 'ana'] },
+  { name: 'Korean Air', iata: 'KE', icao: 'KAL', country: 'South Korea', aliases: ['korean air'] },
+  { name: 'Asiana Airlines', iata: 'OZ', icao: 'AAR', country: 'South Korea', aliases: ['asiana'] },
+  { name: 'Air China', iata: 'CA', icao: 'CCA', country: 'China', aliases: ['air china'] },
+  { name: 'China Eastern Airlines', iata: 'MU', icao: 'CES', country: 'China', aliases: ['china eastern'] },
+  { name: 'China Southern Airlines', iata: 'CZ', icao: 'CSN', country: 'China', aliases: ['china southern'] },
+  { name: 'Vietnam Airlines', iata: 'VN', icao: 'HVN', country: 'Vietnam', aliases: ['vietnam airlines'] },
+  { name: 'Philippine Airlines', iata: 'PR', icao: 'PAL', country: 'Philippines', aliases: ['philippine airlines', 'pal'] },
+  { name: 'Garuda Indonesia', iata: 'GA', icao: 'GIA', country: 'Indonesia', aliases: ['garuda indonesia', 'garuda'] },
+
+  // Australia & Americas
+  { name: 'Qantas', iata: 'QF', icao: 'QFA', country: 'Australia', aliases: ['qantas'] },
+  { name: 'Virgin Australia', iata: 'VA', icao: 'VOZ', country: 'Australia', aliases: ['virgin australia'] },
+  { name: 'Air New Zealand', iata: 'NZ', icao: 'ANZ', country: 'New Zealand', aliases: ['air new zealand'] },
+  { name: 'Air Canada', iata: 'AC', icao: 'ACA', country: 'Canada', aliases: ['air canada'] },
+  { name: 'United Airlines', iata: 'UA', icao: 'UAL', country: 'United States', aliases: ['united airlines', 'united'] },
+  { name: 'Delta Air Lines', iata: 'DL', icao: 'DAL', country: 'United States', aliases: ['delta air lines', 'delta'] },
+  { name: 'American Airlines', iata: 'AA', icao: 'AAL', country: 'United States', aliases: ['american airlines', 'american'] },
+
+  // Africa
+  { name: 'EgyptAir', iata: 'MS', icao: 'MSR', country: 'Egypt', aliases: ['egyptair', 'egypt air'] },
+  { name: 'Ethiopian Airlines', iata: 'ET', icao: 'ETH', country: 'Ethiopia', aliases: ['ethiopian airlines', 'ethiopian'] },
+  { name: 'Kenya Airways', iata: 'KQ', icao: 'KQA', country: 'Kenya', aliases: ['kenya airways'] },
+  { name: 'South African Airways', iata: 'SA', icao: 'SAA', country: 'South Africa', aliases: ['south african airways', 'saa'] },
+];
+
+/**
+ * Searches airline by Name input.
+ * Normalized comparison ignores spaces, dashes, and casing.
+ * Requires at least 3 characters so short typing (like "sr") never triggers random 2-letter codes.
+ */
+export function findAirlineByName(input: string): (AirlineItem & { logoUrl: string }) | null {
+  if (!input) return null;
+  const raw = input.trim().toLowerCase();
+  const normalized = raw.replace(/[^a-z0-9]/g, '');
+  if (normalized.length < 3) return null;
+
+  // 1. Direct or startsWith match on normalized name
+  for (const al of AIRLINE_DIRECTORY) {
+    const alNorm = al.name.toLowerCase().replace(/[^a-z0-9]/g, '');
+    if (alNorm === normalized || alNorm.startsWith(normalized) || normalized.startsWith(alNorm)) {
+      return { ...al, logoUrl: getAirlineLogoUrl(al.iata) };
+    }
   }
-  // If input is 2 uppercase letters, generate generic IATA logo URL
-  if (/^[A-Z]{2}$/i.test(clean)) {
-    return {
-      match: new RegExp(clean, 'i'),
-      name: clean.toUpperCase(),
-      iata: clean.toUpperCase(),
-      icao: clean.toUpperCase() + 'X',
-      country: '',
-      logoUrl: getAirlineLogoUrl(clean),
-    };
+
+  // 2. Match against aliases
+  for (const al of AIRLINE_DIRECTORY) {
+    if (al.aliases) {
+      for (const alias of al.aliases) {
+        const aliasNorm = alias.toLowerCase().replace(/[^a-z0-9]/g, '');
+        if (aliasNorm === normalized || normalized.startsWith(aliasNorm) || aliasNorm.startsWith(normalized)) {
+          return { ...al, logoUrl: getAirlineLogoUrl(al.iata) };
+        }
+      }
+    }
   }
+
   return null;
+}
+
+/**
+ * Searches airline by exact 2-letter IATA code
+ */
+export function findAirlineByIata(code: string): (AirlineItem & { logoUrl: string }) | null {
+  if (!code || !code.trim()) return null;
+  const clean = code.trim().toUpperCase();
+  if (clean.length !== 2) return null;
+
+  const found = AIRLINE_DIRECTORY.find((a) => a.iata === clean);
+  if (found) {
+    return { ...found, logoUrl: getAirlineLogoUrl(found.iata) };
+  }
+
+  // Fallback for valid 2-letter IATA codes not in standard presets
+  return {
+    name: clean,
+    iata: clean,
+    icao: clean + 'X',
+    country: '',
+    logoUrl: getAirlineLogoUrl(clean),
+  };
+}
+
+/**
+ * Returns suggestions for autocomplete
+ */
+export function searchAirlineSuggestions(query: string, limit = 5): AirlineItem[] {
+  if (!query || query.trim().length < 2) return [];
+  const normalized = query.trim().toLowerCase().replace(/[^a-z0-9]/g, '');
+
+  return AIRLINE_DIRECTORY.filter((al) => {
+    const alNorm = al.name.toLowerCase().replace(/[^a-z0-9]/g, '');
+    if (alNorm.includes(normalized) || al.iata.toLowerCase() === normalized) return true;
+    return al.aliases?.some((a) => a.toLowerCase().replace(/[^a-z0-9]/g, '').includes(normalized));
+  }).slice(0, limit);
+}
+
+// Backward-compatible alias for existing code
+export const AIRLINE_PRESETS = AIRLINE_DIRECTORY.map((a) => ({
+  match: new RegExp(a.name.replace(/\s+/g, '|'), 'i'),
+  name: a.name,
+  iata: a.iata,
+  icao: a.icao,
+  country: a.country,
+}));
+
+export function findAirlinePreset(input: string) {
+  return findAirlineByName(input) || (input && input.trim().length === 2 ? findAirlineByIata(input) : null);
 }
