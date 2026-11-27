@@ -81,8 +81,8 @@ export default function NewQuotationPage() {
       logoUrl: '',
       flightNumber: '',
       description: '',
-      baggage: 'Baggage ** 7+40KG **',
-      inclusions: 'ONLINE CHECK IN & SEATS SELECTION INCLUDED',
+      baggage: '',
+      inclusions: '',
       quantity: 1,
       rate: 0,
       discount: 0,
@@ -332,8 +332,8 @@ export default function NewQuotationPage() {
         logoUrl: '',
         flightNumber: '',
         description: '',
-        baggage: 'Baggage ** 7+40KG **',
-        inclusions: 'ONLINE CHECK IN & SEATS SELECTION INCLUDED',
+        baggage: '',
+        inclusions: '',
         quantity: 1,
         rate: 0,
         discount: 0,
@@ -402,7 +402,11 @@ export default function NewQuotationPage() {
         total: Number(it.total) || 0,
         vendorCost: Number(it.vendorCost) || 0,
         passengerName: customerName || 'Passenger',
-        route: it.description ? it.description.split('\n')[0].slice(0, 50) : 'Flight Booking',
+        route: (() => {
+          const firstLine = it.description ? it.description.split('\n')[0].trim() : '';
+          const isValidRoute = firstLine && !firstLine.toLowerCase().includes('baggage') && !firstLine.toLowerCase().includes('online check');
+          return isValidRoute ? firstLine.slice(0, 60) : (it.airlineName ? `${it.airlineName} Flight` : 'Flight Option');
+        })(),
       })),
       subtotal,
       discountAmount: totalDiscount,

@@ -162,13 +162,53 @@ export function generateQuotationPDF(quotation: any, company: any, customer: any
   const tableData = (quotation.items || []).map((item: any, idx: number) => {
     const airlineInfo = [item.airlineName, item.airlineCode ? `(${item.airlineCode})` : ''].filter(Boolean).join(' ') || item.passengerName || 'Flight Option';
     
-    const detailsParts: string[] = [];
-    if (item.route) detailsParts.push(`Route: ${item.route}`);
-    if (item.flightNumber) detailsParts.push(`Flight: ${item.flightNumber}`);
-    if (item.description) detailsParts.push(item.description);
-    if (item.baggage) detailsParts.push(item.baggage);
-    if (item.inclusions) detailsParts.push(item.inclusions);
-    if (detailsParts.length === 0) detailsParts.push('Scheduled Flight Booking');
+    // Collect all detail lines
+    const rawLines: string[] = [];
+    
+    // Only add Route if it's a valid route and not baggage/inclusion/placeholder
+    if (
+      item.route &&
+      !item.route.toLowerCase().includes('baggage') &&
+      !item.route.toLowerCase().includes('online check') &&
+      item.route !== 'Flight Booking' &&
+      (!item.description || !item.description.includes(item.route))
+    ) {
+      rawLines.push(`Route: ${item.route}`);
+    }
+
+    if (item.flightNumber && (!item.description || !item.description.includes(item.flightNumber))) {
+      rawLines.push(`Flight: ${item.flightNumber}`);
+    }
+
+    if (item.description) {
+      item.description.split('\n').forEach((l: string) => {
+        const trimmed = l.trim();
+        if (trimmed) rawLines.push(trimmed);
+      });
+    }
+
+    if (item.baggage && item.baggage.trim()) {
+      rawLines.push(item.baggage.trim());
+    }
+
+    if (item.inclusions && item.inclusions.trim()) {
+      rawLines.push(item.inclusions.trim());
+    }
+
+    // Deduplicate lines case-insensitively while preserving original casing
+    const seen = new Set<string>();
+    const uniqueLines: string[] = [];
+    for (const line of rawLines) {
+      const normalized = line.trim().toLowerCase();
+      if (normalized && !seen.has(normalized)) {
+        seen.add(normalized);
+        uniqueLines.push(line.trim());
+      }
+    }
+
+    if (uniqueLines.length === 0) {
+      uniqueLines.push('Scheduled Flight Booking');
+    }
 
     const unitPrice = item.rate || item.baseFare || item.total || 0;
     const itemTotal = item.total || (unitPrice * (item.quantity || 1) - (item.discount || 0));
@@ -176,7 +216,7 @@ export function generateQuotationPDF(quotation: any, company: any, customer: any
     return [
       idx + 1,
       airlineInfo,
-      detailsParts.join('\n'),
+      uniqueLines.join('\n'),
       item.quantity || 1,
       `${quotation.currency} ${unitPrice.toLocaleString()}${item.discount ? `\n(Disc: -${item.discount})` : ''}`,
       `${quotation.currency} ${itemTotal.toLocaleString()}`,
