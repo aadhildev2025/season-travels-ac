@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 
 const MONGODB_URI = process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/season_travels';
+const LOCAL_FALLBACK_URI = 'mongodb://127.0.0.1:27017/season_travels';
 
 interface MongooseCache {
   conn: typeof mongoose | null;
@@ -25,15 +26,27 @@ export async function connectToDatabase(): Promise<typeof mongoose> {
   if (!cached.promise) {
     const opts = {
       bufferCommands: false,
-      serverSelectionTimeoutMS: 5000,
+      serverSelectionTimeoutMS: 4000,
     };
 
     cached.promise = mongoose.connect(MONGODB_URI, opts).then((m) => {
-      console.log('MongoDB Atlas / Database connected successfully.');
+      console.log('Primary MongoDB connection established.');
       return m;
-    }).catch((err) => {
-      console.warn('Primary MongoDB connection error:', err.message);
-      // Clean up promise so subsequent attempts can retry
+    }).catch(async (err) => {
+      console.warn('Primary MongoDB connection failed:', err.message);
+      if (MONGODB_URI !== LOCAL_FALLBACK_URI) {
+        console.log(`Attempting local fallback to ${LOCAL_FALLBACK_URI}...`);
+        try {
+          return await mongoose.connect(LOCAL_FALLBACK_URI, {
+            bufferCommands: false,
+            serverSelectionTimeoutMS: 3000,
+          });
+        } catch (fallbackErr: any) {
+          console.error('Local fallback MongoDB connection also failed:', fallbackErr.message);
+          cached.promise = null;
+          throw err;
+        }
+      }
       cached.promise = null;
       throw err;
     });

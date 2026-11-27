@@ -33,13 +33,14 @@ async function startLocalMongo() {
   const mongoUri = process.env.MONGODB_URI;
   const isRemote = mongoUri && (mongoUri.startsWith('mongodb+srv://') || (!mongoUri.includes('127.0.0.1') && !mongoUri.includes('localhost')));
 
+  let remoteConnected = false;
   if (isRemote) {
     console.log('--------------------------------------------------');
-    console.log(' Connected to Remote MongoDB Atlas Cluster');
+    console.log(' Checking Remote MongoDB Atlas Cluster...');
     console.log(` Target : ${mongoUri.replace(/:([^:@]+)@/, ':****@')}`);
     console.log('--------------------------------------------------');
     try {
-      await mongoose.connect(mongoUri);
+      await mongoose.connect(mongoUri, { serverSelectionTimeoutMS: 4000 });
       const collections = await mongoose.connection.db?.listCollections().toArray();
       const hasUsers = collections?.some((c) => c.name === 'users');
 
@@ -57,19 +58,24 @@ async function startLocalMongo() {
       } else {
         console.log(`[MongoDB Atlas] Verified database with ${userCount} existing user accounts.`);
       }
+      remoteConnected = true;
     } catch (err: any) {
-      console.warn('[MongoDB Atlas] Status note:', err.message);
+      console.warn('[MongoDB Atlas] Connection status note:', err.message);
+      console.log('[Local MongoDB] Remote Atlas cluster is not reachable from your current IP.');
+      console.log('[Local MongoDB] Automatically starting local MongoDB engine for seamless development...');
     }
 
-    console.log('--------------------------------------------------');
-    console.log(' Remote MongoDB Atlas is ready for Season Travels!');
-    console.log(' Default Super Admin: admin@seasontravels.com');
-    console.log(' Default Password   : Password123!');
-    console.log('--------------------------------------------------');
+    if (remoteConnected) {
+      console.log('--------------------------------------------------');
+      console.log(' Remote MongoDB Atlas is ready for Season Travels!');
+      console.log(' Default Super Admin: admin@seasontravels.com');
+      console.log(' Default Password   : Password123!');
+      console.log('--------------------------------------------------');
 
-    // Keep Node.js process alive for concurrently
-    setInterval(() => {}, 1000 * 60 * 60);
-    return new Promise(() => {});
+      // Keep Node.js process alive for concurrently
+      setInterval(() => {}, 1000 * 60 * 60);
+      return new Promise(() => {});
+    }
   }
 
   const inUse = await isPortInUse(PORT);
