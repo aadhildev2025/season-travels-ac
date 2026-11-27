@@ -259,7 +259,7 @@ export default function AirlinesPage() {
                         ))}
                       </datalist>
                       {logoUrl && (
-                        <div className="absolute right-2.5 top-1/2 -translate-y-1/2 w-6 h-6 rounded-md overflow-hidden bg-white border border-slate-200 p-0.5 flex items-center justify-center shadow-xs">
+                        <div className="absolute right-2.5 top-1/2 -translate-y-1/2 w-6 h-6 rounded-md overflow-hidden bg-white border border-slate-200 p-0.5 flex items-center justify-center shadow-xs pointer-events-none">
                           <img src={logoUrl} alt="Logo" className="w-full h-full object-contain" />
                         </div>
                       )}
@@ -269,27 +269,39 @@ export default function AirlinesPage() {
                   <div className="grid grid-cols-2 gap-3">
                     <div>
                       <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">IATA Code *</label>
-                      <input
-                        type="text"
-                        required
-                        placeholder="UL"
-                        maxLength={2}
-                        value={iataCode}
-                        onChange={(e) => {
-                          const val = e.target.value.toUpperCase();
-                          setIataCode(val);
-                          if (val.length === 2) {
-                            const matched = findAirlineByIata(val);
-                            if (matched) {
-                              if (!name) setName(matched.name);
-                              if (!icaoCode || icaoCode.endsWith('X')) setIcaoCode(matched.icao);
-                              if (!country) setCountry(matched.country);
-                              setLogoUrl(matched.logoUrl);
+                      <div className="relative">
+                        <input
+                          type="text"
+                          required
+                          placeholder="UL"
+                          maxLength={2}
+                          value={iataCode}
+                          onChange={(e) => {
+                            const val = e.target.value.toUpperCase();
+                            setIataCode(val);
+                            if (val.length === 2) {
+                              const matched = findAirlineByIata(val);
+                              if (matched) {
+                                setName(matched.name);
+                                setIcaoCode(matched.icao);
+                                if (matched.country) setCountry(matched.country);
+                                setLogoUrl(matched.logoUrl);
+                                setMatchedAirline(matched);
+                              } else {
+                                setLogoUrl(getAirlineLogoUrl(val));
+                              }
                             }
-                          }
-                        }}
-                        className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-slate-900 dark:text-slate-100 font-mono uppercase focus:outline-none focus:border-sky-500"
-                      />
+                          }}
+                          className={`w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-slate-900 dark:text-slate-100 font-mono uppercase focus:outline-none focus:border-sky-500 ${
+                            logoUrl ? 'pr-11' : ''
+                          }`}
+                        />
+                        {logoUrl && (
+                          <div className="absolute right-2.5 top-1/2 -translate-y-1/2 w-6 h-6 rounded-md overflow-hidden bg-white border border-slate-200 p-0.5 flex items-center justify-center shadow-xs pointer-events-none">
+                            <img src={logoUrl} alt="Logo" className="w-full h-full object-contain" />
+                          </div>
+                        )}
+                      </div>
                     </div>
 
                     <div>
