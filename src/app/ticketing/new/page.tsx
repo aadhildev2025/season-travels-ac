@@ -28,15 +28,15 @@ export default function NewTicketPage() {
   const [profit, setProfit] = useState<number>(0);
   const [segments, setSegments] = useState<any[]>([
     {
-      airlineName: 'Qatar Airways',
-      airlineIata: 'QR',
-      flightNumber: 'QR168',
-      departureAirport: 'ARN',
-      arrivalAirport: 'DOH',
+      airlineName: '',
+      airlineIata: '',
+      flightNumber: '',
+      departureAirport: '',
+      arrivalAirport: '',
       departureDate: new Date().toISOString().split('T')[0],
-      departureTime: '14:00',
+      departureTime: '12:00',
       arrivalDate: new Date().toISOString().split('T')[0],
-      arrivalTime: '21:30',
+      arrivalTime: '18:00',
       cabinClass: 'ECONOMY',
     },
   ]);
