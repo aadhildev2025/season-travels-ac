@@ -467,6 +467,12 @@ const ItemSchema = new Schema<IItem>({
 ItemSchema.index({ companyId: 1, name: 1 });
 
 // Export models cleanly (handling hot reloading in Next.js)
+// In development, delete hot-reloaded models so schema changes apply immediately
+if (process.env.NODE_ENV !== 'production') {
+  delete (mongoose.models as any).Customer;
+  delete (mongoose.models as any).Quotation;
+}
+
 export const User: Model<IUser> = mongoose.models.User || mongoose.model<IUser>('User', UserSchema);
 export const Company: Model<ICompany> = mongoose.models.Company || mongoose.model<ICompany>('Company', CompanySchema);
 export const FinancialYear: Model<IFinancialYear> = mongoose.models.FinancialYear || mongoose.model<IFinancialYear>('FinancialYear', FinancialYearSchema);
