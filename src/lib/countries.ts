@@ -148,8 +148,32 @@ export const AIRLINE_PRESETS: {
   { match: /american airlines/i, name: 'American Airlines', iata: 'AA', icao: 'AAL', country: 'United States' },
 ];
 
+export function getAirlineLogoUrl(iataOrIcao: string): string {
+  if (!iataOrIcao) return '';
+  const code = iataOrIcao.trim().toUpperCase();
+  return `https://pics.avs.io/200/200/${code}.png`;
+}
+
 export function findAirlinePreset(input: string) {
   if (!input || !input.trim()) return null;
   const clean = input.trim();
-  return AIRLINE_PRESETS.find((a) => a.match.test(clean) || a.iata === clean.toUpperCase()) || null;
+  const preset = AIRLINE_PRESETS.find((a) => a.match.test(clean) || a.iata === clean.toUpperCase()) || null;
+  if (preset) {
+    return {
+      ...preset,
+      logoUrl: getAirlineLogoUrl(preset.iata),
+    };
+  }
+  // If input is 2 uppercase letters, generate generic IATA logo URL
+  if (/^[A-Z]{2}$/i.test(clean)) {
+    return {
+      match: new RegExp(clean, 'i'),
+      name: clean.toUpperCase(),
+      iata: clean.toUpperCase(),
+      icao: clean.toUpperCase() + 'X',
+      country: '',
+      logoUrl: getAirlineLogoUrl(clean),
+    };
+  }
+  return null;
 }

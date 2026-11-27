@@ -6,7 +6,7 @@ import { Header } from '@/components/layout/Header';
 import { Sidebar } from '@/components/layout/Sidebar';
 import { CountryFlag } from '@/components/ui/CountryFlag';
 import { fetchApi, getCachedData, hasCachedApiData } from '@/lib/client-api';
-import { resolveCountry, findAirlinePreset, WORLD_COUNTRIES } from '@/lib/countries';
+import { resolveCountry, findAirlinePreset, getAirlineLogoUrl, WORLD_COUNTRIES } from '@/lib/countries';
 import { Plus, Plane, Save, X, Upload, Link as LinkIcon, Image as ImageIcon, Sparkles } from 'lucide-react';
 
 export default function AirlinesPage() {
@@ -137,8 +137,19 @@ export default function AirlinesPage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
             {airlines.map((al) => (
               <div key={al._id} className="glass-card p-4.5 rounded-2xl flex items-center space-x-3.5">
-                <div className="w-10 h-10 rounded-xl bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 flex items-center justify-center font-mono font-bold text-sky-600 dark:text-sky-400 text-sm shadow-inner flex-shrink-0">
-                  {al.iataCode}
+                <div className="w-11 h-11 rounded-xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 p-1 flex items-center justify-center flex-shrink-0 shadow-xs overflow-hidden">
+                  <img
+                    src={al.logoUrl || getAirlineLogoUrl(al.iataCode)}
+                    alt={al.name}
+                    className="w-full h-full object-contain"
+                    onError={(e) => {
+                      const img = e.currentTarget as HTMLImageElement;
+                      img.style.display = 'none';
+                      if (img.parentElement) {
+                        img.parentElement.innerHTML = `<span class="text-xs font-bold font-mono text-sky-600 dark:text-sky-400">${al.iataCode}</span>`;
+                      }
+                    }}
+                  />
                 </div>
                 <div className="min-w-0 flex-1">
                   <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">{al.name}</h3>
@@ -169,23 +180,33 @@ export default function AirlinesPage() {
                 <form onSubmit={handleCreate} className="space-y-3">
                   <div>
                     <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Airline Name *</label>
-                    <input
-                      type="text"
-                      required
-                      placeholder="e.g. Qatar Airways"
-                      value={name}
-                      onChange={(e) => {
-                        const val = e.target.value;
-                        setName(val);
-                        const preset = findAirlinePreset(val);
-                        if (preset) {
-                          if (!iataCode) setIataCode(preset.iata);
-                          if (!icaoCode) setIcaoCode(preset.icao);
-                          if (!country) setCountry(preset.country);
-                        }
-                      }}
-                      className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500"
-                    />
+                    <div className="relative">
+                      <input
+                        type="text"
+                        required
+                        placeholder="e.g. Qatar Airways"
+                        value={name}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setName(val);
+                          const preset = findAirlinePreset(val);
+                          if (preset) {
+                            if (!iataCode) setIataCode(preset.iata);
+                            if (!icaoCode) setIcaoCode(preset.icao);
+                            if (!country) setCountry(preset.country);
+                            if (!logoUrl && preset.logoUrl) setLogoUrl(preset.logoUrl);
+                          }
+                        }}
+                        className={`w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500 ${
+                          logoUrl ? 'pr-11' : ''
+                        }`}
+                      />
+                      {logoUrl && (
+                        <div className="absolute right-2.5 top-1/2 -translate-y-1/2 w-6 h-6 rounded-md overflow-hidden bg-white border border-slate-200 p-0.5 flex items-center justify-center shadow-xs">
+                          <img src={logoUrl} alt="Logo" className="w-full h-full object-contain" />
+                        </div>
+                      )}
+                    </div>
                   </div>
 
                   <div className="grid grid-cols-2 gap-3">
@@ -205,6 +226,9 @@ export default function AirlinesPage() {
                             if (!name) setName(preset.name);
                             if (!icaoCode) setIcaoCode(preset.icao);
                             if (!country) setCountry(preset.country);
+                            if (!logoUrl && preset.logoUrl) setLogoUrl(preset.logoUrl);
+                          } else if (val.length === 2 && !logoUrl) {
+                            setLogoUrl(getAirlineLogoUrl(val));
                           }
                         }}
                         className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-slate-900 dark:text-slate-100 font-mono uppercase focus:outline-none focus:border-sky-500"
@@ -228,12 +252,12 @@ export default function AirlinesPage() {
                   <div>
                     <div className="flex items-center justify-between mb-1">
                       <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                        Country (Name or Code) *
+                        Country *
                       </label>
                       {country && resolveCountry(country) && (
                         <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-medium flex items-center space-x-1">
                           <Sparkles className="w-3 h-3 text-emerald-500" />
-                          <span>Flag detected: {resolveCountry(country)?.name} ({resolveCountry(country)?.code})</span>
+                          <span>Flag detected: {resolveCountry(country)?.name}</span>
                         </span>
                       )}
                     </div>
@@ -245,7 +269,7 @@ export default function AirlinesPage() {
                         type="text"
                         list="airline-country-list"
                         required
-                        placeholder="e.g. Qatar, QA, Sweden, SE, UAE..."
+                        placeholder="e.g. Qatar, Sweden, United Arab Emirates..."
                         value={country}
                         onChange={(e) => setCountry(e.target.value)}
                         onBlur={() => {
@@ -264,9 +288,6 @@ export default function AirlinesPage() {
                         ))}
                       </datalist>
                     </div>
-                    <p className="text-[10px] text-slate-400 mt-1">
-                      Type either country name (e.g. Qatar) or 2-letter ISO code (e.g. QA) to auto-render the flag.
-                    </p>
                   </div>
 
                   <div>
@@ -318,13 +339,17 @@ export default function AirlinesPage() {
 
                       {/* Live Preview */}
                       {logoUrl ? (
-                        <div className="relative h-20 w-full rounded-xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-950 flex items-center justify-center p-2">
+                        <div className="relative h-20 w-full rounded-xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 flex items-center justify-center p-2">
                           <img
                             src={logoUrl}
                             alt="Logo preview"
                             className="max-h-full max-w-full object-contain"
                             onError={() => setError('Invalid image URL or unable to load logo')}
                           />
+                          <span className="absolute bottom-1.5 left-2 text-[9px] font-medium text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 px-1.5 py-0.5 rounded border border-emerald-200 dark:border-emerald-800 flex items-center space-x-1">
+                            <Sparkles className="w-2.5 h-2.5" />
+                            <span>Airline Logo Ready</span>
+                          </span>
                           <button
                             type="button"
                             onClick={() => {
