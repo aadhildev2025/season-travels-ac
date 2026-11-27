@@ -168,3 +168,54 @@ export async function PUT(req: NextRequest) {
     return jsonError(error.message, 500);
   }
 }
+
+export async function DELETE(req: NextRequest) {
+  try {
+    const auth = verifyApiAuth(req);
+    if (!auth) return jsonError('Unauthorized', 401);
+
+    const { searchParams } = new URL(req.url);
+    let id = searchParams.get('id') || searchParams.get('_id');
+
+    if (!id) {
+      try {
+        const body = await req.json();
+        id = body?.id || body?._id;
+      } catch {
+        // body wasn't JSON
+      }
+    }
+
+    if (!id) return jsonError('Customer ID is required', 400);
+
+    await connectToDatabase();
+    const existing = await Customer.findById(id);
+    if (!existing) return jsonError('Customer not found', 404);
+
+    if (!hasCompanyAccess(auth, existing.companyId)) {
+      return jsonError('Forbidden: No access to company', 403);
+    }
+
+    await Customer.findByIdAndDelete(id);
+
+    await recordAuditLog({
+      userId: auth.userId,
+      userName: auth.email,
+      companyId: existing.companyId,
+      action: 'DELETE_CUSTOMER',
+      module: 'CUSTOMERS',
+      recordId: id,
+      oldValues: {
+        customerId: existing.customerId,
+        fullName: existing.fullName,
+        displayName: existing.displayName,
+        email: existing.email,
+      },
+    });
+
+    return jsonSuccess({ message: 'Customer removed successfully', id });
+  } catch (error: any) {
+    return jsonError(error.message, 500);
+  }
+}
+

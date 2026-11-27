@@ -5,7 +5,7 @@ import { useApp } from '@/context/AppContext';
 import { Header } from '@/components/layout/Header';
 import { Sidebar } from '@/components/layout/Sidebar';
 import { fetchApi, getCachedData, hasCachedApiData } from '@/lib/client-api';
-import { Plus, Users, Search, X, FileText } from 'lucide-react';
+import { Plus, Users, Search, X, FileText, Trash2, AlertTriangle, CheckCircle2, User, Building, Mail, Phone, MapPin } from 'lucide-react';
 import Link from 'next/link';
 
 export default function CustomersPage() {
@@ -33,6 +33,9 @@ export default function CustomersPage() {
   });
   const [search, setSearch] = useState('');
   const [modalOpen, setModalOpen] = useState(false);
+  const [selectedCustomerForAction, setSelectedCustomerForAction] = useState<any | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [notification, setNotification] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
 
   const [fullName, setFullName] = useState('');
   const [companyName, setCompanyName] = useState('');
@@ -43,6 +46,13 @@ export default function CustomersPage() {
   const [preferredCurrency, setPreferredCurrency] = useState('SEK');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+
+  const showNotification = (message: string, type: 'success' | 'error' = 'success') => {
+    setNotification({ message, type });
+    setTimeout(() => {
+      setNotification(null);
+    }, 4000);
+  };
 
   const loadCustomers = async () => {
     const url = getCustomersUrl(search);
@@ -63,6 +73,28 @@ export default function CustomersPage() {
       setPreferredCurrency(selectedCompany.defaultCurrency);
     }
   }, [selectedCompany, search]);
+
+  const handleDeleteCustomer = async (customer: any) => {
+    if (!customer?._id) return;
+    setDeleting(true);
+    try {
+      const res = await fetchApi(`/api/customers?id=${customer._id}`, {
+        method: 'DELETE',
+      });
+
+      if (res.success) {
+        showNotification(`✓ Customer "${customer.displayName || customer.fullName || customer.customerId}" removed successfully`, 'success');
+        setSelectedCustomerForAction(null);
+        await loadCustomers();
+      } else {
+        showNotification(res.error || 'Failed to remove customer', 'error');
+      }
+    } catch (err: any) {
+      showNotification(err.message || 'Failed to remove customer', 'error');
+    } finally {
+      setDeleting(false);
+    }
+  };
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -105,6 +137,29 @@ export default function CustomersPage() {
         <Header />
 
         <main className="p-8 space-y-6 flex-1 overflow-y-auto">
+          {notification && (
+            <div
+              className={`fixed top-4 left-1/2 -translate-x-1/2 z-50 flex items-center space-x-2.5 px-5 py-3 rounded-2xl shadow-xl text-xs font-semibold backdrop-blur transition-all duration-300 animate-in fade-in slide-in-from-top-4 ${
+                notification.type === 'success'
+                  ? 'bg-emerald-600/95 text-white shadow-emerald-500/20'
+                  : 'bg-rose-600/95 text-white shadow-rose-500/20'
+              }`}
+            >
+              {notification.type === 'success' ? (
+                <CheckCircle2 className="w-4 h-4 text-emerald-200" />
+              ) : (
+                <AlertTriangle className="w-4 h-4 text-rose-200" />
+              )}
+              <span>{notification.message}</span>
+              <button
+                onClick={() => setNotification(null)}
+                className="ml-2 hover:opacity-75 text-white/80"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
+
           <div className="flex justify-between items-center">
             <div>
               <h1 className="text-xl font-bold text-slate-900 dark:text-white flex items-center space-x-2">
@@ -162,21 +217,47 @@ export default function CustomersPage() {
                   </tr>
                 ) : (
                   customers.map((c) => (
-                    <tr key={c._id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition">
-                      <td className="p-4 font-mono font-bold text-sky-600 dark:text-sky-400">{c.customerId}</td>
-                      <td className="p-4 font-semibold text-slate-900 dark:text-slate-100">{c.fullName}</td>
-                      <td className="p-4 text-slate-600 dark:text-slate-300">{c.companyName || 'N/A'}</td>
-                      <td className="p-4 text-slate-600 dark:text-slate-300">{c.email}</td>
-                      <td className="p-4 text-slate-500 dark:text-slate-400">{c.mobile}</td>
-                      <td className="p-4 font-mono text-emerald-600 dark:text-emerald-400 font-bold">{c.preferredCurrency}</td>
-                      <td className="p-4 text-center">
-                        <Link
-                          href={`/customers/statement?customerId=${c.customerId}`}
-                          className="px-3 py-1 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-sky-600 dark:text-sky-400 text-[10px] font-semibold rounded-lg transition inline-flex items-center space-x-1 border border-slate-200 dark:border-slate-700"
-                        >
-                          <FileText className="w-3 h-3" />
-                          <span>Statement</span>
-                        </Link>
+                    <tr
+                      key={c._id}
+                      onClick={() => setSelectedCustomerForAction(c)}
+                      className="hover:bg-sky-50/60 dark:hover:bg-slate-800/60 transition cursor-pointer group"
+                    >
+                      <td className="p-4 font-mono font-bold text-sky-600 dark:text-sky-400 group-hover:underline">
+                        {c.customerId}
+                      </td>
+                      <td className="p-4 font-semibold text-slate-900 dark:text-slate-100">
+                        {c.displayName || c.fullName}
+                      </td>
+                      <td className="p-4 text-slate-600 dark:text-slate-300">
+                        {c.companyName || 'N/A'}
+                      </td>
+                      <td className="p-4 text-slate-600 dark:text-slate-300">
+                        {c.email}
+                      </td>
+                      <td className="p-4 text-slate-500 dark:text-slate-400">
+                        {c.mobile}
+                      </td>
+                      <td className="p-4 font-mono text-emerald-600 dark:text-emerald-400 font-bold">
+                        {c.preferredCurrency}
+                      </td>
+                      <td className="p-4 text-center" onClick={(e) => e.stopPropagation()}>
+                        <div className="flex items-center justify-center space-x-2">
+                          <Link
+                            href={`/customers/statement?customerId=${c.customerId}`}
+                            className="px-3 py-1 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-sky-600 dark:text-sky-400 text-[10px] font-semibold rounded-lg transition inline-flex items-center space-x-1 border border-slate-200 dark:border-slate-700"
+                          >
+                            <FileText className="w-3 h-3" />
+                            <span>Statement</span>
+                          </Link>
+                          <button
+                            onClick={() => setSelectedCustomerForAction(c)}
+                            title="Remove Customer"
+                            className="px-2 py-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg transition inline-flex items-center space-x-1 text-[10px] font-semibold border border-transparent hover:border-rose-200 dark:hover:border-rose-900/40 cursor-pointer"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                            <span>Remove</span>
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))
@@ -184,6 +265,122 @@ export default function CustomersPage() {
               </tbody>
             </table>
           </div>
+
+          {/* Remove / View Customer Modal */}
+          {selectedCustomerForAction && (
+            <div className="fixed inset-0 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4 z-50 animate-in fade-in">
+              <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 w-full max-w-md space-y-5 shadow-2xl">
+                <div className="flex justify-between items-start">
+                  <div className="flex items-center space-x-3">
+                    <div className="w-10 h-10 rounded-2xl bg-sky-50 dark:bg-sky-950/60 border border-sky-100 dark:border-sky-800/50 flex items-center justify-center text-sky-600 dark:text-sky-400 font-bold text-sm">
+                      <User className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <div className="flex items-center space-x-2">
+                        <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                          {selectedCustomerForAction.displayName || selectedCustomerForAction.fullName}
+                        </h3>
+                      </div>
+                      <span className="font-mono text-[10px] font-bold px-2 py-0.5 rounded-md bg-sky-50 dark:bg-sky-950 text-sky-600 dark:text-sky-400 border border-sky-200 dark:border-sky-800 inline-block mt-1">
+                        {selectedCustomerForAction.customerId}
+                      </span>
+                    </div>
+                  </div>
+                  <button
+                    onClick={() => setSelectedCustomerForAction(null)}
+                    className="text-slate-400 hover:text-slate-700 dark:hover:text-white p-1 rounded-lg"
+                  >
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
+
+                <div className="bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800/80 rounded-2xl p-4 space-y-3 text-xs">
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <span className="text-[10px] font-medium text-slate-400 uppercase tracking-wider block">Customer Type</span>
+                      <span className="font-semibold text-slate-800 dark:text-slate-200">
+                        {selectedCustomerForAction.customerType || 'INDIVIDUAL'}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-[10px] font-medium text-slate-400 uppercase tracking-wider block">Company</span>
+                      <span className="font-semibold text-slate-800 dark:text-slate-200">
+                        {selectedCustomerForAction.companyName || 'N/A'}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3 pt-2 border-t border-slate-200/60 dark:border-slate-800/60">
+                    <div>
+                      <span className="text-[10px] font-medium text-slate-400 uppercase tracking-wider block">Email</span>
+                      <span className="text-slate-700 dark:text-slate-300 font-mono text-[11px] truncate block">
+                        {selectedCustomerForAction.email || 'N/A'}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-[10px] font-medium text-slate-400 uppercase tracking-wider block">Mobile</span>
+                      <span className="text-slate-700 dark:text-slate-300 font-mono text-[11px] block">
+                        {selectedCustomerForAction.mobile || 'N/A'}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3 pt-2 border-t border-slate-200/60 dark:border-slate-800/60">
+                    <div>
+                      <span className="text-[10px] font-medium text-slate-400 uppercase tracking-wider block">Currency</span>
+                      <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                        {selectedCustomerForAction.preferredCurrency || 'SEK'}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-[10px] font-medium text-slate-400 uppercase tracking-wider block">Address</span>
+                      <span className="text-slate-700 dark:text-slate-300 truncate block">
+                        {selectedCustomerForAction.address || 'N/A'}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Warning Alert */}
+                <div className="p-3.5 bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/50 rounded-2xl flex items-start space-x-3 text-xs text-rose-800 dark:text-rose-300">
+                  <AlertTriangle className="w-5 h-5 text-rose-500 shrink-0 mt-0.5" />
+                  <div>
+                    <p className="font-semibold text-rose-900 dark:text-rose-200">Remove this customer?</p>
+                    <p className="text-[11px] text-rose-700 dark:text-rose-400 mt-0.5">
+                      Are you sure you want to remove <strong>{selectedCustomerForAction.displayName || selectedCustomerForAction.fullName}</strong>? This action will remove them from your directory.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between pt-2">
+                  <Link
+                    href={`/customers/statement?customerId=${selectedCustomerForAction.customerId}`}
+                    className="px-3 py-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-sky-600 dark:text-sky-400 font-semibold text-xs rounded-xl transition inline-flex items-center space-x-1.5"
+                  >
+                    <FileText className="w-3.5 h-3.5" />
+                    <span>Statement</span>
+                  </Link>
+
+                  <div className="flex items-center space-x-2">
+                    <button
+                      onClick={() => setSelectedCustomerForAction(null)}
+                      className="px-3.5 py-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-medium text-xs rounded-xl transition cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      onClick={() => handleDeleteCustomer(selectedCustomerForAction)}
+                      disabled={deleting}
+                      className="px-4 py-2 bg-rose-600 hover:bg-rose-700 active:bg-rose-800 text-white font-semibold text-xs rounded-xl shadow-sm shadow-rose-600/20 flex items-center space-x-1.5 transition disabled:opacity-50 cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>{deleting ? 'Removing...' : 'Remove Customer'}</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
 
           {modalOpen && (
             <div className="fixed inset-0 bg-slate-950/70 backdrop-blur flex items-center justify-center p-4 z-50">
