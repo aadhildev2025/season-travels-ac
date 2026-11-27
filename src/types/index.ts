@@ -292,6 +292,9 @@ export interface IInvoice {
   companyId: string;
   financialYearId: string;
   customerId: string;
+  customerName?: string;
+  customerEmail?: string;
+  customerMobile?: string;
   quotationId?: string;
   invoiceDate: string;
   dueDate: string;

@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server';
 import { connectToDatabase } from '@/lib/db';
-import { Quotation, Company, FinancialYear } from '@/models';
+import { Quotation, Company, FinancialYear, Customer, Invoice } from '@/models';
 import { verifyApiAuth, hasCompanyAccess, jsonError, jsonSuccess } from '@/lib/auth';
 import { recordAuditLog } from '@/lib/audit';
 
@@ -14,6 +14,7 @@ export async function GET(req: NextRequest) {
     const financialYearId = searchParams.get('financialYearId');
     const search = searchParams.get('search') || '';
     const action = searchParams.get('action');
+    const id = searchParams.get('id') || searchParams.get('_id');
 
     if (!companyId) return jsonError('companyId parameter is required', 400);
 
@@ -22,6 +23,12 @@ export async function GET(req: NextRequest) {
     }
 
     await connectToDatabase();
+
+    if (id) {
+      const quotation = await Quotation.findOne({ _id: id, companyId });
+      if (!quotation) return jsonError('Quotation not found', 404);
+      return jsonSuccess(quotation);
+    }
 
     if (action === 'next-number') {
       const company = await Company.findById(companyId);
@@ -173,6 +180,158 @@ export async function POST(req: NextRequest) {
     });
 
     return jsonSuccess(quotation, 201);
+  } catch (error: any) {
+    return jsonError(error.message, 500);
+  }
+}
+
+export async function PUT(req: NextRequest) {
+  try {
+    const auth = verifyApiAuth(req);
+    if (!auth) return jsonError('Unauthorized', 401);
+
+    const body = await req.json();
+    const {
+      id,
+      _id,
+      companyId,
+      customerId,
+      firstName,
+      lastName,
+      displayName,
+      customerName,
+      customerEmail,
+      customerMobile,
+      referenceNumber,
+      quotationNumber,
+      salesperson,
+      subject,
+      quotationDate,
+      validUntil,
+      currency,
+      exchangeRate = 1,
+      items = [],
+      subtotal,
+      taxAmount = 0,
+      discountAmount = 0,
+      totalAmount,
+      vendorCostTotal = 0,
+      profitTotal = 0,
+      notes,
+      terms,
+      status,
+    } = body;
+
+    const quoteId = id || _id;
+    if (!quoteId) return jsonError('Quotation ID is required', 400);
+
+    await connectToDatabase();
+    const existing = await Quotation.findById(quoteId);
+    if (!existing) return jsonError('Quotation not found', 404);
+
+    if (!hasCompanyAccess(auth, existing.companyId)) {
+      return jsonError('Forbidden: No access to company', 403);
+    }
+
+    const finalDisplayName = (customerName || displayName || [firstName, lastName].filter(Boolean).join(' ')).trim();
+
+    // 1. Update Quotation
+    const updatedQuotation = await Quotation.findByIdAndUpdate(
+      quoteId,
+      {
+        ...(customerId ? { customerId } : {}),
+        customerName: finalDisplayName || existing.customerName,
+        customerEmail: customerEmail !== undefined ? customerEmail : existing.customerEmail,
+        customerMobile: customerMobile !== undefined ? customerMobile : existing.customerMobile,
+        referenceNumber: referenceNumber !== undefined ? referenceNumber : existing.referenceNumber,
+        quotationNumber: quotationNumber || existing.quotationNumber,
+        salesperson: salesperson !== undefined ? salesperson : existing.salesperson,
+        subject: subject !== undefined ? subject : existing.subject,
+        quotationDate: quotationDate || existing.quotationDate,
+        validUntil: validUntil || existing.validUntil,
+        currency: currency || existing.currency,
+        exchangeRate: exchangeRate || existing.exchangeRate,
+        items: items || existing.items,
+        subtotal: subtotal !== undefined ? subtotal : existing.subtotal,
+        taxAmount: taxAmount !== undefined ? taxAmount : existing.taxAmount,
+        discountAmount: discountAmount !== undefined ? discountAmount : existing.discountAmount,
+        totalAmount: totalAmount !== undefined ? totalAmount : existing.totalAmount,
+        vendorCostTotal: vendorCostTotal !== undefined ? vendorCostTotal : existing.vendorCostTotal,
+        profitTotal: profitTotal !== undefined ? profitTotal : existing.profitTotal,
+        notes: notes !== undefined ? notes : existing.notes,
+        terms: terms !== undefined ? terms : existing.terms,
+        ...(status ? { status } : {}),
+      },
+      { new: true }
+    );
+
+    // 2. Update Customer Record in database if customerId or match exists
+    const targetCustId = customerId || existing.customerId;
+    if (targetCustId) {
+      const custUpdate: any = {};
+      if (firstName !== undefined) custUpdate.firstName = firstName;
+      if (lastName !== undefined) custUpdate.lastName = lastName;
+      if (finalDisplayName) {
+        custUpdate.displayName = finalDisplayName;
+        custUpdate.fullName = finalDisplayName;
+      }
+      if (customerEmail !== undefined) custUpdate.email = customerEmail;
+      if (customerMobile !== undefined) custUpdate.mobile = customerMobile;
+
+      if (Object.keys(custUpdate).length > 0) {
+        await Customer.findOneAndUpdate(
+          { companyId: existing.companyId, $or: [{ customerId: targetCustId }, { _id: targetCustId }] },
+          { $set: custUpdate }
+        );
+      }
+    }
+
+    // 3. Update linked Invoice if this quotation was converted to an invoice
+    const linkedInvoice = await Invoice.findOne({
+      companyId: existing.companyId,
+      $or: [{ quotationId: quoteId }, { quotationId: quoteId.toString() }],
+    });
+
+    if (linkedInvoice) {
+      const invUpdate: any = {
+        customerName: finalDisplayName || existing.customerName,
+        customerEmail: customerEmail !== undefined ? customerEmail : existing.customerEmail,
+        customerMobile: customerMobile !== undefined ? customerMobile : existing.customerMobile,
+      };
+      if (items && items.length > 0) {
+        invUpdate.items = items.map((item: any) => ({
+          airlineName: item.airlineName,
+          flightNumber: item.flightNumber,
+          passengerName: item.passengerName || 'Passenger',
+          route: item.route || item.description || 'Flight Booking',
+          quantity: item.quantity || 1,
+          unitPrice: (item.rate || item.baseFare || item.total || 0) + (item.taxes || 0) + (item.serviceFee || 0),
+          discount: item.discount || 0,
+          tax: item.taxes || 0,
+          total: item.total || 0,
+          vendorCost: item.vendorCost || 0,
+          profit: item.profit || 0,
+        }));
+        invUpdate.subtotal = subtotal !== undefined ? subtotal : linkedInvoice.subtotal;
+        invUpdate.taxAmount = taxAmount !== undefined ? taxAmount : linkedInvoice.taxAmount;
+        invUpdate.discountAmount = discountAmount !== undefined ? discountAmount : linkedInvoice.discountAmount;
+        invUpdate.totalAmount = totalAmount !== undefined ? totalAmount : linkedInvoice.totalAmount;
+        invUpdate.outstandingAmount = totalAmount !== undefined ? totalAmount - (linkedInvoice.paidAmount || 0) : linkedInvoice.outstandingAmount;
+      }
+      await Invoice.findByIdAndUpdate(linkedInvoice._id, { $set: invUpdate });
+    }
+
+    await recordAuditLog({
+      userId: auth.userId,
+      userName: auth.email,
+      companyId: existing.companyId,
+      action: 'UPDATE_QUOTATION',
+      module: 'QUOTATIONS',
+      recordId: quoteId,
+      newValues: { quotationNumber: updatedQuotation?.quotationNumber, totalAmount: updatedQuotation?.totalAmount },
+    });
+
+    return jsonSuccess(updatedQuotation);
   } catch (error: any) {
     return jsonError(error.message, 500);
   }

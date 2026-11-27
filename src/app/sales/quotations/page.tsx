@@ -22,6 +22,7 @@ import {
   CheckCircle2,
   Plane,
   Luggage,
+  Edit3,
 } from 'lucide-react';
 
 function QuotationsContent() {
@@ -485,14 +486,24 @@ function QuotationsContent() {
 
             {/* Modal Actions */}
             <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-3 border-t border-slate-200 dark:border-slate-800">
-              <button
-                type="button"
-                onClick={() => handleDownloadPDF(selectedQuote)}
-                className="w-full sm:w-auto px-4 py-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold text-xs rounded-xl flex items-center justify-center space-x-1.5 transition cursor-pointer border border-slate-200 dark:border-slate-700"
-              >
-                <Download className="w-4 h-4 text-sky-600 dark:text-sky-400" />
-                <span>Download PDF</span>
-              </button>
+              <div className="flex items-center space-x-2 w-full sm:w-auto">
+                <button
+                  type="button"
+                  onClick={() => router.push(`/sales/quotations/new?id=${selectedQuote._id}`)}
+                  className="px-3.5 py-2 border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold text-xs rounded-xl flex items-center space-x-1.5 transition cursor-pointer"
+                >
+                  <Edit3 className="w-3.5 h-3.5 text-sky-500" />
+                  <span>Edit Quotation</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleDownloadPDF(selectedQuote)}
+                  className="px-3.5 py-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold text-xs rounded-xl flex items-center justify-center space-x-1.5 transition cursor-pointer border border-slate-200 dark:border-slate-700"
+                >
+                  <Download className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
+                  <span>Download PDF</span>
+                </button>
+              </div>
 
               <div className="w-full sm:w-auto flex items-center justify-end space-x-2">
                 {selectedQuote.status === 'DRAFT' && (

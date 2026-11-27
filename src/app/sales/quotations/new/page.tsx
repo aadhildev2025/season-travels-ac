@@ -1,7 +1,7 @@
 'use client';
 
-import React, { useEffect, useState, useRef } from 'react';
-import { useRouter } from 'next/navigation';
+import React, { useEffect, useState, useRef, Suspense } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { useApp } from '@/context/AppContext';
 import { Header } from '@/components/layout/Header';
@@ -49,19 +49,26 @@ interface QuotationItemRow {
   vendorCost: number;
 }
 
-export default function NewQuotationPage() {
+function QuotationFormContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const editId = searchParams.get('id') || searchParams.get('edit') || null;
+  const isEditing = Boolean(editId);
   const { selectedCompany, selectedFY, user } = useApp();
 
   const [customers, setCustomers] = useState<any[]>([]);
   const [usersList, setUsersList] = useState<any[]>([]);
   const [loadingInitial, setLoadingInitial] = useState(true);
 
-  // Form State
+  // Customer Form State
+  const [firstName, setFirstName] = useState('');
+  const [lastName, setLastName] = useState('');
   const [customerId, setCustomerId] = useState('');
   const [customerName, setCustomerName] = useState('');
   const [customerEmail, setCustomerEmail] = useState('');
   const [customerMobile, setCustomerMobile] = useState('');
+
+  // Quotation Meta State
   const [referenceNumber, setReferenceNumber] = useState('');
   const [quotationNumber, setQuotationNumber] = useState('');
   const [quotationDate, setQuotationDate] = useState(new Date().toISOString().split('T')[0]);
@@ -102,6 +109,8 @@ export default function NewQuotationPage() {
   const [newLastName, setNewLastName] = useState('');
   const [newCompanyName, setNewCompanyName] = useState('');
   const [newDisplayName, setNewDisplayName] = useState('');
+  const [newEmail, setNewEmail] = useState('');
+  const [newMobile, setNewMobile] = useState('');
   const [savingCustomer, setSavingCustomer] = useState(false);
   const [customerModalError, setCustomerModalError] = useState('');
 
@@ -123,37 +132,116 @@ export default function NewQuotationPage() {
       }
     });
 
-    // 3. Fetch Next Quotation Number
-    fetchApi(`/api/quotations?companyId=${selectedCompany._id}&action=next-number`).then((res) => {
-      if (res.success && res.data?.quotationNumber) {
-        setQuotationNumber(res.data.quotationNumber);
-      }
-    });
+    // 3. If NOT editing, fetch next quotation number
+    if (!editId) {
+      fetchApi(`/api/quotations?companyId=${selectedCompany._id}&action=next-number`).then((res) => {
+        if (res.success && res.data?.quotationNumber) {
+          setQuotationNumber(res.data.quotationNumber);
+        }
+      });
+    }
+
+    // 4. If EDITING, fetch existing quotation
+    if (editId) {
+      fetchApi(`/api/quotations?companyId=${selectedCompany._id}&id=${editId}`).then((res) => {
+        if (res.success && res.data) {
+          const q = res.data;
+          setQuotationNumber(q.quotationNumber || '');
+          setReferenceNumber(q.referenceNumber || '');
+          setQuotationDate(q.quotationDate || '');
+          setValidUntil(q.validUntil || '');
+          setSalesperson(q.salesperson || '');
+          setSubject(q.subject || '');
+          setNotes(q.notes || '');
+          setTerms(q.terms || '');
+          setCustomerId(q.customerId || '');
+          setCustomerName(q.customerName || '');
+          setCustomerEmail(q.customerEmail || '');
+          setCustomerMobile(q.customerMobile || '');
+
+          // Split name into first & last name
+          let fn = '';
+          let ln = '';
+          if (q.customerName) {
+            const parts = q.customerName.trim().split(/\s+/);
+            fn = parts[0] || '';
+            ln = parts.slice(1).join(' ') || '';
+          }
+          setFirstName(fn);
+          setLastName(ln);
+
+          if (q.items && q.items.length > 0) {
+            setItems(
+              q.items.map((it: any) => ({
+                airlineCode: it.airlineCode || '',
+                airlineName: it.airlineName || '',
+                logoUrl: it.logoUrl || '',
+                flightNumber: it.flightNumber || '',
+                description: it.description || it.route || '',
+                baggage: it.baggage || '',
+                inclusions: it.inclusions || '',
+                quantity: it.quantity || 1,
+                rate: it.rate || it.unitPrice || 0,
+                discount: it.discount || 0,
+                total: it.total || 0,
+                vendorCost: it.vendorCost || 0,
+              }))
+            );
+          }
+        }
+      });
+    }
 
     // Set default salesperson to logged in user
-    if (user?.name) {
+    if (user?.name && !salesperson) {
       setSalesperson(user.name);
     }
 
     // Set default terms
-    if (selectedCompany?.termsAndConditions) {
+    if (selectedCompany?.termsAndConditions && !terms) {
       setTerms(selectedCompany.termsAndConditions);
-    } else {
+    } else if (!terms) {
       setTerms('Payment due within 14 days. Prices subject to airline availability.');
     }
 
     setLoadingInitial(false);
-  }, [selectedCompany, user]);
+  }, [selectedCompany, user, editId]);
+
+  // When first name changes: auto-derive Display Name (first + last name)
+  const handleFirstNameChange = (val: string) => {
+    setFirstName(val);
+    const full = [val.trim(), lastName.trim()].filter(Boolean).join(' ');
+    setCustomerName(full);
+  };
+
+  // When last name changes: auto-derive Display Name (first + last name)
+  const handleLastNameChange = (val: string) => {
+    setLastName(val);
+    const full = [firstName.trim(), val.trim()].filter(Boolean).join(' ');
+    setCustomerName(full);
+  };
 
   // When customer is selected from dropdown
   const handleCustomerSelect = (id: string) => {
     setCustomerId(id);
     const selected = customers.find((c) => c._id === id || c.customerId === id);
     if (selected) {
-      setCustomerName(selected.displayName || selected.fullName || '');
+      let fn = selected.firstName || '';
+      let ln = selected.lastName || '';
+      if (!fn && !ln && (selected.displayName || selected.fullName)) {
+        const parts = (selected.displayName || selected.fullName).trim().split(/\s+/);
+        fn = parts[0] || '';
+        ln = parts.slice(1).join(' ') || '';
+      }
+      setFirstName(fn);
+      setLastName(ln);
+      const displayName = selected.displayName || selected.fullName || [fn, ln].filter(Boolean).join(' ');
+      setCustomerName(displayName);
       setCustomerEmail(selected.email || '');
       setCustomerMobile(selected.mobile || '');
     } else {
+      setFirstName('');
+      setLastName('');
       setCustomerName('');
       setCustomerEmail('');
       setCustomerMobile('');
@@ -194,8 +282,8 @@ export default function NewQuotationPage() {
         companyName: newCompanyName.trim(),
         displayName: newDisplayName.trim(),
         fullName: newDisplayName.trim(),
-        email: '',
-        mobile: '',
+        email: newEmail.trim(),
+        mobile: newMobile.trim(),
         preferredCurrency: selectedCompany.defaultCurrency || 'SEK',
         country: selectedCompany.country || 'Sweden',
         address: '',
@@ -206,9 +294,11 @@ export default function NewQuotationPage() {
       const added = res.data;
       setCustomers((prev) => [added, ...prev]);
       setCustomerId(added.customerId || added._id);
+      setFirstName(newFirstName.trim());
+      setLastName(newLastName.trim());
       setCustomerName(added.displayName || added.fullName);
-      setCustomerEmail(added.email || '');
-      setCustomerMobile(added.mobile || '');
+      setCustomerEmail(newEmail.trim());
+      setCustomerMobile(newMobile.trim());
       setCustomerModalOpen(false);
 
       // Reset modal fields
@@ -216,6 +306,8 @@ export default function NewQuotationPage() {
       setNewLastName('');
       setNewCompanyName('');
       setNewDisplayName('');
+      setNewEmail('');
+      setNewMobile('');
       setCustomerType('INDIVIDUAL');
     } else {
       setCustomerModalError(res.error || 'Failed to save customer');
@@ -352,6 +444,8 @@ export default function NewQuotationPage() {
   const subtotal = items.reduce((acc, it) => acc + (Number(it.quantity) || 1) * (Number(it.rate) || 0), 0);
   const totalDiscount = items.reduce((acc, it) => acc + (Number(it.discount) || 0), 0);
   const totalAmount = Math.max(0, subtotal - totalDiscount);
+  const totalVendorCost = items.reduce((acc, it) => acc + (Number(it.vendorCost) || 0), 0);
+  const profitTotal = Math.max(0, totalAmount - totalVendorCost);
 
   // Submit Handler: Draft vs Sent
   const handleSaveQuotation = async (status: 'DRAFT' | 'SENT') => {
@@ -362,8 +456,9 @@ export default function NewQuotationPage() {
       return;
     }
 
-    if (!customerId) {
-      setError('Please select or add a Customer.');
+    const finalCustomerName = (customerName || [firstName, lastName].filter(Boolean).join(' ')).trim();
+    if (!finalCustomerName) {
+      setError('Please enter a customer first name, last name, or display name.');
       return;
     }
 
@@ -380,9 +475,12 @@ export default function NewQuotationPage() {
       quotationNumber: quotationNumber.trim(),
       referenceNumber: referenceNumber.trim(),
       customerId,
-      customerName: customerName.trim(),
-      customerEmail: customerEmail.trim() || 'client@season.local',
-      customerMobile: customerMobile.trim() || 'N/A',
+      firstName: firstName.trim(),
+      lastName: lastName.trim(),
+      displayName: finalCustomerName,
+      customerName: finalCustomerName,
+      customerEmail: customerEmail.trim(),
+      customerMobile: customerMobile.trim(),
       salesperson: salesperson.trim(),
       subject: subject.trim(),
       quotationDate,
@@ -401,7 +499,7 @@ export default function NewQuotationPage() {
         discount: Number(it.discount) || 0,
         total: Number(it.total) || 0,
         vendorCost: Number(it.vendorCost) || 0,
-        passengerName: customerName || 'Passenger',
+        passengerName: finalCustomerName || 'Passenger',
         route: (() => {
           const firstLine = it.description ? it.description.split('\n')[0].trim() : '';
           const isValidRoute = firstLine && !firstLine.toLowerCase().includes('baggage') && !firstLine.toLowerCase().includes('online check');
@@ -411,19 +509,26 @@ export default function NewQuotationPage() {
       subtotal,
       discountAmount: totalDiscount,
       totalAmount,
+      vendorCostTotal: totalVendorCost,
+      profitTotal,
       notes,
       terms,
       status,
     };
 
+    const method = isEditing ? 'PUT' : 'POST';
+    const bodyPayload = isEditing ? { id: editId, ...payload } : payload;
+
     const res = await fetchApi('/api/quotations', {
-      method: 'POST',
-      body: JSON.stringify(payload),
+      method,
+      body: JSON.stringify(bodyPayload),
     });
 
     if (res.success) {
       setTopNotification(
-        status === 'DRAFT'
+        isEditing
+          ? '✓ Quotation & customer details updated successfully'
+          : status === 'DRAFT'
           ? '✓ Quotation saved as Draft successfully'
           : '✓ Quotation saved and marked as Sent'
       );
@@ -475,34 +580,50 @@ export default function NewQuotationPage() {
             <div>
               <h1 className="text-xl font-bold text-slate-900 dark:text-white flex items-center space-x-2">
                 <FileText className="w-5 h-5 text-sky-600 dark:text-sky-400" />
-                <span>Create New Price Quotation</span>
+                <span>{isEditing ? `Edit Quotation: ${quotationNumber}` : 'Create New Price Quotation'}</span>
               </h1>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                Generate professional air ticket quotes with auto-detected airline logos and baggage inclusions
+                {isEditing
+                  ? 'Update quotation and customer details. Changes reflect on quotation & invoice PDF.'
+                  : 'Generate professional air ticket quotes with auto-detected airline logos and baggage inclusions'}
               </p>
             </div>
 
             {/* Top Quick Actions */}
             <div className="flex items-center space-x-2.5">
-              <button
-                type="button"
-                disabled={saving}
-                onClick={() => handleSaveQuotation('DRAFT')}
-                className="px-4 py-2 border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 font-semibold text-xs rounded-xl flex items-center space-x-1.5 transition cursor-pointer disabled:opacity-50"
-              >
-                <Save className="w-3.5 h-3.5 text-amber-500" />
-                <span>Save as Draft</span>
-              </button>
+              {isEditing ? (
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => handleSaveQuotation('SENT')}
+                  className="px-5 py-2 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-bold text-xs rounded-xl flex items-center space-x-1.5 shadow-sm transition cursor-pointer disabled:opacity-50"
+                >
+                  <Save className="w-3.5 h-3.5" />
+                  <span>{saving ? 'Updating...' : 'Update Quotation'}</span>
+                </button>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={() => handleSaveQuotation('DRAFT')}
+                    className="px-4 py-2 border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 font-semibold text-xs rounded-xl flex items-center space-x-1.5 transition cursor-pointer disabled:opacity-50"
+                  >
+                    <Save className="w-3.5 h-3.5 text-amber-500" />
+                    <span>Save as Draft</span>
+                  </button>
 
-              <button
-                type="button"
-                disabled={saving}
-                onClick={() => handleSaveQuotation('SENT')}
-                className="px-4 py-2 bg-sky-500 hover:bg-sky-600 active:bg-sky-700 text-white font-semibold text-xs rounded-xl flex items-center space-x-1.5 shadow-sm shadow-sky-500/20 transition cursor-pointer disabled:opacity-50"
-              >
-                <Send className="w-3.5 h-3.5" />
-                <span>Save & Send</span>
-              </button>
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={() => handleSaveQuotation('SENT')}
+                    className="px-4 py-2 bg-sky-500 hover:bg-sky-600 active:bg-sky-700 text-white font-semibold text-xs rounded-xl flex items-center space-x-1.5 shadow-sm shadow-sky-500/20 transition cursor-pointer disabled:opacity-50"
+                  >
+                    <Send className="w-3.5 h-3.5" />
+                    <span>Save & Send</span>
+                  </button>
+                </>
+              )}
             </div>
           </div>
 
@@ -524,7 +645,7 @@ export default function NewQuotationPage() {
               <div className="md:col-span-1">
                 <div className="flex items-center justify-between mb-1">
                   <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                    Customer Name *
+                    Select Customer Profile
                   </label>
                   <button
                     type="button"
@@ -540,7 +661,7 @@ export default function NewQuotationPage() {
                   onChange={(e) => handleCustomerSelect(e.target.value)}
                   className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500 cursor-pointer"
                 >
-                  <option value="">-- Select Customer --</option>
+                  <option value="">-- Choose Existing Customer --</option>
                   {customers.map((c) => (
                     <option key={c._id || c.customerId} value={c.customerId || c._id}>
                       {c.displayName || c.fullName} {c.companyName ? `(${c.companyName})` : ''} - {c.email || c.mobile}
@@ -576,6 +697,92 @@ export default function NewQuotationPage() {
                   placeholder="e.g. REF-2026-001 or Inquiry #"
                   className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500"
                 />
+              </div>
+
+              {/* Customer Contact & Billing Details (First Name, Last Name, Display Name, Email, Mobile) */}
+              <div className="md:col-span-3 bg-slate-100/70 dark:bg-slate-950/60 p-4 rounded-xl border border-slate-200 dark:border-slate-800/80 space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-slate-900 dark:text-slate-100 flex items-center space-x-1.5">
+                    <User className="w-3.5 h-3.5 text-sky-500" />
+                    <span>Customer Details (Appears on Quote & Invoice PDF)</span>
+                  </span>
+                  <span className="text-[10px] text-slate-400">
+                    Display Name = First Name + Last Name
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-3">
+                  {/* First Name */}
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                      First Name *
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="e.g. Astrid"
+                      value={firstName}
+                      onChange={(e) => handleFirstNameChange(e.target.value)}
+                      className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-2 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500"
+                    />
+                  </div>
+
+                  {/* Last Name */}
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                      Last Name
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="e.g. Lindgren"
+                      value={lastName}
+                      onChange={(e) => handleLastNameChange(e.target.value)}
+                      className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-2 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500"
+                    />
+                  </div>
+
+                  {/* Display Name */}
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                      Display Name *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="e.g. Astrid Lindgren"
+                      value={customerName}
+                      onChange={(e) => setCustomerName(e.target.value)}
+                      className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-2 text-xs font-semibold text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500"
+                    />
+                  </div>
+
+                  {/* Email */}
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                      Email Address
+                    </label>
+                    <input
+                      type="email"
+                      placeholder="e.g. client@gmail.com"
+                      value={customerEmail}
+                      onChange={(e) => setCustomerEmail(e.target.value)}
+                      className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-2 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500"
+                    />
+                  </div>
+
+                  {/* Phone / Mobile */}
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                      Phone Number
+                    </label>
+                    <input
+                      type="tel"
+                      placeholder="e.g. +46 70 123 4567"
+                      value={customerMobile}
+                      onChange={(e) => setCustomerMobile(e.target.value)}
+                      className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-2 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500"
+                    />
+                  </div>
+                </div>
               </div>
 
               {/* Quote Date (Current date default) */}
@@ -943,25 +1150,39 @@ export default function NewQuotationPage() {
               Cancel
             </Link>
 
-            <button
-              type="button"
-              disabled={saving}
-              onClick={() => handleSaveQuotation('DRAFT')}
-              className="px-5 py-2.5 border border-amber-300 dark:border-amber-700/60 bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 text-amber-700 dark:text-amber-300 font-semibold text-xs rounded-xl flex items-center space-x-1.5 transition cursor-pointer disabled:opacity-50"
-            >
-              <Save className="w-4 h-4 text-amber-500" />
-              <span>{saving ? 'Saving...' : 'Save as Draft'}</span>
-            </button>
+            {isEditing ? (
+              <button
+                type="button"
+                disabled={saving}
+                onClick={() => handleSaveQuotation('SENT')}
+                className="px-6 py-2.5 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-bold text-xs rounded-xl flex items-center space-x-1.5 shadow-md transition cursor-pointer disabled:opacity-50"
+              >
+                <Save className="w-4 h-4" />
+                <span>{saving ? 'Updating...' : 'Update Quotation'}</span>
+              </button>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => handleSaveQuotation('DRAFT')}
+                  className="px-5 py-2.5 border border-amber-300 dark:border-amber-700/60 bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 text-amber-700 dark:text-amber-300 font-semibold text-xs rounded-xl flex items-center space-x-1.5 transition cursor-pointer disabled:opacity-50"
+                >
+                  <Save className="w-4 h-4 text-amber-500" />
+                  <span>{saving ? 'Saving...' : 'Save as Draft'}</span>
+                </button>
 
-            <button
-              type="button"
-              disabled={saving}
-              onClick={() => handleSaveQuotation('SENT')}
-              className="px-6 py-2.5 bg-sky-500 hover:bg-sky-600 active:bg-sky-700 text-white font-semibold text-xs rounded-xl flex items-center space-x-1.5 shadow-md shadow-sky-500/20 transition cursor-pointer disabled:opacity-50"
-            >
-              <Send className="w-4 h-4" />
-              <span>{saving ? 'Sending...' : 'Save & Send'}</span>
-            </button>
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => handleSaveQuotation('SENT')}
+                  className="px-6 py-2.5 bg-sky-500 hover:bg-sky-600 active:bg-sky-700 text-white font-semibold text-xs rounded-xl flex items-center space-x-1.5 shadow-md shadow-sky-500/20 transition cursor-pointer disabled:opacity-50"
+                >
+                  <Send className="w-4 h-4" />
+                  <span>{saving ? 'Sending...' : 'Save & Send'}</span>
+                </button>
+              </>
+            )}
           </div>
         </main>
       </div>
@@ -1093,6 +1314,34 @@ export default function NewQuotationPage() {
                 </p>
               </div>
 
+              {/* Email & Mobile */}
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Email Address
+                  </label>
+                  <input
+                    type="email"
+                    placeholder="e.g. client@gmail.com"
+                    value={newEmail}
+                    onChange={(e) => setNewEmail(e.target.value)}
+                    className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Mobile / Phone
+                  </label>
+                  <input
+                    type="tel"
+                    placeholder="e.g. +46 70 123 4567"
+                    value={newMobile}
+                    onChange={(e) => setNewMobile(e.target.value)}
+                    className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500"
+                  />
+                </div>
+              </div>
+
               <div className="flex items-center justify-end space-x-2.5 pt-3 border-t border-slate-200 dark:border-slate-800">
                 <button
                   type="button"
@@ -1114,5 +1363,13 @@ export default function NewQuotationPage() {
         </div>
       )}
     </div>
+  );
+}
+
+export default function NewQuotationPage() {
+  return (
+    <Suspense fallback={<div className="p-8 text-center text-xs text-slate-400">Loading form...</div>}>
+      <QuotationFormContent />
+    </Suspense>
   );
 }

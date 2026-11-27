@@ -35,10 +35,27 @@ export function generateInvoicePDF(invoice: any, company: any, customer: any) {
   doc.setFont('helvetica', 'bold');
   doc.text('BILLED TO:', 120, 62);
   doc.setFont('helvetica', 'normal');
-  doc.text(customer?.fullName || invoice.customerId, 120, 68);
-  if (customer?.companyName) doc.text(customer.companyName, 120, 74);
-  if (customer?.address) doc.text(customer.address, 120, 80);
-  if (customer?.email) doc.text(customer.email, 120, 86);
+  const custName = customer?.displayName || customer?.fullName || invoice.customerName || invoice.customerId;
+  doc.text(custName, 120, 68);
+  let billedY = 74;
+  if (customer?.companyName) {
+    doc.text(customer.companyName, 120, billedY);
+    billedY += 6;
+  }
+  if (customer?.address) {
+    doc.text(customer.address, 120, billedY);
+    billedY += 6;
+  }
+  const emailToShow = customer?.email || invoice.customerEmail;
+  if (emailToShow && !emailToShow.includes('@client.local') && !emailToShow.includes('@customer.local') && !emailToShow.includes('@season.local')) {
+    doc.text(emailToShow, 120, billedY);
+    billedY += 6;
+  }
+  const telToShow = customer?.mobile || customer?.phone || invoice.customerMobile;
+  if (telToShow && telToShow !== 'N/A') {
+    doc.text(`Tel: ${telToShow}`, 120, billedY);
+    billedY += 6;
+  }
 
   // Items Table
   const tableHead = [['#', 'Passenger / Route', 'Flight / Ticket', 'Qty', 'Unit Price', 'Total']];

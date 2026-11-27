@@ -1,16 +1,20 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { useApp } from '@/context/AppContext';
 import { Header } from '@/components/layout/Header';
 import { Sidebar } from '@/components/layout/Sidebar';
 import { fetchApi, getCachedApiData } from '@/lib/client-api';
 import { generateInvoicePDF } from '@/lib/pdf-generator';
 import { exportToExcel } from '@/lib/excel-export';
-import { Receipt, DollarSign, Download, Plus, X, CreditCard } from 'lucide-react';
+import { Receipt, DollarSign, Download, Plus, X, CreditCard, ExternalLink, Edit3 } from 'lucide-react';
 
 export default function InvoicesPage() {
+  const router = useRouter();
   const { selectedCompany, selectedFY } = useApp();
+
+  const [customers, setCustomers] = useState<any[]>([]);
 
   // Instant render from cache if available
   const [invoices, setInvoices] = useState<any[]>(() => {
@@ -50,6 +54,13 @@ export default function InvoicesPage() {
       setInvoices(res.data || []);
     }
     setLoading(false);
+
+    // Also load customers to display name & details
+    fetchApi(`/api/customers?companyId=${selectedCompany._id}&limit=200`).then((custRes) => {
+      if (custRes.success) {
+        setCustomers(custRes.data?.customers || []);
+      }
+    });
   };
 
   useEffect(() => {
@@ -94,9 +105,31 @@ export default function InvoicesPage() {
   };
 
   const handleDownloadPDF = async (inv: any) => {
-    const custRes = await fetchApi(`/api/customers?companyId=${selectedCompany?._id}&search=${inv.customerId}`);
-    const customer = custRes.data?.customers?.[0] || { fullName: inv.customerId };
-    const doc = generateInvoicePDF(inv, selectedCompany, customer);
+    let customer: any = customers.find(c => c.customerId === inv.customerId || c._id === inv.customerId);
+    if (!customer) {
+      const custRes = await fetchApi(`/api/customers?companyId=${selectedCompany?._id}&search=${inv.customerId}`);
+      customer = custRes.data?.customers?.find((c: any) => c.customerId === inv.customerId || c._id === inv.customerId) || custRes.data?.customers?.[0];
+    }
+    if ((!customer || !customer.displayName) && inv.quotationId) {
+      const qRes = await fetchApi(`/api/quotations?companyId=${selectedCompany?._id}&id=${inv.quotationId}`);
+      if (qRes.success && qRes.data) {
+        const q = qRes.data;
+        customer = {
+          displayName: q.customerName,
+          fullName: q.customerName,
+          email: q.customerEmail,
+          mobile: q.customerMobile,
+          companyName: customer?.companyName,
+          address: customer?.address,
+        };
+      }
+    }
+    const doc = generateInvoicePDF(inv, selectedCompany, customer || {
+      displayName: inv.customerName || inv.customerId,
+      fullName: inv.customerName || inv.customerId,
+      email: inv.customerEmail,
+      mobile: inv.customerMobile,
+    });
     doc.save(`${inv.invoiceNumber}.pdf`);
   };
 
@@ -147,7 +180,7 @@ export default function InvoicesPage() {
               <thead className="bg-slate-100/80 dark:bg-slate-950/80 text-slate-600 dark:text-slate-400 uppercase text-[10px] tracking-wider border-b border-slate-200 dark:border-slate-800">
                 <tr>
                   <th className="p-4">Invoice #</th>
-                  <th className="p-4">Customer ID</th>
+                  <th className="p-4">Customer</th>
                   <th className="p-4">Invoice Date</th>
                   <th className="p-4 text-right">Total Amount</th>
                   <th className="p-4 text-right">Paid Amount</th>
@@ -168,8 +201,32 @@ export default function InvoicesPage() {
                 ) : (
                   invoices.map((inv) => (
                     <tr key={inv._id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition">
-                      <td className="p-4 font-mono font-bold text-sky-600 dark:text-sky-400">{inv.invoiceNumber}</td>
-                      <td className="p-4 font-mono text-slate-600 dark:text-slate-300">{inv.customerId}</td>
+                      <td className="p-4 font-mono font-bold text-sky-600 dark:text-sky-400">
+                        {inv.quotationId ? (
+                          <button
+                            type="button"
+                            onClick={() => router.push(`/sales/quotations/new?id=${inv.quotationId}`)}
+                            title="Click to edit quotation"
+                            className="hover:underline flex items-center space-x-1 cursor-pointer text-left font-mono font-bold text-sky-600 dark:text-sky-400 group"
+                          >
+                            <span>{inv.invoiceNumber}</span>
+                            <ExternalLink className="w-3 h-3 opacity-60 group-hover:opacity-100 transition-opacity" />
+                          </button>
+                        ) : (
+                          <span>{inv.invoiceNumber}</span>
+                        )}
+                      </td>
+                      <td className="p-4">
+                        <div className="font-semibold text-xs text-slate-800 dark:text-slate-200">
+                          {(() => {
+                            const cust = customers.find(c => c.customerId === inv.customerId || c._id === inv.customerId);
+                            return cust?.displayName || cust?.fullName || inv.customerName || inv.customerId;
+                          })()}
+                        </div>
+                        <div className="font-mono text-[10px] text-slate-400">
+                          {inv.customerId}
+                        </div>
+                      </td>
                       <td className="p-4 text-slate-500 dark:text-slate-400">{inv.invoiceDate}</td>
                       <td className="p-4 text-right font-mono font-bold text-slate-900 dark:text-slate-100">{inv.currency} {inv.totalAmount.toLocaleString()}</td>
                       <td className="p-4 text-right font-mono text-emerald-600 dark:text-emerald-400 font-semibold">{inv.currency} {inv.paidAmount.toLocaleString()}</td>
@@ -181,18 +238,29 @@ export default function InvoicesPage() {
                           {inv.paymentStatus}
                         </span>
                       </td>
-                      <td className="p-4 text-center space-x-2">
+                      <td className="p-4 text-center space-x-2 whitespace-nowrap">
+                        {inv.quotationId && (
+                          <button
+                            type="button"
+                            onClick={() => router.push(`/sales/quotations/new?id=${inv.quotationId}`)}
+                            className="px-2.5 py-1 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-[10px] font-semibold rounded-lg transition border border-slate-200 dark:border-slate-700 inline-flex items-center space-x-1 cursor-pointer"
+                            title="Edit Quotation"
+                          >
+                            <Edit3 className="w-3 h-3 text-sky-500" />
+                            <span>Edit Quote</span>
+                          </button>
+                        )}
                         {inv.outstandingAmount > 0 && (
                           <button
                             onClick={() => openPaymentModal(inv)}
-                            className="px-2.5 py-1 bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-[10px] rounded-lg transition shadow-sm"
+                            className="px-2.5 py-1 bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-[10px] rounded-lg transition shadow-sm cursor-pointer"
                           >
                             Record Payment
                           </button>
                         )}
                         <button
                           onClick={() => handleDownloadPDF(inv)}
-                          className="px-2.5 py-1 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-[10px] font-semibold rounded-lg transition border border-slate-200 dark:border-slate-700"
+                          className="px-2.5 py-1 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-[10px] font-semibold rounded-lg transition border border-slate-200 dark:border-slate-700 cursor-pointer"
                         >
                           PDF
                         </button>
