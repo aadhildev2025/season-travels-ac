@@ -115,7 +115,24 @@ async function executeRequest(url: string, options: RequestInit, method: string)
         headers,
       });
 
-      const result = await response.json();
+      const contentType = response.headers.get('content-type') || '';
+      let result: any;
+
+      if (contentType.includes('application/json')) {
+        result = await response.json();
+      } else {
+        const text = await response.text();
+        if (response.status === 404) {
+          return {
+            success: false,
+            error: 'Server route not found (404). Please ensure you are accessing the app at http://localhost:3000.',
+          };
+        }
+        return {
+          success: false,
+          error: `Server responded with status ${response.status}: ${text.slice(0, 100)}`,
+        };
+      }
 
       if (method === 'GET' && result.success) {
         apiCache.set(url, { data: result, timestamp: Date.now() });
