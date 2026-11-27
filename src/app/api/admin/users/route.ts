@@ -178,7 +178,7 @@ export async function PATCH(req: NextRequest) {
 
     await connectToDatabase();
     const body = await req.json();
-    const { userId, name, username, role, assignedCompanies, isActive, newPassword } = body;
+    const { userId, name, username, email, role, assignedCompanies, isActive, newPassword } = body;
 
     if (!userId) {
       return NextResponse.json({ success: false, error: 'User ID is required.' }, { status: 400 });
@@ -210,6 +210,22 @@ export async function PATCH(req: NextRequest) {
         }, { status: 400 });
       }
       targetUser.username = normalizedUsername;
+    }
+
+    if (email && email.trim()) {
+      const normalizedEmail = email.trim().toLowerCase();
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      if (!emailRegex.test(normalizedEmail)) {
+        return NextResponse.json({ success: false, error: 'Please enter a valid email address.' }, { status: 400 });
+      }
+      const existingEmail = await User.findOne({ email: normalizedEmail, _id: { $ne: userId } });
+      if (existingEmail) {
+        return NextResponse.json({
+          success: false,
+          error: `Email "${normalizedEmail}" is already registered to another user.`,
+        }, { status: 400 });
+      }
+      targetUser.email = normalizedEmail;
     }
 
     if (role) {

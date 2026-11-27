@@ -36,6 +36,7 @@ export default function CompaniesPage() {
   // User Profile Form State
   const [profileName, setProfileName] = useState(user?.name || '');
   const [profileUsername, setProfileUsername] = useState(user?.username || '');
+  const [profileEmail, setProfileEmail] = useState(user?.email || '');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [profileSaving, setProfileSaving] = useState(false);
@@ -95,6 +96,9 @@ export default function CompaniesPage() {
     }
     if (user?.username) {
       setProfileUsername(user.username);
+    }
+    if (user?.email) {
+      setProfileEmail(user.email);
     }
   }, [user]);
 
@@ -183,6 +187,7 @@ export default function CompaniesPage() {
     const payload: any = {
       name: modalName.trim(),
       username: modalUsername.trim().toLowerCase(),
+      email: modalEmail.trim().toLowerCase(),
       role: modalRole,
       assignedCompanies: modalRole === 'SUPER_ADMIN' ? ['*'] : modalAssignedCompanies,
     };
@@ -193,7 +198,6 @@ export default function CompaniesPage() {
         payload.newPassword = modalPassword.trim();
       }
     } else {
-      payload.email = modalEmail.trim().toLowerCase();
       payload.password = modalPassword;
     }
 
@@ -478,6 +482,10 @@ export default function CompaniesPage() {
       alert('Please enter a valid display name.');
       return;
     }
+    if (!profileEmail.trim()) {
+      alert('Please enter a valid email address.');
+      return;
+    }
     if (newPassword && newPassword !== confirmPassword) {
       alert('New passwords do not match. Please re-enter.');
       return;
@@ -491,6 +499,7 @@ export default function CompaniesPage() {
       body: JSON.stringify({
         name: profileName.trim(),
         username: profileUsername.trim().toLowerCase() || undefined,
+        email: profileEmail.trim().toLowerCase() || undefined,
         password: newPassword.trim() || undefined,
       }),
     });
@@ -679,7 +688,7 @@ export default function CompaniesPage() {
                       </span>
                     )}
                     <span className="text-xs text-slate-500 dark:text-slate-400">
-                      {user?.email}
+                      {profileEmail || user?.email}
                     </span>
                   </div>
                 </div>
@@ -732,17 +741,22 @@ export default function CompaniesPage() {
 
                   <div>
                     <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                      Email Address (Account Identity)
+                      Email Address <span className="text-red-500">*</span>
                     </label>
                     <div className="relative">
                       <input
                         type="email"
-                        disabled
-                        value={user?.email || ''}
-                        className="w-full bg-slate-100 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-slate-500 dark:text-slate-400 cursor-not-allowed pl-9"
+                        required
+                        value={profileEmail}
+                        onChange={(e) => setProfileEmail(e.target.value)}
+                        placeholder="e.g. admin@seasontravels.com"
+                        className="w-full bg-slate-50 dark:bg-slate-900/80 border border-slate-200 dark:border-slate-700 rounded-xl p-2.5 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500 focus:ring-1 focus:ring-sky-500 transition pl-9"
                       />
                       <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
                     </div>
+                    <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-1">
+                      Login identity and account notifications.
+                    </p>
                   </div>
 
                   <div>
@@ -1123,13 +1137,10 @@ export default function CompaniesPage() {
                         <input
                           type="email"
                           required
-                          disabled={!!editingUserId}
                           value={modalEmail}
                           onChange={(e) => setModalEmail(e.target.value)}
                           placeholder="e.g. erik@seasontravels.com"
-                          className={`w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500 pl-9 ${
-                            editingUserId ? 'opacity-60 cursor-not-allowed' : ''
-                          }`}
+                          className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500 pl-9"
                         />
                         <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
                       </div>

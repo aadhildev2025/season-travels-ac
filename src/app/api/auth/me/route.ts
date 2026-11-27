@@ -91,6 +91,25 @@ export async function PATCH(req: NextRequest) {
       user.username = normalizedUsername;
     }
 
+    if (body.email !== undefined) {
+      const normalizedEmail = body.email.trim().toLowerCase();
+      if (!normalizedEmail) {
+        return NextResponse.json({ success: false, error: 'Email cannot be empty.' }, { status: 400 });
+      }
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      if (!emailRegex.test(normalizedEmail)) {
+        return NextResponse.json({ success: false, error: 'Please enter a valid email address.' }, { status: 400 });
+      }
+      const existing = await User.findOne({ email: normalizedEmail, _id: { $ne: user._id } });
+      if (existing) {
+        return NextResponse.json({
+          success: false,
+          error: `Email "${normalizedEmail}" is already registered to another account.`,
+        }, { status: 400 });
+      }
+      user.email = normalizedEmail;
+    }
+
     if (body.password && body.password.trim()) {
       user.password = await hashPassword(body.password.trim());
     }
