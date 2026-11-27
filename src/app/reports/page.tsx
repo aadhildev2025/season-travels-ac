@@ -247,9 +247,19 @@ export default function ReportsPage() {
                       </div>
                     </div>
 
-                    <div className="flex justify-between py-3.5 font-extrabold text-base bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 px-4 rounded-xl">
-                      <span className="text-slate-900 dark:text-white">Net Profit / (Loss)</span>
-                      <span className="font-mono text-emerald-600 dark:text-emerald-400">{reportData.currency} {netProfit.toLocaleString()}</span>
+                    <div className={`flex justify-between py-3.5 font-extrabold text-base px-4 rounded-xl ${
+                      netProfit < 0
+                        ? 'bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/30'
+                        : 'bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30'
+                    }`}>
+                      <span className="text-slate-900 dark:text-white">
+                        {netProfit < 0 ? 'Net Loss' : 'Net Profit'}
+                      </span>
+                      <span className={`font-mono ${netProfit < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400'}`}>
+                        {netProfit < 0
+                          ? `(${reportData.currency} ${Math.abs(netProfit).toLocaleString()})`
+                          : `${reportData.currency} ${netProfit.toLocaleString()}`}
+                      </span>
                     </div>
                   </div>
                 </div>

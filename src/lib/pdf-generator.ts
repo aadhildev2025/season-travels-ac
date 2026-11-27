@@ -451,10 +451,30 @@ export async function generatePnLStatementPDF(reportData: any, company: any, fy:
   // Spacer
   bodyRows.push([{ content: '', colSpan: 2, styles: { cellPadding: 2, fillColor: [255, 255, 255] } }]);
 
-  // Net Profit
+  // Net Profit / (Loss)
+  const isLoss = netProfit < 0;
   bodyRows.push([
-    { content: 'NET PROFIT / (LOSS)', styles: { fontStyle: 'bold', fontSize: 11, fillColor: [236, 253, 245], textColor: [4, 120, 87] } },
-    { content: `${currency} ${netProfit.toLocaleString()}`, styles: { fontStyle: 'bold', fontSize: 11, fillColor: [236, 253, 245], textColor: [4, 120, 87], halign: 'right' } }
+    {
+      content: isLoss ? 'NET LOSS' : 'NET PROFIT',
+      styles: {
+        fontStyle: 'bold',
+        fontSize: 11,
+        fillColor: isLoss ? [255, 241, 242] : [236, 253, 245],
+        textColor: isLoss ? [225, 29, 72] : [4, 120, 87]
+      }
+    },
+    {
+      content: isLoss
+        ? `(${currency} ${Math.abs(netProfit).toLocaleString()})`
+        : `${currency} ${netProfit.toLocaleString()}`,
+      styles: {
+        fontStyle: 'bold',
+        fontSize: 11,
+        fillColor: isLoss ? [255, 241, 242] : [236, 253, 245],
+        textColor: isLoss ? [225, 29, 72] : [4, 120, 87],
+        halign: 'right'
+      }
+    }
   ]);
 
   autoTable(doc, {

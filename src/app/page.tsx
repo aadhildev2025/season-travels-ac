@@ -10,6 +10,7 @@ import { fetchApi, getCachedData, hasCachedApiData } from '@/lib/client-api';
 import {
   DollarSign,
   TrendingUp,
+  TrendingDown,
   Ticket,
   FileText,
   Clock,
@@ -23,6 +24,7 @@ import {
   ResponsiveContainer,
   BarChart,
   Bar,
+  Cell,
   XAxis,
   YAxis,
   Tooltip,
@@ -151,11 +153,17 @@ export default function DashboardPage() {
 
             <div className="glass-card p-5 rounded-2xl space-y-2">
               <div className="flex justify-between items-center text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                <span>Net Profit</span>
-                <TrendingUp className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+                <span>{(metrics?.netProfit || 0) < 0 ? 'Net Loss' : 'Net Profit'}</span>
+                {(metrics?.netProfit || 0) < 0 ? (
+                  <TrendingDown className="w-4 h-4 text-rose-600 dark:text-rose-400" />
+                ) : (
+                  <TrendingUp className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+                )}
               </div>
-              <div className="text-2xl font-extrabold text-emerald-600 dark:text-emerald-400">
-                {currency} {(metrics?.netProfit || 0).toLocaleString()}
+              <div className={`text-2xl font-extrabold ${(metrics?.netProfit || 0) < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400'}`}>
+                {(metrics?.netProfit || 0) < 0
+                  ? `(${currency} ${Math.abs(metrics?.netProfit || 0).toLocaleString()})`
+                  : `${currency} ${(metrics?.netProfit || 0).toLocaleString()}`}
               </div>
               <div className="text-[11px] text-slate-500 dark:text-slate-400">
                 Gross Profit: {currency} {(metrics?.grossProfit || 0).toLocaleString()}
@@ -225,7 +233,14 @@ export default function DashboardPage() {
                     <XAxis dataKey="name" stroke={theme === 'dark' ? '#94a3b8' : '#64748b'} fontSize={11} />
                     <YAxis stroke={theme === 'dark' ? '#94a3b8' : '#64748b'} fontSize={11} />
                     <Tooltip contentStyle={{ backgroundColor: theme === 'dark' ? '#0f172a' : '#ffffff', borderColor: theme === 'dark' ? '#334155' : '#e2e8f0', color: theme === 'dark' ? '#ffffff' : '#0f172a', borderRadius: '12px' }} />
-                    <Bar dataKey="amount" fill="#0284c7" radius={[6, 6, 0, 0]} />
+                    <Bar dataKey="amount" radius={[6, 6, 0, 0]}>
+                      {chartData.map((entry, index) => (
+                        <Cell
+                          key={`cell-${index}`}
+                          fill={entry.amount < 0 ? '#f43f5e' : '#0284c7'}
+                        />
+                      ))}
+                    </Bar>
                   </BarChart>
                 </ResponsiveContainer>
               </div>
