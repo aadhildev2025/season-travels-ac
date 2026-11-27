@@ -865,7 +865,6 @@ export default function NewQuotationPage() {
                       rows={3}
                       value={item.description}
                       onChange={(e) => handleItemChange(idx, 'description', e.target.value)}
-                      placeholder="Paste flight segments here..."
                       className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-slate-800 dark:text-slate-200 font-mono placeholder-slate-400 focus:outline-none focus:border-sky-500 leading-relaxed"
                     />
                   </div>
