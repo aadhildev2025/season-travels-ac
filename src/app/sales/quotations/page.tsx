@@ -64,6 +64,7 @@ function QuotationsContent() {
   const [search, setSearch] = useState('');
   const [selectedQuote, setSelectedQuote] = useState<any | null>(null);
   const [topNotification, setTopNotification] = useState<string | null>(null);
+  const [invoiceNumInput, setInvoiceNumInput] = useState('');
 
   // Check query params for notification when redirected after saving
   useEffect(() => {
@@ -126,17 +127,32 @@ function QuotationsContent() {
     setUpdatingStatusId(null);
   };
 
-  // Convert to Invoice
-  const handleConvert = async (quotationId: string) => {
+  // Convert to Invoice with custom SVE Invoice Number
+  const handleConvert = async (quotationId: string, customNumber?: string) => {
     setConvertingId(quotationId);
-    const res = await fetchApi(`/api/quotations/${quotationId}/convert`, { method: 'POST' });
+    let invoiceNumber = (customNumber || '').trim();
+    if (invoiceNumber && !invoiceNumber.toUpperCase().startsWith('SVE')) {
+      invoiceNumber = `SVE-${invoiceNumber}`;
+    }
+
+    const res = await fetchApi(`/api/quotations/${quotationId}/convert`, {
+      method: 'POST',
+      body: JSON.stringify({ invoiceNumber }),
+    });
+
     if (res.success) {
+      const createdInv = res.data;
       loadQuotations();
       if (selectedQuote && selectedQuote._id === quotationId) {
-        setSelectedQuote({ ...selectedQuote, status: 'CONVERTED' });
+        setSelectedQuote({
+          ...selectedQuote,
+          status: 'INVOICED',
+          convertedInvoiceId: createdInv?._id,
+        });
       }
-      setTopNotification('✓ Quotation converted to Invoice');
+      setTopNotification(`✓ Quotation converted to Invoice ${createdInv?.invoiceNumber || invoiceNumber}`);
       setTimeout(() => setTopNotification(null), 3500);
+      setInvoiceNumInput('');
     } else {
       alert(`Conversion error: ${res.error}`);
     }
@@ -298,8 +314,8 @@ function QuotationsContent() {
                           <td className="p-4 text-center whitespace-nowrap">
                             <span
                               className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase ${
-                                q.status === 'CONVERTED'
-                                  ? 'bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400'
+                                q.status === 'INVOICED' || q.status === 'CONVERTED'
+                                  ? 'bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 border border-emerald-300 dark:border-emerald-800/60'
                                   : q.status === 'SENT'
                                   ? 'bg-sky-100 dark:bg-sky-500/20 text-sky-700 dark:text-sky-400'
                                   : q.status === 'DRAFT'
@@ -307,7 +323,7 @@ function QuotationsContent() {
                                   : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400'
                               }`}
                             >
-                              {q.status}
+                              {q.status === 'CONVERTED' ? 'INVOICED' : q.status}
                             </span>
                           </td>
 
@@ -342,14 +358,14 @@ function QuotationsContent() {
                   </h3>
                   <span
                     className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
-                      selectedQuote.status === 'CONVERTED'
-                        ? 'bg-emerald-100 text-emerald-700'
+                      selectedQuote.status === 'INVOICED' || selectedQuote.status === 'CONVERTED'
+                        ? 'bg-emerald-100 text-emerald-700 border border-emerald-300'
                         : selectedQuote.status === 'SENT'
                         ? 'bg-sky-100 text-sky-700'
                         : 'bg-amber-100 text-amber-700 border border-amber-300'
                     }`}
                   >
-                    {selectedQuote.status}
+                    {selectedQuote.status === 'CONVERTED' ? 'INVOICED' : selectedQuote.status}
                   </span>
                 </div>
                 {selectedQuote.subject && (
@@ -458,6 +474,44 @@ function QuotationsContent() {
               </span>
             </div>
 
+            {/* Convert to Invoice with SVE Number */}
+            {selectedQuote.status !== 'INVOICED' && selectedQuote.status !== 'CONVERTED' && (
+              <div className="bg-emerald-50/60 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-800/60 p-3.5 rounded-xl space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-emerald-950 dark:text-emerald-200">
+                    Convert to Official Invoice
+                  </span>
+                  <span className="text-[10px] text-emerald-700 dark:text-emerald-400 font-mono">
+                    Prefix: SVE
+                  </span>
+                </div>
+
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                  <div className="relative flex-1 flex items-center rounded-xl border border-emerald-300 dark:border-emerald-700 bg-white dark:bg-slate-900 overflow-hidden shadow-xs focus-within:ring-2 focus-within:ring-emerald-500/30">
+                    <span className="px-3 py-2 bg-emerald-100 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-300 font-mono font-bold text-xs select-none border-r border-emerald-200 dark:border-emerald-800">
+                      SVE-
+                    </span>
+                    <input
+                      type="text"
+                      placeholder="Enter number (e.g. 1001)"
+                      value={invoiceNumInput}
+                      onChange={(e) => setInvoiceNumInput(e.target.value)}
+                      className="w-full bg-transparent px-3 py-2 text-xs font-mono font-bold text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none"
+                    />
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => handleConvert(selectedQuote._id, invoiceNumInput)}
+                    disabled={convertingId === selectedQuote._id}
+                    className="px-5 py-2.5 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 active:from-emerald-600 active:to-teal-600 text-slate-950 font-bold text-xs rounded-xl shadow-sm transition cursor-pointer disabled:opacity-50 flex items-center justify-center space-x-1.5 whitespace-nowrap"
+                  >
+                    <span>{convertingId === selectedQuote._id ? 'Converting...' : 'Convert to Invoice'}</span>
+                  </button>
+                </div>
+              </div>
+            )}
+
             {/* Modal Actions */}
             <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-3 border-t border-slate-200 dark:border-slate-800">
               <button
@@ -482,19 +536,10 @@ function QuotationsContent() {
                   </button>
                 )}
 
-                {selectedQuote.status !== 'CONVERTED' ? (
-                  <button
-                    type="button"
-                    onClick={() => handleConvert(selectedQuote._id)}
-                    disabled={convertingId === selectedQuote._id}
-                    className="px-4 py-2 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-bold text-xs rounded-xl shadow-sm transition cursor-pointer disabled:opacity-50"
-                  >
-                    {convertingId === selectedQuote._id ? 'Converting...' : 'Convert to Invoice'}
-                  </button>
-                ) : (
-                  <span className="text-xs text-emerald-600 dark:text-emerald-400 font-semibold flex items-center space-x-1.5 px-3.5 py-2 bg-emerald-50 dark:bg-emerald-950/40 rounded-xl border border-emerald-200 dark:border-emerald-800">
-                    <CheckCircle className="w-4 h-4 text-emerald-500" />
-                    <span>Converted to Invoice</span>
+                {(selectedQuote.status === 'INVOICED' || selectedQuote.status === 'CONVERTED') && (
+                  <span className="text-xs text-emerald-700 dark:text-emerald-300 font-bold flex items-center space-x-1.5 px-3.5 py-2 bg-emerald-100 dark:bg-emerald-950/40 rounded-xl border border-emerald-300 dark:border-emerald-800">
+                    <CheckCircle className="w-4 h-4 text-emerald-600" />
+                    <span>Invoiced</span>
                   </span>
                 )}
               </div>

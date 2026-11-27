@@ -262,7 +262,7 @@ export interface IQuotation {
   profitTotal?: number;
   notes?: string;
   terms?: string;
-  status: 'DRAFT' | 'SENT' | 'ACCEPTED' | 'REJECTED' | 'EXPIRED' | 'CONVERTED' | 'CANCELLED';
+  status: 'DRAFT' | 'SENT' | 'ACCEPTED' | 'REJECTED' | 'EXPIRED' | 'CONVERTED' | 'INVOICED' | 'CANCELLED';
   convertedInvoiceId?: string;
   createdBy: string;
   createdAt?: string;

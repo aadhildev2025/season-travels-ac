@@ -261,7 +261,7 @@ const QuotationSchema = new Schema<IQuotation>({
   profitTotal: { type: Number, required: true, default: 0 },
   notes: { type: String },
   terms: { type: String },
-  status: { type: String, enum: ['DRAFT', 'SENT', 'ACCEPTED', 'REJECTED', 'EXPIRED', 'CONVERTED', 'CANCELLED'], default: 'DRAFT' },
+  status: { type: String, enum: ['DRAFT', 'SENT', 'ACCEPTED', 'REJECTED', 'EXPIRED', 'CONVERTED', 'INVOICED', 'CANCELLED'], default: 'DRAFT' },
   convertedInvoiceId: { type: String },
   createdBy: { type: String, required: true },
 }, { timestamps: true });

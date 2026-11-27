@@ -19,18 +19,37 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
       return jsonError('Forbidden: No access to company', 403);
     }
 
-    if (quotation.status === 'CONVERTED') {
+    if (quotation.status === 'CONVERTED' || quotation.status === 'INVOICED') {
       return jsonError('Quotation has already been converted to an invoice.', 400);
     }
 
     const company = await Company.findById(quotation.companyId);
     if (!company) return jsonError('Company not found', 404);
 
-    // Generate per-company Invoice Number
+    let rawInvoiceNumber = '';
+    try {
+      const body = await req.json();
+      rawInvoiceNumber = (body?.invoiceNumber || '').toString().trim();
+    } catch {
+      // no JSON body
+    }
+
+    // Generate or format per-company Invoice Number with "SVE" prefix
     const invoiceCount = await Invoice.countDocuments({ companyId: quotation.companyId });
     const nextNum = (company.startingNumbers?.invoice || 1000) + invoiceCount;
-    const prefix = company.prefixes?.invoice || 'INV';
-    const invoiceNumber = `${prefix}-${nextNum}`;
+    let invoiceNumber = rawInvoiceNumber;
+
+    if (!invoiceNumber) {
+      invoiceNumber = `SVE-${nextNum}`;
+    } else if (!invoiceNumber.toUpperCase().startsWith('SVE')) {
+      invoiceNumber = `SVE-${invoiceNumber}`;
+    }
+
+    // Check for duplicate invoiceNumber
+    const existing = await Invoice.findOne({ companyId: quotation.companyId, invoiceNumber });
+    if (existing) {
+      return jsonError(`Invoice number "${invoiceNumber}" already exists. Please choose a different number.`, 400);
+    }
 
     const invoiceDate = new Date().toISOString().split('T')[0];
     const dueDate = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
@@ -98,7 +117,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
     });
 
     // Update Quotation Status
-    quotation.status = 'CONVERTED';
+    quotation.status = 'INVOICED';
     quotation.convertedInvoiceId = invoice._id.toString();
     await quotation.save();
 
