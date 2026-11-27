@@ -77,3 +77,32 @@ export async function PUT(req: NextRequest) {
     return jsonError(error.message, 500);
   }
 }
+
+export async function DELETE(req: NextRequest) {
+  try {
+    const auth = verifyApiAuth(req);
+    if (!auth) return jsonError('Unauthorized', 401);
+
+    const { searchParams } = new URL(req.url);
+    const id = searchParams.get('id') || searchParams.get('_id');
+
+    if (!id) return jsonError('Airline ID is required', 400);
+
+    await connectToDatabase();
+    const deleted = await Airline.findByIdAndDelete(id);
+    if (!deleted) return jsonError('Airline not found', 404);
+
+    await recordAuditLog({
+      userId: auth.userId,
+      userName: auth.email,
+      action: 'DELETE_AIRLINE',
+      module: 'AIRLINES',
+      recordId: id,
+      oldValues: { name: deleted.name, iataCode: deleted.iataCode },
+    });
+
+    return jsonSuccess({ message: 'Airline deleted successfully', id });
+  } catch (error: any) {
+    return jsonError(error.message, 500);
+  }
+}

@@ -7,7 +7,7 @@ import { Sidebar } from '@/components/layout/Sidebar';
 import { CountryFlag } from '@/components/ui/CountryFlag';
 import { fetchApi, getCachedData, hasCachedApiData } from '@/lib/client-api';
 import { resolveCountry, findAirlinePreset, getAirlineLogoUrl, WORLD_COUNTRIES } from '@/lib/countries';
-import { Plus, Plane, Save, X, Upload, Link as LinkIcon, Image as ImageIcon, Sparkles } from 'lucide-react';
+import { Plus, Plane, Save, X, Upload, Link as LinkIcon, Image as ImageIcon, Sparkles, Trash2 } from 'lucide-react';
 
 export default function AirlinesPage() {
   const [airlines, setAirlines] = useState<any[]>(() => {
@@ -88,6 +88,22 @@ export default function AirlinesPage() {
     loadAirlines();
   }, []);
 
+  const handleDelete = async (id: string, airlineName: string) => {
+    if (!window.confirm(`Are you sure you want to remove "${airlineName}" from the airline database?`)) {
+      return;
+    }
+
+    const res = await fetchApi(`/api/airlines?id=${id}`, {
+      method: 'DELETE',
+    });
+
+    if (res.success) {
+      setAirlines((prev) => prev.filter((a) => a._id !== id));
+    } else {
+      alert(res.error || 'Failed to remove airline.');
+    }
+  };
+
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
@@ -136,7 +152,7 @@ export default function AirlinesPage() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
             {airlines.map((al) => (
-              <div key={al._id} className="glass-card p-4.5 rounded-2xl flex items-center space-x-3.5">
+              <div key={al._id} className="glass-card p-4.5 rounded-2xl flex items-center space-x-3.5 group relative hover:border-slate-300 dark:hover:border-slate-700 transition">
                 <div className="w-11 h-11 rounded-xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 p-1 flex items-center justify-center flex-shrink-0 shadow-xs overflow-hidden">
                   <img
                     src={al.logoUrl || getAirlineLogoUrl(al.iataCode)}
@@ -160,6 +176,16 @@ export default function AirlinesPage() {
                     <span>{al.country}</span>
                   </div>
                 </div>
+
+                {/* Remove Airline Button */}
+                <button
+                  type="button"
+                  onClick={() => handleDelete(al._id, al.name)}
+                  className="opacity-0 group-hover:opacity-100 p-1.5 rounded-lg border border-transparent hover:border-rose-200 dark:hover:border-rose-800/60 bg-transparent hover:bg-rose-50 dark:hover:bg-rose-950/40 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 transition cursor-pointer shrink-0"
+                  title={`Remove ${al.name}`}
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
               </div>
             ))}
           </div>
