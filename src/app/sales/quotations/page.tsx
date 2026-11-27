@@ -23,6 +23,7 @@ import {
   Plane,
   Luggage,
   Edit3,
+  Trash2,
 } from 'lucide-react';
 
 function QuotationsContent() {
@@ -127,6 +128,20 @@ function QuotationsContent() {
       alert(res.error || 'Failed to update quotation status.');
     }
     setUpdatingStatusId(null);
+  };
+
+  // Delete Quotation
+  const handleDeleteQuotation = async (id: string) => {
+    if (!confirm('Are you sure you want to delete this quotation?')) return;
+    const res = await fetchApi(`/api/quotations?id=${id}`, { method: 'DELETE' });
+    if (res.success) {
+      setSelectedQuote(null);
+      loadQuotations();
+      setTopNotification('✓ Quotation deleted successfully');
+      setTimeout(() => setTopNotification(null), 3500);
+    } else {
+      alert(res.error || 'Failed to delete quotation');
+    }
   };
 
   // Convert to Invoice with custom SVE Invoice Number
@@ -502,6 +517,15 @@ function QuotationsContent() {
                 >
                   <Download className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
                   <span>Download PDF</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleDeleteQuotation(selectedQuote._id)}
+                  className="px-3 py-2 border border-red-200 dark:border-red-900/60 hover:bg-red-50 dark:hover:bg-red-950/40 text-red-600 dark:text-red-400 font-semibold text-xs rounded-xl flex items-center space-x-1.5 transition cursor-pointer"
+                  title="Delete Quotation"
+                >
+                  <Trash2 className="w-3.5 h-3.5 text-red-500" />
+                  <span>Delete</span>
                 </button>
               </div>
 

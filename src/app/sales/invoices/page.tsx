@@ -8,7 +8,7 @@ import { Sidebar } from '@/components/layout/Sidebar';
 import { fetchApi, getCachedApiData } from '@/lib/client-api';
 import { generateInvoicePDF } from '@/lib/pdf-generator';
 import { exportToExcel } from '@/lib/excel-export';
-import { Receipt, DollarSign, Download, Plus, X, CreditCard, ExternalLink, Edit3 } from 'lucide-react';
+import { Receipt, DollarSign, Download, Plus, X, CreditCard, ExternalLink, Edit3, Trash2 } from 'lucide-react';
 
 export default function InvoicesPage() {
   const router = useRouter();
@@ -131,6 +131,16 @@ export default function InvoicesPage() {
       mobile: inv.customerMobile,
     });
     doc.save(`${inv.invoiceNumber}.pdf`);
+  };
+
+  const handleDeleteInvoice = async (id: string, invoiceNumber: string) => {
+    if (!confirm(`Are you sure you want to delete invoice ${invoiceNumber}?`)) return;
+    const res = await fetchApi(`/api/invoices?id=${id}`, { method: 'DELETE' });
+    if (res.success) {
+      loadInvoices();
+    } else {
+      alert(res.error || 'Failed to delete invoice');
+    }
   };
 
   const handleExportExcel = () => {
@@ -263,6 +273,14 @@ export default function InvoicesPage() {
                           className="px-2.5 py-1 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-[10px] font-semibold rounded-lg transition border border-slate-200 dark:border-slate-700 cursor-pointer"
                         >
                           PDF
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteInvoice(inv._id, inv.invoiceNumber)}
+                          className="p-1 text-slate-400 hover:text-red-500 rounded-lg transition cursor-pointer"
+                          title="Delete Invoice"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
                         </button>
                       </td>
                     </tr>

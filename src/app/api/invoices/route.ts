@@ -1,4 +1,5 @@
 import { NextRequest } from 'next/server';
+import mongoose from 'mongoose';
 import { connectToDatabase } from '@/lib/db';
 import { Invoice, Company, FinancialYear, AccountingTransaction } from '@/models';
 import { verifyApiAuth, hasCompanyAccess, jsonError, jsonSuccess } from '@/lib/auth';
@@ -168,6 +169,48 @@ export async function POST(req: NextRequest) {
     });
 
     return jsonSuccess(invoice, 201);
+  } catch (error: any) {
+    return jsonError(error.message, 500);
+  }
+}
+
+export async function DELETE(req: NextRequest) {
+  try {
+    const auth = verifyApiAuth(req);
+    if (!auth) return jsonError('Unauthorized', 401);
+
+    const { searchParams } = new URL(req.url);
+    const id = searchParams.get('id') || searchParams.get('_id');
+    if (!id) return jsonError('Invoice ID is required', 400);
+
+    await connectToDatabase();
+    let existing = null;
+    if (mongoose.Types.ObjectId.isValid(id)) {
+      existing = await Invoice.findById(id);
+    }
+    if (!existing) {
+      existing = await Invoice.findOne({ invoiceNumber: id });
+    }
+    if (!existing) return jsonError('Invoice not found', 404);
+
+    if (!hasCompanyAccess(auth, existing.companyId)) {
+      return jsonError('Forbidden: No access to company', 403);
+    }
+
+    await Invoice.findByIdAndDelete(existing._id);
+    await AccountingTransaction.deleteMany({ sourceId: existing._id.toString() });
+
+    await recordAuditLog({
+      userId: auth.userId,
+      userName: auth.email,
+      companyId: existing.companyId,
+      action: 'DELETE_INVOICE',
+      module: 'INVOICING',
+      recordId: existing._id.toString(),
+      oldValues: { invoiceNumber: existing.invoiceNumber },
+    });
+
+    return jsonSuccess({ message: 'Invoice deleted successfully' });
   } catch (error: any) {
     return jsonError(error.message, 500);
   }
