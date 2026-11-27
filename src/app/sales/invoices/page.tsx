@@ -8,13 +8,29 @@ import { Sidebar } from '@/components/layout/Sidebar';
 import { fetchApi, getCachedApiData } from '@/lib/client-api';
 import { generateInvoicePDF } from '@/lib/pdf-generator';
 import { exportToExcel } from '@/lib/excel-export';
-import { Receipt, DollarSign, Download, Plus, X, CreditCard, ExternalLink, Edit3, Trash2 } from 'lucide-react';
+import {
+  Receipt,
+  DollarSign,
+  Download,
+  Plus,
+  X,
+  CreditCard,
+  ExternalLink,
+  Edit3,
+  Trash2,
+  Clock,
+  Calendar,
+  AlertCircle,
+  CheckCircle2
+} from 'lucide-react';
 
 export default function InvoicesPage() {
   const router = useRouter();
   const { selectedCompany, selectedFY } = useApp();
 
   const [customers, setCustomers] = useState<any[]>([]);
+  const [payments, setPayments] = useState<any[]>([]);
+  const [statusFilter, setStatusFilter] = useState<'ALL' | 'OUTSTANDING' | 'DUE_TODAY' | 'DUE_30' | 'OVERDUE'>('ALL');
 
   // Instant render from cache if available
   const [invoices, setInvoices] = useState<any[]>(() => {
@@ -59,6 +75,13 @@ export default function InvoicesPage() {
     fetchApi(`/api/customers?companyId=${selectedCompany._id}&limit=200`).then((custRes) => {
       if (custRes.success) {
         setCustomers(custRes.data?.customers || []);
+      }
+    });
+
+    // Also load payments to compute average payment collection days
+    fetchApi(`/api/payments?companyId=${selectedCompany._id}${fyQuery}`).then((payRes) => {
+      if (payRes.success) {
+        setPayments(payRes.data || []);
       }
     });
   };
@@ -158,6 +181,112 @@ export default function InvoicesPage() {
     exportToExcel(`Invoices_${selectedCompany?.code}_${selectedFY?.yearLabel || 'All'}`, 'Invoices', data);
   };
 
+  const currency = invoices[0]?.currency || selectedCompany?.defaultCurrency || 'SEK';
+
+  const today = new Date();
+  const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+
+  const parseDateSafe = (dStr: string) => {
+    if (!dStr) return null;
+    const clean = dStr.slice(0, 10);
+    const parts = clean.split('-');
+    if (parts.length === 3) {
+      const y = parseInt(parts[0], 10);
+      const m = parseInt(parts[1], 10) - 1;
+      const d = parseInt(parts[2], 10);
+      if (!isNaN(y) && !isNaN(m) && !isNaN(d)) {
+        return new Date(y, m, d);
+      }
+    }
+    const parsed = new Date(dStr);
+    return isNaN(parsed.getTime()) ? null : parsed;
+  };
+
+  const getDayDiff = (targetDateStr: string, fromDateStr: string = todayStr): number | null => {
+    const t = parseDateSafe(targetDateStr);
+    const f = parseDateSafe(fromDateStr);
+    if (!t || !f) return null;
+    return Math.round((t.getTime() - f.getTime()) / (1000 * 60 * 60 * 24));
+  };
+
+  // KPI Calculations
+  let totalOutstanding = 0;
+  let unpaidInvoicesCount = 0;
+  let dueTodayAmount = 0;
+  let dueTodayCount = 0;
+  let dueWithin30Amount = 0;
+  let dueWithin30Count = 0;
+  let overdueAmount = 0;
+  let overdueCount = 0;
+
+  invoices.forEach((inv) => {
+    if (inv.paymentStatus === 'CANCELLED') return;
+    const outstanding = Number(inv.outstandingAmount) || 0;
+    if (outstanding > 0) {
+      totalOutstanding += outstanding;
+      unpaidInvoicesCount += 1;
+
+      const diffDays = getDayDiff(inv.dueDate, todayStr);
+      if (diffDays !== null) {
+        if (diffDays === 0) {
+          dueTodayAmount += outstanding;
+          dueTodayCount += 1;
+        } else if (diffDays < 0 || inv.paymentStatus === 'OVERDUE') {
+          overdueAmount += outstanding;
+          overdueCount += 1;
+        } else if (diffDays > 0 && diffDays <= 30) {
+          dueWithin30Amount += outstanding;
+          dueWithin30Count += 1;
+        }
+      } else if (inv.paymentStatus === 'OVERDUE') {
+        overdueAmount += outstanding;
+        overdueCount += 1;
+      }
+    }
+  });
+
+  // Average days to get paid
+  const paidDaysList: number[] = [];
+  invoices.forEach((inv) => {
+    if (inv.paymentStatus === 'CANCELLED') return;
+    if (inv.paymentStatus === 'PAID' || Number(inv.paidAmount) > 0) {
+      const invPayments = payments.filter(
+        (p) => (p.invoiceId === inv._id || p.invoiceId === inv.invoiceNumber) && p.entityType === 'CUSTOMER'
+      );
+      if (invPayments.length > 0) {
+        invPayments.forEach((p) => {
+          const diff = getDayDiff(p.paymentDate, inv.invoiceDate);
+          if (diff !== null && diff >= 0) {
+            paidDaysList.push(diff);
+          }
+        });
+      } else if (inv.paymentStatus === 'PAID') {
+        const finishDate = inv.updatedAt ? inv.updatedAt.slice(0, 10) : inv.invoiceDate;
+        const diff = getDayDiff(finishDate, inv.invoiceDate);
+        if (diff !== null && diff >= 0) {
+          paidDaysList.push(diff);
+        }
+      }
+    }
+  });
+
+  const avgDaysToPay = paidDaysList.length > 0
+    ? Math.round(paidDaysList.reduce((acc, d) => acc + d, 0) / paidDaysList.length)
+    : null;
+
+  const filteredInvoices = invoices.filter((inv) => {
+    if (statusFilter === 'ALL') return true;
+    if (inv.paymentStatus === 'CANCELLED') return false;
+    const outstanding = Number(inv.outstandingAmount) || 0;
+    const diffDays = getDayDiff(inv.dueDate, todayStr);
+
+    if (statusFilter === 'OUTSTANDING') return outstanding > 0;
+    if (statusFilter === 'DUE_TODAY') return outstanding > 0 && diffDays === 0;
+    if (statusFilter === 'DUE_30') return outstanding > 0 && diffDays !== null && diffDays > 0 && diffDays <= 30;
+    if (statusFilter === 'OVERDUE') return outstanding > 0 && ((diffDays !== null && diffDays < 0) || inv.paymentStatus === 'OVERDUE');
+    return true;
+  });
+
   return (
     <div className="flex min-h-screen bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-slate-100 transition-colors duration-200">
       <Sidebar />
@@ -185,13 +314,127 @@ export default function InvoicesPage() {
             </button>
           </div>
 
+          {/* 5 Invoice KPI Summary Cards */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+            {/* 1. Total Outstanding Receivables */}
+            <div
+              onClick={() => setStatusFilter(statusFilter === 'OUTSTANDING' ? 'ALL' : 'OUTSTANDING')}
+              className={`glass-card p-4 rounded-2xl space-y-1.5 cursor-pointer transition border-l-4 border-l-amber-500 hover:shadow-md ${
+                statusFilter === 'OUTSTANDING' ? 'ring-2 ring-amber-500 bg-amber-500/5' : ''
+              }`}
+              title="Click to filter outstanding invoices"
+            >
+              <div className="flex justify-between items-center text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+                <span>Total Outstanding</span>
+                <DollarSign className="w-4 h-4 text-amber-500" />
+              </div>
+              <div className="text-xl font-extrabold text-amber-600 dark:text-amber-400 font-mono">
+                {currency} {totalOutstanding.toLocaleString()}
+              </div>
+              <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                {unpaidInvoicesCount} unpaid invoice{unpaidInvoicesCount === 1 ? '' : 's'}
+              </div>
+            </div>
+
+            {/* 2. Due Today */}
+            <div
+              onClick={() => setStatusFilter(statusFilter === 'DUE_TODAY' ? 'ALL' : 'DUE_TODAY')}
+              className={`glass-card p-4 rounded-2xl space-y-1.5 cursor-pointer transition border-l-4 border-l-sky-500 hover:shadow-md ${
+                statusFilter === 'DUE_TODAY' ? 'ring-2 ring-sky-500 bg-sky-500/5' : ''
+              }`}
+              title="Click to filter invoices due today"
+            >
+              <div className="flex justify-between items-center text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+                <span>Due Today</span>
+                <Clock className="w-4 h-4 text-sky-500" />
+              </div>
+              <div className="text-xl font-extrabold text-sky-600 dark:text-sky-400 font-mono">
+                {currency} {dueTodayAmount.toLocaleString()}
+              </div>
+              <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                {dueTodayCount} invoice{dueTodayCount === 1 ? '' : 's'} due today
+              </div>
+            </div>
+
+            {/* 3. Due within 30 days */}
+            <div
+              onClick={() => setStatusFilter(statusFilter === 'DUE_30' ? 'ALL' : 'DUE_30')}
+              className={`glass-card p-4 rounded-2xl space-y-1.5 cursor-pointer transition border-l-4 border-l-indigo-500 hover:shadow-md ${
+                statusFilter === 'DUE_30' ? 'ring-2 ring-indigo-500 bg-indigo-500/5' : ''
+              }`}
+              title="Click to filter invoices due within 30 days"
+            >
+              <div className="flex justify-between items-center text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+                <span>Due Within 30 Days</span>
+                <Calendar className="w-4 h-4 text-indigo-500" />
+              </div>
+              <div className="text-xl font-extrabold text-indigo-600 dark:text-indigo-400 font-mono">
+                {currency} {dueWithin30Amount.toLocaleString()}
+              </div>
+              <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                {dueWithin30Count} upcoming invoice{dueWithin30Count === 1 ? '' : 's'}
+              </div>
+            </div>
+
+            {/* 4. Overdue Invoices */}
+            <div
+              onClick={() => setStatusFilter(statusFilter === 'OVERDUE' ? 'ALL' : 'OVERDUE')}
+              className={`glass-card p-4 rounded-2xl space-y-1.5 cursor-pointer transition border-l-4 border-l-rose-500 hover:shadow-md ${
+                statusFilter === 'OVERDUE' ? 'ring-2 ring-rose-500 bg-rose-500/5' : ''
+              }`}
+              title="Click to filter overdue invoices"
+            >
+              <div className="flex justify-between items-center text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+                <span>Overdue Invoices</span>
+                <AlertCircle className="w-4 h-4 text-rose-500" />
+              </div>
+              <div className="text-xl font-extrabold text-rose-600 dark:text-rose-400 font-mono">
+                {currency} {overdueAmount.toLocaleString()}
+              </div>
+              <div className={`text-[11px] ${overdueCount > 0 ? 'text-rose-500 font-semibold' : 'text-slate-500 dark:text-slate-400'}`}>
+                {overdueCount} invoice{overdueCount === 1 ? '' : 's'} overdue
+              </div>
+            </div>
+
+            {/* 5. Average No. of days for getting paid */}
+            <div
+              className="glass-card p-4 rounded-2xl space-y-1.5 border-l-4 border-l-emerald-500"
+            >
+              <div className="flex justify-between items-center text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+                <span>Avg. Days to Pay</span>
+                <CheckCircle2 className="w-4 h-4 text-emerald-500" />
+              </div>
+              <div className="text-xl font-extrabold text-emerald-600 dark:text-emerald-400 font-mono">
+                {avgDaysToPay !== null ? `${avgDaysToPay} Days` : '0 Days'}
+              </div>
+              <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                {paidDaysList.length > 0 ? `Based on ${paidDaysList.length} payment${paidDaysList.length === 1 ? '' : 's'}` : 'Avg. collection speed'}
+              </div>
+            </div>
+          </div>
+
+          {statusFilter !== 'ALL' && (
+            <div className="flex items-center justify-between bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800/50 px-4 py-2.5 rounded-xl text-xs text-sky-800 dark:text-sky-300">
+              <span className="font-semibold">
+                Filtered view: {statusFilter.replace('_', ' ')} invoices ({filteredInvoices.length})
+              </span>
+              <button
+                onClick={() => setStatusFilter('ALL')}
+                className="text-[11px] font-bold hover:underline flex items-center space-x-1 cursor-pointer"
+              >
+                <span>Clear Filter</span>
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
+
           <div className="glass-card rounded-2xl overflow-hidden">
             <table className="w-full text-left text-xs text-slate-700 dark:text-slate-300">
               <thead className="bg-slate-100/80 dark:bg-slate-950/80 text-slate-600 dark:text-slate-400 uppercase text-[10px] tracking-wider border-b border-slate-200 dark:border-slate-800">
                 <tr>
                   <th className="p-4">Invoice #</th>
                   <th className="p-4">Customer</th>
-                  <th className="p-4">Invoice Date</th>
+                  <th className="p-4">Invoice / Due Date</th>
                   <th className="p-4 text-right">Total Amount</th>
                   <th className="p-4 text-right">Paid Amount</th>
                   <th className="p-4 text-right">Outstanding</th>
@@ -204,12 +447,14 @@ export default function InvoicesPage() {
                   <tr>
                     <td colSpan={8} className="p-8 text-center text-slate-400">Loading invoices...</td>
                   </tr>
-                ) : invoices.length === 0 ? (
+                ) : filteredInvoices.length === 0 ? (
                   <tr>
-                    <td colSpan={8} className="p-8 text-center text-slate-400 italic">No invoices issued for this company yet.</td>
+                    <td colSpan={8} className="p-8 text-center text-slate-400 italic">
+                      {statusFilter !== 'ALL' ? 'No invoices match the selected filter.' : 'No invoices issued for this company yet.'}
+                    </td>
                   </tr>
                 ) : (
-                  invoices.map((inv) => (
+                  filteredInvoices.map((inv) => (
                     <tr key={inv._id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition">
                       <td className="p-4 font-mono font-bold text-sky-600 dark:text-sky-400">
                         {inv.quotationId ? (
@@ -237,7 +482,24 @@ export default function InvoicesPage() {
                           {inv.customerId}
                         </div>
                       </td>
-                      <td className="p-4 text-slate-500 dark:text-slate-400">{inv.invoiceDate}</td>
+                      <td className="p-4 text-slate-500 dark:text-slate-400">
+                        <div className="font-medium text-slate-800 dark:text-slate-200">{inv.invoiceDate}</div>
+                        {inv.dueDate && (
+                          <div className={`text-[10px] font-mono ${
+                            (() => {
+                              const d = getDayDiff(inv.dueDate, todayStr);
+                              if (inv.outstandingAmount > 0) {
+                                if (d !== null && d < 0) return 'text-rose-500 font-bold';
+                                if (d === 0) return 'text-sky-500 font-bold';
+                                if (d !== null && d <= 30) return 'text-indigo-500 font-semibold';
+                              }
+                              return 'text-slate-400';
+                            })()
+                          }`}>
+                            Due: {inv.dueDate}
+                          </div>
+                        )}
+                      </td>
                       <td className="p-4 text-right font-mono font-bold text-slate-900 dark:text-slate-100">{inv.currency} {inv.totalAmount.toLocaleString()}</td>
                       <td className="p-4 text-right font-mono text-emerald-600 dark:text-emerald-400 font-semibold">{inv.currency} {inv.paidAmount.toLocaleString()}</td>
                       <td className="p-4 text-right font-mono font-bold text-amber-600 dark:text-amber-400">{inv.currency} {inv.outstandingAmount.toLocaleString()}</td>
