@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server';
 import { connectToDatabase } from '@/lib/db';
-import { Customer } from '@/models';
+import { Customer, Invoice } from '@/models';
 import { verifyApiAuth, hasCompanyAccess, jsonError, jsonSuccess } from '@/lib/auth';
 import { recordAuditLog } from '@/lib/audit';
 
@@ -27,6 +27,7 @@ export async function GET(req: NextRequest) {
     if (search) {
       query.$or = [
         { fullName: { $regex: search, $options: 'i' } },
+        { displayName: { $regex: search, $options: 'i' } },
         { companyName: { $regex: search, $options: 'i' } },
         { customerId: { $regex: search, $options: 'i' } },
         { email: { $regex: search, $options: 'i' } },
@@ -40,8 +41,40 @@ export async function GET(req: NextRequest) {
       .skip((page - 1) * limit)
       .limit(limit);
 
+    // Aggregate unpaid receivables per customer in BCY
+    const invoiceReceivables = await Invoice.aggregate([
+      {
+        $match: {
+          companyId,
+          paymentStatus: { $ne: 'CANCELLED' },
+          outstandingAmount: { $gt: 0 }
+        }
+      },
+      {
+        $group: {
+          _id: '$customerId',
+          totalReceivablesBCY: {
+            $sum: { $ifNull: ['$baseOutstandingAmount', '$outstandingAmount'] }
+          }
+        }
+      }
+    ]);
+
+    const receivablesMap: Record<string, number> = {};
+    invoiceReceivables.forEach((r) => {
+      if (r._id) {
+        receivablesMap[r._id] = r.totalReceivablesBCY || 0;
+      }
+    });
+
+    const customersWithReceivables = customers.map((c) => {
+      const obj: any = c.toObject();
+      obj.receivablesBCY = receivablesMap[c.customerId] || receivablesMap[c._id.toString()] || 0;
+      return obj;
+    });
+
     return jsonSuccess({
-      customers,
+      customers: customersWithReceivables,
       pagination: {
         total,
         page,

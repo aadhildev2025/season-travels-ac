@@ -40,7 +40,11 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
 
     const [invoices, payments, creditNotes, refundNotes] = await Promise.all([
       Invoice.find({ companyId, customerId: customer.customerId, paymentStatus: { $ne: 'CANCELLED' } }),
-      Payment.find({ companyId, customerId: customer.customerId, entityType: 'CUSTOMER' }),
+      Payment.find({
+        companyId,
+        $or: [{ entityId: customer.customerId }, { entityId: customer._id.toString() }, { customerId: customer.customerId }],
+        entityType: 'CUSTOMER'
+      }),
       CreditNote.find({ companyId, customerId: customer.customerId, status: { $ne: 'CANCELLED' } }),
       RefundNote.find({ companyId, customerId: customer.customerId, status: { $ne: 'CANCELLED' } }),
     ]);
