@@ -539,9 +539,9 @@ export default function CustomersPage() {
           {/* Customer Summary Slide-Over / Modal */}
           {selectedCustomer && (
             <div className="fixed inset-0 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 z-50 animate-in fade-in">
-              <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl w-full max-w-4xl max-h-[92vh] flex flex-col shadow-2xl overflow-hidden">
+              <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl w-full max-w-4xl h-[85vh] min-h-[580px] max-h-[85vh] flex flex-col shadow-2xl overflow-hidden">
                 {/* Modal Header */}
-                <div className="p-6 border-b border-slate-200 dark:border-slate-800 flex justify-between items-start bg-slate-50/50 dark:bg-slate-950/40">
+                <div className="p-6 border-b border-slate-200 dark:border-slate-800 flex justify-between items-start bg-slate-50/50 dark:bg-slate-950/40 shrink-0">
                   <div className="flex items-center space-x-4">
                     <div className="w-12 h-12 rounded-2xl bg-sky-500/10 border border-sky-500/30 flex items-center justify-center text-sky-600 dark:text-sky-400 font-bold text-lg">
                       {(selectedCustomer.displayName || selectedCustomer.fullName || 'C').charAt(0).toUpperCase()}
@@ -587,7 +587,7 @@ export default function CustomersPage() {
                 </div>
 
                 {/* Navigation Tabs: Overview, Transactions, Mails, Statements */}
-                <div className="flex items-center space-x-1 px-6 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+                <div className="flex items-center space-x-1 px-6 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shrink-0">
                   <button
                     onClick={() => setActiveTab('overview')}
                     className={`py-3.5 px-4 text-xs font-bold transition flex items-center space-x-2 border-b-2 cursor-pointer ${
@@ -728,28 +728,8 @@ export default function CustomersPage() {
                         </div>
                       </div>
 
-                      {/* Quick Navigation & Danger Zone */}
-                      <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2">
-                        <div className="flex items-center space-x-2">
-                          <button
-                            type="button"
-                            onClick={() => setActiveTab('statements')}
-                            className="px-3.5 py-2 bg-sky-50 dark:bg-sky-950/60 border border-sky-200 dark:border-sky-800 text-sky-700 dark:text-sky-300 font-semibold text-xs rounded-xl hover:bg-sky-100 transition flex items-center space-x-1.5 cursor-pointer"
-                          >
-                            <FileText className="w-3.5 h-3.5" />
-                            <span>View Account Statement</span>
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => setActiveTab('transactions')}
-                            className="px-3.5 py-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-semibold text-xs rounded-xl transition flex items-center space-x-1.5 cursor-pointer"
-                          >
-                            <Receipt className="w-3.5 h-3.5" />
-                            <span>View All Transactions</span>
-                          </button>
-                        </div>
-
+                      {/* Danger Zone */}
+                      <div className="flex justify-end pt-2">
                         <button
                           type="button"
                           onClick={() => handleDeleteCustomer(selectedCustomer)}
