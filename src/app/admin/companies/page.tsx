@@ -302,11 +302,10 @@ export default function CompaniesPage() {
           <span
             key={comp._id}
             className="inline-flex items-center space-x-1.5 whitespace-nowrap"
-            title={`${comp.name} (${comp.defaultCurrency})`}
+            title={comp.name}
           >
             <CountryFlag country={comp.country} code={comp.code} size="sm" />
             <span className="font-medium text-slate-800 dark:text-slate-200">{comp.country}</span>
-            <span className="text-[11px] text-slate-400 font-mono">({comp.defaultCurrency})</span>
             {index < validComps.length - 1 && (
               <span className="text-slate-300 dark:text-slate-600 ml-1.5 select-none font-bold">•</span>
             )}
