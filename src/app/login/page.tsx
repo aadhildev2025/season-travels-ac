@@ -1,25 +1,196 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useApp } from '@/context/AppContext';
 import {
   ShieldAlert,
-  Sparkles,
   Database,
   Plane,
   ShieldCheck,
   Globe2,
   Receipt,
-  Users,
-  Building2,
   Lock,
   Mail,
   Loader2,
   KeyRound,
   CheckCircle2,
+  Coins,
+  FileText,
+  TrendingUp,
 } from 'lucide-react';
 import { fetchApi } from '@/lib/client-api';
+
+interface CarouselSlide {
+  id: string;
+  tag: string;
+  title: string;
+  description: string;
+  badgeCode: string;
+  badgeSub: string;
+  badgeFooter: string;
+  badgeCurrency: string;
+  cardGradient: string;
+  floatingBadges: {
+    icon: React.ReactNode;
+    title: string;
+    subtitle: string;
+    bgColor: string;
+    textColor: string;
+    position: string;
+    rotation: string;
+  }[];
+}
+
+const SLIDES: CarouselSlide[] = [
+  {
+    id: 'platform',
+    tag: 'Season Travels Sweden HQ • Global Operations',
+    title: 'Enterprise Multi-Branch Platform',
+    description: 'Consolidated flight ticketing, automated customer quotations, vendor reconciliations, and P&L financial ledgers in one secure cloud.',
+    badgeCode: 'STA CLOUD',
+    badgeSub: 'Season Travels',
+    badgeCurrency: 'SEK • EUR • DKK',
+    badgeFooter: '2FA Verified',
+    cardGradient: 'from-[#0284c7] to-[#0ea5e9]',
+    floatingBadges: [
+      {
+        icon: <Plane className="w-3.5 h-3.5" />,
+        title: 'Air Ticketing',
+        subtitle: 'IATA & PNR',
+        bgColor: 'bg-sky-500/10',
+        textColor: 'text-sky-600 dark:text-sky-400',
+        position: 'top-2 -left-2',
+        rotation: '-rotate-6 hover:rotate-0',
+      },
+      {
+        icon: <Globe2 className="w-3.5 h-3.5" />,
+        title: 'Multi-Branch',
+        subtitle: '4 Regions',
+        bgColor: 'bg-emerald-500/10',
+        textColor: 'text-emerald-600 dark:text-emerald-400',
+        position: 'top-4 -right-2',
+        rotation: 'rotate-6 hover:rotate-0',
+      },
+      {
+        icon: <Receipt className="w-3.5 h-3.5" />,
+        title: 'Accounting',
+        subtitle: 'P&L & Invoicing',
+        bgColor: 'bg-amber-500/10',
+        textColor: 'text-amber-600 dark:text-amber-400',
+        position: 'bottom-2 -left-1',
+        rotation: 'rotate-3 hover:rotate-0',
+      },
+      {
+        icon: <ShieldCheck className="w-3.5 h-3.5" />,
+        title: 'Role RBAC',
+        subtitle: 'Audit Logged',
+        bgColor: 'bg-purple-500/10',
+        textColor: 'text-purple-600 dark:text-purple-400',
+        position: 'bottom-3 -right-3',
+        rotation: '-rotate-3 hover:rotate-0',
+      },
+    ],
+  },
+  {
+    id: 'currency',
+    tag: 'Automated FX Rates • Multi-Currency Ledger',
+    title: 'Multi-Currency Financial Ledger',
+    description: 'Real-time European Central Bank rate synchronization, multi-currency invoicing in SEK, EUR, and DKK with automated P&L reconciliations.',
+    badgeCode: 'FX ENGINE',
+    badgeSub: 'Live Exchange',
+    badgeCurrency: 'ECB Sync • Real-Time',
+    badgeFooter: 'Daily Auto-Sync',
+    cardGradient: 'from-[#059669] to-[#10b981]',
+    floatingBadges: [
+      {
+        icon: <Coins className="w-3.5 h-3.5" />,
+        title: 'ECB Rates',
+        subtitle: 'SEK • EUR • DKK',
+        bgColor: 'bg-emerald-500/10',
+        textColor: 'text-emerald-600 dark:text-emerald-400',
+        position: 'top-2 -left-2',
+        rotation: '-rotate-6 hover:rotate-0',
+      },
+      {
+        icon: <TrendingUp className="w-3.5 h-3.5" />,
+        title: 'Auto Ledgers',
+        subtitle: 'Real-Time P&L',
+        bgColor: 'bg-sky-500/10',
+        textColor: 'text-sky-600 dark:text-sky-400',
+        position: 'top-4 -right-2',
+        rotation: 'rotate-6 hover:rotate-0',
+      },
+      {
+        icon: <Globe2 className="w-3.5 h-3.5" />,
+        title: 'Exchange Rates',
+        subtitle: 'Auto Conversion',
+        bgColor: 'bg-amber-500/10',
+        textColor: 'text-amber-600 dark:text-amber-400',
+        position: 'bottom-2 -left-1',
+        rotation: 'rotate-3 hover:rotate-0',
+      },
+      {
+        icon: <ShieldCheck className="w-3.5 h-3.5" />,
+        title: 'Tax & Fiscal',
+        subtitle: 'Locked Periods',
+        bgColor: 'bg-purple-500/10',
+        textColor: 'text-purple-600 dark:text-purple-400',
+        position: 'bottom-3 -right-3',
+        rotation: '-rotate-3 hover:rotate-0',
+      },
+    ],
+  },
+  {
+    id: 'ticketing',
+    tag: 'GDS & PNR Integration • Automated Invoicing',
+    title: 'Air Ticketing & Smart Invoicing',
+    description: 'Instant flight bookings, branded PDF statement generation, and comprehensive customer credit note and refund tracking.',
+    badgeCode: 'IATA TICKETING',
+    badgeSub: 'Smart Invoicing',
+    badgeCurrency: 'GDS • PNR • e-Tickets',
+    badgeFooter: 'PDF & Email Ready',
+    cardGradient: 'from-[#6366f1] to-[#8b5cf6]',
+    floatingBadges: [
+      {
+        icon: <Plane className="w-3.5 h-3.5" />,
+        title: 'E-Tickets',
+        subtitle: 'Issued & Tracked',
+        bgColor: 'bg-indigo-500/10',
+        textColor: 'text-indigo-600 dark:text-indigo-400',
+        position: 'top-2 -left-2',
+        rotation: '-rotate-6 hover:rotate-0',
+      },
+      {
+        icon: <FileText className="w-3.5 h-3.5" />,
+        title: 'Credit Notes',
+        subtitle: 'Auto-Adjusted',
+        bgColor: 'bg-rose-500/10',
+        textColor: 'text-rose-600 dark:text-rose-400',
+        position: 'top-4 -right-2',
+        rotation: 'rotate-6 hover:rotate-0',
+      },
+      {
+        icon: <Receipt className="w-3.5 h-3.5" />,
+        title: 'Quotations',
+        subtitle: '1-Click Convert',
+        bgColor: 'bg-sky-500/10',
+        textColor: 'text-sky-600 dark:text-sky-400',
+        position: 'bottom-2 -left-1',
+        rotation: 'rotate-3 hover:rotate-0',
+      },
+      {
+        icon: <CheckCircle2 className="w-3.5 h-3.5" />,
+        title: 'Statements',
+        subtitle: 'Instant PDF',
+        bgColor: 'bg-emerald-500/10',
+        textColor: 'text-emerald-600 dark:text-emerald-400',
+        position: 'bottom-3 -right-3',
+        rotation: '-rotate-3 hover:rotate-0',
+      },
+    ],
+  },
+];
 
 export default function LoginPage() {
   const router = useRouter();
@@ -30,6 +201,18 @@ export default function LoginPage() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [seedMessage, setSeedMessage] = useState('');
+
+  // Auto-sliding Carousel State
+  const [activeSlide, setActiveSlide] = useState(0);
+  const [isPaused, setIsPaused] = useState(false);
+
+  useEffect(() => {
+    if (isPaused) return;
+    const interval = setInterval(() => {
+      setActiveSlide((prev) => (prev + 1) % SLIDES.length);
+    }, 4000);
+    return () => clearInterval(interval);
+  }, [isPaused]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -83,17 +266,23 @@ export default function LoginPage() {
         {/* ================= LEFT COLUMN: Sign In Form ================= */}
         <div className="p-8 sm:p-10 flex flex-col justify-between">
           <div>
-            {/* Top Bar: Brand Logo */}
-            <div className="flex items-center mb-6">
-              <img
-                src="/images/logo.png"
-                alt="Season Travels"
-                className="w-full max-w-[280px] sm:max-w-[320px] h-auto max-h-16 object-contain"
-              />
-            </div>
+            {/* Header: Brand Logo & Sign in Title together */}
+            <div className="mb-6">
+              <div className="mb-4 inline-block">
+                {/* Light Theme Logo */}
+                <img
+                  src="/images/logo.png"
+                  alt="Season Travels"
+                  className="dark:hidden h-11 w-auto max-w-[240px] object-contain object-left"
+                />
+                {/* Dark Theme Logo */}
+                <img
+                  src="/images/logo-dark.png"
+                  alt="Season Travels"
+                  className="hidden dark:block h-11 w-auto max-w-[240px] object-contain object-left"
+                />
+              </div>
 
-            {/* Header Titles */}
-            <div className="mt-8 mb-6">
               <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white tracking-tight">
                 Sign in
               </h1>
@@ -147,7 +336,7 @@ export default function LoginPage() {
                 </div>
               </div>
 
-              {/* Primary Action Button (Matches Zoho's vibrant blue 'Next' button) */}
+              {/* Primary Action Button */}
               <button
                 type="submit"
                 disabled={loading}
@@ -164,7 +353,7 @@ export default function LoginPage() {
               </button>
             </form>
 
-            {/* Quick Demo Accounts Selection Row (Matches Zoho's 'Sign in using' row) */}
+            {/* Quick Demo Accounts Selection Row */}
             <div className="mt-6 pt-5 border-t border-slate-100 dark:border-slate-800">
               <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-2.5 flex items-center justify-between">
                 <span>Sign in with demo role</span>
@@ -261,98 +450,103 @@ export default function LoginPage() {
           </div>
         </div>
 
-        {/* ================= RIGHT COLUMN: Hero Feature Graphic ================= */}
-        <div className="bg-gradient-to-br from-[#f8fafc] via-[#f1f5f9] to-[#e2e8f0]/50 dark:from-slate-950 dark:via-slate-900 dark:to-slate-950 p-8 sm:p-10 flex flex-col justify-between border-t md:border-t-0 md:border-l border-slate-200/70 dark:border-slate-800/80 relative">
-          
-          {/* Top Decorative Floating Badges Graphic */}
-          <div className="my-auto py-6 flex flex-col items-center text-center">
-            {/* Visual Multi-Badge Illustration Container */}
-            <div className="relative w-64 h-52 mb-6 flex items-center justify-center">
-              {/* Central Tablet / Mobile Card */}
-              <div className="w-36 h-48 rounded-2xl bg-gradient-to-tr from-[#0284c7] to-[#0ea5e9] p-3 shadow-2xl shadow-sky-500/20 text-white flex flex-col justify-between transform -rotate-1 hover:rotate-0 transition-transform duration-300">
-                <div className="flex items-center justify-between text-[10px] font-mono opacity-80">
-                  <span>STA CLOUD</span>
-                  <KeyRound className="w-3.5 h-3.5" />
-                </div>
-                
-                <div className="my-auto text-center space-y-1">
-                  <div className="w-10 h-10 rounded-full bg-white/20 backdrop-blur-sm flex items-center justify-center mx-auto shadow-inner">
-                    <Plane className="w-5 h-5 text-white transform -rotate-45" />
+        {/* ================= RIGHT COLUMN: Auto-Sliding Feature Showcase ================= */}
+        <div
+          className="bg-gradient-to-br from-[#f8fafc] via-[#f1f5f9] to-[#e2e8f0]/50 dark:from-slate-950 dark:via-slate-900 dark:to-slate-950 p-8 sm:p-10 flex flex-col justify-between border-t md:border-t-0 md:border-l border-slate-200/70 dark:border-slate-800/80 relative overflow-hidden"
+          onMouseEnter={() => setIsPaused(true)}
+          onMouseLeave={() => setIsPaused(false)}
+        >
+          {/* Animated Carousel Track */}
+          <div className="my-auto py-4 w-full relative">
+            <div
+              className="w-full flex transition-transform duration-700 ease-in-out"
+              style={{ transform: `translateX(-${activeSlide * 100}%)` }}
+            >
+              {SLIDES.map((slide) => (
+                <div
+                  key={slide.id}
+                  className="w-full shrink-0 flex flex-col items-center text-center px-1"
+                >
+                  {/* Visual Multi-Badge Illustration Container */}
+                  <div className="relative w-64 h-52 mb-6 flex items-center justify-center">
+                    {/* Central Tablet / Mobile Card */}
+                    <div
+                      className={`w-36 h-48 rounded-2xl bg-gradient-to-tr ${slide.cardGradient} p-3 shadow-2xl text-white flex flex-col justify-between transform -rotate-1 hover:rotate-0 transition-all duration-300`}
+                    >
+                      <div className="flex items-center justify-between text-[10px] font-mono opacity-80">
+                        <span>{slide.badgeCode}</span>
+                        <KeyRound className="w-3.5 h-3.5" />
+                      </div>
+                      
+                      <div className="my-auto text-center space-y-1">
+                        <div className="w-10 h-10 rounded-full bg-white/20 backdrop-blur-sm flex items-center justify-center mx-auto shadow-inner">
+                          {slide.id === 'currency' ? (
+                            <Coins className="w-5 h-5 text-white" />
+                          ) : slide.id === 'ticketing' ? (
+                            <FileText className="w-5 h-5 text-white" />
+                          ) : (
+                            <Plane className="w-5 h-5 text-white transform -rotate-45" />
+                          )}
+                        </div>
+                        <div className="text-[11px] font-bold tracking-wide">{slide.badgeSub}</div>
+                        <div className="text-[9px] text-white/90 font-mono">{slide.badgeCurrency}</div>
+                      </div>
+
+                      <div className="p-1.5 rounded-lg bg-black/20 text-[9px] flex items-center justify-between">
+                        <span>{slide.badgeFooter}</span>
+                        <CheckCircle2 className="w-3 h-3 text-emerald-300" />
+                      </div>
+                    </div>
+
+                    {/* Floating Badges */}
+                    {slide.floatingBadges.map((badge, bIdx) => (
+                      <div
+                        key={bIdx}
+                        className={`absolute ${badge.position} p-2 sm:p-2.5 rounded-2xl bg-white dark:bg-slate-800 shadow-lg border border-slate-100 dark:border-slate-700 flex items-center space-x-2 transform ${badge.rotation} transition-transform`}
+                      >
+                        <div className={`w-6 h-6 rounded-lg ${badge.bgColor} ${badge.textColor} flex items-center justify-center`}>
+                          {badge.icon}
+                        </div>
+                        <div className="text-left">
+                          <div className="text-[10px] font-bold text-slate-800 dark:text-slate-200">{badge.title}</div>
+                          <div className="text-[8px] text-slate-400 font-mono">{badge.subtitle}</div>
+                        </div>
+                      </div>
+                    ))}
                   </div>
-                  <div className="text-[11px] font-bold tracking-wide">Season Travels</div>
-                  <div className="text-[9px] text-sky-100 font-mono">SEK &bull; EUR &bull; DKK</div>
-                </div>
 
-                <div className="p-1.5 rounded-lg bg-black/20 text-[9px] flex items-center justify-between">
-                  <span>2FA Verified</span>
-                  <CheckCircle2 className="w-3 h-3 text-emerald-300" />
-                </div>
-              </div>
+                  {/* Feature Description */}
+                  <h2 className="text-lg font-bold text-slate-900 dark:text-white mb-1.5">
+                    {slide.title}
+                  </h2>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 max-w-xs mx-auto leading-relaxed mb-5 min-h-[36px]">
+                    {slide.description}
+                  </p>
 
-              {/* Floating Badge 1: Airline Ticketing (Top Left) */}
-              <div className="absolute top-2 -left-2 p-2.5 rounded-2xl bg-white dark:bg-slate-800 shadow-lg border border-slate-100 dark:border-slate-700 flex items-center space-x-2 transform -rotate-6 hover:rotate-0 transition-transform">
-                <div className="w-6 h-6 rounded-lg bg-sky-500/10 text-sky-600 flex items-center justify-center">
-                  <Plane className="w-3.5 h-3.5" />
+                  {/* Feature Tag */}
+                  <div className="inline-flex items-center px-4 py-1.5 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-sm text-xs font-semibold text-slate-700 dark:text-slate-200 hover:border-sky-400 transition cursor-default">
+                    <span>{slide.tag}</span>
+                  </div>
                 </div>
-                <div className="text-left">
-                  <div className="text-[10px] font-bold text-slate-800 dark:text-slate-200">Air Ticketing</div>
-                  <div className="text-[8px] text-slate-400 font-mono">IATA & PNR</div>
-                </div>
-              </div>
-
-              {/* Floating Badge 2: Multi-Branch Currency (Top Right) */}
-              <div className="absolute top-4 -right-2 p-2.5 rounded-2xl bg-white dark:bg-slate-800 shadow-lg border border-slate-100 dark:border-slate-700 flex items-center space-x-2 transform rotate-6 hover:rotate-0 transition-transform">
-                <div className="w-6 h-6 rounded-lg bg-emerald-500/10 text-emerald-600 flex items-center justify-center">
-                  <Globe2 className="w-3.5 h-3.5" />
-                </div>
-                <div className="text-left">
-                  <div className="text-[10px] font-bold text-slate-800 dark:text-slate-200">Multi-Branch</div>
-                  <div className="text-[8px] text-slate-400 font-mono">4 Regions</div>
-                </div>
-              </div>
-
-              {/* Floating Badge 3: Accounting & Ledgers (Bottom Left) */}
-              <div className="absolute bottom-2 -left-1 p-2 rounded-2xl bg-white dark:bg-slate-800 shadow-lg border border-slate-100 dark:border-slate-700 flex items-center space-x-2 transform rotate-3 hover:rotate-0 transition-transform">
-                <div className="w-6 h-6 rounded-lg bg-amber-500/10 text-amber-600 flex items-center justify-center">
-                  <Receipt className="w-3.5 h-3.5" />
-                </div>
-                <div className="text-left">
-                  <div className="text-[10px] font-bold text-slate-800 dark:text-slate-200">Accounting</div>
-                  <div className="text-[8px] text-slate-400 font-mono">P&L & Invoicing</div>
-                </div>
-              </div>
-
-              {/* Floating Badge 4: Security Shield (Bottom Right) */}
-              <div className="absolute bottom-3 -right-3 p-2 rounded-2xl bg-white dark:bg-slate-800 shadow-lg border border-slate-100 dark:border-slate-700 flex items-center space-x-2 transform -rotate-3 hover:rotate-0 transition-transform">
-                <div className="w-6 h-6 rounded-lg bg-purple-500/10 text-purple-600 flex items-center justify-center">
-                  <ShieldCheck className="w-3.5 h-3.5" />
-                </div>
-                <div className="text-left">
-                  <div className="text-[10px] font-bold text-slate-800 dark:text-slate-200">Role RBAC</div>
-                  <div className="text-[8px] text-slate-400 font-mono">Audit Logged</div>
-                </div>
-              </div>
-            </div>
-
-            {/* Feature Description (Matching Zoho's bottom copy) */}
-            <h2 className="text-lg font-bold text-slate-900 dark:text-white mb-1.5">
-              Enterprise Multi-Branch Platform
-            </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400 max-w-xs mx-auto leading-relaxed mb-5">
-              Consolidated flight ticketing, automated customer quotations, vendor reconciliations, and P&L financial ledgers in one secure cloud.
-            </p>
-
-            {/* Learn More Action Button */}
-            <div className="inline-flex items-center px-4 py-1.5 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-sm text-xs font-semibold text-slate-700 dark:text-slate-200 hover:border-sky-400 transition cursor-default">
-              <span>Season Travels Sweden HQ &bull; Global Operations</span>
+              ))}
             </div>
           </div>
 
-          {/* Carousel Pagination Dots (Matching Zoho's pagination indicator) */}
+          {/* Carousel Pagination Dots */}
           <div className="flex items-center justify-center space-x-1.5 pt-4">
-            <div className="w-6 h-1 rounded-full bg-[#0d84f3]" />
-            <div className="w-1.5 h-1 rounded-full bg-slate-300 dark:bg-slate-700" />
-            <div className="w-1.5 h-1 rounded-full bg-slate-300 dark:bg-slate-700" />
+            {SLIDES.map((_, idx) => (
+              <button
+                key={idx}
+                type="button"
+                onClick={() => setActiveSlide(idx)}
+                aria-label={`Go to slide ${idx + 1}`}
+                className={`h-1.5 rounded-full transition-all duration-300 cursor-pointer ${
+                  activeSlide === idx
+                    ? 'w-6 bg-[#0d84f3]'
+                    : 'w-1.5 bg-slate-300 dark:bg-slate-700 hover:bg-slate-400 dark:hover:bg-slate-600'
+                }`}
+              />
+            ))}
           </div>
         </div>
 
