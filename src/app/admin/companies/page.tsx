@@ -35,6 +35,7 @@ export default function CompaniesPage() {
 
   // User Profile Form State
   const [profileName, setProfileName] = useState(user?.name || '');
+  const [profileUsername, setProfileUsername] = useState(user?.username || '');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [profileSaving, setProfileSaving] = useState(false);
@@ -50,6 +51,7 @@ export default function CompaniesPage() {
   const [userModalOpen, setUserModalOpen] = useState(false);
   const [editingUserId, setEditingUserId] = useState<string | null>(null);
   const [modalName, setModalName] = useState('');
+  const [modalUsername, setModalUsername] = useState('');
   const [modalEmail, setModalEmail] = useState('');
   const [modalPassword, setModalPassword] = useState('');
   const [modalRole, setModalRole] = useState<'SUPER_ADMIN' | 'COMPANY_ADMIN' | 'ACCOUNTANT' | 'STAFF'>('STAFF');
@@ -86,10 +88,13 @@ export default function CompaniesPage() {
     }
   }, []);
 
-  // Sync profile name when user loads
+  // Sync profile name and username when user loads
   useEffect(() => {
     if (user?.name) {
       setProfileName(user.name);
+    }
+    if (user?.username) {
+      setProfileUsername(user.username);
     }
   }, [user]);
 
@@ -114,6 +119,7 @@ export default function CompaniesPage() {
   const openAddUserModal = () => {
     setEditingUserId(null);
     setModalName('');
+    setModalUsername('');
     setModalEmail('');
     setModalPassword('');
     setModalRole('STAFF');
@@ -128,6 +134,7 @@ export default function CompaniesPage() {
   const openEditUserModal = (targetUser: any) => {
     setEditingUserId(targetUser._id);
     setModalName(targetUser.name || '');
+    setModalUsername(targetUser.username || '');
     setModalEmail(targetUser.email || '');
     setModalPassword('');
     setModalRole(targetUser.role || 'STAFF');
@@ -144,6 +151,16 @@ export default function CompaniesPage() {
 
     if (!modalName.trim()) {
       setModalError('Full Name is required.');
+      setModalSaving(false);
+      return;
+    }
+    if (!modalUsername.trim()) {
+      setModalError('Username is required.');
+      setModalSaving(false);
+      return;
+    }
+    if (!/^[a-zA-Z0-9._-]+$/.test(modalUsername.trim())) {
+      setModalError('Username can only contain letters, numbers, dots, hyphens, and underscores.');
       setModalSaving(false);
       return;
     }
@@ -165,6 +182,7 @@ export default function CompaniesPage() {
 
     const payload: any = {
       name: modalName.trim(),
+      username: modalUsername.trim().toLowerCase(),
       role: modalRole,
       assignedCompanies: modalRole === 'SUPER_ADMIN' ? ['*'] : modalAssignedCompanies,
     };
@@ -299,6 +317,7 @@ export default function CompaniesPage() {
     const term = userSearch.toLowerCase();
     return (
       (u.name || '').toLowerCase().includes(term) ||
+      (u.username || '').toLowerCase().includes(term) ||
       (u.email || '').toLowerCase().includes(term) ||
       (u.role || '').toLowerCase().includes(term)
     );
@@ -309,7 +328,7 @@ export default function CompaniesPage() {
       <table className="w-full text-left text-xs border-collapse">
         <thead className="bg-slate-50 dark:bg-slate-900/80 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider border-b border-slate-200 dark:border-slate-800">
           <tr>
-            <th className="px-5 py-3.5 w-[28%] min-w-[220px]">User & Email</th>
+            <th className="px-5 py-3.5 w-[28%] min-w-[220px]">User & Login ID</th>
             <th className="px-4 py-3.5 w-[16%] min-w-[140px]">Security Role</th>
             <th className="px-4 py-3.5 w-[36%] min-w-[260px]">Country Accounting Access</th>
             <th className="px-4 py-3.5 w-[10%] min-w-[90px]">Status</th>
@@ -343,6 +362,11 @@ export default function CompaniesPage() {
                       <div className="min-w-0">
                         <div className="font-bold text-slate-900 dark:text-white flex items-center space-x-1.5 truncate">
                           <span className="truncate">{u.name}</span>
+                          {u.username && (
+                            <span className="text-[10px] font-mono font-semibold text-sky-600 dark:text-sky-400 bg-sky-50 dark:bg-sky-950/60 px-1.5 py-0.5 rounded border border-sky-200 dark:border-sky-800/80 shrink-0">
+                              @{u.username}
+                            </span>
+                          )}
                           {isCurrentUser && (
                             <span className="text-[9px] font-bold uppercase bg-sky-500/15 text-sky-600 dark:text-sky-400 border border-sky-500/25 px-1.5 py-0.5 rounded shrink-0">
                               You
@@ -466,6 +490,7 @@ export default function CompaniesPage() {
       method: 'PATCH',
       body: JSON.stringify({
         name: profileName.trim(),
+        username: profileUsername.trim().toLowerCase() || undefined,
         password: newPassword.trim() || undefined,
       }),
     });
@@ -648,6 +673,11 @@ export default function CompaniesPage() {
                     <span className="text-[10px] font-mono font-bold uppercase px-2 py-0.5 rounded bg-sky-500/20 text-sky-600 dark:text-sky-400 border border-sky-500/30">
                       {user?.role || 'SUPER_ADMIN'}
                     </span>
+                    {(profileUsername || user?.username) && (
+                      <span className="text-[11px] font-mono font-semibold px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-sky-600 dark:text-sky-400 border border-slate-200 dark:border-slate-700">
+                        @{profileUsername || user?.username}
+                      </span>
+                    )}
                     <span className="text-xs text-slate-500 dark:text-slate-400">
                       {user?.email}
                     </span>
@@ -663,7 +693,7 @@ export default function CompaniesPage() {
                 </h3>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
-                  <div className="md:col-span-2">
+                  <div>
                     <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                       Display Name <span className="text-red-500">*</span>
                     </label>
@@ -673,16 +703,36 @@ export default function CompaniesPage() {
                       value={profileName}
                       onChange={(e) => setProfileName(e.target.value)}
                       placeholder="e.g. Aadhil, Global Administrator, etc."
-                      className="w-full bg-slate-50 dark:bg-slate-900/80 border border-slate-200 dark:border-slate-700 rounded-xl p-3 text-sm font-medium text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500 focus:ring-1 focus:ring-sky-500 transition"
+                      className="w-full bg-slate-50 dark:bg-slate-900/80 border border-slate-200 dark:border-slate-700 rounded-xl p-2.5 text-xs font-medium text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500 focus:ring-1 focus:ring-sky-500 transition"
                     />
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
-                      This name is shown at the top header, on generated documents, and across audit logs.
+                    <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-1">
+                      Shown at top header & on generated documents.
                     </p>
                   </div>
 
                   <div>
                     <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                      Email Address (Login Identity)
+                      Username (Login ID) <span className="text-red-500">*</span>
+                    </label>
+                    <div className="relative">
+                      <input
+                        type="text"
+                        required
+                        value={profileUsername}
+                        onChange={(e) => setProfileUsername(e.target.value.toLowerCase().replace(/\s+/g, ''))}
+                        placeholder="e.g. admin"
+                        className="w-full bg-slate-50 dark:bg-slate-900/80 border border-slate-200 dark:border-slate-700 rounded-xl p-2.5 text-xs font-mono font-medium text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500 focus:ring-1 focus:ring-sky-500 transition pl-9"
+                      />
+                      <User className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+                    </div>
+                    <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-1">
+                      Used for quick sign in alongside password.
+                    </p>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                      Email Address (Account Identity)
                     </label>
                     <div className="relative">
                       <input
@@ -1031,9 +1081,9 @@ export default function CompaniesPage() {
                     </div>
                   )}
 
-                  {/* Name & Email */}
+                  {/* Name, Username & Email */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                    <div>
+                    <div className="sm:col-span-2">
                       <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                         Full Name *
                       </label>
@@ -1049,19 +1099,41 @@ export default function CompaniesPage() {
 
                     <div>
                       <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                        Email Address (Login ID) *
+                        Username (Login ID) *
                       </label>
-                      <input
-                        type="email"
-                        required
-                        disabled={!!editingUserId}
-                        value={modalEmail}
-                        onChange={(e) => setModalEmail(e.target.value)}
-                        placeholder="e.g. erik@seasontravels.com"
-                        className={`w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500 ${
-                          editingUserId ? 'opacity-60 cursor-not-allowed' : ''
-                        }`}
-                      />
+                      <div className="relative">
+                        <input
+                          type="text"
+                          required
+                          value={modalUsername}
+                          onChange={(e) => setModalUsername(e.target.value.toLowerCase().replace(/\s+/g, ''))}
+                          placeholder="e.g. erik.lindqvist"
+                          className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs font-mono text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500 pl-9"
+                        />
+                        <User className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+                      </div>
+                      <p className="text-[10px] text-slate-400 mt-1">Unique login handle (e.g. @erik.lindqvist)</p>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                        Email Address *
+                      </label>
+                      <div className="relative">
+                        <input
+                          type="email"
+                          required
+                          disabled={!!editingUserId}
+                          value={modalEmail}
+                          onChange={(e) => setModalEmail(e.target.value)}
+                          placeholder="e.g. erik@seasontravels.com"
+                          className={`w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500 pl-9 ${
+                            editingUserId ? 'opacity-60 cursor-not-allowed' : ''
+                          }`}
+                        />
+                        <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+                      </div>
+                      <p className="text-[10px] text-slate-400 mt-1">Notification & backup account email</p>
                     </div>
                   </div>
 

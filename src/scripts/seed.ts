@@ -221,6 +221,7 @@ export async function runSeed() {
   // 2. Create Users
   const superAdmin = await User.create({
     name: 'Global Administrator',
+    username: 'admin',
     email: 'admin@seasontravels.com',
     password: hashedPassword,
     role: 'SUPER_ADMIN',
@@ -231,6 +232,7 @@ export async function runSeed() {
 
   const swedenAdmin = await User.create({
     name: 'Erik Lindqvist (Sweden Admin)',
+    username: 'sweden.admin',
     email: 'sweden.admin@seasontravels.com',
     password: hashedPassword,
     role: 'COMPANY_ADMIN',
@@ -241,6 +243,7 @@ export async function runSeed() {
 
   const accountant = await User.create({
     name: 'Sofia Rossi (Senior Accountant)',
+    username: 'accountant',
     email: 'accountant@seasontravels.com',
     password: hashedPassword,
     role: 'ACCOUNTANT',
@@ -251,6 +254,7 @@ export async function runSeed() {
 
   const staff = await User.create({
     name: 'Kamal Perera (Ticketing Staff)',
+    username: 'staff',
     email: 'staff@seasontravels.com',
     password: hashedPassword,
     role: 'STAFF',

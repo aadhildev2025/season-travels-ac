@@ -311,11 +311,11 @@ export default function LoginPage() {
               <div>
                 <div className="relative">
                   <input
-                    type="email"
+                    type="text"
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="Email address or username"
+                    placeholder="Username or email address"
                     className="w-full bg-slate-50/50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-3 text-xs sm:text-sm text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:border-sky-500 focus:bg-white dark:focus:bg-slate-950 focus:ring-2 focus:ring-sky-500/20 transition"
                   />
                   <Mail className="w-4 h-4 text-slate-400 absolute right-3.5 top-3.5 pointer-events-none" />
@@ -363,7 +363,7 @@ export default function LoginPage() {
               <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
-                  onClick={() => fillCredentials('admin@seasontravels.com', 'Password123!')}
+                  onClick={() => fillCredentials('admin', 'Password123!')}
                   className="flex items-center space-x-2 p-2 rounded-xl bg-slate-50 dark:bg-slate-950 hover:bg-sky-50 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-800 text-left transition group"
                 >
                   <div className="w-7 h-7 rounded-lg bg-sky-500/10 text-sky-600 dark:text-sky-400 flex items-center justify-center text-xs font-bold shrink-0">
@@ -373,15 +373,15 @@ export default function LoginPage() {
                     <div className="text-xs font-semibold text-slate-800 dark:text-slate-200 truncate group-hover:text-sky-600 dark:group-hover:text-sky-400">
                       Super Admin
                     </div>
-                    <div className="text-[10px] text-slate-400 dark:text-slate-500 truncate">
-                      All Companies
+                    <div className="text-[10px] text-sky-600 dark:text-sky-400 font-mono truncate">
+                      @admin
                     </div>
                   </div>
                 </button>
 
                 <button
                   type="button"
-                  onClick={() => fillCredentials('sweden.admin@seasontravels.com', 'Password123!')}
+                  onClick={() => fillCredentials('sweden.admin', 'Password123!')}
                   className="flex items-center space-x-2 p-2 rounded-xl bg-slate-50 dark:bg-slate-950 hover:bg-sky-50 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-800 text-left transition group"
                 >
                   <div className="w-7 h-7 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-xs font-bold shrink-0">
@@ -391,15 +391,15 @@ export default function LoginPage() {
                     <div className="text-xs font-semibold text-slate-800 dark:text-slate-200 truncate group-hover:text-emerald-600 dark:group-hover:text-emerald-400">
                       Sweden HQ
                     </div>
-                    <div className="text-[10px] text-slate-400 dark:text-slate-500 truncate">
-                      SEK Currency
+                    <div className="text-[10px] text-emerald-600 dark:text-emerald-400 font-mono truncate">
+                      @sweden.admin
                     </div>
                   </div>
                 </button>
 
                 <button
                   type="button"
-                  onClick={() => fillCredentials('accountant@seasontravels.com', 'Password123!')}
+                  onClick={() => fillCredentials('accountant', 'Password123!')}
                   className="flex items-center space-x-2 p-2 rounded-xl bg-slate-50 dark:bg-slate-950 hover:bg-sky-50 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-800 text-left transition group"
                 >
                   <div className="w-7 h-7 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center text-xs font-bold shrink-0">
@@ -409,15 +409,15 @@ export default function LoginPage() {
                     <div className="text-xs font-semibold text-slate-800 dark:text-slate-200 truncate group-hover:text-amber-600 dark:group-hover:text-amber-400">
                       Accountant
                     </div>
-                    <div className="text-[10px] text-slate-400 dark:text-slate-500 truncate">
-                      Ledger & P&L
+                    <div className="text-[10px] text-amber-600 dark:text-amber-400 font-mono truncate">
+                      @accountant
                     </div>
                   </div>
                 </button>
 
                 <button
                   type="button"
-                  onClick={() => fillCredentials('staff@seasontravels.com', 'Password123!')}
+                  onClick={() => fillCredentials('staff', 'Password123!')}
                   className="flex items-center space-x-2 p-2 rounded-xl bg-slate-50 dark:bg-slate-950 hover:bg-sky-50 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-800 text-left transition group"
                 >
                   <div className="w-7 h-7 rounded-lg bg-purple-500/10 text-purple-600 dark:text-purple-400 flex items-center justify-center text-xs font-bold shrink-0">
@@ -427,8 +427,8 @@ export default function LoginPage() {
                     <div className="text-xs font-semibold text-slate-800 dark:text-slate-200 truncate group-hover:text-purple-600 dark:group-hover:text-purple-400">
                       Staff Agent
                     </div>
-                    <div className="text-[10px] text-slate-400 dark:text-slate-500 truncate">
-                      Sales & Ticketing
+                    <div className="text-[10px] text-purple-600 dark:text-purple-400 font-mono truncate">
+                      @staff
                     </div>
                   </div>
                 </button>

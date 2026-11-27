@@ -24,6 +24,7 @@ import {
 // 1. User Schema
 const UserSchema = new Schema<IUser>({
   name: { type: String, required: true },
+  username: { type: String, required: true, unique: true, index: true, lowercase: true, trim: true },
   email: { type: String, required: true, unique: true, index: true },
   password: { type: String, required: true },
   role: { type: String, enum: ['SUPER_ADMIN', 'COMPANY_ADMIN', 'ACCOUNTANT', 'STAFF'], required: true },

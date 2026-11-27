@@ -22,6 +22,7 @@ export interface UserPermissions {
 export interface IUser {
   _id?: string;
   name: string;
+  username: string; // Login identity username
   email: string;
   password?: string;
   role: UserRole;

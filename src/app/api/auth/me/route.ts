@@ -69,6 +69,28 @@ export async function PATCH(req: NextRequest) {
       user.name = trimmed;
     }
 
+    if (body.username !== undefined) {
+      const normalizedUsername = body.username.trim().toLowerCase();
+      if (!normalizedUsername) {
+        return NextResponse.json({ success: false, error: 'Username cannot be empty.' }, { status: 400 });
+      }
+      const usernameRegex = /^[a-zA-Z0-9._-]+$/;
+      if (!usernameRegex.test(normalizedUsername)) {
+        return NextResponse.json({
+          success: false,
+          error: 'Username can only contain letters, numbers, dots, hyphens, and underscores.',
+        }, { status: 400 });
+      }
+      const existing = await User.findOne({ username: normalizedUsername, _id: { $ne: user._id } });
+      if (existing) {
+        return NextResponse.json({
+          success: false,
+          error: `Username "${normalizedUsername}" is already taken by another user.`,
+        }, { status: 400 });
+      }
+      user.username = normalizedUsername;
+    }
+
     if (body.password && body.password.trim()) {
       user.password = await hashPassword(body.password.trim());
     }
@@ -81,6 +103,7 @@ export async function PATCH(req: NextRequest) {
       user: {
         _id: user._id,
         name: user.name,
+        username: user.username,
         email: user.email,
         role: user.role,
         assignedCompanies: user.assignedCompanies,

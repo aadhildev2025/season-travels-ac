@@ -19,6 +19,9 @@ if (!global.mongooseCache) {
 }
 
 export async function connectToDatabase(): Promise<typeof mongoose> {
+  const MONGODB_URI = process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/season_travels';
+  const LOCAL_FALLBACK_URI = 'mongodb://127.0.0.1:27017/season_travels';
+
   if (cached.conn) {
     return cached.conn;
   }

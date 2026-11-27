@@ -6,24 +6,32 @@ import { verifyPassword, signToken } from '@/lib/auth';
 export async function POST(req: NextRequest) {
   try {
     await connectToDatabase();
-    const { email, password } = await req.json();
+    const body = await req.json();
+    const identifier = (body.username || body.email || '').trim().toLowerCase();
+    const password = body.password;
 
-    if (!email || !password) {
-      return NextResponse.json({ success: false, error: 'Email and password are required.' }, { status: 400 });
+    if (!identifier || !password) {
+      return NextResponse.json({ success: false, error: 'Username/email and password are required.' }, { status: 400 });
     }
 
-    const user = await User.findOne({ email: email.toLowerCase() });
+    const user = await User.findOne({
+      $or: [
+        { username: identifier },
+        { email: identifier },
+      ],
+    });
     if (!user || !user.password || !user.isActive) {
       return NextResponse.json({ success: false, error: 'Invalid credentials or inactive account.' }, { status: 401 });
     }
 
     const isValid = await verifyPassword(password, user.password);
     if (!isValid) {
-      return NextResponse.json({ success: false, error: 'Invalid email or password.' }, { status: 401 });
+      return NextResponse.json({ success: false, error: 'Invalid username or password.' }, { status: 401 });
     }
 
     const tokenPayload = {
       userId: user._id.toString(),
+      username: user.username,
       email: user.email,
       role: user.role,
       assignedCompanies: user.assignedCompanies,
@@ -38,6 +46,7 @@ export async function POST(req: NextRequest) {
       user: {
         id: user._id.toString(),
         name: user.name,
+        username: user.username,
         email: user.email,
         role: user.role,
         assignedCompanies: user.assignedCompanies,

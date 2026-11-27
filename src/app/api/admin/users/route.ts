@@ -41,10 +41,23 @@ export async function POST(req: NextRequest) {
 
     await connectToDatabase();
     const body = await req.json();
-    const { name, email, password, role, assignedCompanies } = body;
+    const { name, username, email, password, role, assignedCompanies } = body;
 
     if (!name || !name.trim()) {
       return NextResponse.json({ success: false, error: 'Full Name is required.' }, { status: 400 });
+    }
+
+    if (!username || !username.trim()) {
+      return NextResponse.json({ success: false, error: 'Username is required.' }, { status: 400 });
+    }
+
+    const normalizedUsername = username.trim().toLowerCase();
+    const usernameRegex = /^[a-zA-Z0-9._-]+$/;
+    if (!usernameRegex.test(normalizedUsername)) {
+      return NextResponse.json({
+        success: false,
+        error: 'Username can only contain letters, numbers, dots, hyphens, and underscores.',
+      }, { status: 400 });
     }
 
     if (!email || !email.trim()) {
@@ -75,6 +88,15 @@ export async function POST(req: NextRequest) {
       }, { status: 400 });
     }
 
+    // Check duplicate username
+    const existingUser = await User.findOne({ username: normalizedUsername });
+    if (existingUser) {
+      return NextResponse.json({
+        success: false,
+        error: `User with username "${normalizedUsername}" already exists.`,
+      }, { status: 400 });
+    }
+
     // Check duplicate email
     const existing = await User.findOne({ email: normalizedEmail });
     if (existing) {
@@ -87,6 +109,7 @@ export async function POST(req: NextRequest) {
     const hashedPassword = await hashPassword(password);
     const newUser = await User.create({
       name: name.trim(),
+      username: normalizedUsername,
       email: normalizedEmail,
       password: hashedPassword,
       role: assignedRole,
@@ -112,6 +135,7 @@ export async function POST(req: NextRequest) {
         recordId: newUser._id.toString(),
         newValues: {
           name: newUser.name,
+          username: newUser.username,
           email: newUser.email,
           role: newUser.role,
           assignedCompanies: newUser.assignedCompanies,
@@ -127,6 +151,7 @@ export async function POST(req: NextRequest) {
       data: {
         _id: newUser._id.toString(),
         name: newUser.name,
+        username: newUser.username,
         email: newUser.email,
         role: newUser.role,
         assignedCompanies: newUser.assignedCompanies,
@@ -153,7 +178,7 @@ export async function PATCH(req: NextRequest) {
 
     await connectToDatabase();
     const body = await req.json();
-    const { userId, name, role, assignedCompanies, isActive, newPassword } = body;
+    const { userId, name, username, role, assignedCompanies, isActive, newPassword } = body;
 
     if (!userId) {
       return NextResponse.json({ success: false, error: 'User ID is required.' }, { status: 400 });
@@ -166,6 +191,25 @@ export async function PATCH(req: NextRequest) {
 
     if (name && name.trim()) {
       targetUser.name = name.trim();
+    }
+
+    if (username && username.trim()) {
+      const normalizedUsername = username.trim().toLowerCase();
+      const usernameRegex = /^[a-zA-Z0-9._-]+$/;
+      if (!usernameRegex.test(normalizedUsername)) {
+        return NextResponse.json({
+          success: false,
+          error: 'Username can only contain letters, numbers, dots, hyphens, and underscores.',
+        }, { status: 400 });
+      }
+      const existingUser = await User.findOne({ username: normalizedUsername, _id: { $ne: userId } });
+      if (existingUser) {
+        return NextResponse.json({
+          success: false,
+          error: `Username "${normalizedUsername}" is already taken by another user.`,
+        }, { status: 400 });
+      }
+      targetUser.username = normalizedUsername;
     }
 
     if (role) {
@@ -207,6 +251,7 @@ export async function PATCH(req: NextRequest) {
       data: {
         _id: targetUser._id.toString(),
         name: targetUser.name,
+        username: targetUser.username,
         email: targetUser.email,
         role: targetUser.role,
         assignedCompanies: targetUser.assignedCompanies,
