@@ -6,6 +6,7 @@ import { useApp } from '@/context/AppContext';
 import { Header } from '@/components/layout/Header';
 import { Sidebar } from '@/components/layout/Sidebar';
 import { fetchApi } from '@/lib/client-api';
+import { findAirlineByName, findAirlineByIata, getAirlineLogoUrl, AIRLINE_DIRECTORY } from '@/lib/countries';
 import { Plane, Plus, Trash2, ArrowLeft, Save } from 'lucide-react';
 
 export default function NewTicketPage() {
@@ -84,6 +85,71 @@ export default function NewTicketPage() {
     const updated = [...segments];
     updated[index][field] = value;
     setSegments(updated);
+  };
+
+  const handleSegmentAirlineChange = (index: number, val: string) => {
+    const updated = [...segments];
+    const current = { ...updated[index] };
+    const clean = val.trim();
+
+    // 1. If 2 characters (e.g. "EK", "QR", "UL", "6E", "BA", "TK")
+    if (clean.length === 2) {
+      const byIata = findAirlineByIata(clean);
+      if (byIata && byIata.name !== byIata.iata) {
+        current.airlineName = byIata.name;
+        current.airlineIata = byIata.iata;
+        if (!current.flightNumber || /^[A-Z]{2}$/i.test(current.flightNumber)) {
+          current.flightNumber = byIata.iata;
+        }
+        updated[index] = current;
+        setSegments(updated);
+        return;
+      }
+    }
+
+    // 2. If name or alias matches
+    const byName = findAirlineByName(clean);
+    if (byName) {
+      current.airlineName = byName.name;
+      current.airlineIata = byName.iata;
+      if (!current.flightNumber || /^[A-Z]{2}$/i.test(current.flightNumber)) {
+        current.flightNumber = byName.iata;
+      }
+      updated[index] = current;
+      setSegments(updated);
+      return;
+    }
+
+    // Default: update raw name while typing
+    current.airlineName = val;
+    updated[index] = current;
+    setSegments(updated);
+  };
+
+  const handleSegmentAirlineBlur = (index: number) => {
+    const updated = [...segments];
+    const current = { ...updated[index] };
+    const clean = (current.airlineName || '').trim();
+    if (!clean) return;
+
+    // Check IATA first
+    const byIata = findAirlineByIata(clean);
+    if (byIata && byIata.name !== byIata.iata) {
+      current.airlineName = byIata.name;
+      current.airlineIata = byIata.iata;
+      updated[index] = current;
+      setSegments(updated);
+      return;
+    }
+
+    // Check Name
+    const byName = findAirlineByName(clean);
+    if (byName) {
+      current.airlineName = byName.name;
+      current.airlineIata = byName.iata;
+      updated[index] = current;
+      setSegments(updated);
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -296,14 +362,46 @@ export default function NewTicketPage() {
 
                   <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                     <div>
-                      <label className="block text-[10px] font-semibold text-slate-500 dark:text-slate-400 mb-1">Airline</label>
-                      <input
-                        type="text"
-                        value={seg.airlineName}
-                        onChange={(e) => handleSegmentChange(idx, 'airlineName', e.target.value)}
-                        placeholder="e.g. Qatar Airways"
-                        className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-2 text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:border-sky-500"
-                      />
+                      <div className="flex items-center justify-between mb-1">
+                        <label className="block text-[10px] font-semibold text-slate-500 dark:text-slate-400">Airline</label>
+                        {seg.airlineIata && (
+                          <span className="text-[10px] font-mono font-bold text-sky-600 dark:text-sky-400">
+                            {seg.airlineIata}
+                          </span>
+                        )}
+                      </div>
+                      <div className="relative">
+                        <input
+                          type="text"
+                          list={`airline-options-${idx}`}
+                          value={seg.airlineName}
+                          onChange={(e) => handleSegmentAirlineChange(idx, e.target.value)}
+                          onBlur={() => handleSegmentAirlineBlur(idx)}
+                          placeholder="e.g. Qatar Airways or QR"
+                          className={`w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-2 text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:border-sky-500 ${
+                            seg.airlineIata ? 'pr-8' : ''
+                          }`}
+                        />
+                        <datalist id={`airline-options-${idx}`}>
+                          {AIRLINE_DIRECTORY.map((al) => (
+                            <option key={al.iata} value={al.name}>
+                              {al.iata} ({al.icao}) • {al.country}
+                            </option>
+                          ))}
+                        </datalist>
+                        {seg.airlineIata && (
+                          <div className="absolute right-2 top-1/2 -translate-y-1/2 w-5 h-5 rounded-md overflow-hidden bg-white border border-slate-200 p-0.5 flex items-center justify-center shadow-xs pointer-events-none">
+                            <img
+                              src={getAirlineLogoUrl(seg.airlineIata)}
+                              alt={seg.airlineName}
+                              className="w-full h-full object-contain"
+                              onError={(e) => {
+                                (e.currentTarget as HTMLImageElement).style.display = 'none';
+                              }}
+                            />
+                          </div>
+                        )}
+                      </div>
                     </div>
 
                     <div>
