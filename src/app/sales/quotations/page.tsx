@@ -270,7 +270,8 @@ function QuotationsContent() {
                       return (
                         <tr
                           key={q._id}
-                          className="hover:bg-slate-50/60 dark:hover:bg-slate-800/40 transition group"
+                          onClick={() => setSelectedQuote(q)}
+                          className="hover:bg-sky-50/60 dark:hover:bg-slate-800/50 transition cursor-pointer group"
                         >
                           {/* 1. Date */}
                           <td className="p-4 text-slate-600 dark:text-slate-400 whitespace-nowrap">
@@ -279,14 +280,9 @@ function QuotationsContent() {
 
                           {/* 2. Quote Number */}
                           <td className="p-4 font-mono font-bold text-sky-600 dark:text-sky-400 whitespace-nowrap">
-                            <button
-                              type="button"
-                              onClick={() => setSelectedQuote(q)}
-                              className="hover:underline cursor-pointer text-left"
-                              title="Click to view quotation details"
-                            >
+                            <span className="group-hover:underline">
                               {q.quotationNumber}
-                            </button>
+                            </span>
                           </td>
 
                           {/* 3. Reference Number */}
@@ -308,10 +304,8 @@ function QuotationsContent() {
 
                           {/* 5. Status */}
                           <td className="p-4 text-center whitespace-nowrap">
-                            <button
-                              type="button"
-                              onClick={() => setSelectedQuote(q)}
-                              className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase transition cursor-pointer ${
+                            <span
+                              className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase ${
                                 q.status === 'CONVERTED'
                                   ? 'bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400'
                                   : q.status === 'SENT'
@@ -320,10 +314,9 @@ function QuotationsContent() {
                                   ? 'bg-amber-100 dark:bg-amber-500/20 text-amber-700 dark:text-amber-400 border border-amber-300 dark:border-amber-800/80'
                                   : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400'
                               }`}
-                              title="Click to view details / mark as sent"
                             >
                               {q.status}
-                            </button>
+                            </span>
                           </td>
 
                           {/* 6. Amount */}
@@ -337,54 +330,17 @@ function QuotationsContent() {
 
                           {/* 7. Action */}
                           <td className="p-4 text-center whitespace-nowrap">
-                            <div className="flex items-center justify-center space-x-1.5">
-                              {/* View Details */}
-                              <button
-                                onClick={() => setSelectedQuote(q)}
-                                title="View Quotation"
-                                className="p-1.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-lg transition cursor-pointer"
-                              >
-                                <Eye className="w-3.5 h-3.5" />
-                              </button>
-
-                              {/* Download PDF */}
-                              <button
-                                onClick={() => handleDownloadPDF(q)}
-                                title="Download Quotation PDF"
-                                className="p-1.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-lg transition cursor-pointer"
-                              >
-                                <Download className="w-3.5 h-3.5" />
-                              </button>
-
-                              {/* Mark as Sent (if Draft) */}
-                              {q.status === 'DRAFT' && (
-                                <button
-                                  onClick={() => handleMarkAsSent(q._id)}
-                                  disabled={updatingStatusId === q._id}
-                                  title="Mark as Sent to client"
-                                  className="px-2.5 py-1 bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 text-amber-700 dark:text-amber-300 border border-amber-300 dark:border-amber-800/60 font-semibold text-[10px] rounded-lg transition flex items-center space-x-1 cursor-pointer"
-                                >
-                                  <Send className="w-3 h-3 text-amber-600" />
-                                  <span>{updatingStatusId === q._id ? 'Sending...' : 'Mark Sent'}</span>
-                                </button>
-                              )}
-
-                              {/* Convert to Invoice */}
-                              {q.status !== 'CONVERTED' ? (
-                                <button
-                                  onClick={() => handleConvert(q._id)}
-                                  disabled={convertingId === q._id}
-                                  className="px-2.5 py-1 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-bold text-[10px] rounded-lg transition shadow-xs cursor-pointer"
-                                >
-                                  {convertingId === q._id ? 'Converting...' : 'Convert to Invoice'}
-                                </button>
-                              ) : (
-                                <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-medium flex items-center space-x-1">
-                                  <CheckCircle className="w-3 h-3" />
-                                  <span>Converted</span>
-                                </span>
-                              )}
-                            </div>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setSelectedQuote(q);
+                              }}
+                              className="px-3 py-1 bg-slate-100 dark:bg-slate-800 hover:bg-sky-50 dark:hover:bg-sky-950/40 text-slate-600 dark:text-slate-300 hover:text-sky-600 dark:hover:text-sky-400 font-semibold text-[10px] rounded-lg transition inline-flex items-center space-x-1 border border-slate-200 dark:border-slate-700 cursor-pointer"
+                            >
+                              <Eye className="w-3 h-3" />
+                              <span>View</span>
+                            </button>
                           </td>
                         </tr>
                       );
@@ -526,37 +482,43 @@ function QuotationsContent() {
             </div>
 
             {/* Modal Actions */}
-            <div className="flex items-center justify-between pt-3 border-t border-slate-200 dark:border-slate-800">
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-3 border-t border-slate-200 dark:border-slate-800">
               <button
                 type="button"
                 onClick={() => handleDownloadPDF(selectedQuote)}
-                className="px-4 py-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold text-xs rounded-xl flex items-center space-x-1.5 transition cursor-pointer"
+                className="w-full sm:w-auto px-4 py-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold text-xs rounded-xl flex items-center justify-center space-x-1.5 transition cursor-pointer border border-slate-200 dark:border-slate-700"
               >
-                <Download className="w-4 h-4" />
+                <Download className="w-4 h-4 text-sky-600 dark:text-sky-400" />
                 <span>Download PDF</span>
               </button>
 
-              <div className="flex items-center space-x-2">
+              <div className="w-full sm:w-auto flex items-center justify-end space-x-2">
                 {selectedQuote.status === 'DRAFT' && (
                   <button
                     type="button"
                     onClick={() => handleMarkAsSent(selectedQuote._id)}
-                    className="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-white font-semibold text-xs rounded-xl flex items-center space-x-1.5 shadow-sm transition cursor-pointer"
+                    disabled={updatingStatusId === selectedQuote._id}
+                    className="px-4 py-2 bg-amber-500 hover:bg-amber-600 active:bg-amber-700 text-white font-semibold text-xs rounded-xl flex items-center space-x-1.5 shadow-sm transition cursor-pointer disabled:opacity-50"
                   >
                     <Send className="w-3.5 h-3.5" />
-                    <span>Mark as Sent</span>
+                    <span>{updatingStatusId === selectedQuote._id ? 'Sending...' : 'Mark as Sent'}</span>
                   </button>
                 )}
 
-                {selectedQuote.status !== 'CONVERTED' && (
+                {selectedQuote.status !== 'CONVERTED' ? (
                   <button
                     type="button"
                     onClick={() => handleConvert(selectedQuote._id)}
                     disabled={convertingId === selectedQuote._id}
-                    className="px-4 py-2 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-bold text-xs rounded-xl shadow-sm transition cursor-pointer"
+                    className="px-4 py-2 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-bold text-xs rounded-xl shadow-sm transition cursor-pointer disabled:opacity-50"
                   >
                     {convertingId === selectedQuote._id ? 'Converting...' : 'Convert to Invoice'}
                   </button>
+                ) : (
+                  <span className="text-xs text-emerald-600 dark:text-emerald-400 font-semibold flex items-center space-x-1.5 px-3.5 py-2 bg-emerald-50 dark:bg-emerald-950/40 rounded-xl border border-emerald-200 dark:border-emerald-800">
+                    <CheckCircle className="w-4 h-4 text-emerald-500" />
+                    <span>Converted to Invoice</span>
+                  </span>
                 )}
               </div>
             </div>
