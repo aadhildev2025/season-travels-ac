@@ -302,9 +302,10 @@ export async function generateQuotationPDF(quotation: any, company: any, custome
   });
 
   // 5. Items Table
-  const tableHead = [['#', 'BOOKING & DESCRIPTION', 'QTY', 'RATE', 'AMOUNT']];
-  const tableData = (quotation.items || []).map((item: any, idx: number) => {
-    // 1. Title line: e.g. "TK ADULT"
+  const FLIGHT_REGEX = /^\s*(?:(\d+)\s+)?([A-Z0-9]{2})\s*(\d{1,4})\s+([0-9]{1,2}[A-Z]{3})\s+([A-Z]{3}\s*[-/]?\s*[A-Z]{3})\s+([0-9]{2}:?[0-9]{2})\s+([0-9]{2}:?[0-9]{2}(?:\+\d)?)/i;
+
+  const processedItems = (quotation.items || []).map((item: any, idx: number) => {
+    // 1. Title line: e.g. "TK ADULT" or "QR ADULT"
     const airlineCode = (
       item.airlineCode ||
       (item.flightNumber ? item.flightNumber.slice(0, 2) : '') ||
@@ -360,7 +361,7 @@ export async function generateQuotationPDF(quotation: any, company: any, custome
 
     const fullTextParts = [title, ...flightLines];
     if (bagAndIncLines.length > 0) {
-      fullTextParts.push(''); // blank line separation matching screenshot
+      fullTextParts.push(''); // blank line separation matching reference
       fullTextParts.push(...bagAndIncLines);
     }
 
@@ -368,14 +369,26 @@ export async function generateQuotationPDF(quotation: any, company: any, custome
     const qty = item.quantity || 1;
     const amount = item.total || unitPrice * qty;
 
-    return [
-      idx + 1,
-      fullTextParts.join('\n'),
-      Number(qty).toFixed(2),
-      Number(unitPrice).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
-      Number(amount).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
-    ];
+    return {
+      idx: idx + 1,
+      title,
+      flightLines,
+      bagAndIncLines,
+      fullText: fullTextParts.join('\n'),
+      qty: Number(qty).toFixed(2),
+      rate: Number(unitPrice).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+      amount: Number(amount).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+    };
   });
+
+  const tableHead = [['#', 'BOOKING & DESCRIPTION', 'QTY', 'RATE', 'AMOUNT']];
+  const tableData = processedItems.map((p: any) => [
+    p.idx,
+    p.fullText,
+    p.qty,
+    p.rate,
+    p.amount,
+  ]);
 
   autoTable(doc, {
     startY: Math.max(leftY + 8, rightY + 4, 88),
@@ -396,38 +409,98 @@ export async function generateQuotationPDF(quotation: any, company: any, custome
       fontStyle: 'normal',
       fontSize: 8.2,
       textColor: [30, 30, 30],
-      cellPadding: { top: 4, bottom: 4, left: 3, right: 3 },
+      cellPadding: { top: 4.5, bottom: 4.5, left: 3, right: 3 },
       overflow: 'linebreak',
       valign: 'top',
+      minCellHeight: 20,
     },
     columnStyles: {
       0: { cellWidth: 9, halign: 'center' },
       1: {
         cellWidth: 116,
         halign: 'left',
-        cellPadding: { top: 4, bottom: 4, left: 21, right: 3 }
+        cellPadding: { top: 4.5, bottom: 4.5, left: 21, right: 3 },
       },
       2: { cellWidth: 16, halign: 'right' },
       3: { cellWidth: 21, halign: 'right' },
       4: { cellWidth: 20, halign: 'right' },
     },
-    didDrawCell: (data: any) => {
-      // Draw airline logo in description cell (inside the 21mm left padding area)
+    willDrawCell: (data: any) => {
+      // Clear autoTable's internal raw text for column 1 so our custom aligned layout renders cleanly without double-drawing
       if (data.column.index === 1 && data.section === 'body') {
+        data.cell.text = [];
+      }
+    },
+    didDrawCell: (data: any) => {
+      if (data.column.index === 1 && data.section === 'body') {
+        const itemInfo = processedItems[data.row.index];
         const logo = itemLogos[data.row.index] || TURKISH_AIRLINES_LOGO_BASE64;
-        const logoSize = 16; // 16mm x 16mm matching exact proportion from reference
+        const logoSize = 15; // 15mm x 15mm proportional dimensions matching reference
         const logoX = data.cell.x + 2.5;
         const logoY = data.cell.y + 3.8;
 
+        // Draw Airline Logo
         if (logo && logo.startsWith('data:image')) {
           try {
             doc.addImage(logo, 'PNG', logoX, logoY, logoSize, logoSize);
           } catch {
             doc.setFillColor(200, 16, 46);
-            doc.circle(logoX + 8, logoY + 8, 8, 'F');
+            doc.circle(logoX + 7.5, logoY + 7.5, 7.5, 'F');
           }
         }
+
+        const textX = data.cell.x + 20; // 20mm left margin provides 2.5mm clear space after logo
+        let curY = data.cell.y + 6.0;
+
+        // 1. Draw Title Line: e.g. "TK ADULT" or "QR ADULT"
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(8.5);
+        doc.setTextColor(20, 20, 20);
+        doc.text(itemInfo.title, textX, curY);
+        curY += 4.5;
+
+        // 2. Draw Flight Segments with strict tabular column alignment
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(8.0);
+        doc.setTextColor(30, 30, 30);
+
+        itemInfo.flightLines.forEach((fl: string, fIdx: number) => {
+          const m = fl.match(FLIGHT_REGEX);
+          if (m) {
+            const segNum = m[1] || (fIdx + 1).toString();
+            const flightCode = `${m[2].toUpperCase()} ${m[3]}`;
+            const dateStr = m[4].toUpperCase();
+            const routeStr = m[5].replace(/[\s\-/]/g, '').toUpperCase();
+            const depStr = m[6].replace(':', '');
+            const arrStr = m[7].replace(':', '');
+
+            // Perfectly aligned fixed X offsets for each column
+            doc.text(segNum, textX + 0, curY);
+            doc.text(flightCode, textX + 5, curY);
+            doc.text(dateStr, textX + 22, curY);
+            doc.text(routeStr, textX + 36, curY);
+            doc.text(depStr, textX + 52, curY);
+            doc.text(arrStr, textX + 65, curY);
+          } else {
+            // General or non-standard description line
+            doc.text(fl, textX, curY);
+          }
+          curY += 3.8;
+        });
+
+        // 3. Draw Baggage & Inclusions
+        if (itemInfo.bagAndIncLines.length > 0) {
+          curY += 1.8;
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(7.8);
+          doc.setTextColor(45, 45, 45);
+          itemInfo.bagAndIncLines.forEach((bl: string) => {
+            doc.text(bl, textX, curY);
+            curY += 3.6;
+          });
+        }
       }
+
       // Draw bottom separator line between rows
       if (data.section === 'body') {
         doc.setDrawColor(215, 215, 215);
