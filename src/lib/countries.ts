@@ -292,3 +292,32 @@ export const AIRLINE_PRESETS = AIRLINE_DIRECTORY.map((a) => ({
 export function findAirlinePreset(input: string) {
   return findAirlineByName(input) || (input && input.trim().length === 2 ? findAirlineByIata(input) : null);
 }
+
+/**
+ * Resolves standard invoice number prefix for a company based on country/code:
+ * Sweden -> "SVE"
+ * Denmark -> "DK"
+ * Italy -> "IT"
+ * Sri Lanka -> "LK"
+ */
+export function getCompanyInvoicePrefix(company?: { code?: string; country?: string; prefixes?: { invoice?: string } } | null): string {
+  if (!company) return 'SVE';
+  const code = (company.code || '').toUpperCase();
+  const country = (company.country || '').toLowerCase();
+  const rawPrefix = (company.prefixes?.invoice || '').toUpperCase();
+
+  if (code === 'SE' || country.includes('sweden') || rawPrefix.startsWith('SE') || rawPrefix.startsWith('SVE')) {
+    return 'SVE';
+  }
+  if (code === 'DK' || country.includes('denmark') || rawPrefix.startsWith('DK')) {
+    return 'DK';
+  }
+  if (code === 'IT' || country.includes('italy') || rawPrefix.startsWith('IT')) {
+    return 'IT';
+  }
+  if (code === 'LK' || country.includes('sri lanka') || rawPrefix.startsWith('LK')) {
+    return 'LK';
+  }
+  return company.prefixes?.invoice || 'INV';
+}
+

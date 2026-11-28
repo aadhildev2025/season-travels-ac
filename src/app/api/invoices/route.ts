@@ -1,9 +1,10 @@
 import { NextRequest } from 'next/server';
 import mongoose from 'mongoose';
 import { connectToDatabase } from '@/lib/db';
-import { Invoice, Company, FinancialYear, AccountingTransaction } from '@/models';
+import { Invoice, Company, FinancialYear, Customer, AccountingTransaction } from '@/models';
 import { verifyApiAuth, hasCompanyAccess, jsonError, jsonSuccess } from '@/lib/auth';
 import { recordAuditLog } from '@/lib/audit';
+import { getCompanyInvoicePrefix } from '@/lib/countries';
 
 export async function GET(req: NextRequest) {
   try {
@@ -14,16 +15,44 @@ export async function GET(req: NextRequest) {
     const companyId = searchParams.get('companyId');
     const financialYearId = searchParams.get('financialYearId');
     const search = searchParams.get('search') || '';
-
-    if (!companyId) return jsonError('companyId parameter is required', 400);
-
-    if (!hasCompanyAccess(auth, companyId)) {
-      return jsonError('Forbidden: No access to requested company', 403);
-    }
+    const country = searchParams.get('country') || '';
+    const allCompanies = searchParams.get('allCompanies') === 'true' || companyId === 'ALL' || !companyId;
 
     await connectToDatabase();
 
-    const query: any = { companyId };
+    const query: any = {};
+
+    if (!allCompanies && companyId) {
+      if (!hasCompanyAccess(auth, companyId)) {
+        return jsonError('Forbidden: No access to requested company', 403);
+      }
+      query.companyId = companyId;
+    } else {
+      // User requested all companies / global invoices
+      if (auth.role !== 'SUPER_ADMIN' && (!auth.assignedCompanies || !auth.assignedCompanies.includes('*'))) {
+        query.companyId = { $in: auth.assignedCompanies || [] };
+      }
+    }
+
+    // Country filter
+    if (country && country !== 'ALL') {
+      const countryRegex = new RegExp(`^${country}$`, 'i');
+      const matchingCompanies = await Company.find({
+        $or: [
+          { code: country.toUpperCase() },
+          { country: countryRegex },
+          { name: { $regex: country, $options: 'i' } },
+        ],
+      }).select('_id code country name').lean();
+
+      const matchingIds = matchingCompanies.map((c) => c._id.toString());
+      if (query.companyId && query.companyId.$in) {
+        query.companyId = { $in: query.companyId.$in.filter((id: string) => matchingIds.includes(id)) };
+      } else {
+        query.companyId = { $in: matchingIds };
+      }
+    }
+
     if (financialYearId && financialYearId !== 'ALL') {
       query.financialYearId = financialYearId;
     }
@@ -32,12 +61,34 @@ export async function GET(req: NextRequest) {
       query.$or = [
         { invoiceNumber: { $regex: search, $options: 'i' } },
         { customerId: { $regex: search, $options: 'i' } },
+        { customerName: { $regex: search, $options: 'i' } },
         { paymentStatus: { $regex: search, $options: 'i' } },
       ];
     }
 
-    const invoices = await Invoice.find(query).sort({ createdAt: -1 });
-    return jsonSuccess(invoices);
+    const [invoices, allCompaniesList, allCustomersList] = await Promise.all([
+      Invoice.find(query).sort({ createdAt: -1 }).lean(),
+      Company.find({}).select('_id name code country defaultCurrency prefixes startingNumbers').lean(),
+      Customer.find({}).select('customerId fullName displayName').lean(),
+    ]);
+
+    const compMap = new Map(allCompaniesList.map((c) => [c._id.toString(), c]));
+    const custMap = new Map(allCustomersList.map((cu: any) => [cu.customerId, cu.displayName || cu.fullName]));
+
+    const enrichedInvoices = invoices.map((inv: any) => {
+      const comp = compMap.get(inv.companyId?.toString());
+      const custName = inv.customerName || custMap.get(inv.customerId) || inv.customerId;
+      return {
+        ...inv,
+        customerName: custName,
+        companyName: comp?.name || '',
+        companyCode: comp?.code || '',
+        companyCountry: comp?.country || '',
+        companyCurrency: comp?.defaultCurrency || inv.currency || 'SEK',
+      };
+    });
+
+    return jsonSuccess(enrichedInvoices);
   } catch (error: any) {
     return jsonError(error.message, 500);
   }
@@ -87,7 +138,7 @@ export async function POST(req: NextRequest) {
     if (!company) return jsonError('Company not found', 404);
 
     // Backend Unique Per-Company Invoice Numbering Engine (Collision-Free)
-    const prefix = company.prefixes?.invoice || 'INV';
+    const prefix = getCompanyInvoicePrefix(company);
     const existingInvoices = await Invoice.find({ companyId }, { invoiceNumber: 1 }).lean();
     let maxNum = (company.startingNumbers?.invoice || 1000) - 1;
     existingInvoices.forEach((inv) => {
@@ -102,10 +153,11 @@ export async function POST(req: NextRequest) {
       }
     });
     let nextNum = maxNum + 1;
-    let invoiceNumber = `${prefix}-${nextNum}`;
+    const formattedNum = nextNum < 1000 ? String(nextNum).padStart(4, '0') : String(nextNum);
+    let invoiceNumber = `${prefix}-${formattedNum}`;
     while (await Invoice.exists({ companyId, invoiceNumber })) {
       nextNum++;
-      invoiceNumber = `${prefix}-${nextNum}`;
+      invoiceNumber = `${prefix}-${nextNum < 1000 ? String(nextNum).padStart(4, '0') : nextNum}`;
     }
 
     const numRate = Number(exchangeRate) || 1;

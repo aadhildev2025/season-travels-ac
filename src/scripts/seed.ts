@@ -75,7 +75,7 @@ export async function runSeed() {
       iban: 'SE4250000000052011234567',
     },
     prefixes: {
-      invoice: 'SE-INV',
+      invoice: 'SVE',
       quotation: 'QT',
       creditNote: 'SE-CN',
       refundNote: 'SE-RN',
@@ -115,7 +115,7 @@ export async function runSeed() {
       iban: 'DK4830009876543210',
     },
     prefixes: {
-      invoice: 'DK-INV',
+      invoice: 'DK',
       quotation: 'QT',
       creditNote: 'DK-CN',
       refundNote: 'DK-RN',
@@ -155,7 +155,7 @@ export async function runSeed() {
       iban: 'IT60X0306909606100000456789',
     },
     prefixes: {
-      invoice: 'IT-INV',
+      invoice: 'IT',
       quotation: 'QT',
       creditNote: 'IT-CN',
       refundNote: 'IT-RN',
@@ -195,7 +195,7 @@ export async function runSeed() {
       iban: 'LK00CCEY100088899901',
     },
     prefixes: {
-      invoice: 'LK-INV',
+      invoice: 'LK',
       quotation: 'QT',
       creditNote: 'LK-CN',
       refundNote: 'LK-RN',

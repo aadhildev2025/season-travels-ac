@@ -3,6 +3,7 @@ import { connectToDatabase } from '@/lib/db';
 import { Quotation, Invoice, Company, AccountingTransaction } from '@/models';
 import { verifyApiAuth, hasCompanyAccess, jsonError, jsonSuccess } from '@/lib/auth';
 import { recordAuditLog } from '@/lib/audit';
+import { getCompanyInvoicePrefix } from '@/lib/countries';
 
 export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
   try {
@@ -34,7 +35,8 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
       // no JSON body
     }
 
-    // Generate or format per-company Invoice Number with "SVE" prefix
+    // Generate or format per-company Invoice Number with country prefix (SVE, DK, IT, LK)
+    const prefix = getCompanyInvoicePrefix(company);
     let invoiceNumber = rawInvoiceNumber;
 
     if (!invoiceNumber) {
@@ -52,20 +54,16 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
         }
       });
       let nextNum = maxNum + 1;
-      invoiceNumber = `SVE-${nextNum}`;
+      const formattedNum = nextNum < 1000 ? String(nextNum).padStart(4, '0') : String(nextNum);
+      invoiceNumber = `${prefix}-${formattedNum}`;
       while (await Invoice.exists({ companyId: quotation.companyId, invoiceNumber })) {
         nextNum++;
-        invoiceNumber = `SVE-${nextNum}`;
+        invoiceNumber = `${prefix}-${nextNum < 1000 ? String(nextNum).padStart(4, '0') : nextNum}`;
       }
     } else {
       let clean = invoiceNumber.trim();
-      if (clean.toUpperCase().startsWith('SVE')) {
-        clean = clean.substring(3).trim();
-      }
-      if (clean.startsWith('-')) {
-        clean = clean.substring(1).trim();
-      }
-      invoiceNumber = `SVE-${clean}`;
+      clean = clean.replace(new RegExp(`^(${prefix}|SVE|DK|IT|LK|SE-INV|DK-INV|IT-INV|LK-INV|INV)[-_ ]*`, 'i'), '').trim();
+      invoiceNumber = `${prefix}-${clean}`;
     }
 
     // Check for duplicate invoiceNumber

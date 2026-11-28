@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useApp } from '@/context/AppContext';
 import { Header } from '@/components/layout/Header';
 import { Sidebar } from '@/components/layout/Sidebar';
+import { CountryFlag } from '@/components/ui/CountryFlag';
 import { fetchApi, getCachedApiData } from '@/lib/client-api';
 import { generateInvoicePDF } from '@/lib/pdf-generator';
 import { exportToExcel } from '@/lib/excel-export';
@@ -23,34 +24,22 @@ import {
   Calendar,
   AlertCircle,
   CheckCircle2,
-  FileText
+  FileText,
+  Globe,
 } from 'lucide-react';
 
 export default function InvoicesPage() {
   const router = useRouter();
-  const { selectedCompany, selectedFY } = useApp();
+  const { selectedCompany, selectedFY, companies } = useApp();
 
   const [customers, setCustomers] = useState<any[]>([]);
   const [payments, setPayments] = useState<any[]>([]);
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'OUTSTANDING' | 'DUE_TODAY' | 'DUE_30' | 'OVERDUE'>('ALL');
+  const [countryFilter, setCountryFilter] = useState<string>('ALL');
 
   // Instant render from cache if available
-  const [invoices, setInvoices] = useState<any[]>(() => {
-    if (typeof window !== 'undefined' && selectedCompany?._id) {
-      const fyQuery = selectedFY?._id ? `&financialYearId=${selectedFY._id}` : '';
-      const cached = getCachedApiData(`/api/invoices?companyId=${selectedCompany._id}${fyQuery}`);
-      if (cached?.success && cached.data) return cached.data;
-    }
-    return [];
-  });
-  const [loading, setLoading] = useState<boolean>(() => {
-    if (typeof window !== 'undefined' && selectedCompany?._id) {
-      const fyQuery = selectedFY?._id ? `&financialYearId=${selectedFY._id}` : '';
-      const cached = getCachedApiData(`/api/invoices?companyId=${selectedCompany._id}${fyQuery}`);
-      if (cached?.success && cached.data) return false;
-    }
-    return true;
-  });
+  const [invoices, setInvoices] = useState<any[]>([]);
+  const [loading, setLoading] = useState<boolean>(true);
 
   // Payment Modal State
   const [paymentModalOpen, setPaymentModalOpen] = useState(false);
@@ -79,12 +68,10 @@ export default function InvoicesPage() {
     }
   };
 
-  const loadInvoices = async () => {
-    if (!selectedCompany?._id) return;
-    const fyQuery = selectedFY?._id ? `&financialYearId=${selectedFY._id}` : '';
-    const url = `/api/invoices?companyId=${selectedCompany._id}${fyQuery}`;
-    const cached = getCachedApiData(url);
-    if (!cached) setLoading(true);
+  const loadInvoices = async (targetCountry = countryFilter) => {
+    setLoading(true);
+    const countryParam = targetCountry && targetCountry !== 'ALL' ? `&country=${targetCountry}` : '';
+    const url = `/api/invoices?companyId=ALL${countryParam}`;
     const res = await fetchApi(url);
     if (res.success) {
       setInvoices(res.data || []);
@@ -92,14 +79,15 @@ export default function InvoicesPage() {
     setLoading(false);
 
     // Also load customers to display name & details
-    fetchApi(`/api/customers?companyId=${selectedCompany._id}&limit=200`).then((custRes) => {
+    const compId = selectedCompany?._id || 'ALL';
+    fetchApi(`/api/customers?companyId=${compId}&limit=200`).then((custRes) => {
       if (custRes.success) {
         setCustomers(custRes.data?.customers || []);
       }
     });
 
     // Also load payments to compute average payment collection days
-    fetchApi(`/api/payments?companyId=${selectedCompany._id}${fyQuery}`).then((payRes) => {
+    fetchApi(`/api/payments?companyId=${compId}`).then((payRes) => {
       if (payRes.success) {
         setPayments(payRes.data || []);
       }
@@ -107,8 +95,8 @@ export default function InvoicesPage() {
   };
 
   useEffect(() => {
-    loadInvoices();
-  }, [selectedCompany, selectedFY]);
+    loadInvoices(countryFilter);
+  }, [countryFilter, selectedCompany]);
 
   const openPaymentModal = (inv: any) => {
     setSelectedInvoice(inv);
@@ -443,6 +431,46 @@ export default function InvoicesPage() {
             </div>
           </div>
 
+          {/* Country Filter Selector */}
+          <div className="flex flex-wrap items-center gap-2">
+            {[
+              { id: 'ALL', label: 'All Countries', prefix: 'ALL', country: 'All' },
+              { id: 'Sweden', label: 'Sweden', prefix: 'SVE', code: 'SE', country: 'Sweden' },
+              { id: 'Denmark', label: 'Denmark', prefix: 'DK', code: 'DK', country: 'Denmark' },
+              { id: 'Italy', label: 'Italy', prefix: 'IT', code: 'IT', country: 'Italy' },
+              { id: 'Sri Lanka', label: 'Sri Lanka', prefix: 'LK', code: 'LK', country: 'Sri Lanka' },
+            ].map((c) => (
+              <button
+                key={c.id}
+                type="button"
+                onClick={() => setCountryFilter(c.id)}
+                className={`h-8 px-3 rounded-xl text-xs font-semibold flex items-center space-x-2 transition cursor-pointer border shadow-2xs ${
+                  countryFilter === c.id
+                    ? 'bg-sky-600 text-white border-sky-600 shadow-sky-500/20'
+                    : 'bg-white dark:bg-slate-900/80 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800'
+                }`}
+              >
+                {c.id === 'ALL' ? (
+                  <Globe className="w-3.5 h-3.5" />
+                ) : (
+                  <CountryFlag country={c.country} code={c.code} size="sm" />
+                )}
+                <span>{c.label}</span>
+                {c.prefix !== 'ALL' && (
+                  <span
+                    className={`px-1.5 py-0.2 rounded font-mono text-[10px] font-bold ${
+                      countryFilter === c.id
+                        ? 'bg-white/20 text-white'
+                        : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400'
+                    }`}
+                  >
+                    {c.prefix}
+                  </span>
+                )}
+              </button>
+            ))}
+          </div>
+
           {statusFilter !== 'ALL' && (
             <div className="flex items-center justify-between bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800/50 px-4 py-2.5 rounded-xl text-xs text-sky-800 dark:text-sky-300">
               <span className="font-semibold">
@@ -462,6 +490,7 @@ export default function InvoicesPage() {
             <table className="w-full text-left text-xs text-slate-700 dark:text-slate-300">
               <thead className="bg-slate-100/80 dark:bg-slate-950/80 text-slate-600 dark:text-slate-400 uppercase text-[10px] tracking-wider border-b border-slate-200 dark:border-slate-800">
                 <tr>
+                  <th className="p-4">Country</th>
                   <th className="p-4">Invoice #</th>
                   <th className="p-4">Customer</th>
                   <th className="p-4">Invoice / Due Date</th>
@@ -475,11 +504,11 @@ export default function InvoicesPage() {
               <tbody className="divide-y divide-slate-200/60 dark:divide-slate-800/50">
                 {loading ? (
                   <tr>
-                    <td colSpan={8} className="p-8 text-center text-slate-400">Loading invoices...</td>
+                    <td colSpan={9} className="p-8 text-center text-slate-400">Loading invoices...</td>
                   </tr>
                 ) : filteredInvoices.length === 0 ? (
                   <tr>
-                    <td colSpan={8} className="p-8 text-center text-slate-400 italic">
+                    <td colSpan={9} className="p-8 text-center text-slate-400 italic">
                       {statusFilter !== 'ALL' ? 'No invoices match the selected filter.' : 'No invoices issued for this company yet.'}
                     </td>
                   </tr>
@@ -490,6 +519,14 @@ export default function InvoicesPage() {
                       onClick={() => handleOpenViewInvoice(inv)}
                       className="hover:bg-sky-50/60 dark:hover:bg-slate-800/40 transition cursor-pointer group"
                     >
+                      <td className="p-4">
+                        <div className="flex items-center space-x-2">
+                          <CountryFlag country={inv.companyCountry} code={inv.companyCode} size="sm" />
+                          <span className="font-semibold text-xs text-slate-800 dark:text-slate-200">
+                            {inv.companyCountry || inv.companyName || 'Season Travels'}
+                          </span>
+                        </div>
+                      </td>
                       <td className="p-4 font-mono font-bold text-sky-600 dark:text-sky-400 whitespace-nowrap">
                         <span className="group-hover:underline">
                           {inv.invoiceNumber}

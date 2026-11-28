@@ -6,6 +6,7 @@ import { useApp } from '@/context/AppContext';
 import { Header } from '@/components/layout/Header';
 import { Sidebar } from '@/components/layout/Sidebar';
 import { CountryFlag } from '@/components/ui/CountryFlag';
+import { AllCountryInvoicesSection } from '@/components/invoices/AllCountryInvoicesSection';
 import { fetchApi, getCachedData, hasCachedApiData } from '@/lib/client-api';
 import {
   DollarSign,
@@ -218,6 +219,9 @@ export default function DashboardPage() {
               </div>
             </div>
           </div>
+
+          {/* Dedicated All-Country Invoices Section (Visible to Logged-in User) */}
+          <AllCountryInvoicesSection />
 
           {/* Financial Performance Chart & Recent Invoices */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">

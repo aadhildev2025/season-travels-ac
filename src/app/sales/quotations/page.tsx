@@ -9,7 +9,7 @@ import { Sidebar } from '@/components/layout/Sidebar';
 import { CountryFlag } from '@/components/ui/CountryFlag';
 import { fetchApi, getCachedData, hasCachedApiData } from '@/lib/client-api';
 import { generateQuotationPDF } from '@/lib/pdf-generator';
-import { getAirlineLogoUrl } from '@/lib/countries';
+import { getAirlineLogoUrl, getCompanyInvoicePrefix } from '@/lib/countries';
 import {
   FileText,
   Plus,
@@ -605,32 +605,38 @@ function QuotationsContent() {
                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
                   Invoice Number *
                 </label>
-                <div className="flex items-center rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 overflow-hidden focus-within:border-emerald-500 shadow-xs">
-                  <span className="px-3.5 py-2.5 bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-slate-200 font-mono font-bold text-xs select-none border-r border-slate-300 dark:border-slate-700">
-                    SVE
-                  </span>
-                  <input
-                    type="text"
-                    required
-                    autoFocus
-                    placeholder="Enter number (e.g. 1001)"
-                    value={invoiceNumInput}
-                    onChange={(e) => setInvoiceNumInput(e.target.value)}
-                    className="w-full bg-transparent px-3 py-2.5 text-xs font-mono font-bold text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none"
-                  />
-                </div>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1.5">
-                  Final Invoice Number:{' '}
-                  <strong className="font-mono text-emerald-600 dark:text-emerald-400">
-                    {(() => {
-                      const clean = invoiceNumInput.trim();
-                      if (!clean) return 'SVE-...';
-                      if (clean.toUpperCase().startsWith('SVE')) return clean.toUpperCase();
-                      if (clean.startsWith('-')) return `SVE${clean}`;
-                      return `SVE-${clean}`;
-                    })()}
-                  </strong>
-                </p>
+                {(() => {
+                  const companyPrefix = getCompanyInvoicePrefix(selectedCompany);
+                  return (
+                    <>
+                      <div className="flex items-center rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 overflow-hidden focus-within:border-emerald-500 shadow-xs">
+                        <span className="px-3.5 py-2.5 bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-slate-200 font-mono font-bold text-xs select-none border-r border-slate-300 dark:border-slate-700">
+                          {companyPrefix}
+                        </span>
+                        <input
+                          type="text"
+                          required
+                          autoFocus
+                          placeholder="Enter number (e.g. 1001)"
+                          value={invoiceNumInput}
+                          onChange={(e) => setInvoiceNumInput(e.target.value)}
+                          className="w-full bg-transparent px-3 py-2.5 text-xs font-mono font-bold text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none"
+                        />
+                      </div>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1.5">
+                        Final Invoice Number:{' '}
+                        <strong className="font-mono text-emerald-600 dark:text-emerald-400">
+                          {(() => {
+                            const raw = invoiceNumInput.trim();
+                            if (!raw) return `${companyPrefix}-...`;
+                            const clean = raw.replace(new RegExp(`^(${companyPrefix})[-_ ]*`, 'i'), '').trim();
+                            return `${companyPrefix}-${clean || '...'}`;
+                          })()}
+                        </strong>
+                      </p>
+                    </>
+                  );
+                })()}
               </div>
 
               <div className="bg-slate-50 dark:bg-slate-950/60 p-3 rounded-xl border border-slate-200 dark:border-slate-800 text-xs flex justify-between items-center">
