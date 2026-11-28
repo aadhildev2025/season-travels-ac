@@ -205,6 +205,23 @@ export async function generateInvoicePDF(
   const balDue = Number(invoice.outstandingAmount ?? (invoice.totalAmount - (invoice.paidAmount || 0)));
   doc.text(`${currency}${balDue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, 196, 39, { align: 'right' });
 
+  // Green PAID Badge Stamp if invoice is paid
+  const isPaid = invoice.paymentStatus === 'PAID' || balDue <= 0 || (Number(invoice.paidAmount || 0) >= Number(invoice.totalAmount || 0) && Number(invoice.totalAmount || 0) > 0);
+  if (isPaid) {
+    const paidBoxX = 97;
+    const paidBoxY = 15;
+    const paidBoxW = 18;
+    const paidBoxH = 7.5;
+    doc.setDrawColor(46, 125, 50); // Forest green
+    doc.setLineWidth(0.5);
+    doc.rect(paidBoxX, paidBoxY, paidBoxW, paidBoxH, 'S');
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(11);
+    doc.setTextColor(46, 125, 50);
+    doc.text('PAID', paidBoxX + paidBoxW / 2, paidBoxY + 5.3, { align: 'center' });
+  }
+
   // 3. Middle Section: Bill To (Left) & Meta (Right)
   let leftY = 54;
   doc.setFont('helvetica', 'normal');
