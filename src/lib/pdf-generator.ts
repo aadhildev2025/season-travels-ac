@@ -479,15 +479,15 @@ export async function generateQuotationPDF(quotation: any, company: any, custome
   );
 
   // 7. Terms & Conditions
-  const termsY = Math.max(totalBoxY + 18, 226);
+  const termsY = Math.max(totalBoxY + 16, 226);
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(7.5);
-  doc.setTextColor(30, 30, 30);
+  doc.setFontSize(8.5);
+  doc.setTextColor(20, 20, 20);
   doc.text('TERMS & CONDITIONS', 14, termsY);
 
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(6.2);
-  doc.setTextColor(70, 70, 70);
+  doc.setFontSize(7.8);
+  doc.setTextColor(45, 45, 45);
   const termsLines = [
     '*The current schedule can be canceled without prior notice from the airline',
     '*The current air ticket itinerary date changes, penalties apply',
@@ -495,10 +495,10 @@ export async function generateQuotationPDF(quotation: any, company: any, custome
     '*Skip the first flight without notifying the airline, and the return flight will automatically be canceled.',
     '*Non-Refundable air fares for all tickets',
   ];
-  let tY = termsY + 3.8;
+  let tY = termsY + 4.8;
   termsLines.forEach((tl) => {
     doc.text(tl, 14, tY);
-    tY += 3.2;
+    tY += 4.0;
   });
 
   // 8. Footer (Pinned at bottom)
