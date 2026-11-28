@@ -500,12 +500,12 @@ function QuotationsContent() {
             </div>
 
             {/* Modal Actions */}
-            <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-3 border-t border-slate-200 dark:border-slate-800">
-              <div className="flex items-center space-x-2 w-full sm:w-auto">
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
+              <div className="flex flex-wrap items-center gap-1.5">
                 <button
                   type="button"
                   onClick={() => router.push(`/sales/quotations/new?id=${selectedQuote._id}`)}
-                  className="px-3.5 py-2 border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold text-xs rounded-xl flex items-center space-x-1.5 transition cursor-pointer"
+                  className="px-2.5 py-1.5 border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold text-xs rounded-lg flex items-center space-x-1.5 transition cursor-pointer whitespace-nowrap"
                 >
                   <Edit3 className="w-3.5 h-3.5 text-sky-500" />
                   <span>Edit Quotation</span>
@@ -513,7 +513,7 @@ function QuotationsContent() {
                 <button
                   type="button"
                   onClick={() => handleDownloadPDF(selectedQuote)}
-                  className="px-3.5 py-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold text-xs rounded-xl flex items-center justify-center space-x-1.5 transition cursor-pointer border border-slate-200 dark:border-slate-700"
+                  className="px-2.5 py-1.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold text-xs rounded-lg flex items-center justify-center space-x-1.5 transition cursor-pointer border border-slate-200 dark:border-slate-700 whitespace-nowrap"
                 >
                   <Download className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
                   <span>Download PDF</span>
@@ -521,7 +521,7 @@ function QuotationsContent() {
                 <button
                   type="button"
                   onClick={() => handleDeleteQuotation(selectedQuote._id)}
-                  className="px-3 py-2 border border-red-200 dark:border-red-900/60 hover:bg-red-50 dark:hover:bg-red-950/40 text-red-600 dark:text-red-400 font-semibold text-xs rounded-xl flex items-center space-x-1.5 transition cursor-pointer"
+                  className="px-2.5 py-1.5 border border-red-200 dark:border-red-900/60 hover:bg-red-50 dark:hover:bg-red-950/40 text-red-600 dark:text-red-400 font-semibold text-xs rounded-lg flex items-center space-x-1.5 transition cursor-pointer whitespace-nowrap"
                   title="Delete Quotation"
                 >
                   <Trash2 className="w-3.5 h-3.5 text-red-500" />
@@ -529,13 +529,13 @@ function QuotationsContent() {
                 </button>
               </div>
 
-              <div className="w-full sm:w-auto flex items-center justify-end space-x-2">
+              <div className="flex items-center gap-1.5">
                 {selectedQuote.status === 'DRAFT' && (
                   <button
                     type="button"
                     onClick={() => handleMarkAsSent(selectedQuote._id)}
                     disabled={updatingStatusId === selectedQuote._id}
-                    className="px-4 py-2 bg-amber-500 hover:bg-amber-600 active:bg-amber-700 text-white font-semibold text-xs rounded-xl flex items-center space-x-1.5 shadow-sm transition cursor-pointer disabled:opacity-50"
+                    className="px-2.5 py-1.5 bg-amber-500 hover:bg-amber-600 active:bg-amber-700 text-white font-semibold text-xs rounded-lg flex items-center space-x-1.5 shadow-sm transition cursor-pointer disabled:opacity-50 whitespace-nowrap"
                   >
                     <Send className="w-3.5 h-3.5" />
                     <span>{updatingStatusId === selectedQuote._id ? 'Sending...' : 'Mark as Sent'}</span>
@@ -549,13 +549,13 @@ function QuotationsContent() {
                       setInvoiceNumInput('');
                       setConvertModalQuote(selectedQuote);
                     }}
-                    className="px-4 py-2 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 active:from-emerald-600 active:to-teal-600 text-slate-950 font-bold text-xs rounded-xl shadow-sm transition cursor-pointer flex items-center space-x-1.5"
+                    className="px-3 py-1.5 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 active:from-emerald-600 active:to-teal-600 text-slate-950 font-bold text-xs rounded-lg shadow-sm transition cursor-pointer flex items-center space-x-1.5 whitespace-nowrap"
                   >
                     <span>Convert to Invoice</span>
                   </button>
                 ) : (
-                  <span className="text-xs text-emerald-700 dark:text-emerald-300 font-bold flex items-center space-x-1.5 px-3.5 py-2 bg-emerald-100 dark:bg-emerald-950/40 rounded-xl border border-emerald-300 dark:border-emerald-800">
-                    <CheckCircle className="w-4 h-4 text-emerald-600" />
+                  <span className="text-xs text-emerald-700 dark:text-emerald-300 font-bold flex items-center space-x-1.5 px-2.5 py-1.5 bg-emerald-100 dark:bg-emerald-950/40 rounded-lg border border-emerald-300 dark:border-emerald-800 whitespace-nowrap">
+                    <CheckCircle className="w-3.5 h-3.5 text-emerald-600" />
                     <span>Invoiced</span>
                   </span>
                 )}
@@ -638,14 +638,14 @@ function QuotationsContent() {
                 <button
                   type="button"
                   onClick={() => setConvertModalQuote(null)}
-                  className="px-4 py-2 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 text-xs font-semibold rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+                  className="px-3 py-1.5 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 text-xs font-semibold rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer whitespace-nowrap"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={convertingId === convertModalQuote._id || !invoiceNumInput.trim()}
-                  className="px-5 py-2 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 active:from-emerald-600 active:to-teal-600 text-slate-950 font-bold text-xs rounded-xl shadow-sm transition cursor-pointer disabled:opacity-50"
+                  className="px-3.5 py-1.5 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 active:from-emerald-600 active:to-teal-600 text-slate-950 font-bold text-xs rounded-lg shadow-sm transition cursor-pointer disabled:opacity-50 whitespace-nowrap"
                 >
                   {convertingId === convertModalQuote._id ? 'Converting...' : 'Convert to Invoice'}
                 </button>
