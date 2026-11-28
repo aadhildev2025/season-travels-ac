@@ -220,6 +220,7 @@ export interface IQuotationItem {
   departureDate?: string;
   arrivalDate?: string;
   passengerName?: string;
+  pnr?: string;
   route?: string;
   description?: string;
   baggage?: string;
@@ -239,6 +240,8 @@ export interface IQuotation {
   _id?: string;
   quotationNumber: string;
   referenceNumber?: string;
+  bookingReference?: string;
+  pnr?: string;
   customerName?: string;
   salesperson?: string;
   subject?: string;
@@ -284,6 +287,11 @@ export interface IInvoiceItem {
   total: number;
   vendorCost: number;
   profit: number;
+  description?: string;
+  baggage?: string;
+  inclusions?: string;
+  airlineCode?: string;
+  rate?: number;
 }
 
 export interface IInvoice {
@@ -296,6 +304,9 @@ export interface IInvoice {
   customerEmail?: string;
   customerMobile?: string;
   quotationId?: string;
+  subject?: string;
+  salesperson?: string;
+  bookingReference?: string;
   invoiceDate: string;
   dueDate: string;
   currency: string;

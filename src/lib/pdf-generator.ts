@@ -7,125 +7,9 @@ import {
   AIRLINE_LOGOS_PRESET
 } from './pdf-assets';
 
-export function generateInvoicePDF(invoice: any, company: any, customer: any) {
-  const doc = new jsPDF();
+export const FLIGHT_REGEX = /^\s*(?:(\d+)\s+)?([A-Z0-9]{2})\s*(\d{1,4})\s+([0-9]{1,2}[A-Z]{3})\s+([A-Z]{3}\s*[-/]?\s*[A-Z]{3})\s+([0-9]{2}:?[0-9]{2})\s+([0-9]{2}:?[0-9]{2}(?:\+\d)?)/i;
 
-  // Header Banner & Branding
-  doc.setFillColor(15, 23, 42); // Dark slate navy
-  doc.rect(0, 0, 210, 40, 'F');
-
-  doc.setTextColor(255, 255, 255);
-  doc.setFontSize(22);
-  doc.setFont('helvetica', 'bold');
-  doc.text(company.name.toUpperCase(), 14, 20);
-
-  doc.setFontSize(10);
-  doc.setFont('helvetica', 'normal');
-  doc.text(`${company.address} | Tel: ${company.phone} | ${company.email}`, 14, 30);
-
-  // Document Title
-  doc.setTextColor(15, 23, 42);
-  doc.setFontSize(18);
-  doc.setFont('helvetica', 'bold');
-  doc.text(`TAX INVOICE: ${invoice.invoiceNumber}`, 14, 52);
-
-  // Invoice & Customer Info Box
-  doc.setFontSize(9);
-  doc.setFont('helvetica', 'normal');
-
-  doc.text(`Invoice Date: ${invoice.invoiceDate}`, 14, 62);
-  doc.text(`Due Date: ${invoice.dueDate}`, 14, 68);
-  doc.text(`Payment Status: ${invoice.paymentStatus}`, 14, 74);
-  doc.text(`Currency: ${invoice.currency}`, 14, 80);
-
-  doc.setFont('helvetica', 'bold');
-  doc.text('BILLED TO:', 120, 62);
-  doc.setFont('helvetica', 'normal');
-  const custName = customer?.displayName || customer?.fullName || invoice.customerName || invoice.customerId;
-  doc.text(custName, 120, 68);
-  let billedY = 74;
-  if (customer?.companyName) {
-    doc.text(customer.companyName, 120, billedY);
-    billedY += 6;
-  }
-  if (customer?.address) {
-    doc.text(customer.address, 120, billedY);
-    billedY += 6;
-  }
-  const emailToShow = customer?.email || invoice.customerEmail;
-  if (emailToShow && !emailToShow.includes('@client.local') && !emailToShow.includes('@customer.local') && !emailToShow.includes('@season.local')) {
-    doc.text(emailToShow, 120, billedY);
-    billedY += 6;
-  }
-  const telToShow = customer?.mobile || customer?.phone || invoice.customerMobile;
-  if (telToShow && telToShow !== 'N/A') {
-    doc.text(`Tel: ${telToShow}`, 120, billedY);
-    billedY += 6;
-  }
-
-  // Items Table
-  const tableHead = [['#', 'Passenger / Route', 'Flight / Ticket', 'Qty', 'Unit Price', 'Total']];
-  const tableData = (invoice.items || []).map((item: any, idx: number) => [
-    idx + 1,
-    `${item.passengerName}\nRoute: ${item.route}`,
-    `${item.airlineName || ''} ${item.flightNumber || ''}\nTkt: ${item.ticketNumber || 'N/A'} (PNR ${item.pnr || 'N/A'})`,
-    item.quantity || 1,
-    `${invoice.currency} ${(item.unitPrice || 0).toLocaleString()}`,
-    `${invoice.currency} ${(item.total || 0).toLocaleString()}`,
-  ]);
-
-  autoTable(doc, {
-    startY: 95,
-    head: tableHead,
-    body: tableData,
-    theme: 'grid',
-    headStyles: { fillColor: [15, 23, 42], textColor: [255, 255, 255], fontStyle: 'bold' },
-    styles: { fontSize: 8, cellPadding: 3 },
-  });
-
-  const finalY = (doc as any).lastAutoTable.finalY + 10;
-
-  // Summary Box
-  doc.setFontSize(10);
-  doc.setFont('helvetica', 'normal');
-  doc.text(`Subtotal: ${invoice.currency} ${(invoice.subtotal || invoice.totalAmount).toLocaleString()}`, 130, finalY);
-  doc.text(`Discount: ${invoice.currency} ${(invoice.discountAmount || 0).toLocaleString()}`, 130, finalY + 6);
-  doc.text(`Tax / Fees: ${invoice.currency} ${(invoice.taxAmount || 0).toLocaleString()}`, 130, finalY + 12);
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(12);
-  doc.text(`Total Amount: ${invoice.currency} ${invoice.totalAmount.toLocaleString()}`, 130, finalY + 20);
-  doc.text(`Amount Paid: ${invoice.currency} ${invoice.paidAmount.toLocaleString()}`, 130, finalY + 26);
-  doc.text(`Balance Due: ${invoice.currency} ${invoice.outstandingAmount.toLocaleString()}`, 130, finalY + 32);
-
-  // Bank & Payment Details
-  doc.setFontSize(9);
-  doc.setFont('helvetica', 'bold');
-  doc.text('BANK & PAYMENT DETAILS:', 14, finalY);
-  doc.setFont('helvetica', 'normal');
-  doc.text(`Bank Name: ${company.bankDetails?.bankName || 'N/A'}`, 14, finalY + 6);
-  doc.text(`Account Name: ${company.bankDetails?.accountName || 'N/A'}`, 14, finalY + 12);
-  doc.text(`Account Number: ${company.bankDetails?.accountNumber || 'N/A'}`, 14, finalY + 18);
-  if (company.bankDetails?.swiftCode) doc.text(`SWIFT / IBAN: ${company.bankDetails.swiftCode}`, 14, finalY + 24);
-
-  // Terms & Footer
-  doc.setFontSize(8);
-  doc.setTextColor(100, 100, 100);
-  doc.text(`Terms: ${company.termsAndConditions || 'Payment due as specified.'}`, 14, Math.min(finalY + 45, 260));
-
-  // Top divider line & Branded Footer Strip
-  try {
-    doc.setDrawColor(210, 210, 210);
-    doc.setLineWidth(0.35);
-    doc.line(14, 270, 196, 270);
-    doc.addImage(SEASON_TRAVELS_FOOTER_BASE64, 'PNG', 14, 276, 182, 11.14);
-  } catch {
-    doc.text(company.footerText || 'Thank you for your business with Season Travels.', 14, 280);
-  }
-
-  return doc;
-}
-
-async function resolveAirlineLogo(item: any): Promise<string | null> {
+export async function resolveAirlineLogo(item: any): Promise<string | null> {
   const code = (
     item.airlineCode ||
     (item.flightNumber ? item.flightNumber.slice(0, 2) : '') ||
@@ -166,6 +50,491 @@ async function resolveAirlineLogo(item: any): Promise<string | null> {
   }
 
   return TURKISH_AIRLINES_LOGO_BASE64;
+}
+
+export function formatFlightItems(rawItems: any[]) {
+  return (rawItems || []).map((item: any, idx: number) => {
+    const airlineCode = (
+      item.airlineCode ||
+      (item.flightNumber ? item.flightNumber.slice(0, 2) : '') ||
+      (item.description ? item.description.match(/\b([A-Z0-9]{2})\s*\d{3,4}\b/)?.[1] : '') ||
+      'TK'
+    ).toUpperCase();
+
+    let pType = (item.passengerName || 'ADULT').toUpperCase().trim();
+    if (pType.includes('/') || pType.length > 15) {
+      pType = 'ADULT';
+    }
+    const title = `${airlineCode} ${pType}`;
+
+    const descLines: string[] = [];
+    if (item.description) {
+      item.description.split('\n').forEach((l: string) => {
+        const tr = l.trim();
+        if (tr) descLines.push(tr);
+      });
+    }
+
+    const hasBaggage = descLines.some((l) => /baggage/i.test(l));
+    const hasInclusions = descLines.some((l) => /check\s*in|seat/i.test(l));
+
+    const extraLines: string[] = [];
+    if (!hasBaggage && item.baggage && item.baggage.trim()) {
+      let b = item.baggage.trim().replace(/^baggage\s*:?\s*/i, '').replace(/^\*+|\*+$/g, '').trim();
+      extraLines.push(`Baggage ** ${b} **`);
+    }
+    if (!hasInclusions && item.inclusions && item.inclusions.trim()) {
+      let inc = item.inclusions.trim().replace(/^\*+|\*+$/g, '').trim();
+      extraLines.push(`**${inc.toUpperCase()}**`);
+    }
+
+    const flightLines: string[] = [];
+    const bagAndIncLines: string[] = [];
+
+    descLines.forEach((l) => {
+      if (/baggage|\*\*|check\s*in|seat/i.test(l)) {
+        bagAndIncLines.push(l);
+      } else {
+        flightLines.push(l);
+      }
+    });
+
+    if (extraLines.length > 0) {
+      bagAndIncLines.push(...extraLines);
+    }
+
+    const fullTextParts = [title, ...flightLines];
+    if (bagAndIncLines.length > 0) {
+      fullTextParts.push('');
+      fullTextParts.push(...bagAndIncLines);
+    }
+
+    const unitPrice = item.rate || item.baseFare || item.unitPrice || item.total || 0;
+    const qty = item.quantity || 1;
+    const amount = item.total || unitPrice * qty;
+
+    return {
+      idx: idx + 1,
+      title,
+      flightLines,
+      bagAndIncLines,
+      fullText: fullTextParts.join('\n'),
+      qty: Number(qty).toFixed(2),
+      rate: Number(unitPrice).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+      amount: Number(amount).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+    };
+  });
+}
+
+export async function generateInvoicePDF(
+  invoice: any,
+  company: any,
+  customer: any,
+  quotation?: any,
+  payments?: any[]
+) {
+  const doc = new jsPDF();
+  const currency = invoice.currency || quotation?.currency || company?.defaultCurrency || 'SEK';
+
+  // Choose the most informative item list
+  const rawItems = (invoice.items && invoice.items.length > 0 && invoice.items[0].description)
+    ? invoice.items
+    : (quotation?.items && quotation.items.length > 0)
+      ? quotation.items
+      : (invoice.items || []);
+
+  const processedItems = formatFlightItems(rawItems);
+
+  // Pre-resolve all airline logos in parallel
+  const itemLogos: (string | null)[] = await Promise.all(
+    rawItems.map((item: any) => resolveAirlineLogo(item))
+  );
+
+  // 1. Header Left: Season Travels Logo & Company Subheader
+  if (SEASON_TRAVELS_LOGO_BASE64) {
+    try {
+      doc.addImage(SEASON_TRAVELS_LOGO_BASE64, 'PNG', 14, 12, 56, 9.1);
+    } catch {
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(18);
+      doc.setTextColor(220, 38, 38);
+      doc.text('SEASON TRAVELS', 14, 20);
+    }
+  }
+
+  // Company Contact Details (under logo)
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(7.5);
+  doc.setTextColor(60, 60, 60);
+  const companyLines = [
+    company?.tagline || 'Sweden,Denmark,Italy,UAE and Sri Lanka',
+    company?.address || 'Njalsgade 21F, 2 Copenhagen S 2300',
+    company?.email || 'eu@seasontravels.com',
+    `${company?.phone || '+46 737887845'} ${company?.altPhone || '+39 0599127871'}`.trim(),
+  ];
+  let compY = 26;
+  companyLines.forEach((line) => {
+    if (line) {
+      doc.text(line, 14, compY);
+      compY += 3.8;
+    }
+  });
+
+  // 2. Header Right: INVOICE Title, ORDER NO & Balance Due
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(26);
+  doc.setTextColor(14, 56, 122); // Royal navy blue
+  doc.text('INVOICE', 196, 21, { align: 'right' });
+
+  // ORDER NO : SVE02142
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(9.5);
+  doc.setTextColor(15, 23, 42);
+  const orderNo = invoice.invoiceNumber ? invoice.invoiceNumber.replace(/^#\s*/, '') : 'SVE02142';
+  doc.text(`ORDER NO : ${orderNo}`, 196, 27.5, { align: 'right' });
+
+  // Balance Due header text & amount
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8);
+  doc.setTextColor(90, 90, 90);
+  doc.text('Balance Due', 196, 34, { align: 'right' });
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(10.5);
+  doc.setTextColor(15, 23, 42);
+  const balDue = Number(invoice.outstandingAmount ?? (invoice.totalAmount - (invoice.paidAmount || 0)));
+  doc.text(`${currency}${balDue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, 196, 39, { align: 'right' });
+
+  // 3. Middle Section: Bill To (Left) & Meta (Right)
+  let leftY = 54;
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8.5);
+  doc.setTextColor(100, 100, 100);
+  doc.text('Bill To', 14, leftY);
+
+  leftY += 4.5;
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(9.5);
+  doc.setTextColor(15, 23, 42);
+  const rawCustName = customer?.displayName || customer?.fullName || invoice.customerName || quotation?.customerName || invoice.customerId || 'Customer';
+  doc.text(rawCustName.toUpperCase(), 14, leftY);
+
+  leftY += 4.5;
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8.5);
+  doc.setTextColor(40, 40, 40);
+
+  const emailToShow = customer?.email || invoice.customerEmail || quotation?.customerEmail;
+  if (emailToShow && !emailToShow.includes('@client.local') && !emailToShow.includes('@customer.local') && !emailToShow.includes('@season.local')) {
+    doc.text(emailToShow, 14, leftY);
+    leftY += 4;
+  }
+
+  const phoneToShow = customer?.mobile || customer?.phone || invoice.customerMobile || quotation?.customerMobile;
+  if (phoneToShow && phoneToShow !== 'N/A') {
+    doc.text(phoneToShow, 14, leftY);
+    leftY += 4;
+  }
+
+  // Subject
+  leftY = Math.max(leftY + 2, 74);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(8.5);
+  doc.setTextColor(90, 90, 90);
+  doc.text('SUBJECT :', 14, leftY);
+
+  leftY += 4.2;
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(8.5);
+  doc.setTextColor(15, 23, 42);
+  const rawSubj = (invoice.subject || quotation?.subject || 'COPENHAGEN/COLOMBO/QATAR AIR').toUpperCase();
+  doc.text(rawSubj, 14, leftY);
+
+  // Right Meta: DATE, SALES PERSON
+  let rightY = 54;
+  const salesPerson = invoice.salesperson || quotation?.salesperson || 'Sheron';
+  const metaLabels = [
+    { label: 'DATE :', val: invoice.invoiceDate || new Date().toISOString().slice(0, 10) },
+    { label: 'SALES PERSON :', val: salesPerson },
+  ];
+
+  metaLabels.forEach((item) => {
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8);
+    doc.setTextColor(90, 90, 90);
+    doc.text(item.label, 130, rightY);
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8);
+    doc.setTextColor(15, 23, 42);
+    doc.text(item.val, 196, rightY, { align: 'right' });
+    rightY += 5.5;
+  });
+
+  // 4. Items Table
+  const tableHead = [['#', 'BOOKING & DESCRIPTION', 'QTY', 'RATE', 'AMOUNT']];
+  const tableData = processedItems.map((p: any) => [
+    p.idx,
+    p.fullText,
+    p.qty,
+    p.rate,
+    p.amount,
+  ]);
+
+  autoTable(doc, {
+    startY: Math.max(leftY + 8, rightY + 4, 88),
+    margin: { left: 14, right: 14 },
+    head: tableHead,
+    body: tableData,
+    theme: 'plain',
+    headStyles: {
+      fillColor: [59, 61, 57], // Dark charcoal header matching reference
+      textColor: [255, 255, 255],
+      font: 'helvetica',
+      fontStyle: 'normal',
+      fontSize: 8.5,
+      cellPadding: { top: 3.5, bottom: 3.5, left: 3, right: 3 },
+    },
+    styles: {
+      font: 'helvetica',
+      fontStyle: 'normal',
+      fontSize: 8.2,
+      textColor: [30, 30, 30],
+      cellPadding: { top: 4.5, bottom: 4.5, left: 3, right: 3 },
+      overflow: 'linebreak',
+      valign: 'top',
+      minCellHeight: 20,
+    },
+    columnStyles: {
+      0: { cellWidth: 9, halign: 'center' },
+      1: {
+        cellWidth: 116,
+        halign: 'left',
+        cellPadding: { top: 4.5, bottom: 4.5, left: 21, right: 3 },
+      },
+      2: { cellWidth: 16, halign: 'right' },
+      3: { cellWidth: 21, halign: 'right' },
+      4: { cellWidth: 20, halign: 'right' },
+    },
+    willDrawCell: (data: any) => {
+      if (data.column.index === 1 && data.section === 'body') {
+        data.cell.text = [];
+      }
+    },
+    didDrawCell: (data: any) => {
+      if (data.column.index === 1 && data.section === 'body') {
+        const itemInfo = processedItems[data.row.index];
+        const logo = itemLogos[data.row.index] || TURKISH_AIRLINES_LOGO_BASE64;
+        const logoSize = 15;
+        const logoX = data.cell.x + 2.5;
+        const logoY = data.cell.y + 3.8;
+
+        // Draw Airline Logo
+        if (logo && logo.startsWith('data:image')) {
+          try {
+            doc.addImage(logo, 'PNG', logoX, logoY, logoSize, logoSize);
+          } catch {
+            doc.setFillColor(200, 16, 46);
+            doc.circle(logoX + 7.5, logoY + 7.5, 7.5, 'F');
+          }
+        }
+
+        const textX = data.cell.x + 20;
+        let curY = data.cell.y + 6.0;
+
+        // 1. Draw Title Line
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(8.5);
+        doc.setTextColor(20, 20, 20);
+        doc.text(itemInfo.title, textX, curY);
+        curY += 4.5;
+
+        // 2. Draw Flight Segments with strict tabular column alignment
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(8.0);
+        doc.setTextColor(30, 30, 30);
+
+        itemInfo.flightLines.forEach((fl: string, fIdx: number) => {
+          const m = fl.match(FLIGHT_REGEX);
+          if (m) {
+            const segNum = m[1] || (fIdx + 1).toString();
+            const flightCode = `${m[2].toUpperCase()} ${m[3]}`;
+            const dateStr = m[4].toUpperCase();
+            const routeStr = m[5].replace(/[\s\-/]/g, '').toUpperCase();
+            const depStr = m[6].replace(':', '');
+            const arrStr = m[7].replace(':', '');
+
+            doc.text(segNum, textX + 0, curY);
+            doc.text(flightCode, textX + 5, curY);
+            doc.text(dateStr, textX + 22, curY);
+            doc.text(routeStr, textX + 36, curY);
+            doc.text(depStr, textX + 52, curY);
+            doc.text(arrStr, textX + 65, curY);
+          } else {
+            doc.text(fl, textX, curY);
+          }
+          curY += 3.8;
+        });
+
+        // 3. Draw Baggage & Inclusions
+        if (itemInfo.bagAndIncLines.length > 0) {
+          curY += 1.8;
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(7.8);
+          doc.setTextColor(45, 45, 45);
+          itemInfo.bagAndIncLines.forEach((bl: string) => {
+            doc.text(bl, textX, curY);
+            curY += 3.6;
+          });
+        }
+      }
+
+      if (data.section === 'body') {
+        doc.setDrawColor(215, 215, 215);
+        doc.setLineWidth(0.35);
+        doc.line(data.cell.x, data.cell.y + data.cell.height, data.cell.x + data.cell.width, data.cell.y + data.cell.height);
+      }
+    },
+  });
+
+  const finalY = (doc as any).lastAutoTable.finalY + 3;
+
+  // 5. Notes (Left) & Totals (Right)
+  // Left: Notes
+  const notesY = finalY + 5;
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(8.5);
+  doc.setTextColor(20, 20, 20);
+  doc.text('Notes', 14, notesY);
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8.0);
+  doc.setTextColor(50, 50, 50);
+
+  const notesLines: string[] = [];
+  if (payments && payments.length > 0) {
+    payments.forEach((p: any) => {
+      const pDate = p.paymentDate || p.createdAt || invoice.invoiceDate;
+      const d = new Date(pDate);
+      const dStr = isNaN(d.getTime()) ? pDate : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }).toLowerCase();
+      notesLines.push(`received ${dStr}`);
+      if (p.paymentMethod) notesLines.push(p.paymentMethod);
+    });
+  } else if (invoice.paidAmount > 0) {
+    const d = new Date(invoice.invoiceDate);
+    const dStr = isNaN(d.getTime()) ? invoice.invoiceDate : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }).toLowerCase();
+    notesLines.push(`received ${dStr}`);
+    notesLines.push('Swish');
+  }
+
+  if (invoice.notes) {
+    invoice.notes.split('\n').forEach((n: string) => {
+      const tr = n.trim();
+      if (tr && !notesLines.includes(tr)) notesLines.push(tr);
+    });
+  } else if (quotation?.notes && notesLines.length === 0) {
+    quotation.notes.split('\n').forEach((n: string) => {
+      const tr = n.trim();
+      if (tr && !notesLines.includes(tr)) notesLines.push(tr);
+    });
+  }
+
+  let nY = notesY + 4.5;
+  notesLines.forEach((nl) => {
+    doc.text(nl, 14, nY);
+    nY += 4.0;
+  });
+
+  // Right: Totals (Total, Payment Made, Balance Due)
+  // Total
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(8.5);
+  doc.setTextColor(15, 23, 42);
+  doc.text('Total', 155, finalY + 5, { align: 'right' });
+  doc.text(
+    `${currency}${Number(invoice.totalAmount).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+    194,
+    finalY + 5,
+    { align: 'right' }
+  );
+
+  // Payment Made (in red)
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8.5);
+  doc.setTextColor(50, 50, 50);
+  doc.text('Payment Made', 155, finalY + 11, { align: 'right' });
+
+  const paidAmt = Number(invoice.paidAmount || 0);
+  doc.setTextColor(220, 38, 38); // Crimson red for (-) payment
+  doc.text(
+    `(-) ${paidAmt.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+    194,
+    finalY + 11,
+    { align: 'right' }
+  );
+
+  // Balance Due (with light gray highlight box)
+  const totalBoxY = finalY + 15.5;
+  doc.setFillColor(245, 245, 245);
+  doc.rect(105, totalBoxY, 91, 8.5, 'F');
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(9.5);
+  doc.setTextColor(15, 23, 42);
+  doc.text('Balance Due', 155, totalBoxY + 5.8, { align: 'right' });
+  doc.text(
+    `${currency}${balDue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+    194,
+    totalBoxY + 5.8,
+    { align: 'right' }
+  );
+
+  // 6. Terms & Conditions
+  const termsY = Math.max(totalBoxY + 16, nY + 4, 226);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(8.5);
+  doc.setTextColor(20, 20, 20);
+  doc.text('TERMS & CONDITIONS', 14, termsY);
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(7.8);
+  doc.setTextColor(45, 45, 45);
+  const termsLines = [
+    '*The current schedule can be canceled without prior notice from the airline',
+    '*The current air ticket itinerary date changes, penalties apply',
+    '*The entirely booked flights cancellations by the airline, you are legally entitled to a full refund. However, agency admin fees apply to the process of refund',
+    '*Skip the first flight without notifying the airline, and the return flight will automatically be canceled.',
+    '*Non -Refundable air fares for all tickets',
+  ];
+  let tY = termsY + 4.8;
+  termsLines.forEach((tl) => {
+    doc.text(tl, 14, tY);
+    tY += 4.0;
+  });
+
+  // 7. Footer (Pinned at bottom)
+  doc.setDrawColor(210, 210, 210);
+  doc.setLineWidth(0.35);
+  doc.line(14, 270, 196, 270);
+
+  // Page 1 number
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(7);
+  doc.setTextColor(110, 110, 110);
+  doc.text('1', 196, 274.5, { align: 'right' });
+
+  // Official Branded Footer Strip
+  try {
+    doc.addImage(SEASON_TRAVELS_FOOTER_BASE64, 'PNG', 14, 276, 182, 11.14);
+  } catch {
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(7.5);
+    doc.setTextColor(30, 41, 59);
+    doc.text('6759-456111611 Handelsbanken BG 5200-1310', 105, 280, { align: 'center' });
+    doc.text('WWW.SEASONTRAVELS.COM', 105, 284, { align: 'center' });
+  }
+
+  return doc;
 }
 
 export async function generateQuotationPDF(quotation: any, company: any, customer: any) {
@@ -302,8 +671,6 @@ export async function generateQuotationPDF(quotation: any, company: any, custome
   });
 
   // 5. Items Table
-  const FLIGHT_REGEX = /^\s*(?:(\d+)\s+)?([A-Z0-9]{2})\s*(\d{1,4})\s+([0-9]{1,2}[A-Z]{3})\s+([A-Z]{3}\s*[-/]?\s*[A-Z]{3})\s+([0-9]{2}:?[0-9]{2})\s+([0-9]{2}:?[0-9]{2}(?:\+\d)?)/i;
-
   const processedItems = (quotation.items || []).map((item: any, idx: number) => {
     // 1. Title line: e.g. "TK ADULT" or "QR ADULT"
     const airlineCode = (

@@ -220,6 +220,7 @@ const QuotationItemSchema = new Schema({
   departureDate: { type: String },
   arrivalDate: { type: String },
   passengerName: { type: String, default: '' },
+  pnr: { type: String, default: '' },
   route: { type: String, default: '' },
   description: { type: String, default: '' },
   baggage: { type: String, default: '' },
@@ -238,6 +239,8 @@ const QuotationItemSchema = new Schema({
 const QuotationSchema = new Schema<IQuotation>({
   quotationNumber: { type: String, required: true, index: true },
   referenceNumber: { type: String, default: '' },
+  bookingReference: { type: String, default: '' },
+  pnr: { type: String, default: '' },
   customerName: { type: String, default: '' },
   salesperson: { type: String, default: '' },
   subject: { type: String, default: '' },
@@ -284,6 +287,11 @@ const InvoiceItemSchema = new Schema({
   total: { type: Number, required: true },
   vendorCost: { type: Number, required: true, default: 0 },
   profit: { type: Number, required: true, default: 0 },
+  description: { type: String },
+  baggage: { type: String },
+  inclusions: { type: String },
+  airlineCode: { type: String },
+  rate: { type: Number },
 }, { _id: false });
 
 const InvoiceSchema = new Schema<IInvoice>({
@@ -295,6 +303,9 @@ const InvoiceSchema = new Schema<IInvoice>({
   customerEmail: { type: String },
   customerMobile: { type: String },
   quotationId: { type: String },
+  subject: { type: String },
+  salesperson: { type: String },
+  bookingReference: { type: String },
   invoiceDate: { type: String, required: true, index: true },
   dueDate: { type: String, required: true },
   currency: { type: String, required: true },
