@@ -207,40 +207,34 @@ export function Sidebar() {
 
   return (
     <aside
-      className={`bg-white dark:bg-slate-950 flex flex-col h-screen sticky top-0 z-30 select-none text-slate-800 dark:text-slate-100 transition-all duration-300 ease-in-out flex-shrink-0 ${
+      className={`bg-slate-950 flex flex-col h-screen sticky top-0 z-30 select-none text-slate-100 transition-all duration-300 ease-in-out flex-shrink-0 ${
         sidebarCollapsed
           ? 'w-0 border-r-0 overflow-hidden opacity-0 pointer-events-none'
-          : 'w-64 border-r border-slate-200 dark:border-slate-800/80 opacity-100'
+          : 'w-64 border-r border-slate-800/80 opacity-100'
       }`}
       aria-hidden={sidebarCollapsed}
     >
       {/* Brand Header */}
-      <div className="py-4 px-4 flex flex-col items-center justify-center border-b border-slate-200 dark:border-slate-800/80 bg-white dark:bg-slate-950 min-w-[256px]">
+      <div className="py-4 px-4 flex flex-col items-center justify-center border-b border-slate-800/80 bg-slate-950 min-w-[256px]">
         <button
           type="button"
           onClick={handleToggleSidebar}
           className="w-full flex flex-col items-center justify-center text-center hover:opacity-85 transition group cursor-pointer focus:outline-none"
           title="Click to close sidebar (Ctrl+B)"
         >
-          {/* Light Theme Logo */}
-          <img
-            src="/images/logo.png"
-            alt="Season Travels"
-            className="dark:hidden w-full max-w-[205px] h-auto max-h-10 object-contain mx-auto"
-          />
-          {/* Dark Theme Logo */}
+          {/* Logo - Always consistent dark background brand logo with white text */}
           <img
             src="/images/logo-dark.png"
             alt="Season Travels"
-            className="hidden dark:block w-full max-w-[205px] h-auto max-h-10 object-contain mx-auto"
+            className="w-full max-w-[205px] h-auto max-h-10 object-contain mx-auto"
           />
 
           <div className="w-full flex items-center justify-center space-x-2 mt-2 px-1">
-            <div className="h-px flex-1 bg-slate-200 dark:bg-slate-800" />
-            <span className="text-[10px] font-medium tracking-[0.22em] text-slate-500 dark:text-slate-400 uppercase whitespace-nowrap">
+            <div className="h-px flex-1 bg-slate-800" />
+            <span className="text-[10px] font-medium tracking-[0.22em] text-slate-400 uppercase whitespace-nowrap">
               Accounting System
             </span>
-            <div className="h-px flex-1 bg-slate-200 dark:bg-slate-800" />
+            <div className="h-px flex-1 bg-slate-800" />
           </div>
         </button>
       </div>
@@ -260,12 +254,12 @@ export function Sidebar() {
           }}
           className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors duration-75 active:scale-[0.98] ${
             activePath === '/'
-              ? 'bg-sky-500/10 text-sky-600 dark:text-sky-400 font-bold border border-sky-500/20 shadow-sm'
-              : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-900/80'
+              ? 'bg-sky-500/10 text-sky-400 font-bold border border-sky-500/20 shadow-sm'
+              : 'text-slate-400 hover:text-slate-100 hover:bg-slate-900/80'
           }`}
         >
           <div className="flex items-center space-x-3">
-            <LayoutDashboard className="w-4 h-4 text-sky-500 dark:text-sky-400" />
+            <LayoutDashboard className="w-4 h-4 text-sky-400" />
             <span>Dashboard</span>
           </div>
         </Link>
@@ -289,23 +283,23 @@ export function Sidebar() {
                 }}
                 className={`w-full flex items-center justify-between px-3.5 py-2 rounded-xl text-xs font-semibold uppercase tracking-wider transition ${
                   isGroupActive
-                    ? 'text-sky-600 dark:text-sky-400 bg-sky-50/80 dark:bg-slate-900/60'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-900/50'
+                    ? 'text-sky-400 bg-slate-900/60'
+                    : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900/50'
                 }`}
               >
                 <div className="flex items-center space-x-2.5">
-                  <Icon className="w-4 h-4 text-slate-400 dark:text-slate-500" />
+                  <Icon className="w-4 h-4 text-slate-400" />
                   <span>{group.label}</span>
                 </div>
                 {isOpen ? (
-                  <ChevronDown className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500" />
+                  <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
                 ) : (
-                  <ChevronRight className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500" />
+                  <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
                 )}
               </button>
 
               {isOpen && (
-                <div className="mt-1 ml-4 pl-3 border-l border-slate-200 dark:border-slate-800 space-y-1">
+                <div className="mt-1 ml-4 pl-3 border-l border-slate-800 space-y-1">
                   {group.items.map((item) => {
                     const isActive = activePath === item.href;
 
@@ -323,8 +317,8 @@ export function Sidebar() {
                         }}
                         className={`flex items-center justify-between px-3 py-1.5 rounded-lg text-xs font-medium transition-colors duration-75 active:scale-[0.98] ${
                           isActive
-                            ? 'bg-sky-500/15 text-sky-600 dark:text-sky-400 font-semibold border border-sky-500/20'
-                            : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-900/60'
+                            ? 'bg-sky-500/15 text-sky-400 font-semibold border border-sky-500/20'
+                            : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900/60'
                         }`}
                       >
                         <span>{item.label}</span>
@@ -339,7 +333,7 @@ export function Sidebar() {
       </nav>
 
       {/* Footer info */}
-      <div className="p-4 border-t border-slate-200 dark:border-slate-800/80 text-[11px] text-slate-400 dark:text-slate-500 text-center font-mono min-w-[256px]">
+      <div className="p-4 border-t border-slate-800/80 text-[11px] text-slate-500 text-center font-mono min-w-[256px]">
         Season Travels Platform v1.0
       </div>
     </aside>
