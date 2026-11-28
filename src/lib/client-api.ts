@@ -17,12 +17,19 @@ export function getCachedApiData<T = any>(url: string): T | null {
   if (entry && entry.data) return entry.data;
 
   // Fuzzy match fallback: if exact URL not found, match by base endpoint and companyId
+  // but NEVER cross-match single-item queries (with id/_id) with collection queries, or action queries
   const [base, queryString] = url.split('?');
   if (queryString) {
     const params = new URLSearchParams(queryString);
     const compId = params.get('companyId');
+    const hasId = params.has('id') || params.has('_id');
+    const hasAction = params.has('action');
     for (const [key, val] of apiCache.entries()) {
       if (key.startsWith(base)) {
+        const keyHasId = key.includes('id=') || key.includes('_id=');
+        const keyHasAction = key.includes('action=');
+        if (hasId !== keyHasId) continue;
+        if (hasAction !== keyHasAction) continue;
         if (!compId || key.includes(`companyId=${compId}`)) {
           return val.data;
         }

@@ -40,7 +40,10 @@ function QuotationsContent() {
   const [quotations, setQuotations] = useState<any[]>(() => {
     if (typeof window !== 'undefined' && selectedCompany?._id) {
       const fyQuery = selectedFY?._id ? `&financialYearId=${selectedFY._id}` : '';
-      return getCachedData(`/api/quotations?companyId=${selectedCompany._id}${fyQuery}`) || [];
+      const cached = getCachedData(`/api/quotations?companyId=${selectedCompany._id}${fyQuery}`);
+      if (Array.isArray(cached)) return cached;
+      if (Array.isArray(cached?.quotations)) return cached.quotations;
+      return [];
     }
     return [];
   });
@@ -91,7 +94,10 @@ function QuotationsContent() {
     }
     const res = await fetchApi(url);
     if (res.success) {
-      setQuotations(res.data || []);
+      const data = Array.isArray(res.data)
+        ? res.data
+        : (Array.isArray(res.data?.quotations) ? res.data.quotations : []);
+      setQuotations(data);
     }
     setLoading(false);
   };
@@ -199,7 +205,8 @@ function QuotationsContent() {
   };
 
   // Search filter
-  const filteredQuotations = quotations.filter((q) => {
+  const quoteList = Array.isArray(quotations) ? quotations : [];
+  const filteredQuotations = quoteList.filter((q) => {
     if (!search.trim()) return true;
     const s = search.toLowerCase();
     return (
