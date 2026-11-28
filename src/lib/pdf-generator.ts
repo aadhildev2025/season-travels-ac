@@ -332,10 +332,26 @@ export async function generateQuotationPDF(quotation: any, company: any, custome
       extraLines.push(`**${inc.toUpperCase()}**`);
     }
 
-    const fullTextParts = [title, ...descLines];
+    // Separate flight description segments and baggage/inclusions
+    const flightLines: string[] = [];
+    const bagAndIncLines: string[] = [];
+
+    descLines.forEach((l) => {
+      if (/baggage|\*\*|check\s*in|seat/i.test(l)) {
+        bagAndIncLines.push(l);
+      } else {
+        flightLines.push(l);
+      }
+    });
+
     if (extraLines.length > 0) {
-      fullTextParts.push(''); // blank spacing line
-      fullTextParts.push(...extraLines);
+      bagAndIncLines.push(...extraLines);
+    }
+
+    const fullTextParts = [title, ...flightLines];
+    if (bagAndIncLines.length > 0) {
+      fullTextParts.push(''); // blank line separation matching screenshot
+      fullTextParts.push(...bagAndIncLines);
     }
 
     const unitPrice = item.rate || item.baseFare || item.unitPrice || item.total || 0;
@@ -358,50 +374,54 @@ export async function generateQuotationPDF(quotation: any, company: any, custome
     body: tableData,
     theme: 'plain',
     headStyles: {
-      fillColor: [38, 38, 38], // Dark charcoal header
+      fillColor: [59, 61, 57], // Dark charcoal header matching reference
       textColor: [255, 255, 255],
-      fontStyle: 'bold',
-      fontSize: 8,
-      cellPadding: { top: 4.5, bottom: 4.5, left: 3, right: 3 },
+      font: 'helvetica',
+      fontStyle: 'normal',
+      fontSize: 8.5,
+      cellPadding: { top: 3.5, bottom: 3.5, left: 3, right: 3 },
     },
     styles: {
-      fontSize: 7.5,
+      font: 'helvetica',
+      fontStyle: 'normal',
+      fontSize: 8.2,
       textColor: [30, 30, 30],
-      cellPadding: { top: 4.5, bottom: 4.5, left: 3, right: 3 },
+      cellPadding: { top: 4, bottom: 4, left: 3, right: 3 },
       overflow: 'linebreak',
+      valign: 'top',
     },
     columnStyles: {
-      0: { cellWidth: 8, halign: 'center' },
+      0: { cellWidth: 9, halign: 'center' },
       1: {
-        cellWidth: 118,
+        cellWidth: 116,
         halign: 'left',
-        cellPadding: { top: 4.5, bottom: 4.5, left: 13, right: 3 }
+        cellPadding: { top: 4, bottom: 4, left: 21, right: 3 }
       },
       2: { cellWidth: 16, halign: 'right' },
-      3: { cellWidth: 20, halign: 'right' },
+      3: { cellWidth: 21, halign: 'right' },
       4: { cellWidth: 20, halign: 'right' },
     },
     didDrawCell: (data: any) => {
-      // Draw airline logo in description cell (inside the 13mm left padding area)
+      // Draw airline logo in description cell (inside the 21mm left padding area)
       if (data.column.index === 1 && data.section === 'body') {
         const logo = itemLogos[data.row.index] || TURKISH_AIRLINES_LOGO_BASE64;
+        const logoSize = 16; // 16mm x 16mm matching exact proportion from reference
         const logoX = data.cell.x + 2.5;
         const logoY = data.cell.y + 3.8;
-        const logoSize = 7.5; // 7.5mm x 7.5mm
 
         if (logo && logo.startsWith('data:image')) {
           try {
             doc.addImage(logo, 'PNG', logoX, logoY, logoSize, logoSize);
           } catch {
             doc.setFillColor(200, 16, 46);
-            doc.circle(logoX + 3.75, logoY + 3.75, 3.75, 'F');
+            doc.circle(logoX + 8, logoY + 8, 8, 'F');
           }
         }
       }
       // Draw bottom separator line between rows
       if (data.section === 'body') {
-        doc.setDrawColor(220, 220, 220);
-        doc.setLineWidth(0.4);
+        doc.setDrawColor(215, 215, 215);
+        doc.setLineWidth(0.35);
         doc.line(data.cell.x, data.cell.y + data.cell.height, data.cell.x + data.cell.width, data.cell.y + data.cell.height);
       }
     },
