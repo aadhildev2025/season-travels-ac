@@ -185,7 +185,7 @@ function QuotationsContent() {
   };
 
   // Download PDF
-  const handleDownloadPDF = (quotation: any) => {
+  const handleDownloadPDF = async (quotation: any) => {
     if (!selectedCompany) return;
     const cust = customers.find(
       (c) => c.customerId === quotation.customerId || c._id === quotation.customerId
@@ -194,7 +194,7 @@ function QuotationsContent() {
       email: quotation.customerEmail,
       mobile: quotation.customerMobile,
     };
-    const doc = generateQuotationPDF(quotation, selectedCompany, cust);
+    const doc = await generateQuotationPDF(quotation, selectedCompany, cust);
     doc.save(`${quotation.quotationNumber}.pdf`);
   };
 

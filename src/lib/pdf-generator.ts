@@ -1,6 +1,10 @@
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
-import { SEASON_TRAVELS_LOGO_BASE64 } from './pdf-assets';
+import {
+  SEASON_TRAVELS_LOGO_BASE64,
+  TURKISH_AIRLINES_LOGO_BASE64,
+  AIRLINE_LOGOS_PRESET
+} from './pdf-assets';
 
 export function generateInvoicePDF(invoice: any, company: any, customer: any) {
   const doc = new jsPDF();
@@ -111,9 +115,57 @@ export function generateInvoicePDF(invoice: any, company: any, customer: any) {
   return doc;
 }
 
-export function generateQuotationPDF(quotation: any, company: any, customer: any) {
+async function resolveAirlineLogo(item: any): Promise<string | null> {
+  const code = (
+    item.airlineCode ||
+    (item.flightNumber ? item.flightNumber.slice(0, 2) : '') ||
+    (item.description ? item.description.match(/\b([A-Z0-9]{2})\s*\d{3,4}\b/)?.[1] : '') ||
+    'TK'
+  ).toUpperCase();
+
+  // 1. Check pre-cached presets
+  if (code && AIRLINE_LOGOS_PRESET[code]) {
+    return AIRLINE_LOGOS_PRESET[code];
+  }
+
+  // 2. Turkish Airlines
+  if (code === 'TK' || (item.airlineName && item.airlineName.toLowerCase().includes('turkish'))) {
+    return TURKISH_AIRLINES_LOGO_BASE64;
+  }
+
+  // 3. If already base64 data url
+  if (item.logoUrl && item.logoUrl.startsWith('data:image')) {
+    return item.logoUrl;
+  }
+
+  // 4. Try fetching from pics.avs.io
+  const url = item.logoUrl || (code ? `https://pics.avs.io/200/200/${code}.png` : null);
+  if (url && typeof window !== 'undefined') {
+    try {
+      const res = await fetch(url);
+      if (res.ok) {
+        const blob = await res.blob();
+        return new Promise((resolve) => {
+          const reader = new FileReader();
+          reader.onloadend = () => resolve(reader.result as string);
+          reader.onerror = () => resolve(null);
+          reader.readAsDataURL(blob);
+        });
+      }
+    } catch {}
+  }
+
+  return TURKISH_AIRLINES_LOGO_BASE64;
+}
+
+export async function generateQuotationPDF(quotation: any, company: any, customer: any) {
   const doc = new jsPDF();
   const currency = quotation.currency || company?.defaultCurrency || 'SEK';
+
+  // Pre-resolve all airline logos in parallel
+  const itemLogos: (string | null)[] = await Promise.all(
+    (quotation.items || []).map((item: any) => resolveAirlineLogo(item))
+  );
 
   // 1. Watermark DRAFT across the center of the page
   try {
@@ -242,10 +294,21 @@ export function generateQuotationPDF(quotation: any, company: any, customer: any
   // 5. Items Table
   const tableHead = [['#', 'BOOKING & DESCRIPTION', 'QTY', 'RATE', 'AMOUNT']];
   const tableData = (quotation.items || []).map((item: any, idx: number) => {
-    // Format Passenger / Airline title: e.g. "TK ADULT"
-    const prefix = item.airlineCode ? `${item.airlineCode} ` : '';
-    const title = `${prefix}${item.passengerName || 'ADULT'}`.toUpperCase();
+    // 1. Title line: e.g. "TK ADULT"
+    const airlineCode = (
+      item.airlineCode ||
+      (item.flightNumber ? item.flightNumber.slice(0, 2) : '') ||
+      (item.description ? item.description.match(/\b([A-Z0-9]{2})\s*\d{3,4}\b/)?.[1] : '') ||
+      'TK'
+    ).toUpperCase();
 
+    let pType = (item.passengerName || 'ADULT').toUpperCase().trim();
+    if (pType.includes('/') || pType.length > 15) {
+      pType = 'ADULT';
+    }
+    const title = `${airlineCode} ${pType}`;
+
+    // 2. Flight description segments
     const descLines: string[] = [];
     if (item.description) {
       item.description.split('\n').forEach((l: string) => {
@@ -254,26 +317,26 @@ export function generateQuotationPDF(quotation: any, company: any, customer: any
       });
     }
 
-    if (item.route && !descLines.some((l) => l.includes(item.route)) && item.route !== 'Flight Booking') {
-      descLines.unshift(item.route);
+    // Check if description already contains baggage or inclusions
+    const hasBaggage = descLines.some((l) => /baggage/i.test(l));
+    const hasInclusions = descLines.some((l) => /check\s*in|seat/i.test(l));
+
+    // 3. Extra baggage & inclusions only if NOT already present in description
+    const extraLines: string[] = [];
+    if (!hasBaggage && item.baggage && item.baggage.trim()) {
+      let b = item.baggage.trim().replace(/^baggage\s*:?\s*/i, '').replace(/^\*+|\*+$/g, '').trim();
+      extraLines.push(`Baggage ** ${b} **`);
     }
-    if (item.flightNumber && !descLines.some((l) => l.includes(item.flightNumber))) {
-      descLines.unshift(item.flightNumber);
+    if (!hasInclusions && item.inclusions && item.inclusions.trim()) {
+      let inc = item.inclusions.trim().replace(/^\*+|\*+$/g, '').trim();
+      extraLines.push(`**${inc.toUpperCase()}**`);
     }
 
-    const baggageLines: string[] = [];
-    if (item.baggage && item.baggage.trim()) {
-      const cleanBaggage = item.baggage.replace(/^baggage\s*:?\s*/i, '').trim();
-      baggageLines.push(`BAGGAGE ** ${cleanBaggage.toUpperCase()} **`);
+    const fullTextParts = [title, ...descLines];
+    if (extraLines.length > 0) {
+      fullTextParts.push(''); // blank spacing line
+      fullTextParts.push(...extraLines);
     }
-    if (item.inclusions && item.inclusions.trim()) {
-      baggageLines.push(`**${item.inclusions.toUpperCase()}**`);
-    }
-
-    // Build the combined text
-    const fullTextParts = [`   ${title}`];
-    if (descLines.length > 0) fullTextParts.push(descLines.join('\n'));
-    if (baggageLines.length > 0) fullTextParts.push('\n' + baggageLines.join('\n'));
 
     const unitPrice = item.rate || item.baseFare || item.unitPrice || item.total || 0;
     const qty = item.quantity || 1;
@@ -304,28 +367,36 @@ export function generateQuotationPDF(quotation: any, company: any, customer: any
     styles: {
       fontSize: 7.5,
       textColor: [30, 30, 30],
-      cellPadding: { top: 5, bottom: 5, left: 3, right: 3 },
+      cellPadding: { top: 4.5, bottom: 4.5, left: 3, right: 3 },
       overflow: 'linebreak',
     },
     columnStyles: {
       0: { cellWidth: 8, halign: 'center' },
-      1: { cellWidth: 110, halign: 'left' },
+      1: {
+        cellWidth: 118,
+        halign: 'left',
+        cellPadding: { top: 4.5, bottom: 4.5, left: 13, right: 3 }
+      },
       2: { cellWidth: 16, halign: 'right' },
-      3: { cellWidth: 24, halign: 'right' },
-      4: { cellWidth: 24, halign: 'right' },
+      3: { cellWidth: 20, halign: 'right' },
+      4: { cellWidth: 20, halign: 'right' },
     },
     didDrawCell: (data: any) => {
-      // Draw airline badge in description cell
+      // Draw airline logo in description cell (inside the 13mm left padding area)
       if (data.column.index === 1 && data.section === 'body') {
-        const cellX = data.cell.x + 3;
-        const cellY = data.cell.y + 4.5;
-        // Turkish Airlines / Airline red circle
-        doc.setFillColor(200, 16, 46);
-        doc.circle(cellX + 2.5, cellY + 2.5, 3.2, 'F');
-        doc.setDrawColor(255, 255, 255);
-        doc.setLineWidth(0.6);
-        doc.line(cellX + 1.2, cellY + 3.2, cellX + 2.6, cellY + 1.8);
-        doc.line(cellX + 2.6, cellY + 1.8, cellX + 4.0, cellY + 3.2);
+        const logo = itemLogos[data.row.index] || TURKISH_AIRLINES_LOGO_BASE64;
+        const logoX = data.cell.x + 2.5;
+        const logoY = data.cell.y + 3.8;
+        const logoSize = 7.5; // 7.5mm x 7.5mm
+
+        if (logo && logo.startsWith('data:image')) {
+          try {
+            doc.addImage(logo, 'PNG', logoX, logoY, logoSize, logoSize);
+          } catch {
+            doc.setFillColor(200, 16, 46);
+            doc.circle(logoX + 3.75, logoY + 3.75, 3.75, 'F');
+          }
+        }
       }
       // Draw bottom separator line between rows
       if (data.section === 'body') {
