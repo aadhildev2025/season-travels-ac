@@ -2,6 +2,7 @@ import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import {
   SEASON_TRAVELS_LOGO_BASE64,
+  SEASON_TRAVELS_FOOTER_BASE64,
   TURKISH_AIRLINES_LOGO_BASE64,
   AIRLINE_LOGOS_PRESET
 } from './pdf-assets';
@@ -109,8 +110,17 @@ export function generateInvoicePDF(invoice: any, company: any, customer: any) {
   // Terms & Footer
   doc.setFontSize(8);
   doc.setTextColor(100, 100, 100);
-  doc.text(`Terms: ${company.termsAndConditions || 'Payment due as specified.'}`, 14, finalY + 45);
-  doc.text(company.footerText || 'Thank you for your business with Season Travels.', 14, finalY + 50);
+  doc.text(`Terms: ${company.termsAndConditions || 'Payment due as specified.'}`, 14, Math.min(finalY + 45, 260));
+
+  // Top divider line & Branded Footer Strip
+  try {
+    doc.setDrawColor(210, 210, 210);
+    doc.setLineWidth(0.35);
+    doc.line(14, 270, 196, 270);
+    doc.addImage(SEASON_TRAVELS_FOOTER_BASE64, 'PNG', 14, 276, 182, 11.14);
+  } catch {
+    doc.text(company.footerText || 'Thank you for your business with Season Travels.', 14, 280);
+  }
 
   return doc;
 }
@@ -491,69 +501,28 @@ export async function generateQuotationPDF(quotation: any, company: any, custome
     tY += 3.2;
   });
 
-  // Page 1 number
+  // 8. Footer (Pinned at bottom)
+  // Top divider line
+  doc.setDrawColor(210, 210, 210);
+  doc.setLineWidth(0.35);
+  doc.line(14, 270, 196, 270);
+
+  // Page 1 number (right below divider line)
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(7);
-  doc.setTextColor(120, 120, 120);
-  doc.text('1', 196, 268, { align: 'right' });
+  doc.setTextColor(110, 110, 110);
+  doc.text('1', 196, 274.5, { align: 'right' });
 
-  // 8. Footer (Pinned at bottom y = 282)
-  // Left: Payment Badges (Swish, VISA, Mastercard)
-  // Swish
-  doc.setFillColor(235, 78, 61);
-  doc.circle(17.5, 282, 2.2, 'F');
-  doc.setFillColor(15, 175, 199);
-  doc.circle(19.5, 282, 1.8, 'F');
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(7.5);
-  doc.setTextColor(20, 20, 20);
-  doc.text('swish', 23, 283.5);
-
-  // VISA
-  doc.setFont('helvetica', 'bolditalic');
-  doc.setFontSize(9);
-  doc.setTextColor(26, 31, 113);
-  doc.text('VISA', 34, 283.5);
-
-  // Mastercard
-  doc.setFillColor(235, 0, 27);
-  doc.circle(48, 282.2, 2.6, 'F');
-  doc.setFillColor(255, 95, 0);
-  doc.circle(51.6, 282.2, 2.6, 'F');
-
-  // Center: Bank details + Website
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(7.5);
-  doc.setTextColor(30, 41, 59);
-  const bankAccountLine = company?.bankDetails?.accountNumber
-    ? `${company.bankDetails.bankName || 'Handelsbanken'} BG ${company.bankDetails.accountNumber}`
-    : '6759-456111611 Handelsbanken BG 5200-1310';
-  doc.text(bankAccountLine, 110, 280.8, { align: 'center' });
-
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(7.5);
-  doc.setTextColor(15, 23, 42);
-  doc.text((company?.website || 'WWW.SEASONTRAVELS.COM').toUpperCase(), 110, 284.8, { align: 'center' });
-
-  // Right: IATA Accredited Agent
-  doc.setFillColor(15, 23, 42);
-  doc.rect(170, 279, 13.5, 6.2, 'F');
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(6.5);
-  doc.setTextColor(255, 255, 255);
-  doc.text('IATA', 176.7, 283.3, { align: 'center' });
-
-  // Vertical line
-  doc.setDrawColor(180, 180, 180);
-  doc.setLineWidth(0.4);
-  doc.line(185.5, 279, 185.5, 285.5);
-
-  // Accredited Agent text
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(5.5);
-  doc.setTextColor(50, 50, 50);
-  doc.text('Accredited', 187.5, 281.8);
-  doc.text('Agent', 187.5, 285.2);
+  // Official Branded Footer Strip (Swish, Visa, Mastercard, Handelsbanken/Website, IATA Accredited Agent)
+  try {
+    doc.addImage(SEASON_TRAVELS_FOOTER_BASE64, 'PNG', 14, 276, 182, 11.14);
+  } catch {
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(7.5);
+    doc.setTextColor(30, 41, 59);
+    doc.text('6759-456111611 Handelsbanken BG 5200-1310', 105, 280, { align: 'center' });
+    doc.text('WWW.SEASONTRAVELS.COM', 105, 284, { align: 'center' });
+  }
 
   return doc;
 }
