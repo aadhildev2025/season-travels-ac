@@ -1,5 +1,6 @@
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
+import { SEASON_TRAVELS_LOGO_BASE64 } from './pdf-assets';
 
 export function generateInvoicePDF(invoice: any, company: any, customer: any) {
   const doc = new jsPDF();
@@ -112,172 +113,356 @@ export function generateInvoicePDF(invoice: any, company: any, customer: any) {
 
 export function generateQuotationPDF(quotation: any, company: any, customer: any) {
   const doc = new jsPDF();
+  const currency = quotation.currency || company?.defaultCurrency || 'SEK';
 
-  // Header Banner & Branding
-  doc.setFillColor(15, 23, 42);
-  doc.rect(0, 0, 210, 40, 'F');
+  // 1. Watermark DRAFT across the center of the page
+  try {
+    doc.saveGraphicsState();
+    doc.setTextColor(242, 243, 248);
+    doc.setFontSize(65);
+    doc.setFont('helvetica', 'bold');
+    doc.text('DRAFT', 105, 145, { align: 'center', angle: 45 });
+    doc.restoreGraphicsState();
+  } catch {}
 
-  doc.setTextColor(255, 255, 255);
-  doc.setFontSize(22);
-  doc.setFont('helvetica', 'bold');
-  doc.text(company.name.toUpperCase(), 14, 20);
-
-  doc.setFontSize(10);
-  doc.setFont('helvetica', 'normal');
-  doc.text(`${company.address} | Tel: ${company.phone} | ${company.email}`, 14, 30);
-
-  // Document Title
-  doc.setTextColor(15, 23, 42);
-  doc.setFontSize(18);
-  doc.setFont('helvetica', 'bold');
-  doc.text(`PRICE QUOTATION: ${quotation.quotationNumber}`, 14, 50);
-  if (quotation.subject) {
-    doc.setFontSize(10);
-    doc.setFont('helvetica', 'normal');
-    doc.setTextColor(100, 116, 139);
-    doc.text(`Subject: ${quotation.subject}`, 14, 56);
+  // 2. Header Left: Season Travels Logo & Company Subheader
+  if (SEASON_TRAVELS_LOGO_BASE64) {
+    try {
+      doc.addImage(SEASON_TRAVELS_LOGO_BASE64, 'PNG', 14, 12, 56, 9.1);
+    } catch {
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(18);
+      doc.setTextColor(220, 38, 38);
+      doc.text('SEASON TRAVELS', 14, 20);
+    }
   }
 
-  // Info Box
+  // Company Contact Details (under logo)
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(7.5);
+  doc.setTextColor(60, 60, 60);
+  const companyLines = [
+    company?.tagline || 'Sweden,Denmark,Italy,UAE and Sri Lanka',
+    company?.address || 'Njalsgade 21F, 2 Copenhagen S 2300',
+    company?.email || 'eu@seasontravels.com',
+    `${company?.phone || '+46 737887845'} ${company?.altPhone || '+39 0599127871'}`.trim(),
+  ];
+  let compY = 26;
+  companyLines.forEach((line) => {
+    if (line) {
+      doc.text(line, 14, compY);
+      compY += 3.8;
+    }
+  });
+
+  // 3. Header Right: QUOTE Title & Quote Number & DRAFT label
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(26);
+  doc.setTextColor(14, 56, 122); // Royal navy blue
+  doc.text('QUOTE', 196, 21, { align: 'right' });
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(10.5);
+  doc.setTextColor(15, 23, 42);
+  doc.text(`# ${quotation.quotationNumber || 'QT-006490'}`, 196, 27.5, { align: 'right' });
+
+  // DRAFT Label
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(9.5);
+  doc.setTextColor(220, 38, 38); // Crimson red
+  doc.text('DRAFT', 196, 33.5, { align: 'right' });
+
+  // 4. Middle Section: Bill To (Left) & Meta (Right)
+  // Left: Bill To
+  let leftY = 54;
+  doc.setFont('helvetica', 'normal');
   doc.setFontSize(8.5);
-  doc.setFont('helvetica', 'normal');
-  doc.setTextColor(15, 23, 42);
-  let leftY = quotation.subject ? 62 : 58;
-  doc.text(`Quotation Date: ${quotation.quotationDate}`, 14, leftY);
-  doc.text(`Valid Until: ${quotation.validUntil}`, 14, leftY + 5);
-  if (quotation.referenceNumber) {
-    doc.text(`Ref Number: ${quotation.referenceNumber}`, 14, leftY + 10);
-    leftY += 5;
-  }
-  if (quotation.salesperson) {
-    doc.text(`Salesperson: ${quotation.salesperson}`, 14, leftY + 10);
-    leftY += 5;
-  }
-  doc.text(`Status: ${quotation.status}`, 14, leftY + 10);
-  doc.text(`Currency: ${quotation.currency}`, 14, leftY + 15);
+  doc.setTextColor(100, 100, 100);
+  doc.text('Bill To', 14, leftY);
 
+  leftY += 4.5;
   doc.setFont('helvetica', 'bold');
-  doc.text('QUOTED TO:', 120, quotation.subject ? 62 : 58);
+  doc.setFontSize(9.5);
+  doc.setTextColor(15, 23, 42);
+  const rawCustName = quotation.customerName || customer?.displayName || customer?.fullName || quotation.customerId || 'Customer';
+  doc.text(rawCustName.toUpperCase(), 14, leftY);
+
+  leftY += 4.5;
   doc.setFont('helvetica', 'normal');
-  const custName = quotation.customerName || customer?.displayName || customer?.fullName || quotation.customerId;
-  doc.text(custName, 120, (quotation.subject ? 62 : 58) + 5);
-  let rightY = (quotation.subject ? 62 : 58) + 10;
-  if (customer?.companyName) {
-    doc.text(customer.companyName, 120, rightY);
-    rightY += 5;
+  doc.setFontSize(8.5);
+  doc.setTextColor(40, 40, 40);
+
+  const phoneToShow = customer?.mobile || quotation.customerMobile;
+  if (phoneToShow && phoneToShow !== 'N/A') {
+    doc.text(phoneToShow, 14, leftY);
+    leftY += 4;
   }
+
   const emailToShow = customer?.email || quotation.customerEmail;
   if (emailToShow && !emailToShow.includes('@client.local') && !emailToShow.includes('@customer.local') && !emailToShow.includes('@season.local')) {
-    doc.text(emailToShow, 120, rightY);
-    rightY += 5;
-  }
-  const telToShow = customer?.mobile || quotation.customerMobile;
-  if (telToShow && telToShow !== 'N/A') {
-    doc.text(`Tel: ${telToShow}`, 120, rightY);
+    doc.text(emailToShow, 14, leftY);
+    leftY += 4;
   }
 
-  // Items Table
-  const tableHead = [['#', 'Airline / Item', 'Flight Details & Inclusions', 'Qty', 'Rate', 'Total']];
+  // Subject
+  leftY = Math.max(leftY + 2, 74);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(8.5);
+  doc.setTextColor(90, 90, 90);
+  doc.text('SUBJECT :', 14, leftY);
+
+  leftY += 4.2;
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(8.5);
+  doc.setTextColor(15, 23, 42);
+  doc.text((quotation.subject || 'COPENHAGEN / COLOMBO / TURKISH AIR').toUpperCase(), 14, leftY);
+
+  // Right: Quote Meta
+  let rightY = 54;
+  const metaLabels = [
+    { label: 'ESTIMATE DATE :', val: quotation.quotationDate || new Date().toISOString().slice(0, 10) },
+    { label: 'EXPIRE DATE :', val: quotation.validUntil || quotation.quotationDate || new Date().toISOString().slice(0, 10) },
+    { label: 'SALES PERSON :', val: quotation.salesperson || 'Sheron' },
+    { label: 'FARE VALIDITY :', val: quotation.fareValidity || '12 HOURS' },
+  ];
+
+  metaLabels.forEach((item) => {
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8);
+    doc.setTextColor(90, 90, 90);
+    doc.text(item.label, 130, rightY);
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8);
+    doc.setTextColor(15, 23, 42);
+    doc.text(item.val, 196, rightY, { align: 'right' });
+    rightY += 5.5;
+  });
+
+  // 5. Items Table
+  const tableHead = [['#', 'BOOKING & DESCRIPTION', 'QTY', 'RATE', 'AMOUNT']];
   const tableData = (quotation.items || []).map((item: any, idx: number) => {
-    const airlineInfo = [item.airlineName, item.airlineCode ? `(${item.airlineCode})` : ''].filter(Boolean).join(' ') || item.passengerName || 'Flight Option';
-    
-    // Collect all detail lines
-    const rawLines: string[] = [];
-    
-    // Only add Route if it's a valid route and not baggage/inclusion/placeholder
-    if (
-      item.route &&
-      !item.route.toLowerCase().includes('baggage') &&
-      !item.route.toLowerCase().includes('online check') &&
-      item.route !== 'Flight Booking' &&
-      (!item.description || !item.description.includes(item.route))
-    ) {
-      rawLines.push(`Route: ${item.route}`);
-    }
+    // Format Passenger / Airline title: e.g. "TK ADULT"
+    const prefix = item.airlineCode ? `${item.airlineCode} ` : '';
+    const title = `${prefix}${item.passengerName || 'ADULT'}`.toUpperCase();
 
-    if (item.flightNumber && (!item.description || !item.description.includes(item.flightNumber))) {
-      rawLines.push(`Flight: ${item.flightNumber}`);
-    }
-
+    const descLines: string[] = [];
     if (item.description) {
       item.description.split('\n').forEach((l: string) => {
-        const trimmed = l.trim();
-        if (trimmed) rawLines.push(trimmed);
+        const tr = l.trim();
+        if (tr) descLines.push(tr);
       });
     }
 
+    if (item.route && !descLines.some((l) => l.includes(item.route)) && item.route !== 'Flight Booking') {
+      descLines.unshift(item.route);
+    }
+    if (item.flightNumber && !descLines.some((l) => l.includes(item.flightNumber))) {
+      descLines.unshift(item.flightNumber);
+    }
+
+    const baggageLines: string[] = [];
     if (item.baggage && item.baggage.trim()) {
-      rawLines.push(item.baggage.trim());
+      const cleanBaggage = item.baggage.replace(/^baggage\s*:?\s*/i, '').trim();
+      baggageLines.push(`BAGGAGE ** ${cleanBaggage.toUpperCase()} **`);
     }
-
     if (item.inclusions && item.inclusions.trim()) {
-      rawLines.push(item.inclusions.trim());
+      baggageLines.push(`**${item.inclusions.toUpperCase()}**`);
     }
 
-    // Deduplicate lines case-insensitively while preserving original casing
-    const seen = new Set<string>();
-    const uniqueLines: string[] = [];
-    for (const line of rawLines) {
-      const normalized = line.trim().toLowerCase();
-      if (normalized && !seen.has(normalized)) {
-        seen.add(normalized);
-        uniqueLines.push(line.trim());
-      }
-    }
+    // Build the combined text
+    const fullTextParts = [`   ${title}`];
+    if (descLines.length > 0) fullTextParts.push(descLines.join('\n'));
+    if (baggageLines.length > 0) fullTextParts.push('\n' + baggageLines.join('\n'));
 
-    if (uniqueLines.length === 0) {
-      uniqueLines.push('Scheduled Flight Booking');
-    }
-
-    const unitPrice = item.rate || item.baseFare || item.total || 0;
-    const itemTotal = item.total || (unitPrice * (item.quantity || 1) - (item.discount || 0));
+    const unitPrice = item.rate || item.baseFare || item.unitPrice || item.total || 0;
+    const qty = item.quantity || 1;
+    const amount = item.total || unitPrice * qty;
 
     return [
       idx + 1,
-      airlineInfo,
-      uniqueLines.join('\n'),
-      item.quantity || 1,
-      `${quotation.currency} ${unitPrice.toLocaleString()}${item.discount ? `\n(Disc: -${item.discount})` : ''}`,
-      `${quotation.currency} ${itemTotal.toLocaleString()}`,
+      fullTextParts.join('\n'),
+      Number(qty).toFixed(2),
+      Number(unitPrice).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+      Number(amount).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
     ];
   });
 
   autoTable(doc, {
-    startY: Math.max(leftY + 22, rightY + 12, 85),
+    startY: Math.max(leftY + 8, rightY + 4, 88),
+    margin: { left: 14, right: 14 },
     head: tableHead,
     body: tableData,
-    theme: 'grid',
-    headStyles: { fillColor: [15, 23, 42], textColor: [255, 255, 255], fontStyle: 'bold' },
-    styles: { fontSize: 8, cellPadding: 3 },
+    theme: 'plain',
+    headStyles: {
+      fillColor: [38, 38, 38], // Dark charcoal header
+      textColor: [255, 255, 255],
+      fontStyle: 'bold',
+      fontSize: 8,
+      cellPadding: { top: 4.5, bottom: 4.5, left: 3, right: 3 },
+    },
+    styles: {
+      fontSize: 7.5,
+      textColor: [30, 30, 30],
+      cellPadding: { top: 5, bottom: 5, left: 3, right: 3 },
+      overflow: 'linebreak',
+    },
+    columnStyles: {
+      0: { cellWidth: 8, halign: 'center' },
+      1: { cellWidth: 110, halign: 'left' },
+      2: { cellWidth: 16, halign: 'right' },
+      3: { cellWidth: 24, halign: 'right' },
+      4: { cellWidth: 24, halign: 'right' },
+    },
+    didDrawCell: (data: any) => {
+      // Draw airline badge in description cell
+      if (data.column.index === 1 && data.section === 'body') {
+        const cellX = data.cell.x + 3;
+        const cellY = data.cell.y + 4.5;
+        // Turkish Airlines / Airline red circle
+        doc.setFillColor(200, 16, 46);
+        doc.circle(cellX + 2.5, cellY + 2.5, 3.2, 'F');
+        doc.setDrawColor(255, 255, 255);
+        doc.setLineWidth(0.6);
+        doc.line(cellX + 1.2, cellY + 3.2, cellX + 2.6, cellY + 1.8);
+        doc.line(cellX + 2.6, cellY + 1.8, cellX + 4.0, cellY + 3.2);
+      }
+      // Draw bottom separator line between rows
+      if (data.section === 'body') {
+        doc.setDrawColor(220, 220, 220);
+        doc.setLineWidth(0.4);
+        doc.line(data.cell.x, data.cell.y + data.cell.height, data.cell.x + data.cell.width, data.cell.y + data.cell.height);
+      }
+    },
   });
 
-  const finalY = (doc as any).lastAutoTable.finalY + 10;
+  const finalY = (doc as any).lastAutoTable.finalY + 3;
 
-  // Summary Box
-  doc.setFontSize(10);
+  // 6. Subtotal & Total Block
+  // Sub Total
   doc.setFont('helvetica', 'normal');
-  doc.text(`Subtotal: ${quotation.currency} ${(quotation.subtotal || quotation.totalAmount).toLocaleString()}`, 130, finalY);
-  if (quotation.discountAmount) doc.text(`Discount: ${quotation.currency} ${quotation.discountAmount.toLocaleString()}`, 130, finalY + 6);
-  if (quotation.taxAmount) doc.text(`Taxes & Fees: ${quotation.currency} ${quotation.taxAmount.toLocaleString()}`, 130, finalY + 12);
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(12);
-  doc.text(`Total Quoted: ${quotation.currency} ${quotation.totalAmount.toLocaleString()}`, 130, finalY + 20);
+  doc.setFontSize(8.5);
+  doc.setTextColor(60, 60, 60);
+  doc.text('Sub Total', 155, finalY + 5, { align: 'right' });
+  doc.setFontSize(7);
+  doc.setTextColor(120, 120, 120);
+  doc.text('(Tax Inclusive)', 155, finalY + 8.5, { align: 'right' });
 
-  // Bank & Payment Details
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8.5);
+  doc.setTextColor(15, 23, 42);
+  const subtotal = quotation.subtotal || quotation.totalAmount || 0;
+  doc.text(
+    Number(subtotal).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+    196,
+    finalY + 5,
+    { align: 'right' }
+  );
+
+  // Total Box with light gray fill
+  const totalBoxY = finalY + 12;
+  doc.setFillColor(245, 245, 245);
+  doc.rect(105, totalBoxY, 91, 8.5, 'F');
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(9.5);
+  doc.setTextColor(15, 23, 42);
+  doc.text('Total', 155, totalBoxY + 5.8, { align: 'right' });
+
+  const totalAmount = quotation.totalAmount || 0;
+  doc.text(
+    `${currency}${Number(totalAmount).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+    194,
+    totalBoxY + 5.8,
+    { align: 'right' }
+  );
+
+  // 7. Terms & Conditions
+  const termsY = Math.max(totalBoxY + 18, 226);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(7.5);
+  doc.setTextColor(30, 30, 30);
+  doc.text('TERMS & CONDITIONS', 14, termsY);
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(6.2);
+  doc.setTextColor(70, 70, 70);
+  const termsLines = [
+    '*The current schedule can be canceled without prior notice from the airline',
+    '*The current air ticket itinerary date changes, penalties apply',
+    '*The entirely booked flights cancellations by the airline, you are legally entitled to a full refund. However, agency admin fees apply to the process of refund',
+    '*Skip the first flight without notifying the airline, and the return flight will automatically be canceled.',
+    '*Non-Refundable air fares for all tickets',
+  ];
+  let tY = termsY + 3.8;
+  termsLines.forEach((tl) => {
+    doc.text(tl, 14, tY);
+    tY += 3.2;
+  });
+
+  // Page 1 number
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(7);
+  doc.setTextColor(120, 120, 120);
+  doc.text('1', 196, 268, { align: 'right' });
+
+  // 8. Footer (Pinned at bottom y = 282)
+  // Left: Payment Badges (Swish, VISA, Mastercard)
+  // Swish
+  doc.setFillColor(235, 78, 61);
+  doc.circle(17.5, 282, 2.2, 'F');
+  doc.setFillColor(15, 175, 199);
+  doc.circle(19.5, 282, 1.8, 'F');
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(7.5);
+  doc.setTextColor(20, 20, 20);
+  doc.text('swish', 23, 283.5);
+
+  // VISA
+  doc.setFont('helvetica', 'bolditalic');
   doc.setFontSize(9);
-  doc.setFont('helvetica', 'bold');
-  doc.text('PAYMENT INSTRUCTIONS:', 14, finalY);
-  doc.setFont('helvetica', 'normal');
-  doc.text(`Bank Name: ${company.bankDetails?.bankName || 'N/A'}`, 14, finalY + 6);
-  doc.text(`Account Name: ${company.bankDetails?.accountName || 'N/A'}`, 14, finalY + 12);
-  doc.text(`Account Number: ${company.bankDetails?.accountNumber || 'N/A'}`, 14, finalY + 18);
-  if (company.bankDetails?.swiftCode) doc.text(`SWIFT / IBAN: ${company.bankDetails.swiftCode}`, 14, finalY + 24);
+  doc.setTextColor(26, 31, 113);
+  doc.text('VISA', 34, 283.5);
 
-  // Terms & Footer
-  doc.setFontSize(8);
-  doc.setTextColor(100, 100, 100);
-  doc.text(`Terms: ${quotation.terms || company.termsAndConditions || 'Quotation valid as indicated.'}`, 14, finalY + 45);
-  doc.text(company.footerText || 'Thank you for choosing Season Travels.', 14, finalY + 50);
+  // Mastercard
+  doc.setFillColor(235, 0, 27);
+  doc.circle(48, 282.2, 2.6, 'F');
+  doc.setFillColor(255, 95, 0);
+  doc.circle(51.6, 282.2, 2.6, 'F');
+
+  // Center: Bank details + Website
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(7.5);
+  doc.setTextColor(30, 41, 59);
+  const bankAccountLine = company?.bankDetails?.accountNumber
+    ? `${company.bankDetails.bankName || 'Handelsbanken'} BG ${company.bankDetails.accountNumber}`
+    : '6759-456111611 Handelsbanken BG 5200-1310';
+  doc.text(bankAccountLine, 110, 280.8, { align: 'center' });
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(7.5);
+  doc.setTextColor(15, 23, 42);
+  doc.text((company?.website || 'WWW.SEASONTRAVELS.COM').toUpperCase(), 110, 284.8, { align: 'center' });
+
+  // Right: IATA Accredited Agent
+  doc.setFillColor(15, 23, 42);
+  doc.rect(170, 279, 13.5, 6.2, 'F');
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(6.5);
+  doc.setTextColor(255, 255, 255);
+  doc.text('IATA', 176.7, 283.3, { align: 'center' });
+
+  // Vertical line
+  doc.setDrawColor(180, 180, 180);
+  doc.setLineWidth(0.4);
+  doc.line(185.5, 279, 185.5, 285.5);
+
+  // Accredited Agent text
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(5.5);
+  doc.setTextColor(50, 50, 50);
+  doc.text('Accredited', 187.5, 281.8);
+  doc.text('Agent', 187.5, 285.2);
 
   return doc;
 }
