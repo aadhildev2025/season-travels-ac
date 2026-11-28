@@ -76,7 +76,7 @@ export async function runSeed() {
     },
     prefixes: {
       invoice: 'SE-INV',
-      quotation: 'SE-QT',
+      quotation: 'QT',
       creditNote: 'SE-CN',
       refundNote: 'SE-RN',
       payment: 'SE-PAY',
@@ -116,7 +116,7 @@ export async function runSeed() {
     },
     prefixes: {
       invoice: 'DK-INV',
-      quotation: 'DK-QT',
+      quotation: 'QT',
       creditNote: 'DK-CN',
       refundNote: 'DK-RN',
       payment: 'DK-PAY',
@@ -156,7 +156,7 @@ export async function runSeed() {
     },
     prefixes: {
       invoice: 'IT-INV',
-      quotation: 'IT-QT',
+      quotation: 'QT',
       creditNote: 'IT-CN',
       refundNote: 'IT-RN',
       payment: 'IT-PAY',
@@ -196,7 +196,7 @@ export async function runSeed() {
     },
     prefixes: {
       invoice: 'LK-INV',
-      quotation: 'LK-QT',
+      quotation: 'QT',
       creditNote: 'LK-CN',
       refundNote: 'LK-RN',
       payment: 'LK-PAY',
@@ -492,7 +492,7 @@ export async function runSeed() {
   });
 
   const quotation1 = await Quotation.create({
-    quotationNumber: 'SE-QT-1001',
+    quotationNumber: 'QT-1001',
     companyId: companySweden._id.toString(),
     financialYearId: fySweden2026._id.toString(),
     customerId: custSweden2.customerId,

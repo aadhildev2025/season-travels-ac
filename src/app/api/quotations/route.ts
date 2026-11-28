@@ -42,7 +42,10 @@ export async function GET(req: NextRequest) {
       if (!company) return jsonError('Company not found', 404);
       const count = await Quotation.countDocuments({ companyId });
       const nextNum = (company.startingNumbers?.quotation || 1000) + count;
-      const prefix = company.prefixes?.quotation || 'QT';
+      let prefix = company.prefixes?.quotation || 'QT';
+      if (prefix.includes('-QT') || prefix.endsWith('QT')) {
+        prefix = 'QT';
+      }
       return jsonSuccess({ quotationNumber: `${prefix}-${nextNum}` });
     }
 
@@ -124,8 +127,13 @@ export async function POST(req: NextRequest) {
     if (!quotationNumber) {
       const count = await Quotation.countDocuments({ companyId });
       const nextNum = (company.startingNumbers?.quotation || 1000) + count;
-      const prefix = company.prefixes?.quotation || 'QT';
+      let prefix = company.prefixes?.quotation || 'QT';
+      if (prefix.includes('-QT') || prefix.endsWith('QT')) {
+        prefix = 'QT';
+      }
       quotationNumber = `${prefix}-${nextNum}`;
+    } else {
+      quotationNumber = quotationNumber.replace(/^[A-Z]{2}-QT-/i, 'QT-');
     }
 
     const numRate = Number(exchangeRate) || 1;
@@ -257,7 +265,7 @@ export async function PUT(req: NextRequest) {
         customerEmail: customerEmail !== undefined ? customerEmail : existing.customerEmail,
         customerMobile: customerMobile !== undefined ? customerMobile : existing.customerMobile,
         referenceNumber: referenceNumber !== undefined ? referenceNumber : existing.referenceNumber,
-        quotationNumber: quotationNumber || existing.quotationNumber,
+        quotationNumber: quotationNumber ? quotationNumber.replace(/^[A-Z]{2}-QT-/i, 'QT-') : existing.quotationNumber,
         salesperson: salesperson !== undefined ? salesperson : existing.salesperson,
         subject: subject !== undefined ? subject : existing.subject,
         quotationDate: quotationDate || existing.quotationDate,
