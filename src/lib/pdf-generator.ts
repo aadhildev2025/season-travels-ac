@@ -205,12 +205,12 @@ export async function generateInvoicePDF(
   const balDue = Number(invoice.outstandingAmount ?? (invoice.totalAmount - (invoice.paidAmount || 0)));
   doc.text(`${currency}${balDue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, 196, 39, { align: 'right' });
 
-  // Green PAID Badge Stamp if invoice is paid
+  // Green PAID Badge Stamp if invoice is paid, else Red DRAFT Badge Stamp before payment
   const isPaid = invoice.paymentStatus === 'PAID' || balDue <= 0 || (Number(invoice.paidAmount || 0) >= Number(invoice.totalAmount || 0) && Number(invoice.totalAmount || 0) > 0);
   if (isPaid) {
-    const paidBoxX = 97;
+    const paidBoxX = 96.5;
     const paidBoxY = 15;
-    const paidBoxW = 18;
+    const paidBoxW = 19;
     const paidBoxH = 7.5;
     doc.setDrawColor(46, 125, 50); // Forest green
     doc.setLineWidth(0.5);
@@ -220,6 +220,20 @@ export async function generateInvoicePDF(
     doc.setFontSize(11);
     doc.setTextColor(46, 125, 50);
     doc.text('PAID', paidBoxX + paidBoxW / 2, paidBoxY + 5.3, { align: 'center' });
+  } else {
+    // Before payment made: show DRAFT tag where PAID is shown
+    const draftBoxX = 95.5;
+    const draftBoxY = 15;
+    const draftBoxW = 21;
+    const draftBoxH = 7.5;
+    doc.setDrawColor(220, 38, 38); // Crimson red
+    doc.setLineWidth(0.5);
+    doc.rect(draftBoxX, draftBoxY, draftBoxW, draftBoxH, 'S');
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(11);
+    doc.setTextColor(220, 38, 38);
+    doc.text('DRAFT', draftBoxX + draftBoxW / 2, draftBoxY + 5.3, { align: 'center' });
   }
 
   // 3. Middle Section: Bill To (Left) & Meta (Right)

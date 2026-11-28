@@ -674,8 +674,8 @@ export default function InvoicesPage() {
                           <span>PARTIALLY PAID</span>
                         </span>
                       ) : (
-                        <span className="px-2.5 py-0.5 rounded-full text-xs font-bold uppercase bg-sky-100 dark:bg-sky-950/60 text-sky-700 dark:text-sky-400 border border-sky-400 dark:border-sky-700 flex items-center space-x-1">
-                          <span>ISSUED</span>
+                        <span className="px-2.5 py-0.5 rounded-full text-xs font-bold uppercase bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-400 border border-rose-300 dark:border-rose-700 flex items-center space-x-1">
+                          <span>DRAFT</span>
                         </span>
                       )}
                     </div>
