@@ -56,8 +56,28 @@ export async function POST(req: NextRequest) {
 
     await connectToDatabase();
 
-    const count = await Vendor.countDocuments({ companyId });
-    const vendorId = `VEND-${companyId.slice(-3).toUpperCase()}-${String(count + 1).padStart(4, '0')}`;
+    // Generate collision-free vendorId based on highest existing number
+    const prefix = `VEND-${companyId.slice(-3).toUpperCase()}-`;
+    const existingVendors = await Vendor.find({ companyId }, { vendorId: 1 }).lean();
+    let maxNum = 0;
+    existingVendors.forEach((v) => {
+      if (v.vendorId) {
+        const match = v.vendorId.match(/(\d+)$/);
+        if (match) {
+          const num = parseInt(match[1], 10);
+          if (!isNaN(num) && num > maxNum) {
+            maxNum = num;
+          }
+        }
+      }
+    });
+
+    let nextSeq = Math.max(maxNum + 1, existingVendors.length + 1, 1);
+    let vendorId = `${prefix}${String(nextSeq).padStart(4, '0')}`;
+    while (await Vendor.exists({ companyId, vendorId })) {
+      nextSeq++;
+      vendorId = `${prefix}${String(nextSeq).padStart(4, '0')}`;
+    }
 
     const vendor = await Vendor.create({
       vendorId,

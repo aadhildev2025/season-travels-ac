@@ -74,10 +74,26 @@ export async function POST(req: NextRequest) {
     const company = await Company.findById(companyId);
     if (!company) return jsonError('Company not found', 404);
 
-    const count = await RefundNote.countDocuments({ companyId });
-    const nextNum = (company.startingNumbers?.refundNote || 1000) + count;
     const prefix = company.prefixes?.refundNote || 'RN';
-    const refundNumber = `${prefix}-${nextNum}`;
+    const existingRNs = await RefundNote.find({ companyId }, { refundNumber: 1 }).lean();
+    let maxNum = (company.startingNumbers?.refundNote || 1000) - 1;
+    existingRNs.forEach((rn) => {
+      if (rn.refundNumber) {
+        const match = rn.refundNumber.match(/(\d+)$/);
+        if (match) {
+          const num = parseInt(match[1], 10);
+          if (!isNaN(num) && num > maxNum) {
+            maxNum = num;
+          }
+        }
+      }
+    });
+    let nextNum = maxNum + 1;
+    let refundNumber = `${prefix}-${nextNum}`;
+    while (await RefundNote.exists({ companyId, refundNumber })) {
+      nextNum++;
+      refundNumber = `${prefix}-${nextNum}`;
+    }
 
     const numOrig = Number(originalAmount) || Number(refundAmount);
     const numRef = Number(refundAmount);

@@ -40,13 +40,30 @@ export async function GET(req: NextRequest) {
     if (action === 'next-number') {
       const company = await Company.findById(companyId);
       if (!company) return jsonError('Company not found', 404);
-      const count = await Quotation.countDocuments({ companyId });
-      const nextNum = (company.startingNumbers?.quotation || 1000) + count;
       let prefix = company.prefixes?.quotation || 'QT';
       if (prefix.includes('-QT') || prefix.endsWith('QT')) {
         prefix = 'QT';
       }
-      return jsonSuccess({ quotationNumber: `${prefix}-${nextNum}` });
+      const existingQuotes = await Quotation.find({ companyId }, { quotationNumber: 1 }).lean();
+      let maxNum = (company.startingNumbers?.quotation || 1000) - 1;
+      existingQuotes.forEach((q) => {
+        if (q.quotationNumber) {
+          const match = q.quotationNumber.match(/(\d+)$/);
+          if (match) {
+            const num = parseInt(match[1], 10);
+            if (!isNaN(num) && num > maxNum) {
+              maxNum = num;
+            }
+          }
+        }
+      });
+      let nextNum = maxNum + 1;
+      let quotationNumber = `${prefix}-${nextNum}`;
+      while (await Quotation.exists({ companyId, quotationNumber })) {
+        nextNum++;
+        quotationNumber = `${prefix}-${nextNum}`;
+      }
+      return jsonSuccess({ quotationNumber });
     }
 
     const query: any = { companyId };
@@ -125,13 +142,29 @@ export async function POST(req: NextRequest) {
     // Auto Number Generation or Custom Number
     let quotationNumber = customQuotationNumber && customQuotationNumber.trim();
     if (!quotationNumber) {
-      const count = await Quotation.countDocuments({ companyId });
-      const nextNum = (company.startingNumbers?.quotation || 1000) + count;
       let prefix = company.prefixes?.quotation || 'QT';
       if (prefix.includes('-QT') || prefix.endsWith('QT')) {
         prefix = 'QT';
       }
+      const existingQuotes = await Quotation.find({ companyId }, { quotationNumber: 1 }).lean();
+      let maxNum = (company.startingNumbers?.quotation || 1000) - 1;
+      existingQuotes.forEach((q) => {
+        if (q.quotationNumber) {
+          const match = q.quotationNumber.match(/(\d+)$/);
+          if (match) {
+            const num = parseInt(match[1], 10);
+            if (!isNaN(num) && num > maxNum) {
+              maxNum = num;
+            }
+          }
+        }
+      });
+      let nextNum = maxNum + 1;
       quotationNumber = `${prefix}-${nextNum}`;
+      while (await Quotation.exists({ companyId, quotationNumber })) {
+        nextNum++;
+        quotationNumber = `${prefix}-${nextNum}`;
+      }
     } else {
       quotationNumber = quotationNumber.replace(/^[A-Z]{2}-QT-/i, 'QT-');
     }

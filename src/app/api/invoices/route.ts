@@ -86,11 +86,27 @@ export async function POST(req: NextRequest) {
     const company = await Company.findById(companyId);
     if (!company) return jsonError('Company not found', 404);
 
-    // Backend Unique Per-Company Invoice Numbering Engine (Section 20)
-    const count = await Invoice.countDocuments({ companyId });
-    const nextNum = (company.startingNumbers?.invoice || 1000) + count;
+    // Backend Unique Per-Company Invoice Numbering Engine (Collision-Free)
     const prefix = company.prefixes?.invoice || 'INV';
-    const invoiceNumber = `${prefix}-${nextNum}`;
+    const existingInvoices = await Invoice.find({ companyId }, { invoiceNumber: 1 }).lean();
+    let maxNum = (company.startingNumbers?.invoice || 1000) - 1;
+    existingInvoices.forEach((inv) => {
+      if (inv.invoiceNumber) {
+        const match = inv.invoiceNumber.match(/(\d+)$/);
+        if (match) {
+          const num = parseInt(match[1], 10);
+          if (!isNaN(num) && num > maxNum) {
+            maxNum = num;
+          }
+        }
+      }
+    });
+    let nextNum = maxNum + 1;
+    let invoiceNumber = `${prefix}-${nextNum}`;
+    while (await Invoice.exists({ companyId, invoiceNumber })) {
+      nextNum++;
+      invoiceNumber = `${prefix}-${nextNum}`;
+    }
 
     const numRate = Number(exchangeRate) || 1;
     const numTotal = Number(totalAmount);

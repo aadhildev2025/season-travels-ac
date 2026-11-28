@@ -35,12 +35,28 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
     }
 
     // Generate or format per-company Invoice Number with "SVE" prefix
-    const invoiceCount = await Invoice.countDocuments({ companyId: quotation.companyId });
-    const nextNum = (company.startingNumbers?.invoice || 1000) + invoiceCount;
     let invoiceNumber = rawInvoiceNumber;
 
     if (!invoiceNumber) {
+      const existingInvoices = await Invoice.find({ companyId: quotation.companyId }, { invoiceNumber: 1 }).lean();
+      let maxNum = (company.startingNumbers?.invoice || 1000) - 1;
+      existingInvoices.forEach((inv) => {
+        if (inv.invoiceNumber) {
+          const match = inv.invoiceNumber.match(/(\d+)$/);
+          if (match) {
+            const num = parseInt(match[1], 10);
+            if (!isNaN(num) && num > maxNum) {
+              maxNum = num;
+            }
+          }
+        }
+      });
+      let nextNum = maxNum + 1;
       invoiceNumber = `SVE-${nextNum}`;
+      while (await Invoice.exists({ companyId: quotation.companyId, invoiceNumber })) {
+        nextNum++;
+        invoiceNumber = `SVE-${nextNum}`;
+      }
     } else {
       let clean = invoiceNumber.trim();
       if (clean.toUpperCase().startsWith('SVE')) {

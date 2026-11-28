@@ -70,10 +70,26 @@ export async function POST(req: NextRequest) {
     const company = await Company.findById(companyId);
     if (!company) return jsonError('Company not found', 404);
 
-    const count = await CreditNote.countDocuments({ companyId });
-    const nextNum = (company.startingNumbers?.creditNote || 1000) + count;
     const prefix = company.prefixes?.creditNote || 'CN';
-    const creditNoteNumber = `${prefix}-${nextNum}`;
+    const existingCNs = await CreditNote.find({ companyId }, { creditNoteNumber: 1 }).lean();
+    let maxNum = (company.startingNumbers?.creditNote || 1000) - 1;
+    existingCNs.forEach((cn) => {
+      if (cn.creditNoteNumber) {
+        const match = cn.creditNoteNumber.match(/(\d+)$/);
+        if (match) {
+          const num = parseInt(match[1], 10);
+          if (!isNaN(num) && num > maxNum) {
+            maxNum = num;
+          }
+        }
+      }
+    });
+    let nextNum = maxNum + 1;
+    let creditNoteNumber = `${prefix}-${nextNum}`;
+    while (await CreditNote.exists({ companyId, creditNoteNumber })) {
+      nextNum++;
+      creditNoteNumber = `${prefix}-${nextNum}`;
+    }
 
     const numAmount = Number(amount);
     const numRate = Number(exchangeRate) || 1;

@@ -126,8 +126,28 @@ export async function POST(req: NextRequest) {
 
     await connectToDatabase();
 
-    const count = await Customer.countDocuments({ companyId });
-    const customerId = `CUST-${companyId.slice(-3).toUpperCase()}-${String(count + 1).padStart(4, '0')}`;
+    // Generate collision-free customerId based on highest existing number
+    const prefix = `CUST-${companyId.slice(-3).toUpperCase()}-`;
+    const existingCusts = await Customer.find({ companyId }, { customerId: 1 }).lean();
+    let maxNum = 0;
+    existingCusts.forEach((c) => {
+      if (c.customerId) {
+        const match = c.customerId.match(/(\d+)$/);
+        if (match) {
+          const num = parseInt(match[1], 10);
+          if (!isNaN(num) && num > maxNum) {
+            maxNum = num;
+          }
+        }
+      }
+    });
+
+    let nextSeq = Math.max(maxNum + 1, existingCusts.length + 1, 1);
+    let customerId = `${prefix}${String(nextSeq).padStart(4, '0')}`;
+    while (await Customer.exists({ companyId, customerId })) {
+      nextSeq++;
+      customerId = `${prefix}${String(nextSeq).padStart(4, '0')}`;
+    }
 
     const customer = await Customer.create({
       customerId,

@@ -74,10 +74,26 @@ export async function POST(req: NextRequest) {
     const company = await Company.findById(companyId);
     if (!company) return jsonError('Company not found', 404);
 
-    const count = await Expense.countDocuments({ companyId });
-    const nextNum = (company.startingNumbers?.expense || 1000) + count;
     const prefix = company.prefixes?.expense || 'EXP';
-    const expenseNumber = `${prefix}-${nextNum}`;
+    const existingExpenses = await Expense.find({ companyId }, { expenseNumber: 1 }).lean();
+    let maxNum = (company.startingNumbers?.expense || 1000) - 1;
+    existingExpenses.forEach((e) => {
+      if (e.expenseNumber) {
+        const match = e.expenseNumber.match(/(\d+)$/);
+        if (match) {
+          const num = parseInt(match[1], 10);
+          if (!isNaN(num) && num > maxNum) {
+            maxNum = num;
+          }
+        }
+      }
+    });
+    let nextNum = maxNum + 1;
+    let expenseNumber = `${prefix}-${nextNum}`;
+    while (await Expense.exists({ companyId, expenseNumber })) {
+      nextNum++;
+      expenseNumber = `${prefix}-${nextNum}`;
+    }
 
     const numAmount = Number(amount);
     const numRate = Number(exchangeRate) || 1;
