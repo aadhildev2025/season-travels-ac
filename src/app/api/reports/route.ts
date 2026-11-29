@@ -59,13 +59,15 @@ export async function GET(req: NextRequest) {
         customersCount,
         vendorsCount
       ] = await Promise.all([
-        Invoice.find({ ...baseFilter, paymentStatus: { $ne: 'CANCELLED' } }),
-        Payment.find({ ...baseFilter }),
-        CreditNote.find({ ...baseFilter, status: { $ne: 'CANCELLED' } }),
-        RefundNote.find({ ...baseFilter, status: { $ne: 'CANCELLED' } }),
-        Ticket.find({ ...baseFilter, status: { $ne: 'CANCELLED' } }),
-        Expense.find({ ...baseFilter }),
-        Quotation.find({ ...baseFilter }),
+        Invoice.find({ ...baseFilter, paymentStatus: { $ne: 'CANCELLED' } })
+          .select('invoiceNumber invoiceDate totalAmount vendorCostTotal profitTotal outstandingAmount paidAmount currency paymentStatus')
+          .lean(),
+        Payment.find({ ...baseFilter }).select('amount entityType currency').lean(),
+        CreditNote.find({ ...baseFilter, status: { $ne: 'CANCELLED' } }).select('amount').lean(),
+        RefundNote.find({ ...baseFilter, status: { $ne: 'CANCELLED' } }).select('amount').lean(),
+        Ticket.find({ ...baseFilter, status: { $ne: 'CANCELLED' } }).select('vendorCost').lean(),
+        Expense.find({ ...baseFilter }).select('amount').lean(),
+        Quotation.find({ ...baseFilter }).select('status').lean(),
         Customer.countDocuments({ companyId }),
         Vendor.countDocuments({ companyId }),
       ]);

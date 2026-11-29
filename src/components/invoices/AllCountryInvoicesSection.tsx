@@ -4,7 +4,7 @@ import React, { useEffect, useState, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { useApp } from '@/context/AppContext';
 import { CountryFlag } from '@/components/ui/CountryFlag';
-import { fetchApi, getCachedData } from '@/lib/client-api';
+import { fetchApi, getCachedData, hasCachedApiData } from '@/lib/client-api';
 import { generateInvoicePDF } from '@/lib/pdf-generator';
 import { getAirlineLogoUrl, getCompanyInvoicePrefix } from '@/lib/countries';
 import {
@@ -63,8 +63,20 @@ export function AllCountryInvoicesSection() {
   const router = useRouter();
   const { user, companies, selectedFY } = useApp();
 
-  const [invoices, setInvoices] = useState<InvoiceItem[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [invoices, setInvoices] = useState<InvoiceItem[]>(() => {
+    if (typeof window !== 'undefined') {
+      const cached = getCachedData('/api/invoices?companyId=ALL');
+      if (Array.isArray(cached)) return cached;
+      if (Array.isArray(cached?.data)) return cached.data;
+    }
+    return [];
+  });
+  const [loading, setLoading] = useState<boolean>(() => {
+    if (typeof window !== 'undefined') {
+      return !hasCachedApiData('/api/invoices?companyId=ALL');
+    }
+    return true;
+  });
   const [selectedCountry, setSelectedCountry] = useState<string>('ALL');
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'PAID' | 'DRAFT' | 'PARTIALLY_PAID'>('ALL');
@@ -76,7 +88,9 @@ export function AllCountryInvoicesSection() {
   const [loadingDetail, setLoadingDetail] = useState(false);
 
   const loadAllInvoices = async () => {
-    setLoading(true);
+    if (!hasCachedApiData('/api/invoices?companyId=ALL')) {
+      setLoading(true);
+    }
     try {
       const res = await fetchApi('/api/invoices?companyId=ALL');
       if (res.success && Array.isArray(res.data)) {

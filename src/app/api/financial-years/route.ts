@@ -19,7 +19,7 @@ export async function GET(req: NextRequest) {
     }
 
     await connectToDatabase();
-    const financialYears = await FinancialYear.find({ companyId }).sort({ yearLabel: -1 });
+    const financialYears = await FinancialYear.find({ companyId }).sort({ yearLabel: -1 }).lean();
     return jsonSuccess(financialYears);
   } catch (error: any) {
     return jsonError(error.message, 500);

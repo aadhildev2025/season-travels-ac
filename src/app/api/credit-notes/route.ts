@@ -26,7 +26,7 @@ export async function GET(req: NextRequest) {
       query.financialYearId = financialYearId;
     }
 
-    const creditNotes = await CreditNote.find(query).sort({ createdAt: -1 });
+    const creditNotes = await CreditNote.find(query).sort({ createdAt: -1 }).lean();
     return jsonSuccess(creditNotes);
   } catch (error: any) {
     return jsonError(error.message, 500);

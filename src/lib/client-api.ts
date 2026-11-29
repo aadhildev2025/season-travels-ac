@@ -3,17 +3,61 @@ interface CacheEntry {
   timestamp: number;
 }
 
+const STORAGE_PREFIX = 'st_cache_';
 const apiCache = new Map<string, CacheEntry>();
 const inFlightRequests = new Map<string, Promise<any>>();
 const FRESH_CACHE_TTL_MS = 60 * 1000; // 60 seconds completely fresh
-const STALE_CACHE_TTL_MS = 10 * 60 * 1000; // 10 minutes stale-while-revalidate
+const STALE_CACHE_TTL_MS = 15 * 60 * 1000; // 15 minutes stale-while-revalidate
+
+function getStorageCache(key: string): CacheEntry | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = sessionStorage.getItem(STORAGE_PREFIX + key);
+    if (!raw) return null;
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
+}
+
+function setStorageCache(key: string, entry: CacheEntry) {
+  if (typeof window === 'undefined') return;
+  try {
+    // Keep payload reasonable
+    const serialized = JSON.stringify(entry);
+    if (serialized.length < 500000) {
+      sessionStorage.setItem(STORAGE_PREFIX + key, serialized);
+    }
+  } catch {
+    // Ignore quota or private browsing errors
+  }
+}
+
+function clearStorageCache() {
+  if (typeof window === 'undefined') return;
+  try {
+    for (let i = sessionStorage.length - 1; i >= 0; i--) {
+      const k = sessionStorage.key(i);
+      if (k && k.startsWith(STORAGE_PREFIX)) {
+        sessionStorage.removeItem(k);
+      }
+    }
+  } catch {}
+}
 
 export function clearApiCache() {
   apiCache.clear();
+  clearStorageCache();
 }
 
 export function getCachedApiData<T = any>(url: string): T | null {
-  const entry = apiCache.get(url);
+  let entry: CacheEntry | null | undefined = apiCache.get(url);
+  if (!entry) {
+    entry = getStorageCache(url);
+    if (entry && entry.data) {
+      apiCache.set(url, entry);
+    }
+  }
   if (entry && entry.data) return entry.data;
 
   // Fuzzy match fallback: if exact URL not found, match by base endpoint and companyId
@@ -142,7 +186,9 @@ async function executeRequest(url: string, options: RequestInit, method: string)
       }
 
       if (method === 'GET' && result.success) {
-        apiCache.set(url, { data: result, timestamp: Date.now() });
+        const entry = { data: result, timestamp: Date.now() };
+        apiCache.set(url, entry);
+        setStorageCache(url, entry);
       }
 
       return result;

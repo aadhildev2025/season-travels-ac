@@ -28,17 +28,17 @@ export async function GET(req: NextRequest) {
     if (id) {
       let quotation = null;
       if (mongoose.Types.ObjectId.isValid(id)) {
-        quotation = await Quotation.findOne({ _id: id, companyId });
+        quotation = await Quotation.findOne({ _id: id, companyId }).lean();
       }
       if (!quotation) {
-        quotation = await Quotation.findOne({ quotationNumber: id, companyId });
+        quotation = await Quotation.findOne({ quotationNumber: id, companyId }).lean();
       }
       if (!quotation) return jsonError('Quotation not found', 404);
       return jsonSuccess(quotation);
     }
 
     if (action === 'next-number') {
-      const company = await Company.findById(companyId);
+      const company = await Company.findById(companyId).lean();
       if (!company) return jsonError('Company not found', 404);
       let prefix = company.prefixes?.quotation || 'QT';
       if (prefix.includes('-QT') || prefix.endsWith('QT')) {
@@ -82,7 +82,7 @@ export async function GET(req: NextRequest) {
       ];
     }
 
-    const quotations = await Quotation.find(query).sort({ createdAt: -1 });
+    const quotations = await Quotation.find(query).sort({ createdAt: -1 }).lean();
     return jsonSuccess(quotations);
   } catch (error: any) {
     return jsonError(error.message, 500);

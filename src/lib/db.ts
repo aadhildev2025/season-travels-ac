@@ -22,14 +22,18 @@ export async function connectToDatabase(): Promise<typeof mongoose> {
   const MONGODB_URI = process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/season_travels';
   const LOCAL_FALLBACK_URI = 'mongodb://127.0.0.1:27017/season_travels';
 
-  if (cached.conn) {
+  if (cached.conn && cached.conn.connection.readyState === 1) {
     return cached.conn;
   }
 
   if (!cached.promise) {
     const opts = {
       bufferCommands: false,
-      serverSelectionTimeoutMS: 4000,
+      serverSelectionTimeoutMS: 5000,
+      maxPoolSize: 20,
+      minPoolSize: 5,
+      maxIdleTimeMS: 30000,
+      family: 4, // Force IPv4 to eliminate Windows DNS lookup delays
     };
 
     cached.promise = mongoose.connect(MONGODB_URI, opts).then((m) => {
@@ -43,6 +47,8 @@ export async function connectToDatabase(): Promise<typeof mongoose> {
           return await mongoose.connect(LOCAL_FALLBACK_URI, {
             bufferCommands: false,
             serverSelectionTimeoutMS: 3000,
+            maxPoolSize: 20,
+            family: 4,
           });
         } catch (fallbackErr: any) {
           console.error('Local fallback MongoDB connection also failed:', fallbackErr.message);

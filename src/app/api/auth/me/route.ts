@@ -12,14 +12,14 @@ export async function GET(req: NextRequest) {
     }
 
     await connectToDatabase();
-    const user = await User.findById(auth.userId).select('-password');
+    const user = await User.findById(auth.userId).select('-password').lean();
     if (!user) {
       return NextResponse.json({ success: false, error: 'User not found.' }, { status: 404 });
     }
 
     // Fetch accessible companies
     let companiesQuery: any = {};
-    if (user.role !== 'SUPER_ADMIN' && !user.assignedCompanies.includes('*')) {
+    if (user.role !== 'SUPER_ADMIN' && !user.assignedCompanies?.includes('*')) {
       const validObjectIds = (user.assignedCompanies || [])
         .filter((id: string) => mongoose.Types.ObjectId.isValid(id))
         .map((id: string) => new mongoose.Types.ObjectId(id));
@@ -27,7 +27,7 @@ export async function GET(req: NextRequest) {
       companiesQuery = { _id: { $in: validObjectIds } };
     }
 
-    const rawCompanies = await Company.find(companiesQuery).sort({ name: 1 });
+    const rawCompanies = await Company.find(companiesQuery).sort({ name: 1 }).lean();
     // Prioritize Sweden (SEK) at the top as primary headquarters
     const companies = [...rawCompanies].sort((a, b) => {
       const aIsSE = a.code === 'SE' || a.defaultCurrency === 'SEK' || a.country === 'Sweden';

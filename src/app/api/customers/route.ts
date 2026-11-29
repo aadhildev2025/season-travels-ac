@@ -35,29 +35,30 @@ export async function GET(req: NextRequest) {
       ];
     }
 
-    const total = await Customer.countDocuments(query);
-    const customers = await Customer.find(query)
-      .sort({ createdAt: -1 })
-      .skip((page - 1) * limit)
-      .limit(limit);
-
-    // Aggregate unpaid receivables per customer in BCY
-    const invoiceReceivables = await Invoice.aggregate([
-      {
-        $match: {
-          companyId,
-          paymentStatus: { $ne: 'CANCELLED' },
-          outstandingAmount: { $gt: 0 }
-        }
-      },
-      {
-        $group: {
-          _id: '$customerId',
-          totalReceivablesBCY: {
-            $sum: { $ifNull: ['$baseOutstandingAmount', '$outstandingAmount'] }
+    const [total, customers, invoiceReceivables] = await Promise.all([
+      Customer.countDocuments(query),
+      Customer.find(query)
+        .sort({ createdAt: -1 })
+        .skip((page - 1) * limit)
+        .limit(limit)
+        .lean(),
+      Invoice.aggregate([
+        {
+          $match: {
+            companyId,
+            paymentStatus: { $ne: 'CANCELLED' },
+            outstandingAmount: { $gt: 0 }
+          }
+        },
+        {
+          $group: {
+            _id: '$customerId',
+            totalReceivablesBCY: {
+              $sum: { $ifNull: ['$baseOutstandingAmount', '$outstandingAmount'] }
+            }
           }
         }
-      }
+      ]),
     ]);
 
     const receivablesMap: Record<string, number> = {};
@@ -67,9 +68,9 @@ export async function GET(req: NextRequest) {
       }
     });
 
-    const customersWithReceivables = customers.map((c) => {
-      const obj: any = c.toObject();
-      obj.receivablesBCY = receivablesMap[c.customerId] || receivablesMap[c._id.toString()] || 0;
+    const customersWithReceivables = customers.map((c: any) => {
+      const obj: any = typeof c.toObject === 'function' ? c.toObject() : { ...c };
+      obj.receivablesBCY = receivablesMap[c.customerId] || receivablesMap[c._id?.toString()] || 0;
       return obj;
     });
 

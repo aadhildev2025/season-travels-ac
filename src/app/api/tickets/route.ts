@@ -36,7 +36,7 @@ export async function GET(req: NextRequest) {
       ];
     }
 
-    const tickets = await Ticket.find(query).sort({ createdAt: -1 });
+    const tickets = await Ticket.find(query).sort({ createdAt: -1 }).lean();
     return jsonSuccess(tickets);
   } catch (error: any) {
     return jsonError(error.message, 500);

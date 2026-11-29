@@ -23,7 +23,7 @@ export async function GET(req: NextRequest) {
       query.name = { $regex: search, $options: 'i' };
     }
 
-    const items = await Item.find(query).sort({ createdAt: -1 });
+    const items = await Item.find(query).sort({ createdAt: -1 }).lean();
     return jsonSuccess(items);
   } catch (error: any) {
     return jsonError(error.message, 500);

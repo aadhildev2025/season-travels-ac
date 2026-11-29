@@ -26,7 +26,7 @@ export async function GET(req: NextRequest) {
       query.financialYearId = financialYearId;
     }
 
-    const refundNotes = await RefundNote.find(query).sort({ createdAt: -1 });
+    const refundNotes = await RefundNote.find(query).sort({ createdAt: -1 }).lean();
     return jsonSuccess(refundNotes);
   } catch (error: any) {
     return jsonError(error.message, 500);

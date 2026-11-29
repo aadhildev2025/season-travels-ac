@@ -6,7 +6,7 @@ import { useApp } from '@/context/AppContext';
 import { Header } from '@/components/layout/Header';
 import { Sidebar } from '@/components/layout/Sidebar';
 import { CountryFlag } from '@/components/ui/CountryFlag';
-import { fetchApi, getCachedApiData } from '@/lib/client-api';
+import { fetchApi, getCachedApiData, getCachedData, hasCachedApiData } from '@/lib/client-api';
 import { generateInvoicePDF } from '@/lib/pdf-generator';
 import { exportToExcel } from '@/lib/excel-export';
 import { getAirlineLogoUrl } from '@/lib/countries';
@@ -32,14 +32,34 @@ export default function InvoicesPage() {
   const router = useRouter();
   const { selectedCompany, selectedFY, companies } = useApp();
 
-  const [customers, setCustomers] = useState<any[]>([]);
+  const [customers, setCustomers] = useState<any[]>(() => {
+    if (typeof window !== 'undefined') {
+      const compId = selectedCompany?._id || 'ALL';
+      const cached = getCachedData(`/api/customers?companyId=${compId}&limit=200`) ||
+                     getCachedData(`/api/customers?companyId=${compId}`);
+      return cached?.customers || (Array.isArray(cached) ? cached : []);
+    }
+    return [];
+  });
   const [payments, setPayments] = useState<any[]>([]);
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'OUTSTANDING' | 'DUE_TODAY' | 'DUE_30' | 'OVERDUE'>('ALL');
   const [countryFilter, setCountryFilter] = useState<string>('ALL');
 
   // Instant render from cache if available
-  const [invoices, setInvoices] = useState<any[]>([]);
-  const [loading, setLoading] = useState<boolean>(true);
+  const [invoices, setInvoices] = useState<any[]>(() => {
+    if (typeof window !== 'undefined') {
+      const cached = getCachedData('/api/invoices?companyId=ALL');
+      if (Array.isArray(cached)) return cached;
+      if (Array.isArray(cached?.data)) return cached.data;
+    }
+    return [];
+  });
+  const [loading, setLoading] = useState<boolean>(() => {
+    if (typeof window !== 'undefined') {
+      return !hasCachedApiData('/api/invoices?companyId=ALL');
+    }
+    return true;
+  });
 
   // Payment Modal State
   const [paymentModalOpen, setPaymentModalOpen] = useState(false);
@@ -69,9 +89,11 @@ export default function InvoicesPage() {
   };
 
   const loadInvoices = async (targetCountry = countryFilter) => {
-    setLoading(true);
     const countryParam = targetCountry && targetCountry !== 'ALL' ? `&country=${targetCountry}` : '';
     const url = `/api/invoices?companyId=ALL${countryParam}`;
+    if (!hasCachedApiData(url)) {
+      setLoading(true);
+    }
     const res = await fetchApi(url);
     if (res.success) {
       setInvoices(res.data || []);

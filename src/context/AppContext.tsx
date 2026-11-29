@@ -25,12 +25,64 @@ interface AppContextType {
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
-  const [user, setUser] = useState<IUser | null>(null);
-  const [companies, setCompanies] = useState<ICompany[]>([]);
-  const [selectedCompany, setSelectedCompanyState] = useState<ICompany | null>(null);
-  const [financialYears, setFinancialYears] = useState<IFinancialYear[]>([]);
-  const [selectedFY, setSelectedFYState] = useState<IFinancialYear | null>(null);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [user, setUser] = useState<IUser | null>(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const saved = localStorage.getItem('cached_user');
+        if (saved) return JSON.parse(saved);
+      } catch {}
+    }
+    return null;
+  });
+
+  const [companies, setCompanies] = useState<ICompany[]>(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const saved = localStorage.getItem('cached_companies');
+        if (saved) return JSON.parse(saved);
+      } catch {}
+    }
+    return [];
+  });
+
+  const [selectedCompany, setSelectedCompanyState] = useState<ICompany | null>(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const saved = localStorage.getItem('cached_selected_company');
+        if (saved) return JSON.parse(saved);
+      } catch {}
+    }
+    return null;
+  });
+
+  const [financialYears, setFinancialYears] = useState<IFinancialYear[]>(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const saved = localStorage.getItem('cached_fy_list');
+        if (saved) return JSON.parse(saved);
+      } catch {}
+    }
+    return [];
+  });
+
+  const [selectedFY, setSelectedFYState] = useState<IFinancialYear | null>(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const saved = localStorage.getItem('cached_selected_fy');
+        if (saved) return JSON.parse(saved);
+      } catch {}
+    }
+    return null;
+  });
+
+  const [isLoading, setIsLoading] = useState<boolean>(() => {
+    if (typeof window !== 'undefined') {
+      const token = localStorage.getItem('token');
+      const savedUser = localStorage.getItem('cached_user');
+      if (token && savedUser) return false;
+    }
+    return true;
+  });
   
   // Theme state defaulting to 'light'
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
@@ -100,10 +152,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   };
 
   const refreshData = async () => {
-    setIsLoading(true);
+    if (!user) {
+      setIsLoading(true);
+    }
     const res = await fetchApi('/api/auth/me');
     if (res.success && res.user) {
       setUser(res.user);
+      localStorage.setItem('cached_user', JSON.stringify(res.user));
+
       // Prioritize Sweden (SEK) at the top
       const sortedCompanies = [...(res.companies || [])].sort((a: ICompany, b: ICompany) => {
         const aIsSE = a.code === 'SE' || a.defaultCurrency === 'SEK' || a.country === 'Sweden';
@@ -113,25 +169,31 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         return (a.name || '').localeCompare(b.name || '');
       });
       setCompanies(sortedCompanies);
+      localStorage.setItem('cached_companies', JSON.stringify(sortedCompanies));
 
       if (sortedCompanies.length > 0) {
         const savedCompId = localStorage.getItem('selectedCompanyId');
         const matched = sortedCompanies.find((c: ICompany) => c._id === savedCompId) || sortedCompanies[0];
-        
+        setSelectedCompanyState(matched);
+        localStorage.setItem('cached_selected_company', JSON.stringify(matched));
+
         let openFY: IFinancialYear | null = null;
         if (matched._id) {
           const fyRes = await fetchApi(`/api/financial-years?companyId=${matched._id}`);
           if (fyRes.success && fyRes.data) {
             setFinancialYears(fyRes.data);
+            localStorage.setItem('cached_fy_list', JSON.stringify(fyRes.data));
             openFY = fyRes.data.find((f: IFinancialYear) => f.status === 'OPEN') || fyRes.data[0] || null;
+            if (openFY) {
+              localStorage.setItem('cached_selected_fy', JSON.stringify(openFY));
+            }
           }
         }
-        
-        setSelectedCompanyState(matched);
         setSelectedFYState(openFY);
       }
     } else {
       setUser(null);
+      localStorage.removeItem('cached_user');
     }
     setIsLoading(false);
   };
@@ -140,34 +202,49 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const res = await fetchApi(`/api/financial-years?companyId=${companyId}`);
     if (res.success && res.data) {
       setFinancialYears(res.data);
+      localStorage.setItem('cached_fy_list', JSON.stringify(res.data));
       const openFY = res.data.find((f: IFinancialYear) => f.status === 'OPEN') || res.data[0] || null;
       setSelectedFYState(openFY);
+      if (openFY) {
+        localStorage.setItem('cached_selected_fy', JSON.stringify(openFY));
+      }
     }
   };
 
   const setSelectedCompany = async (company: ICompany) => {
+    setSelectedCompanyState(company);
     if (company._id) {
       localStorage.setItem('selectedCompanyId', company._id);
+      localStorage.setItem('cached_selected_company', JSON.stringify(company));
       const fyRes = await fetchApi(`/api/financial-years?companyId=${company._id}`);
       let openFY: IFinancialYear | null = null;
       if (fyRes.success && fyRes.data) {
         setFinancialYears(fyRes.data);
+        localStorage.setItem('cached_fy_list', JSON.stringify(fyRes.data));
         openFY = fyRes.data.find((f: IFinancialYear) => f.status === 'OPEN') || fyRes.data[0] || null;
+        if (openFY) {
+          localStorage.setItem('cached_selected_fy', JSON.stringify(openFY));
+        }
       }
-      setSelectedCompanyState(company);
       setSelectedFYState(openFY);
-    } else {
-      setSelectedCompanyState(company);
     }
   };
 
   const setSelectedFY = (fy: IFinancialYear | null) => {
     setSelectedFYState(fy);
+    if (fy) {
+      localStorage.setItem('cached_selected_fy', JSON.stringify(fy));
+    }
   };
 
   const logout = () => {
     localStorage.removeItem('token');
     localStorage.removeItem('selectedCompanyId');
+    localStorage.removeItem('cached_user');
+    localStorage.removeItem('cached_companies');
+    localStorage.removeItem('cached_selected_company');
+    localStorage.removeItem('cached_fy_list');
+    localStorage.removeItem('cached_selected_fy');
     setUser(null);
     window.location.href = '/login';
   };
