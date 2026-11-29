@@ -137,7 +137,7 @@ function VendorStatementContent() {
               >
                 {vendors.map((v) => (
                   <option key={v.vendorId} value={v.vendorId} className="bg-white dark:bg-slate-900">
-                    {v.name} ({v.vendorId})
+                    {v.displayName || v.vendorName || v.name} ({v.vendorId})
                   </option>
                 ))}
               </select>

@@ -1,4 +1,4 @@
-import { NextRequest } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { connectToDatabase } from '@/lib/db';
 import { Vendor } from '@/models';
 import { verifyApiAuth, hasCompanyAccess, jsonError, jsonSuccess } from '@/lib/auth';
@@ -25,14 +25,28 @@ export async function GET(req: NextRequest) {
     if (search) {
       query.$or = [
         { vendorName: { $regex: search, $options: 'i' } },
+        { displayName: { $regex: search, $options: 'i' } },
         { vendorCode: { $regex: search, $options: 'i' } },
         { vendorId: { $regex: search, $options: 'i' } },
         { email: { $regex: search, $options: 'i' } },
+        { phone: { $regex: search, $options: 'i' } },
       ];
     }
 
-    const vendors = await Vendor.find(query).sort({ createdAt: -1 });
-    return jsonSuccess(vendors);
+    const vendors = await Vendor.find(query).sort({ createdAt: -1 }).lean();
+    const formatted = vendors.map((v: any) => ({
+      ...v,
+      name: v.vendorName || v.name || '',
+      displayName: v.displayName || v.vendorName || v.name || '',
+      email: v.email || '',
+      phone: v.phone || '',
+    }));
+
+    return NextResponse.json({
+      success: true,
+      data: { vendors: formatted },
+      vendors: formatted,
+    });
   } catch (error: any) {
     return jsonError(error.message, 500);
   }
@@ -44,10 +58,11 @@ export async function POST(req: NextRequest) {
     if (!auth) return jsonError('Unauthorized', 401);
 
     const body = await req.json();
-    const { companyId, vendorName, vendorCode, contactPerson, email, phone, address, country, currency, bankDetails, notes } = body;
+    const { companyId, vendorName, name, displayName, email, phone } = body;
 
-    if (!companyId || !vendorName || !email || !phone || !currency) {
-      return jsonError('companyId, vendorName, email, phone, and currency are required', 400);
+    const actualVendorName = (vendorName || name || '').trim();
+    if (!companyId || !actualVendorName) {
+      return jsonError('Company and Vendor Name are required', 400);
     }
 
     if (!hasCompanyAccess(auth, companyId)) {
@@ -79,19 +94,20 @@ export async function POST(req: NextRequest) {
       vendorId = `${prefix}${String(nextSeq).padStart(4, '0')}`;
     }
 
+    const actualDisplayName = (displayName || actualVendorName).trim();
+
     const vendor = await Vendor.create({
       vendorId,
       companyId,
-      vendorName,
-      vendorCode: vendorCode || vendorName.slice(0, 4).toUpperCase(),
-      contactPerson,
-      email,
-      phone,
-      address,
-      country: country || 'Sweden',
-      currency,
-      bankDetails,
-      notes,
+      vendorName: actualVendorName,
+      vendorCode: actualVendorName.slice(0, 4).toUpperCase().replace(/[^A-Z0-9]/g, 'X'),
+      displayName: actualDisplayName,
+      contactPerson: actualDisplayName,
+      email: (email || '').trim(),
+      phone: (phone || '').trim(),
+      address: '',
+      country: 'Sweden',
+      currency: 'SEK',
       status: 'ACTIVE',
     });
 
@@ -102,7 +118,7 @@ export async function POST(req: NextRequest) {
       action: 'CREATE_VENDOR',
       module: 'VENDORS',
       recordId: vendor._id.toString(),
-      newValues: { vendorId, vendorName, email },
+      newValues: { vendorId, vendorName: actualVendorName, displayName: actualDisplayName, email, phone },
     });
 
     return jsonSuccess(vendor, 201);
@@ -117,19 +133,31 @@ export async function PUT(req: NextRequest) {
     if (!auth) return jsonError('Unauthorized', 401);
 
     const body = await req.json();
-    const { _id, ...updateData } = body;
+    const { _id, id, vendorName, name, displayName, email, phone } = body;
+    const targetId = _id || id;
 
-    if (!_id) return jsonError('Vendor ID is required', 400);
+    if (!targetId) return jsonError('Vendor ID is required', 400);
 
     await connectToDatabase();
-    const existing = await Vendor.findById(_id);
+    const existing = await Vendor.findById(targetId);
     if (!existing) return jsonError('Vendor not found', 404);
 
     if (!hasCompanyAccess(auth, existing.companyId)) {
       return jsonError('Forbidden: No access to company', 403);
     }
 
-    const updated = await Vendor.findByIdAndUpdate(_id, updateData, { new: true });
+    const updatePayload: any = {};
+    if (vendorName !== undefined || name !== undefined) {
+      updatePayload.vendorName = (vendorName || name).trim();
+    }
+    if (displayName !== undefined) {
+      updatePayload.displayName = displayName.trim();
+      updatePayload.contactPerson = displayName.trim();
+    }
+    if (email !== undefined) updatePayload.email = email.trim();
+    if (phone !== undefined) updatePayload.phone = phone.trim();
+
+    const updated = await Vendor.findByIdAndUpdate(targetId, updatePayload, { new: true });
 
     await recordAuditLog({
       userId: auth.userId,
@@ -137,12 +165,48 @@ export async function PUT(req: NextRequest) {
       companyId: existing.companyId,
       action: 'UPDATE_VENDOR',
       module: 'VENDORS',
-      recordId: _id,
+      recordId: targetId,
       oldValues: { vendorName: existing.vendorName },
-      newValues: updateData,
+      newValues: updatePayload,
     });
 
     return jsonSuccess(updated);
+  } catch (error: any) {
+    return jsonError(error.message, 500);
+  }
+}
+
+export async function DELETE(req: NextRequest) {
+  try {
+    const auth = verifyApiAuth(req);
+    if (!auth) return jsonError('Unauthorized', 401);
+
+    const { searchParams } = new URL(req.url);
+    const id = searchParams.get('id');
+
+    if (!id) return jsonError('Vendor ID is required', 400);
+
+    await connectToDatabase();
+    const vendor = await Vendor.findById(id);
+    if (!vendor) return jsonError('Vendor not found', 404);
+
+    if (!hasCompanyAccess(auth, vendor.companyId)) {
+      return jsonError('Forbidden: No access to company', 403);
+    }
+
+    await Vendor.findByIdAndDelete(id);
+
+    await recordAuditLog({
+      userId: auth.userId,
+      userName: auth.email,
+      companyId: vendor.companyId,
+      action: 'DELETE_VENDOR',
+      module: 'VENDORS',
+      recordId: id,
+      oldValues: { vendorId: vendor.vendorId, vendorName: vendor.vendorName },
+    });
+
+    return jsonSuccess({ message: 'Vendor deleted successfully' });
   } catch (error: any) {
     return jsonError(error.message, 500);
   }
