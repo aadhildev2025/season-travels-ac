@@ -18,7 +18,8 @@ import {
   IAccountingTransaction,
   IAuditLog,
   IEmailTemplate,
-  IItem
+  IItem,
+  IBill
 } from '@/types';
 
 // 1. User Schema
@@ -73,6 +74,18 @@ const CompanySchema = new Schema<ICompany>({
   },
   termsAndConditions: { type: String },
   footerText: { type: String },
+  pdfSettings: {
+    primaryColor: { type: String, default: '#0284c7' },
+    invoiceTitle: { type: String, default: 'TAX INVOICE' },
+    quotationTitle: { type: String, default: 'FLIGHT QUOTATION' },
+    invoiceTerms: { type: String, default: '' },
+    quotationTerms: { type: String, default: '' },
+    footerNotes: { type: String, default: '' },
+    showBankDetails: { type: Boolean, default: true },
+    showAirlineLogo: { type: Boolean, default: true },
+    showPaidStamp: { type: Boolean, default: true },
+    customLogoUrl: { type: String, default: '' },
+  },
 }, { timestamps: true });
 
 // 3. Financial Year Schema
@@ -483,12 +496,42 @@ const ItemSchema = new Schema<IItem>({
 
 ItemSchema.index({ companyId: 1, name: 1 });
 
+// 20. Bill Schema
+const BillItemSchema = new Schema({
+  description: { type: String, required: true },
+  quantity: { type: Number, required: true, default: 1 },
+  unitPrice: { type: Number, required: true, default: 0 },
+  total: { type: Number, required: true, default: 0 },
+}, { _id: false });
+
+const BillSchema = new Schema<IBill>({
+  billNumber: { type: String, required: true, index: true },
+  vendorId: { type: String, required: true, index: true },
+  vendorName: { type: String },
+  companyId: { type: String, required: true, index: true },
+  financialYearId: { type: String, index: true },
+  billDate: { type: String, required: true },
+  dueDate: { type: String },
+  orderNumber: { type: String },
+  currency: { type: String, default: 'SEK' },
+  items: [BillItemSchema],
+  subtotal: { type: Number, default: 0 },
+  taxAmount: { type: Number, default: 0 },
+  totalAmount: { type: Number, required: true, default: 0 },
+  paidAmount: { type: Number, default: 0 },
+  status: { type: String, enum: ['DRAFT', 'OPEN', 'PAID', 'VOID'], default: 'OPEN' },
+  notes: { type: String },
+}, { timestamps: true });
+
+BillSchema.index({ companyId: 1, billNumber: 1 });
+
 // Export models cleanly (handling hot reloading in Next.js)
 // In development, delete hot-reloaded models so schema changes apply immediately
 if (process.env.NODE_ENV !== 'production') {
   delete (mongoose.models as any).Customer;
   delete (mongoose.models as any).Quotation;
   delete (mongoose.models as any).Item;
+  delete (mongoose.models as any).Bill;
 }
 
 export const User: Model<IUser> = mongoose.models.User || mongoose.model<IUser>('User', UserSchema);
@@ -510,3 +553,4 @@ export const AccountingTransaction: Model<IAccountingTransaction> = mongoose.mod
 export const AuditLog: Model<IAuditLog> = mongoose.models.AuditLog || mongoose.model<IAuditLog>('AuditLog', AuditLogSchema);
 export const EmailTemplate: Model<IEmailTemplate> = mongoose.models.EmailTemplate || mongoose.model<IEmailTemplate>('EmailTemplate', EmailTemplateSchema);
 export const Item: Model<IItem> = mongoose.models.Item || mongoose.model<IItem>('Item', ItemSchema);
+export const Bill: Model<IBill> = mongoose.models.Bill || mongoose.model<IBill>('Bill', BillSchema);

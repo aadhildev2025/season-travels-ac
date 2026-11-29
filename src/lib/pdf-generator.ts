@@ -541,15 +541,18 @@ export async function generateInvoicePDF(
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(7.8);
   doc.setTextColor(45, 45, 45);
-  const termsLines = [
-    '*The current schedule can be canceled without prior notice from the airline',
-    '*The current air ticket itinerary date changes, penalties apply',
-    '*The entirely booked flights cancellations by the airline, you are legally entitled to a full refund. However, agency admin fees apply to the process of refund',
-    '*Skip the first flight without notifying the airline, and the return flight will automatically be canceled.',
-    '*Non -Refundable air fares for all tickets',
-  ];
+  const rawTerms = company?.pdfSettings?.invoiceTerms || company?.termsAndConditions;
+  const termsLines = rawTerms
+    ? rawTerms.split('\n').map((l: string) => l.trim()).filter(Boolean)
+    : [
+        '*The current schedule can be canceled without prior notice from the airline',
+        '*The current air ticket itinerary date changes, penalties apply',
+        '*The entirely booked flights cancellations by the airline, you are legally entitled to a full refund. However, agency admin fees apply to the process of refund',
+        '*Skip the first flight without notifying the airline, and the return flight will automatically be canceled.',
+        '*Non -Refundable air fares for all tickets',
+      ];
   let tY = termsY + 4.8;
-  termsLines.forEach((tl) => {
+  termsLines.forEach((tl: string) => {
     doc.text(tl, 14, tY);
     tY += 4.0;
   });
@@ -970,15 +973,18 @@ export async function generateQuotationPDF(quotation: any, company: any, custome
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(7.8);
   doc.setTextColor(45, 45, 45);
-  const termsLines = [
-    '*The current schedule can be canceled without prior notice from the airline',
-    '*The current air ticket itinerary date changes, penalties apply',
-    '*The entirely booked flights cancellations by the airline, you are legally entitled to a full refund. However, agency admin fees apply to the process of refund',
-    '*Skip the first flight without notifying the airline, and the return flight will automatically be canceled.',
-    '*Non-Refundable air fares for all tickets',
-  ];
+  const rawQuoteTerms = company?.pdfSettings?.quotationTerms || company?.termsAndConditions;
+  const termsLines = rawQuoteTerms
+    ? rawQuoteTerms.split('\n').map((l: string) => l.trim()).filter(Boolean)
+    : [
+        '*The current schedule can be canceled without prior notice from the airline',
+        '*The current air ticket itinerary date changes, penalties apply',
+        '*The entirely booked flights cancellations by the airline, you are legally entitled to a full refund. However, agency admin fees apply to the process of refund',
+        '*Skip the first flight without notifying the airline, and the return flight will automatically be canceled.',
+        '*Non-Refundable air fares for all tickets',
+      ];
   let tY = termsY + 4.8;
-  termsLines.forEach((tl) => {
+  termsLines.forEach((tl: string) => {
     doc.text(tl, 14, tY);
     tY += 4.0;
   });

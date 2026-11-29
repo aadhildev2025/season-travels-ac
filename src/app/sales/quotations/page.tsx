@@ -24,6 +24,8 @@ import {
   Luggage,
   Edit3,
   Trash2,
+  Share2,
+  Paperclip,
 } from 'lucide-react';
 
 function QuotationsContent() {
@@ -190,6 +192,15 @@ function QuotationsContent() {
     setConvertingId(null);
   };
 
+  const handleShareQuotation = (q: any) => {
+    if (typeof window !== 'undefined') {
+      const shareUrl = `${window.location.origin}/sales/quotations?id=${q._id}`;
+      navigator.clipboard.writeText(shareUrl);
+      setTopNotification(`✓ Link to Quotation ${q.quotationNumber} copied to clipboard!`);
+      setTimeout(() => setTopNotification(null), 3500);
+    }
+  };
+
   // Download PDF
   const handleDownloadPDF = async (quotation: any) => {
     if (!selectedCompany) return;
@@ -273,304 +284,468 @@ function QuotationsContent() {
             </div>
           </div>
 
-          {/* Quotations Table: Date, Quote number, Reference number, Customer name, Status, Amount, Action */}
-          <div className="glass-card rounded-2xl overflow-hidden shadow-xs">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs text-slate-700 dark:text-slate-300">
-                <thead className="bg-slate-100/80 dark:bg-slate-950/80 text-slate-600 dark:text-slate-400 uppercase text-[10px] tracking-wider border-b border-slate-200 dark:border-slate-800">
-                  <tr>
-                    <th className="p-4">Date</th>
-                    <th className="p-4">Quote Number</th>
-                    <th className="p-4">Reference Number</th>
-                    <th className="p-4">Customer Name</th>
-                    <th className="p-4 text-center">Status</th>
-                    <th className="p-4 text-right">Amount</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800/50">
-                  {loading ? (
-                    <tr>
-                      <td colSpan={6} className="p-8 text-center text-slate-400 dark:text-slate-500">
-                        Loading quotations...
-                      </td>
-                    </tr>
-                  ) : filteredQuotations.length === 0 ? (
-                    <tr>
-                      <td colSpan={6} className="p-8 text-center text-slate-400 dark:text-slate-500 italic">
-                        {search
-                          ? `No quotations matching "${search}"`
-                          : 'No quotations created yet. Click "Add Quotation" above to create one.'}
-                      </td>
-                    </tr>
-                  ) : (
-                    filteredQuotations.map((q) => {
-                      const cust = customers.find(
-                        (c) => c.customerId === q.customerId || c._id === q.customerId
-                      );
-                      const displayCustomerName =
-                        q.customerName ||
-                        cust?.displayName ||
-                        cust?.fullName ||
-                        q.customerId ||
-                        'Customer';
-
-                      return (
-                        <tr
-                          key={q._id}
-                          onClick={() => setSelectedQuote(q)}
-                          className="hover:bg-sky-50/60 dark:hover:bg-slate-800/50 transition cursor-pointer group"
-                        >
-                          {/* 1. Date */}
-                          <td className="p-4 text-slate-600 dark:text-slate-400 whitespace-nowrap">
-                            {q.quotationDate}
-                          </td>
-
-                          {/* 2. Quote Number */}
-                          <td className="p-4 font-mono font-bold text-sky-600 dark:text-sky-400 whitespace-nowrap">
-                            <span className="group-hover:underline">
-                              {q.quotationNumber}
-                            </span>
-                          </td>
-
-                          {/* 3. Reference Number */}
-                          <td className="p-4 font-mono text-slate-600 dark:text-slate-400 whitespace-nowrap">
-                            {q.referenceNumber || '-'}
-                          </td>
-
-                          {/* 4. Customer Name */}
-                          <td className="p-4 font-semibold text-slate-900 dark:text-slate-100">
-                            {displayCustomerName}
-                          </td>
-
-                          {/* 5. Status */}
-                          <td className="p-4 text-center whitespace-nowrap">
-                            <span
-                              className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase ${
-                                q.status === 'INVOICED' || q.status === 'CONVERTED'
-                                  ? 'bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 border border-emerald-300 dark:border-emerald-800/60'
-                                  : q.status === 'SENT'
-                                  ? 'bg-sky-100 dark:bg-sky-500/20 text-sky-700 dark:text-sky-400'
-                                  : q.status === 'DRAFT'
-                                  ? 'bg-amber-100 dark:bg-amber-500/20 text-amber-700 dark:text-amber-400 border border-amber-300 dark:border-amber-800/80'
-                                  : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400'
-                              }`}
-                            >
-                              {q.status === 'CONVERTED' ? 'INVOICED' : q.status}
-                            </span>
-                          </td>
-
-                          {/* 6. Amount */}
-                          <td className="p-4 text-right font-mono font-bold text-slate-900 dark:text-slate-100 whitespace-nowrap">
-                            {q.currency}{' '}
-                            {q.totalAmount.toLocaleString(undefined, {
-                              minimumFractionDigits: 2,
-                              maximumFractionDigits: 2,
-                            })}
-                          </td>
-                        </tr>
-                      );
-                    })
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </main>
-      </div>
-
-      {/* Quotation Detail Modal (View, Download PDF, Mark as Sent) */}
-      {selectedQuote && (
-        <div className="fixed inset-0 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4 z-50">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 w-full max-w-2xl space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto">
-            <div className="flex justify-between items-start border-b border-slate-200 dark:border-slate-800 pb-3">
-              <div>
-                <div className="flex items-center space-x-2">
-                  <h3 className="text-base font-bold text-slate-900 dark:text-white font-mono">
-                    {selectedQuote.quotationNumber}
-                  </h3>
-                  <span
-                    className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
-                      selectedQuote.status === 'INVOICED' || selectedQuote.status === 'CONVERTED'
-                        ? 'bg-emerald-100 text-emerald-700 border border-emerald-300'
-                        : selectedQuote.status === 'SENT'
-                        ? 'bg-sky-100 text-sky-700'
-                        : 'bg-amber-100 text-amber-700 border border-amber-300'
-                    }`}
+          {/* View Mode: Split Master-Detail View when a quotation is selected, or Full Table View */}
+          {selectedQuote ? (
+            <div className="flex flex-col lg:flex-row gap-5 items-start">
+              {/* Left Column: All Quotations List (Zoho Master View) */}
+              <div className="w-full lg:w-80 xl:w-96 glass-card rounded-2xl overflow-hidden shrink-0 flex flex-col max-h-[calc(100vh-160px)] sticky top-6 shadow-sm border border-slate-200 dark:border-slate-800">
+                <div className="p-3.5 border-b border-slate-200 dark:border-slate-800 bg-slate-100/70 dark:bg-slate-950/70 flex items-center justify-between">
+                  <div className="flex items-center space-x-2">
+                    <span className="font-bold text-xs text-slate-900 dark:text-white">All Quotations</span>
+                    <span className="text-[10px] font-bold bg-sky-500/10 text-sky-600 dark:text-sky-400 px-2 py-0.5 rounded-full border border-sky-500/20">
+                      {filteredQuotations.length}
+                    </span>
+                  </div>
+                  <button
+                    onClick={() => setSelectedQuote(null)}
+                    className="text-xs text-slate-500 hover:text-sky-600 dark:hover:text-sky-400 font-semibold flex items-center space-x-1 cursor-pointer"
                   >
-                    {selectedQuote.status === 'CONVERTED' ? 'INVOICED' : selectedQuote.status}
-                  </span>
+                    <span>Table View</span>
+                    <X className="w-3.5 h-3.5" />
+                  </button>
                 </div>
-                {selectedQuote.subject && (
-                  <p className="text-xs font-semibold text-slate-700 dark:text-slate-300 mt-1">
-                    {selectedQuote.subject}
-                  </p>
-                )}
-              </div>
 
-              <button
-                type="button"
-                onClick={() => setSelectedQuote(null)}
-                className="text-slate-400 hover:text-slate-600 dark:hover:text-white cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
+                <div className="overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800/60 flex-1">
+                  {filteredQuotations.map((q) => {
+                    const isActive = selectedQuote._id === q._id;
+                    const cust = customers.find((c) => c.customerId === q.customerId || c._id === q.customerId);
+                    const custName = q.customerName || cust?.displayName || cust?.fullName || q.customerId || 'Customer';
 
-            {/* Meta Details */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-slate-50 dark:bg-slate-950/70 p-3 rounded-xl border border-slate-200 dark:border-slate-800 text-xs">
-              <div>
-                <span className="text-slate-400 text-[10px] block">Customer</span>
-                <span className="font-semibold text-slate-900 dark:text-slate-100">
-                  {selectedQuote.customerName || 'Customer'}
-                </span>
-              </div>
-              <div>
-                <span className="text-slate-400 text-[10px] block">Reference #</span>
-                <span className="font-mono text-slate-900 dark:text-slate-100">
-                  {selectedQuote.referenceNumber || '-'}
-                </span>
-              </div>
-              <div>
-                <span className="text-slate-400 text-[10px] block">Quote Date</span>
-                <span className="text-slate-900 dark:text-slate-100">{selectedQuote.quotationDate}</span>
-              </div>
-              <div>
-                <span className="text-slate-400 text-[10px] block">Valid Until</span>
-                <span className="text-slate-900 dark:text-slate-100">{selectedQuote.validUntil}</span>
-              </div>
-            </div>
-
-            {/* Items & Segments */}
-            <div className="space-y-3">
-              <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                Flight Items & Inclusions
-              </h4>
-              <div className="space-y-2">
-                {(selectedQuote.items || []).map((it: any, i: number) => (
-                  <div
-                    key={i}
-                    className="p-3 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl space-y-2 text-xs"
-                  >
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center space-x-2">
-                        {it.airlineCode && (
-                          <div className="w-6 h-6 rounded-md overflow-hidden bg-white border border-slate-200 p-0.5 flex items-center justify-center">
-                            <img
-                              src={getAirlineLogoUrl(it.airlineCode)}
-                              alt={it.airlineName}
-                              className="w-full h-full object-contain"
-                              onError={(e) => {
-                                (e.currentTarget as HTMLImageElement).style.display = 'none';
-                              }}
-                            />
-                          </div>
-                        )}
-                        <span className="font-bold text-slate-900 dark:text-slate-100">
-                          {it.airlineName || 'Flight Option'} {it.airlineCode ? `(${it.airlineCode})` : ''}
-                        </span>
-                        {it.flightNumber && (
-                          <span className="font-mono text-sky-600 dark:text-sky-400 text-[11px]">
-                            {it.flightNumber}
+                    return (
+                      <div
+                        key={q._id}
+                        onClick={() => setSelectedQuote(q)}
+                        className={`p-3.5 transition cursor-pointer border-l-4 ${
+                          isActive
+                            ? 'bg-sky-50/80 dark:bg-sky-950/40 border-l-sky-500 shadow-2xs'
+                            : 'hover:bg-slate-50 dark:hover:bg-slate-800/40 border-l-transparent'
+                        }`}
+                      >
+                        <div className="flex justify-between items-start mb-1">
+                          <span className="font-bold text-xs text-slate-900 dark:text-white truncate max-w-[190px]">
+                            {custName}
                           </span>
-                        )}
+                          <span className="font-mono font-bold text-xs text-slate-900 dark:text-white shrink-0 ml-2">
+                            {q.currency} {Number(q.totalAmount).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                          </span>
+                        </div>
+                        <div className="flex items-center space-x-1.5 text-[11px] text-slate-500 dark:text-slate-400 font-mono">
+                          <span className="font-bold text-sky-600 dark:text-sky-400">{q.quotationNumber}</span>
+                          <span>•</span>
+                          <span>{q.quotationDate}</span>
+                          {q.referenceNumber && (
+                            <>
+                              <span>•</span>
+                              <span>{q.referenceNumber}</span>
+                            </>
+                          )}
+                        </div>
+                        <div className="flex items-center justify-between mt-2 pt-1">
+                          <span
+                            className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${
+                              q.status === 'INVOICED' || q.status === 'CONVERTED'
+                                ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 border border-emerald-300 dark:border-emerald-800'
+                                : q.status === 'SENT'
+                                ? 'bg-sky-100 dark:bg-sky-950/60 text-sky-700 dark:text-sky-400 border border-sky-300 dark:border-sky-800'
+                                : 'bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-400 border border-amber-300 dark:border-amber-800'
+                            }`}
+                          >
+                            {q.status === 'CONVERTED' ? 'INVOICED' : q.status}
+                          </span>
+                          <Paperclip className="w-3.5 h-3.5 text-slate-400 opacity-60" />
+                        </div>
                       </div>
+                    );
+                  })}
+                </div>
+              </div>
 
-                      <div className="font-mono font-bold text-sky-600 dark:text-sky-400 text-sm">
-                        {selectedQuote.currency}{' '}
-                        {it.total?.toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                      </div>
-                    </div>
+              {/* Right Column: Zoho-Style Quotation Preview & Actions Panel */}
+              <div className="flex-1 min-w-0 space-y-4">
+                {/* Top Action Bar (Reference Image Style) */}
+                <div className="bg-white dark:bg-slate-950 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+                  <div className="flex items-center space-x-3">
+                    <h2 className="text-xl font-black font-mono text-slate-900 dark:text-white">
+                      {selectedQuote.quotationNumber}
+                    </h2>
+                    <span
+                      className={`px-2.5 py-0.5 rounded-full text-xs font-bold uppercase ${
+                        selectedQuote.status === 'INVOICED' || selectedQuote.status === 'CONVERTED'
+                          ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 border border-emerald-300 dark:border-emerald-700'
+                          : selectedQuote.status === 'SENT'
+                          ? 'bg-sky-100 dark:bg-sky-950/60 text-sky-700 dark:text-sky-400'
+                          : 'bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-400'
+                      }`}
+                    >
+                      {selectedQuote.status === 'CONVERTED' ? 'INVOICED' : selectedQuote.status}
+                    </span>
+                  </div>
 
-                    {it.description && (
-                      <div className="bg-slate-50 dark:bg-slate-900 p-2 rounded-lg font-mono text-[11px] text-slate-700 dark:text-slate-300 whitespace-pre-line leading-relaxed">
-                        {it.description}
-                      </div>
+                  {/* Actions Right Buttons */}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => router.push(`/sales/quotations/new?id=${selectedQuote._id}`)}
+                      className="px-3 py-1.5 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold text-xs rounded-xl flex items-center space-x-1.5 transition cursor-pointer"
+                    >
+                      <Edit3 className="w-3.5 h-3.5 text-sky-500" />
+                      <span>Edit</span>
+                    </button>
+
+                    {selectedQuote.status !== 'INVOICED' && selectedQuote.status !== 'CONVERTED' ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setInvoiceNumInput('');
+                          setConvertModalQuote(selectedQuote);
+                        }}
+                        className="px-3.5 py-1.5 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-bold text-xs rounded-xl shadow-sm transition cursor-pointer flex items-center space-x-1.5"
+                      >
+                        <span>Convert to Invoice</span>
+                      </button>
+                    ) : (
+                      <span className="text-xs text-emerald-700 dark:text-emerald-300 font-bold flex items-center space-x-1.5 px-3 py-1.5 bg-emerald-100 dark:bg-emerald-950/40 rounded-xl border border-emerald-300 dark:border-emerald-800">
+                        <CheckCircle className="w-3.5 h-3.5 text-emerald-600" />
+                        <span>Invoiced</span>
+                      </span>
                     )}
 
-                    <div className="flex items-center justify-between text-[11px] text-slate-500 border-t border-slate-100 dark:border-slate-800 pt-2">
-                      <span>Qty: {it.quantity || 1}</span>
-                      <span>Rate: {selectedQuote.currency} {it.rate || it.baseFare || 0}</span>
-                      {it.discount > 0 && <span className="text-rose-500">Disc: -{selectedQuote.currency} {it.discount}</span>}
+                    {selectedQuote.status === 'DRAFT' && (
+                      <button
+                        type="button"
+                        onClick={() => handleMarkAsSent(selectedQuote._id)}
+                        disabled={updatingStatusId === selectedQuote._id}
+                        className="px-3 py-1.5 bg-amber-500 hover:bg-amber-600 text-white font-semibold text-xs rounded-xl flex items-center space-x-1.5 shadow-sm transition cursor-pointer disabled:opacity-50"
+                      >
+                        <Send className="w-3.5 h-3.5" />
+                        <span>{updatingStatusId === selectedQuote._id ? 'Sending...' : 'Mark as Sent'}</span>
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={() => handleShareQuotation(selectedQuote)}
+                      className="px-3 py-1.5 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold text-xs rounded-xl flex items-center space-x-1.5 transition cursor-pointer"
+                      title="Copy Share Link"
+                    >
+                      <Share2 className="w-3.5 h-3.5 text-indigo-500" />
+                      <span>Share</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => handleDownloadPDF(selectedQuote)}
+                      className="px-3 py-1.5 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold text-xs rounded-xl flex items-center space-x-1.5 transition cursor-pointer"
+                    >
+                      <Download className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
+                      <span>PDF / Print</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteQuotation(selectedQuote._id)}
+                      className="p-1.5 border border-red-200 dark:border-red-900/60 hover:bg-red-50 dark:hover:bg-red-950/40 text-red-600 dark:text-red-400 rounded-xl transition cursor-pointer"
+                      title="Delete Quotation"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setSelectedQuote(null)}
+                      className="p-1.5 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-slate-700 dark:hover:text-white rounded-xl transition cursor-pointer"
+                      title="Close Preview"
+                    >
+                      <X className="w-5 h-5" />
+                    </button>
+                  </div>
+                </div>
+
+                {/* Full White Document Paper (Reference Image Layout) */}
+                <div className="relative bg-white text-slate-900 rounded-2xl shadow-lg border border-slate-200 p-8 sm:p-12 max-w-4xl mx-auto overflow-hidden font-sans">
+                  {/* Diagonal Ribbon if Invoiced */}
+                  {(selectedQuote.status === 'INVOICED' || selectedQuote.status === 'CONVERTED') && (
+                    <div className="absolute top-0 left-0 w-36 h-36 overflow-hidden pointer-events-none z-10">
+                      <div className="bg-emerald-500 text-white font-bold text-xs uppercase tracking-widest py-1.5 text-center transform -rotate-45 -translate-x-10 translate-y-7 shadow-md w-48">
+                        Invoiced
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Document Header */}
+                  <div className="flex flex-col sm:flex-row justify-between items-start gap-6 border-b border-slate-200 pb-8">
+                    {/* Company Address Block */}
+                    <div className="text-xs text-slate-600 space-y-1 max-w-md">
+                      <div className="font-bold text-slate-900 text-sm">Season Travels</div>
+                      <div>Sweden, Denmark, Italy, UAE and Sri Lanka</div>
+                      <div>Njalsgade 21F, 2 Copenhagen S 2300</div>
+                      <div className="font-mono">eu@seasontravels.com</div>
+                      <div className="font-mono">+46 737887845 &nbsp; +39 0599127871</div>
+                    </div>
+
+                    {/* Quotation No & Total Amount Header */}
+                    <div className="text-right space-y-2 shrink-0">
+                      <div className="font-mono font-black text-slate-900 text-sm">
+                        QUOTATION NO : {selectedQuote.quotationNumber}
+                      </div>
+                      <div>
+                        <span className="text-[11px] text-slate-500 block uppercase font-bold tracking-wider">Total Quoted</span>
+                        <span className="text-lg font-black font-mono text-sky-600">
+                          {selectedQuote.currency} {Number(selectedQuote.totalAmount).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                        </span>
+                      </div>
                     </div>
                   </div>
-                ))}
+
+                  {/* Bill To & Meta Section */}
+                  {(() => {
+                    const cust = customers.find((c) => c.customerId === selectedQuote.customerId || c._id === selectedQuote.customerId);
+                    const custName = selectedQuote.customerName || cust?.displayName || cust?.fullName || selectedQuote.customerId || 'Customer';
+                    const custEmail = cust?.email || selectedQuote.customerEmail;
+                    const custPhone = cust?.mobile || cust?.phone || selectedQuote.customerMobile;
+                    const bookingRef = selectedQuote.bookingReference || selectedQuote.referenceNumber || '-';
+                    const salesPerson = selectedQuote.salesperson || 'Sheron';
+                    const subject = selectedQuote.subject;
+
+                    return (
+                      <div className="py-6 border-b border-slate-200 grid grid-cols-1 sm:grid-cols-2 gap-6 text-xs">
+                        {/* Left: Bill To */}
+                        <div className="space-y-1.5">
+                          <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block">Quotation For</span>
+                          <div className="font-bold text-sky-600 text-sm">{custName}</div>
+                          {custEmail && <div className="text-slate-600 font-mono">{custEmail}</div>}
+                          {custPhone && <div className="text-slate-600 font-mono">{custPhone}</div>}
+
+                          {subject && (
+                            <div className="pt-3">
+                              <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">SUBJECT :</span>
+                              <span className="font-bold text-slate-800 text-xs">{subject}</span>
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Right: Date, Valid Until, Sales Person */}
+                        <div className="space-y-2.5 text-right font-mono">
+                          <div className="flex justify-between sm:justify-end sm:space-x-4">
+                            <span className="text-slate-500">DATE :</span>
+                            <span className="font-bold text-slate-900">{selectedQuote.quotationDate}</span>
+                          </div>
+                          <div className="flex justify-between sm:justify-end sm:space-x-4">
+                            <span className="text-slate-500">VALID UNTIL :</span>
+                            <span className="font-bold text-slate-900">{selectedQuote.validUntil}</span>
+                          </div>
+                          <div className="flex justify-between sm:justify-end sm:space-x-4">
+                            <span className="text-slate-500">REFERENCE :</span>
+                            <span className="font-bold text-slate-900">{bookingRef}</span>
+                          </div>
+                          <div className="flex justify-between sm:justify-end sm:space-x-4">
+                            <span className="text-slate-500">SALES PERSON :</span>
+                            <span className="font-bold text-slate-900">{salesPerson}</span>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })()}
+
+                  {/* Items Table */}
+                  <div className="py-6 border-b border-slate-200">
+                    <table className="w-full text-left text-xs">
+                      <thead>
+                        <tr className="bg-slate-800 text-white uppercase text-[10px] tracking-wider">
+                          <th className="p-3 rounded-l-lg">Flight / Service Details</th>
+                          <th className="p-3 text-right">Quantity</th>
+                          <th className="p-3 text-right">Rate</th>
+                          <th className="p-3 text-right rounded-r-lg">Amount</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {(selectedQuote.items || []).map((it: any, i: number) => {
+                          const airlineCode = it.airlineCode || (it.flightNumber ? it.flightNumber.slice(0, 2) : '');
+
+                          return (
+                            <tr key={i} className="hover:bg-slate-50/50">
+                              <td className="p-3.5 space-y-1.5">
+                                <div className="flex items-center space-x-2.5">
+                                  {airlineCode && (
+                                    <div className="w-6 h-6 rounded bg-white border border-slate-200 p-0.5 flex items-center justify-center shrink-0">
+                                      <img
+                                        src={getAirlineLogoUrl(airlineCode)}
+                                        alt={airlineCode}
+                                        className="w-full h-full object-contain"
+                                        onError={(e) => { (e.target as HTMLElement).style.display = 'none'; }}
+                                      />
+                                    </div>
+                                  )}
+                                  <span className="font-bold text-slate-900 text-xs">
+                                    {it.passengerName || it.airlineName || 'Passenger Itinerary'} {airlineCode ? `(${airlineCode})` : ''}
+                                  </span>
+                                  {it.flightNumber && (
+                                    <span className="font-mono text-sky-600 font-bold text-[11px]">
+                                      {it.flightNumber}
+                                    </span>
+                                  )}
+                                </div>
+
+                                {it.description && (
+                                  <div className="bg-slate-50 p-2 rounded-lg font-mono text-[11px] text-slate-700 whitespace-pre-line leading-relaxed">
+                                    {it.description}
+                                  </div>
+                                )}
+
+                                {it.baggage && (
+                                  <div className="text-[11px] text-slate-600 font-medium">
+                                    Baggage: <strong>{it.baggage}</strong>
+                                  </div>
+                                )}
+                              </td>
+                              <td className="p-3.5 text-right font-mono text-slate-700">{it.quantity || 1}</td>
+                              <td className="p-3.5 text-right font-mono text-slate-700">
+                                {Number(it.rate || it.baseFare || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                              </td>
+                              <td className="p-3.5 text-right font-mono font-bold text-slate-900">
+                                {Number(it.total || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  {/* Financial Totals */}
+                  <div className="py-6 flex flex-col sm:flex-row justify-between items-start gap-6 border-b border-slate-200 text-xs">
+                    <div className="space-y-1 max-w-sm text-slate-600 text-[11px]">
+                      <span className="font-bold text-slate-500 uppercase tracking-wider block">Quotation Notice</span>
+                      <p>Fares and seat availability are subject to change until tickets are officially issued.</p>
+                    </div>
+
+                    <div className="w-full sm:w-64 space-y-2 text-right">
+                      <div className="flex justify-between items-center text-slate-600">
+                        <span>Subtotal</span>
+                        <span className="font-mono font-bold text-slate-900">
+                          {selectedQuote.currency} {Number(selectedQuote.subtotal || selectedQuote.totalAmount).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                        </span>
+                      </div>
+
+                      <div className="flex justify-between items-center p-2.5 rounded-lg bg-sky-50 border border-sky-200">
+                        <span className="font-bold text-slate-900">Total Quoted</span>
+                        <span className="font-mono font-black text-sky-600 text-sm">
+                          {selectedQuote.currency} {Number(selectedQuote.totalAmount).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Footer Terms */}
+                  <div className="pt-6 text-[10px] text-slate-500 space-y-2">
+                    <div className="font-bold uppercase tracking-wider text-slate-700">Terms & Conditions:</div>
+                    <ul className="list-disc pl-4 space-y-0.5 leading-relaxed">
+                      <li>The current schedule can be canceled without prior notice from the airline.</li>
+                      <li>The current air ticket itinerary date changes, penalties apply.</li>
+                      <li>Non-refundable air fares for all tickets.</li>
+                    </ul>
+                    <div className="pt-4 border-t border-slate-200 text-center font-mono font-bold text-slate-600 text-xs">
+                      WWW.SEASONTRAVELS.COM &bull; Stockholm, Copenhagen, Rome, Colombo
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
+          ) : (
+            /* Full Table View when no single quote is active */
+            <div className="glass-card rounded-2xl overflow-hidden shadow-xs">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs text-slate-700 dark:text-slate-300">
+                  <thead className="bg-slate-100/80 dark:bg-slate-950/80 text-slate-600 dark:text-slate-400 uppercase text-[10px] tracking-wider border-b border-slate-200 dark:border-slate-800">
+                    <tr>
+                      <th className="p-4">Date</th>
+                      <th className="p-4">Quote Number</th>
+                      <th className="p-4">Reference Number</th>
+                      <th className="p-4">Customer Name</th>
+                      <th className="p-4 text-center">Status</th>
+                      <th className="p-4 text-right">Amount</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800/50">
+                    {loading ? (
+                      <tr>
+                        <td colSpan={6} className="p-8 text-center text-slate-400 dark:text-slate-500">
+                          Loading quotations...
+                        </td>
+                      </tr>
+                    ) : filteredQuotations.length === 0 ? (
+                      <tr>
+                        <td colSpan={6} className="p-8 text-center text-slate-400 dark:text-slate-500 italic">
+                          {search
+                            ? `No quotations matching "${search}"`
+                            : 'No quotations created yet. Click "Add Quotation" above to create one.'}
+                        </td>
+                      </tr>
+                    ) : (
+                      filteredQuotations.map((q) => {
+                        const cust = customers.find(
+                          (c) => c.customerId === q.customerId || c._id === q.customerId
+                        );
+                        const displayCustomerName =
+                          q.customerName ||
+                          cust?.displayName ||
+                          cust?.fullName ||
+                          q.customerId ||
+                          'Customer';
 
-            {/* Total Summary */}
-            <div className="flex justify-between items-center bg-sky-50 dark:bg-sky-950/60 p-3.5 rounded-xl border border-sky-200 dark:border-sky-800 text-xs">
-              <span className="font-bold text-slate-800 dark:text-slate-200">Total Quoted Amount</span>
-              <span className="font-mono text-base font-bold text-sky-600 dark:text-sky-400">
-                {selectedQuote.currency}{' '}
-                {selectedQuote.totalAmount?.toLocaleString(undefined, { minimumFractionDigits: 2 })}
-              </span>
-            </div>
-
-            {/* Modal Actions */}
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => router.push(`/sales/quotations/new?id=${selectedQuote._id}`)}
-                  className="px-2.5 py-1.5 border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold text-xs rounded-lg flex items-center space-x-1.5 transition cursor-pointer whitespace-nowrap"
-                >
-                  <Edit3 className="w-3.5 h-3.5 text-sky-500" />
-                  <span>Edit Quotation</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleDownloadPDF(selectedQuote)}
-                  className="px-2.5 py-1.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold text-xs rounded-lg flex items-center justify-center space-x-1.5 transition cursor-pointer border border-slate-200 dark:border-slate-700 whitespace-nowrap"
-                >
-                  <Download className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
-                  <span>Download PDF</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleDeleteQuotation(selectedQuote._id)}
-                  className="px-2.5 py-1.5 border border-red-200 dark:border-red-900/60 hover:bg-red-50 dark:hover:bg-red-950/40 text-red-600 dark:text-red-400 font-semibold text-xs rounded-lg flex items-center space-x-1.5 transition cursor-pointer whitespace-nowrap"
-                  title="Delete Quotation"
-                >
-                  <Trash2 className="w-3.5 h-3.5 text-red-500" />
-                  <span>Delete</span>
-                </button>
+                        return (
+                          <tr
+                            key={q._id}
+                            onClick={() => setSelectedQuote(q)}
+                            className="hover:bg-sky-50/60 dark:hover:bg-slate-800/50 transition cursor-pointer group"
+                          >
+                            <td className="p-4 text-slate-600 dark:text-slate-400 whitespace-nowrap">
+                              {q.quotationDate}
+                            </td>
+                            <td className="p-4 font-mono font-bold text-sky-600 dark:text-sky-400 whitespace-nowrap">
+                              <span className="group-hover:underline">
+                                {q.quotationNumber}
+                              </span>
+                            </td>
+                            <td className="p-4 font-mono text-slate-600 dark:text-slate-400 whitespace-nowrap">
+                              {q.referenceNumber || '-'}
+                            </td>
+                            <td className="p-4 font-semibold text-slate-900 dark:text-slate-100">
+                              {displayCustomerName}
+                            </td>
+                            <td className="p-4 text-center whitespace-nowrap">
+                              <span
+                                className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase ${
+                                  q.status === 'INVOICED' || q.status === 'CONVERTED'
+                                    ? 'bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 border border-emerald-300 dark:border-emerald-800/60'
+                                    : q.status === 'SENT'
+                                    ? 'bg-sky-100 dark:bg-sky-500/20 text-sky-700 dark:text-sky-400'
+                                    : q.status === 'DRAFT'
+                                    ? 'bg-amber-100 dark:bg-amber-500/20 text-amber-700 dark:text-amber-400 border border-amber-300 dark:border-amber-800/80'
+                                    : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400'
+                                }`}
+                              >
+                                {q.status === 'CONVERTED' ? 'INVOICED' : q.status}
+                              </span>
+                            </td>
+                            <td className="p-4 text-right font-mono font-bold text-slate-900 dark:text-slate-100 whitespace-nowrap">
+                              {q.currency}{' '}
+                              {q.totalAmount.toLocaleString(undefined, {
+                                minimumFractionDigits: 2,
+                                maximumFractionDigits: 2,
+                              })}
+                            </td>
+                          </tr>
+                        );
+                      })
+                    )}
+                  </tbody>
+                </table>
               </div>
-
-              <div className="flex items-center gap-1.5">
-                {selectedQuote.status === 'DRAFT' && (
-                  <button
-                    type="button"
-                    onClick={() => handleMarkAsSent(selectedQuote._id)}
-                    disabled={updatingStatusId === selectedQuote._id}
-                    className="px-2.5 py-1.5 bg-amber-500 hover:bg-amber-600 active:bg-amber-700 text-white font-semibold text-xs rounded-lg flex items-center space-x-1.5 shadow-sm transition cursor-pointer disabled:opacity-50 whitespace-nowrap"
-                  >
-                    <Send className="w-3.5 h-3.5" />
-                    <span>{updatingStatusId === selectedQuote._id ? 'Sending...' : 'Mark as Sent'}</span>
-                  </button>
-                )}
-
-                {selectedQuote.status !== 'INVOICED' && selectedQuote.status !== 'CONVERTED' ? (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setInvoiceNumInput('');
-                      setConvertModalQuote(selectedQuote);
-                    }}
-                    className="px-3 py-1.5 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 active:from-emerald-600 active:to-teal-600 text-slate-950 font-bold text-xs rounded-lg shadow-sm transition cursor-pointer flex items-center space-x-1.5 whitespace-nowrap"
-                  >
-                    <span>Convert to Invoice</span>
-                  </button>
-                ) : (
-                  <span className="text-xs text-emerald-700 dark:text-emerald-300 font-bold flex items-center space-x-1.5 px-2.5 py-1.5 bg-emerald-100 dark:bg-emerald-950/40 rounded-lg border border-emerald-300 dark:border-emerald-800 whitespace-nowrap">
-                    <CheckCircle className="w-3.5 h-3.5 text-emerald-600" />
-                    <span>Invoiced</span>
-                  </span>
-                )}
-              </div>
             </div>
-          </div>
-        </div>
-      )}
+          )}
+        </main>
+      </div>
 
       {/* Convert to Invoice Prompt Modal: asks for SVE invoice number */}
       {convertModalQuote && (

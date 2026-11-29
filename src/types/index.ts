@@ -73,6 +73,18 @@ export interface ICompany {
   };
   termsAndConditions?: string;
   footerText?: string;
+  pdfSettings?: {
+    primaryColor?: string;
+    invoiceTitle?: string;
+    quotationTitle?: string;
+    invoiceTerms?: string;
+    quotationTerms?: string;
+    footerNotes?: string;
+    showBankDetails?: boolean;
+    showAirlineLogo?: boolean;
+    showPaidStamp?: boolean;
+    customLogoUrl?: string;
+  };
   createdAt?: string;
   updatedAt?: string;
 }
@@ -477,6 +489,35 @@ export interface IItem {
   price?: number;
   airlineCode?: string;
   imageUrl?: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface IBillItem {
+  description: string;
+  quantity: number;
+  unitPrice: number;
+  total: number;
+}
+
+export interface IBill {
+  _id?: string;
+  billNumber: string;
+  vendorId: string;
+  vendorName?: string;
+  companyId: string;
+  financialYearId?: string;
+  billDate: string;
+  dueDate?: string;
+  orderNumber?: string;
+  currency: string;
+  items: IBillItem[];
+  subtotal: number;
+  taxAmount?: number;
+  totalAmount: number;
+  paidAmount: number;
+  status: 'DRAFT' | 'OPEN' | 'PAID' | 'VOID';
+  notes?: string;
   createdAt?: string;
   updatedAt?: string;
 }

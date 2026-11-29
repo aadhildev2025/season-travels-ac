@@ -12,10 +12,12 @@ import {
   Package,
   Users,
   Building,
+  ShoppingBag,
   Calculator,
   BarChart3,
   Mail,
   ShieldCheck,
+  Settings,
   ChevronDown,
   ChevronRight,
 } from 'lucide-react';
@@ -104,11 +106,11 @@ export function Sidebar() {
       ],
     },
     {
-      label: 'Vendors',
-      icon: Building,
+      label: 'Purchases',
+      icon: ShoppingBag,
       items: [
-        { label: 'Vendor Directory', href: '/vendors' },
-        { label: 'Vendor Statements', href: '/vendors/statement' },
+        { label: 'Vendors', href: '/vendors' },
+        { label: 'Bills', href: '/purchases/bills' },
       ],
     },
     {

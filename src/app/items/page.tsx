@@ -6,7 +6,7 @@ import { useApp } from '@/context/AppContext';
 import { Header } from '@/components/layout/Header';
 import { Sidebar } from '@/components/layout/Sidebar';
 import { fetchApi, getCachedData, hasCachedApiData, clearApiCache } from '@/lib/client-api';
-import { detectAirlineFromItemName, findAirlineByIata, DetectedAirline } from '@/lib/countries';
+import { detectAirlineFromItemName, findAirlineByIata, DetectedAirline, AIRLINE_DIRECTORY, getAirlineLogoUrl } from '@/lib/countries';
 import { IItem } from '@/types';
 import {
   Package,
@@ -49,6 +49,9 @@ function ItemsContent() {
   const [price, setPrice] = useState<string>('');
   const [imageUrl, setImageUrl] = useState('');
   const [customImageChosen, setCustomImageChosen] = useState(false);
+  const [showAirlinePicker, setShowAirlinePicker] = useState(false);
+  const [airlineSearch, setAirlineSearch] = useState('');
+  const [manualAirlineCode, setManualAirlineCode] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
@@ -62,14 +65,27 @@ function ItemsContent() {
     return detectAirlineFromItemName(name);
   }, [name]);
 
-  // When detected airline changes, auto-set default logo if user has not uploaded a custom picture
+  // When detected airline changes, auto-set default logo if user has not uploaded a custom picture or manually selected
   useEffect(() => {
+    if (manualAirlineCode) return;
     if (detectedAirline && !customImageChosen) {
       setImageUrl(detectedAirline.logoUrl);
     } else if (!detectedAirline && !customImageChosen && !editingItem) {
       setImageUrl('');
     }
-  }, [detectedAirline, customImageChosen, editingItem]);
+  }, [detectedAirline, customImageChosen, editingItem, manualAirlineCode]);
+
+  const filteredAirlineDirectory = useMemo(() => {
+    if (!airlineSearch.trim()) return AIRLINE_DIRECTORY.slice(0, 36);
+    const s = airlineSearch.toLowerCase();
+    return AIRLINE_DIRECTORY.filter(
+      (al) =>
+        al.name.toLowerCase().includes(s) ||
+        al.iata.toLowerCase().includes(s) ||
+        al.country?.toLowerCase().includes(s) ||
+        al.aliases?.some((a) => a.toLowerCase().includes(s))
+    );
+  }, [airlineSearch]);
 
   const loadItems = async () => {
     const url = getItemsUrl();
@@ -109,6 +125,9 @@ function ItemsContent() {
     setPrice('');
     setImageUrl('');
     setCustomImageChosen(false);
+    setShowAirlinePicker(false);
+    setAirlineSearch('');
+    setManualAirlineCode('');
     setError('');
     setModalOpen(true);
   };
@@ -119,6 +138,9 @@ function ItemsContent() {
     setPrice(item.price !== undefined && item.price !== null && item.price > 0 ? String(item.price) : '');
     setImageUrl(item.imageUrl || '');
     setCustomImageChosen(!!item.imageUrl && !detectAirlineFromItemName(item.name));
+    setShowAirlinePicker(false);
+    setAirlineSearch('');
+    setManualAirlineCode(item.airlineCode || '');
     setError('');
     setModalOpen(true);
   };
@@ -164,9 +186,10 @@ function ItemsContent() {
     setSaving(true);
 
     try {
-      const finalAirline = detectAirlineFromItemName(upperName);
-      const finalImageUrl = imageUrl.trim() || (finalAirline ? finalAirline.logoUrl : '');
-      const finalAirlineCode = finalAirline ? finalAirline.iata : (editingItem?.airlineCode || '');
+      const detected = detectAirlineFromItemName(upperName);
+      const chosenAirline = manualAirlineCode ? findAirlineByIata(manualAirlineCode) : detected;
+      const finalImageUrl = imageUrl.trim() || (chosenAirline ? chosenAirline.logoUrl : '');
+      const finalAirlineCode = manualAirlineCode || (chosenAirline ? chosenAirline.iata : (editingItem?.airlineCode || ''));
       const parsedPrice = price.trim() !== '' && !isNaN(Number(price)) ? Number(price) : 0;
 
       if (editingItem && editingItem._id) {
@@ -592,8 +615,21 @@ function ItemsContent() {
                     </div>
                   )}
 
-                  {/* Upload or Custom URL options */}
+                  {/* Upload or Choose Airline options */}
                   <div className="flex items-center space-x-2">
+                    <button
+                      type="button"
+                      onClick={() => setShowAirlinePicker(!showAirlinePicker)}
+                      className={`flex-1 flex items-center justify-center space-x-1.5 px-3 py-2 border rounded-xl text-xs font-semibold transition cursor-pointer ${
+                        showAirlinePicker
+                          ? 'bg-sky-500 text-white border-sky-500 shadow-sm'
+                          : 'bg-sky-50 dark:bg-sky-950/40 hover:bg-sky-100 dark:hover:bg-sky-900/60 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-800'
+                      }`}
+                    >
+                      <Plane className="w-3.5 h-3.5" />
+                      <span>{showAirlinePicker ? 'Close Airline Directory' : 'Browse Airline Logos'}</span>
+                    </button>
+
                     <input
                       ref={fileInputRef}
                       type="file"
@@ -607,9 +643,71 @@ function ItemsContent() {
                       className="flex-1 flex items-center justify-center space-x-1.5 px-3 py-2 bg-slate-100 dark:bg-slate-900 hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-medium transition cursor-pointer"
                     >
                       <Upload className="w-3.5 h-3.5 text-sky-500" />
-                      <span>Upload Custom Picture</span>
+                      <span>Upload Picture</span>
                     </button>
                   </div>
+
+                  {/* Manual Airline Logo Directory Picker */}
+                  {showAirlinePicker && (
+                    <div className="p-3 bg-slate-50 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 rounded-xl space-y-2.5 animate-in fade-in duration-150">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[11px] font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
+                          Select Airline Logo
+                        </span>
+                        <span className="text-[10px] text-slate-400">Click any airline to apply</span>
+                      </div>
+
+                      <div className="relative">
+                        <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                        <input
+                          type="text"
+                          placeholder="Search airline by name, code (QR, EK, SAS, TK, UL)..."
+                          value={airlineSearch}
+                          onChange={(e) => setAirlineSearch(e.target.value)}
+                          className="w-full bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg pl-8 pr-3 py-1.5 text-xs text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:border-sky-500"
+                        />
+                      </div>
+
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-48 overflow-y-auto p-1 pr-1.5">
+                        {filteredAirlineDirectory.map((al) => (
+                          <button
+                            key={al.iata}
+                            type="button"
+                            onClick={() => {
+                              setImageUrl(getAirlineLogoUrl(al.iata));
+                              setManualAirlineCode(al.iata);
+                              setCustomImageChosen(true);
+                              setShowAirlinePicker(false);
+                            }}
+                            className={`flex items-center space-x-2 p-2 rounded-lg border text-left transition hover:bg-sky-50 dark:hover:bg-slate-800 cursor-pointer ${
+                              manualAirlineCode === al.iata
+                                ? 'border-sky-500 bg-sky-50/60 dark:bg-sky-950/50 ring-1 ring-sky-500'
+                                : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950'
+                            }`}
+                          >
+                            <div className="w-7 h-7 rounded bg-white p-0.5 border border-slate-200 shrink-0 flex items-center justify-center overflow-hidden">
+                              <img
+                                src={getAirlineLogoUrl(al.iata)}
+                                alt={al.name}
+                                className="w-full h-full object-contain"
+                                onError={(e) => {
+                                  (e.target as HTMLElement).style.display = 'none';
+                                }}
+                              />
+                            </div>
+                            <div className="min-w-0 flex-1">
+                              <span className="block text-[11px] font-bold text-slate-800 dark:text-slate-200 truncate">
+                                {al.name}
+                              </span>
+                              <span className="text-[10px] text-sky-600 dark:text-sky-400 font-mono font-semibold">
+                                {al.iata}
+                              </span>
+                            </div>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </div>
               </div>
 

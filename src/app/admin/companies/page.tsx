@@ -25,13 +25,15 @@ import {
   Search,
   UserPlus,
   CheckCircle2,
+  FileText,
+  Palette,
 } from 'lucide-react';
 
 export default function CompaniesPage() {
   const { user, selectedCompany, companies = [], refreshData } = useApp();
 
-  // Tab State: 'profile' (User Profile), 'users' (User Management), or 'company' (Company Settings)
-  const [activeTab, setActiveTab] = useState<'profile' | 'users' | 'company'>('company');
+  // Tab State: 'profile', 'users', 'company', or 'pdf'
+  const [activeTab, setActiveTab] = useState<'profile' | 'users' | 'company' | 'pdf'>('company');
 
   // User Profile Form State
   const [profileName, setProfileName] = useState(user?.name || '');
@@ -75,6 +77,20 @@ export default function CompaniesPage() {
   const [invoicePrefix, setInvoicePrefix] = useState('');
   const [terms, setTerms] = useState('');
   const [footer, setFooter] = useState('');
+
+  // PDF Customization State
+  const [pdfPrimaryColor, setPdfPrimaryColor] = useState('#0284c7');
+  const [pdfInvoiceTitle, setPdfInvoiceTitle] = useState('TAX INVOICE');
+  const [pdfQuotationTitle, setPdfQuotationTitle] = useState('FLIGHT QUOTATION');
+  const [pdfInvoiceTerms, setPdfInvoiceTerms] = useState('');
+  const [pdfQuotationTerms, setPdfQuotationTerms] = useState('');
+  const [pdfFooterNotes, setPdfFooterNotes] = useState('');
+  const [pdfShowBankDetails, setPdfShowBankDetails] = useState(true);
+  const [pdfShowAirlineLogo, setPdfShowAirlineLogo] = useState(true);
+  const [pdfShowPaidStamp, setPdfShowPaidStamp] = useState(true);
+  const [pdfCustomLogoUrl, setPdfCustomLogoUrl] = useState('');
+  const [pdfSaving, setPdfSaving] = useState(false);
+  const [pdfSaved, setPdfSaved] = useState(false);
 
   // Auto-switch to profile or users tab if URL contains ?tab=...
   useEffect(() => {
@@ -471,8 +487,55 @@ export default function CompaniesPage() {
       setInvoicePrefix(selectedCompany.prefixes?.invoice || 'INV');
       setTerms(selectedCompany.termsAndConditions || '');
       setFooter(selectedCompany.footerText || '');
+
+      const ps = (selectedCompany as any).pdfSettings || {};
+      setPdfPrimaryColor(ps.primaryColor || '#0284c7');
+      setPdfInvoiceTitle(ps.invoiceTitle || 'TAX INVOICE');
+      setPdfQuotationTitle(ps.quotationTitle || 'FLIGHT QUOTATION');
+      setPdfInvoiceTerms(ps.invoiceTerms || selectedCompany.termsAndConditions || '');
+      setPdfQuotationTerms(ps.quotationTerms || selectedCompany.termsAndConditions || '');
+      setPdfFooterNotes(ps.footerNotes || selectedCompany.footerText || '');
+      setPdfShowBankDetails(ps.showBankDetails !== false);
+      setPdfShowAirlineLogo(ps.showAirlineLogo !== false);
+      setPdfShowPaidStamp(ps.showPaidStamp !== false);
+      setPdfCustomLogoUrl(ps.customLogoUrl || '');
     }
   }, [selectedCompany]);
+
+  // Save PDF Customization
+  const handlePdfSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedCompany?._id) return;
+
+    setPdfSaving(true);
+    const res = await fetchApi('/api/companies', {
+      method: 'PUT',
+      body: JSON.stringify({
+        _id: selectedCompany._id,
+        pdfSettings: {
+          primaryColor: pdfPrimaryColor,
+          invoiceTitle: pdfInvoiceTitle,
+          quotationTitle: pdfQuotationTitle,
+          invoiceTerms: pdfInvoiceTerms,
+          quotationTerms: pdfQuotationTerms,
+          footerNotes: pdfFooterNotes,
+          showBankDetails: pdfShowBankDetails,
+          showAirlineLogo: pdfShowAirlineLogo,
+          showPaidStamp: pdfShowPaidStamp,
+          customLogoUrl: pdfCustomLogoUrl,
+        },
+      }),
+    });
+
+    if (res.success) {
+      setPdfSaved(true);
+      await refreshData();
+      setTimeout(() => setPdfSaved(false), 3000);
+    } else {
+      alert(`Error saving PDF customization: ${res.error}`);
+    }
+    setPdfSaving(false);
+  };
 
   // Save User Profile (Change Name / Password)
   const handleProfileSave = async (e: React.FormEvent) => {
@@ -662,6 +725,19 @@ export default function CompaniesPage() {
             >
               <Building2 className="w-4 h-4" />
               <span>Company Branding & Settings</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab('pdf')}
+              className={`flex items-center space-x-2 px-4 py-2 rounded-xl text-xs font-semibold transition ${
+                activeTab === 'pdf'
+                  ? 'bg-sky-500 text-white shadow-md shadow-sky-500/20'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800/60'
+              }`}
+            >
+              <FileText className="w-4 h-4" />
+              <span>PDF Templates & Customization</span>
             </button>
           </div>
 
@@ -1055,6 +1131,237 @@ export default function CompaniesPage() {
               >
                 <Save className="w-4 h-4" />
                 <span>{saving ? 'Saving Changes...' : 'Save Company Branding & Settings'}</span>
+              </button>
+            </form>
+          )}
+
+          {/* TAB 4: PDF TEMPLATE CUSTOMIZATION (INVOICE & QUOTATION) */}
+          {activeTab === 'pdf' && (
+            <form onSubmit={handlePdfSave} className="space-y-6">
+              {/* PDF Settings Header Card */}
+              <div className="p-6 rounded-2xl bg-gradient-to-r from-sky-500/10 via-indigo-500/5 to-transparent border border-sky-500/20 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                <div className="flex items-center space-x-4">
+                  <div className="w-12 h-12 rounded-2xl bg-sky-500 text-white flex items-center justify-center shadow-md">
+                    <FileText className="w-6 h-6" />
+                  </div>
+                  <div>
+                    <h2 className="text-base font-bold text-slate-900 dark:text-white flex items-center space-x-2">
+                      <span>PDF Document Template Customization</span>
+                      {selectedCompany && (
+                        <CountryFlag country={selectedCompany.country} code={selectedCompany.code} size="sm" />
+                      )}
+                    </h2>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                      Customize titles, branding colors, terms & conditions, and layout for {selectedCompany?.name || 'Company'} PDFs
+                    </p>
+                  </div>
+                </div>
+
+                {pdfSaved && (
+                  <div className="px-4 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 text-xs font-bold flex items-center space-x-2 animate-in fade-in">
+                    <CheckCircle2 className="w-4 h-4" />
+                    <span>PDF Settings Saved!</span>
+                  </div>
+                )}
+              </div>
+
+              {/* Section 1: Colors & Document Titles */}
+              <div className="glass-card p-6 rounded-2xl space-y-4 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 shadow-sm">
+                <h3 className="text-sm font-bold text-sky-600 dark:text-sky-400 uppercase tracking-wider flex items-center space-x-2">
+                  <Palette className="w-4 h-4" />
+                  <span>Branding & Document Titles</span>
+                </h3>
+
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  {/* Primary Color */}
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                      Theme Accent Color
+                    </label>
+                    <div className="flex items-center space-x-2">
+                      <input
+                        type="color"
+                        value={pdfPrimaryColor}
+                        onChange={(e) => setPdfPrimaryColor(e.target.value)}
+                        className="w-10 h-10 rounded-xl border border-slate-200 dark:border-slate-700 cursor-pointer p-0.5 bg-transparent"
+                      />
+                      <input
+                        type="text"
+                        value={pdfPrimaryColor}
+                        onChange={(e) => setPdfPrimaryColor(e.target.value)}
+                        className="flex-1 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl p-2.5 text-xs font-mono font-bold"
+                        placeholder="#0284c7"
+                      />
+                    </div>
+                    {/* Quick color swatches */}
+                    <div className="flex items-center space-x-1.5 mt-2">
+                      {['#0284c7', '#059669', '#4f46e5', '#d97706', '#dc2626', '#0f172a'].map((clr) => (
+                        <button
+                          key={clr}
+                          type="button"
+                          onClick={() => setPdfPrimaryColor(clr)}
+                          style={{ backgroundColor: clr }}
+                          className={`w-5 h-5 rounded-full border-2 transition cursor-pointer ${
+                            pdfPrimaryColor === clr ? 'border-white ring-2 ring-sky-500 scale-110' : 'border-transparent'
+                          }`}
+                        />
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Invoice Title */}
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                      Invoice PDF Title
+                    </label>
+                    <input
+                      type="text"
+                      value={pdfInvoiceTitle}
+                      onChange={(e) => setPdfInvoiceTitle(e.target.value)}
+                      placeholder="e.g. TAX INVOICE, INVOICE, BILL"
+                      className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl p-2.5 text-xs font-bold"
+                    />
+                    <p className="text-[10px] text-slate-400 mt-1">Displayed in top header of invoice PDFs</p>
+                  </div>
+
+                  {/* Quotation Title */}
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                      Quotation PDF Title
+                    </label>
+                    <input
+                      type="text"
+                      value={pdfQuotationTitle}
+                      onChange={(e) => setPdfQuotationTitle(e.target.value)}
+                      placeholder="e.g. FLIGHT QUOTATION, ESTIMATE"
+                      className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl p-2.5 text-xs font-bold"
+                    />
+                    <p className="text-[10px] text-slate-400 mt-1">Displayed in top header of quotation PDFs</p>
+                  </div>
+                </div>
+
+                {/* Custom Logo URL */}
+                <div className="pt-2">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Custom Logo URL (Optional Override)
+                  </label>
+                  <input
+                    type="text"
+                    value={pdfCustomLogoUrl}
+                    onChange={(e) => setPdfCustomLogoUrl(e.target.value)}
+                    placeholder="https://... or leave blank to use company default logo"
+                    className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl p-2.5 text-xs font-mono"
+                  />
+                </div>
+              </div>
+
+              {/* Section 2: Display Toggles */}
+              <div className="glass-card p-6 rounded-2xl space-y-4 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 shadow-sm">
+                <h3 className="text-sm font-bold text-sky-600 dark:text-sky-400 uppercase tracking-wider">
+                  Document Elements & Layout Toggles
+                </h3>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  {/* Bank Details */}
+                  <label className="flex items-start space-x-3 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50 cursor-pointer hover:bg-slate-100/50 dark:hover:bg-slate-900 transition">
+                    <input
+                      type="checkbox"
+                      checked={pdfShowBankDetails}
+                      onChange={(e) => setPdfShowBankDetails(e.target.checked)}
+                      className="w-4 h-4 mt-0.5 rounded text-sky-600 border-slate-300 focus:ring-sky-500"
+                    />
+                    <div>
+                      <span className="text-xs font-bold text-slate-900 dark:text-slate-100 block">Bank Account Details</span>
+                      <span className="text-[11px] text-slate-500 dark:text-slate-400">Print bank name, account number & IBAN in invoice footer</span>
+                    </div>
+                  </label>
+
+                  {/* Airline Logos */}
+                  <label className="flex items-start space-x-3 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50 cursor-pointer hover:bg-slate-100/50 dark:hover:bg-slate-900 transition">
+                    <input
+                      type="checkbox"
+                      checked={pdfShowAirlineLogo}
+                      onChange={(e) => setPdfShowAirlineLogo(e.target.checked)}
+                      className="w-4 h-4 mt-0.5 rounded text-sky-600 border-slate-300 focus:ring-sky-500"
+                    />
+                    <div>
+                      <span className="text-xs font-bold text-slate-900 dark:text-slate-100 block">Airline Logos</span>
+                      <span className="text-[11px] text-slate-500 dark:text-slate-400">Render airline logos inside flight itinerary tables</span>
+                    </div>
+                  </label>
+
+                  {/* Paid Stamp */}
+                  <label className="flex items-start space-x-3 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50 cursor-pointer hover:bg-slate-100/50 dark:hover:bg-slate-900 transition">
+                    <input
+                      type="checkbox"
+                      checked={pdfShowPaidStamp}
+                      onChange={(e) => setPdfShowPaidStamp(e.target.checked)}
+                      className="w-4 h-4 mt-0.5 rounded text-sky-600 border-slate-300 focus:ring-sky-500"
+                    />
+                    <div>
+                      <span className="text-xs font-bold text-slate-900 dark:text-slate-100 block">PAID Stamp / Ribbon</span>
+                      <span className="text-[11px] text-slate-500 dark:text-slate-400">Display green diagonal "PAID" badge when invoice is settled</span>
+                    </div>
+                  </label>
+                </div>
+              </div>
+
+              {/* Section 3: Terms & Conditions */}
+              <div className="glass-card p-6 rounded-2xl space-y-4 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 shadow-sm">
+                <h3 className="text-sm font-bold text-sky-600 dark:text-sky-400 uppercase tracking-wider">
+                  Terms & Conditions Customization
+                </h3>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                      Invoice Terms & Conditions
+                    </label>
+                    <textarea
+                      rows={5}
+                      value={pdfInvoiceTerms}
+                      onChange={(e) => setPdfInvoiceTerms(e.target.value)}
+                      placeholder="Enter line-separated terms for Invoices:&#10;* The current schedule can be canceled without prior notice&#10;* Penalties apply for date changes&#10;* Non-refundable air fares"
+                      className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl p-3 text-xs font-mono leading-relaxed"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                      Quotation Terms & Conditions
+                    </label>
+                    <textarea
+                      rows={5}
+                      value={pdfQuotationTerms}
+                      onChange={(e) => setPdfQuotationTerms(e.target.value)}
+                      placeholder="Enter line-separated terms for Quotations:&#10;* Price quoted is subject to seat availability&#10;* Valid until expiry date&#10;* Fares may change prior to ticketing"
+                      className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl p-3 text-xs font-mono leading-relaxed"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    PDF Footer Notes / Disclaimers
+                  </label>
+                  <input
+                    type="text"
+                    value={pdfFooterNotes}
+                    onChange={(e) => setPdfFooterNotes(e.target.value)}
+                    placeholder="e.g. Thank you for booking with Season Travels! For 24/7 assistance call +46 737887845"
+                    className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl p-2.5 text-xs"
+                  />
+                </div>
+              </div>
+
+              {/* Save Button */}
+              <button
+                type="submit"
+                disabled={pdfSaving}
+                className="w-full py-3 bg-sky-500 hover:bg-sky-600 active:bg-sky-700 text-white font-semibold text-xs rounded-xl shadow-lg flex items-center justify-center space-x-2 transition disabled:opacity-50 cursor-pointer"
+              >
+                <Save className="w-4 h-4" />
+                <span>{pdfSaving ? 'Saving PDF Settings...' : 'Save PDF Template Customization'}</span>
               </button>
             </form>
           )}

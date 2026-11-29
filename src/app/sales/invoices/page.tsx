@@ -28,6 +28,11 @@ import {
   Globe,
   Mail,
   Loader2,
+  Share2,
+  Printer,
+  Paperclip,
+  ChevronDown,
+  Check,
 } from 'lucide-react';
 
 export default function InvoicesPage() {
@@ -171,6 +176,15 @@ export default function InvoicesPage() {
       alert(`Error sending email: ${err.message}`);
     } finally {
       setSendingEmailId(null);
+    }
+  };
+
+  const handleShareInvoice = (inv: any) => {
+    if (typeof window !== 'undefined') {
+      const shareUrl = `${window.location.origin}/sales/invoices?id=${inv._id}`;
+      navigator.clipboard.writeText(shareUrl);
+      setNotification(`✓ Link to Invoice ${inv.invoiceNumber} copied to clipboard!`);
+      setTimeout(() => setNotification(''), 4000);
     }
   };
 
@@ -535,96 +549,503 @@ export default function InvoicesPage() {
             </div>
           )}
 
-          <div className="glass-card rounded-2xl overflow-hidden">
-            <table className="w-full text-left text-xs text-slate-700 dark:text-slate-300">
-              <thead className="bg-slate-100/80 dark:bg-slate-950/80 text-slate-600 dark:text-slate-400 uppercase text-[10px] tracking-wider border-b border-slate-200 dark:border-slate-800">
-                <tr>
-                  <th className="p-4">Country</th>
-                  <th className="p-4">Invoice #</th>
-                  <th className="p-4">Customer</th>
-                  <th className="p-4">Invoice / Due Date</th>
-                  <th className="p-4 text-right">Total Amount</th>
-                  <th className="p-4 text-right">Paid Amount</th>
-                  <th className="p-4 text-right">Outstanding</th>
-                  <th className="p-4 text-center">Status</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-200/60 dark:divide-slate-800/50">
-                {loading ? (
-                  <tr>
-                    <td colSpan={8} className="p-8 text-center text-slate-400">Loading invoices...</td>
-                  </tr>
-                ) : filteredInvoices.length === 0 ? (
-                  <tr>
-                    <td colSpan={8} className="p-8 text-center text-slate-400 italic">
-                      {statusFilter !== 'ALL' ? 'No invoices match the selected filter.' : 'No invoices issued for this company yet.'}
-                    </td>
-                  </tr>
-                ) : (
-                  filteredInvoices.map((inv) => (
-                    <tr
-                      key={inv._id}
-                      onClick={() => handleOpenViewInvoice(inv)}
-                      className="hover:bg-sky-50/60 dark:hover:bg-slate-800/40 transition cursor-pointer group"
-                    >
-                      <td className="p-4">
-                        <div className="flex items-center space-x-2">
-                          <CountryFlag country={inv.companyCountry} code={inv.companyCode} size="sm" />
-                          <span className="font-semibold text-xs text-slate-800 dark:text-slate-200">
-                            {inv.companyCountry || inv.companyName || 'Season Travels'}
+          {/* View Mode: Split Master-Detail View when an invoice is clicked, or Full Table View */}
+          {viewInvoice ? (
+            <div className="flex flex-col lg:flex-row gap-5 items-start">
+              {/* Left Column: All Invoices List (Zoho Master View) */}
+              <div className="w-full lg:w-80 xl:w-96 glass-card rounded-2xl overflow-hidden shrink-0 flex flex-col max-h-[calc(100vh-160px)] sticky top-6 shadow-sm border border-slate-200 dark:border-slate-800">
+                <div className="p-3.5 border-b border-slate-200 dark:border-slate-800 bg-slate-100/70 dark:bg-slate-950/70 flex items-center justify-between">
+                  <div className="flex items-center space-x-2">
+                    <span className="font-bold text-xs text-slate-900 dark:text-white">All Invoices</span>
+                    <span className="text-[10px] font-bold bg-sky-500/10 text-sky-600 dark:text-sky-400 px-2 py-0.5 rounded-full border border-sky-500/20">
+                      {filteredInvoices.length}
+                    </span>
+                  </div>
+                  <button
+                    onClick={() => setViewInvoice(null)}
+                    className="text-xs text-slate-500 hover:text-sky-600 dark:hover:text-sky-400 font-semibold flex items-center space-x-1 cursor-pointer"
+                  >
+                    <span>Table View</span>
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+
+                <div className="overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800/60 flex-1">
+                  {filteredInvoices.map((inv) => {
+                    const isActive = viewInvoice._id === inv._id;
+                    const cust = customers.find((c) => c.customerId === inv.customerId || c._id === inv.customerId);
+                    const custName = cust?.displayName || cust?.fullName || inv.customerName || inv.customerId || 'Customer';
+                    const isPaid = inv.paymentStatus === 'PAID' || inv.outstandingAmount <= 0;
+
+                    return (
+                      <div
+                        key={inv._id}
+                        onClick={() => handleOpenViewInvoice(inv)}
+                        className={`p-3.5 transition cursor-pointer border-l-4 ${
+                          isActive
+                            ? 'bg-sky-50/80 dark:bg-sky-950/40 border-l-sky-500 shadow-2xs'
+                            : 'hover:bg-slate-50 dark:hover:bg-slate-800/40 border-l-transparent'
+                        }`}
+                      >
+                        <div className="flex justify-between items-start mb-1">
+                          <span className="font-bold text-xs text-slate-900 dark:text-white truncate max-w-[190px]">
+                            {custName}
+                          </span>
+                          <span className="font-mono font-bold text-xs text-slate-900 dark:text-white shrink-0 ml-2">
+                            {inv.currency} {Number(inv.totalAmount).toLocaleString(undefined, { minimumFractionDigits: 2 })}
                           </span>
                         </div>
-                      </td>
-                      <td className="p-4 font-mono font-bold text-sky-600 dark:text-sky-400 whitespace-nowrap">
-                        <span className="group-hover:underline">
-                          {inv.invoiceNumber}
+                        <div className="flex items-center space-x-1.5 text-[11px] text-slate-500 dark:text-slate-400 font-mono">
+                          <span className="font-bold text-sky-600 dark:text-sky-400">{inv.invoiceNumber}</span>
+                          <span>•</span>
+                          <span>{inv.invoiceDate}</span>
+                          {inv.bookingReference && (
+                            <>
+                              <span>•</span>
+                              <span>{inv.bookingReference}</span>
+                            </>
+                          )}
+                        </div>
+                        <div className="flex items-center justify-between mt-2 pt-1">
+                          <span
+                            className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${
+                              isPaid
+                                ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 border border-emerald-300 dark:border-emerald-800'
+                                : inv.paidAmount > 0
+                                ? 'bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-400 border border-amber-300 dark:border-amber-800'
+                                : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400'
+                            }`}
+                          >
+                            {inv.paymentStatus}
+                          </span>
+                          <Paperclip className="w-3.5 h-3.5 text-slate-400 opacity-60" />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Right Column: Zoho-Style Invoice Preview & Actions Panel */}
+              <div className="flex-1 min-w-0 space-y-4">
+                {/* Top Action Bar (Reference Image Style) */}
+                <div className="bg-white dark:bg-slate-950 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+                  <div className="flex items-center space-x-3">
+                    <h2 className="text-xl font-black font-mono text-slate-900 dark:text-white">
+                      {viewInvoice.invoiceNumber}
+                    </h2>
+                    {(viewInvoice.paymentStatus === 'PAID' || viewInvoice.outstandingAmount <= 0) && (
+                      <span className="px-2.5 py-0.5 rounded-full text-xs font-bold uppercase bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 border border-emerald-300 dark:border-emerald-700 flex items-center space-x-1">
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        <span>PAID</span>
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Actions Right Buttons */}
+                  <div className="flex flex-wrap items-center gap-2">
+                    {viewInvoice.quotationId && (
+                      <button
+                        type="button"
+                        onClick={() => router.push(`/sales/quotations/new?id=${viewInvoice.quotationId}`)}
+                        className="px-3 py-1.5 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold text-xs rounded-xl flex items-center space-x-1.5 transition cursor-pointer"
+                      >
+                        <Edit3 className="w-3.5 h-3.5 text-sky-500" />
+                        <span>Edit Quote</span>
+                      </button>
+                    )}
+
+                    {viewInvoice.outstandingAmount > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => openPaymentModal(viewInvoice)}
+                        className="px-3 py-1.5 bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-xs rounded-xl shadow-sm transition inline-flex items-center space-x-1.5 cursor-pointer"
+                      >
+                        <CreditCard className="w-3.5 h-3.5" />
+                        <span>Record Payment</span>
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={() => handleEmailPDF(viewInvoice)}
+                      disabled={sendingEmailId === viewInvoice._id}
+                      className="px-3 py-1.5 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold text-xs rounded-xl flex items-center space-x-1.5 transition cursor-pointer disabled:opacity-50"
+                    >
+                      {sendingEmailId === viewInvoice._id ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin text-sky-500" />
+                      ) : (
+                        <Mail className="w-3.5 h-3.5 text-sky-500" />
+                      )}
+                      <span>Send Email</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => handleShareInvoice(viewInvoice)}
+                      className="px-3 py-1.5 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold text-xs rounded-xl flex items-center space-x-1.5 transition cursor-pointer"
+                      title="Copy Share Link"
+                    >
+                      <Share2 className="w-3.5 h-3.5 text-indigo-500" />
+                      <span>Share</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => handleDownloadPDF(viewInvoice)}
+                      className="px-3 py-1.5 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold text-xs rounded-xl flex items-center space-x-1.5 transition cursor-pointer"
+                    >
+                      <Download className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
+                      <span>PDF / Print</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        handleDeleteInvoice(viewInvoice._id, viewInvoice.invoiceNumber);
+                        setViewInvoice(null);
+                      }}
+                      className="p-1.5 border border-red-200 dark:border-red-900/60 hover:bg-red-50 dark:hover:bg-red-950/40 text-red-600 dark:text-red-400 rounded-xl transition cursor-pointer"
+                      title="Delete Invoice"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setViewInvoice(null)}
+                      className="p-1.5 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-slate-700 dark:hover:text-white rounded-xl transition cursor-pointer"
+                      title="Close Preview"
+                    >
+                      <X className="w-5 h-5" />
+                    </button>
+                  </div>
+                </div>
+
+                {/* Payments Received Banner (as in reference image) */}
+                {(() => {
+                  const invPayments = payments.filter((p: any) => p.invoiceId === viewInvoice._id);
+                  if (invPayments.length === 0 && !viewInvoice.paidAmount) return null;
+                  const payCount = invPayments.length || (viewInvoice.paidAmount > 0 ? 1 : 0);
+
+                  return (
+                    <div className="bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800/60 rounded-2xl p-3.5 flex items-center justify-between text-xs text-sky-900 dark:text-sky-200">
+                      <div className="flex items-center space-x-2 font-bold">
+                        <CheckCircle2 className="w-4 h-4 text-emerald-500" />
+                        <span>Payments Received ({payCount})</span>
+                      </div>
+                      <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                        Total Settled: {viewInvoice.currency} {Number(viewInvoice.paidAmount || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                      </span>
+                    </div>
+                  );
+                })()}
+
+                {/* Full White Document Paper (Reference Image Layout) */}
+                <div className="relative bg-white text-slate-900 rounded-2xl shadow-lg border border-slate-200 p-8 sm:p-12 max-w-4xl mx-auto overflow-hidden font-sans">
+                  {/* Diagonal Green "Paid" Ribbon Stamp (Matching Image 3) */}
+                  {(viewInvoice.paymentStatus === 'PAID' || viewInvoice.outstandingAmount <= 0) && (
+                    <div className="absolute top-0 left-0 w-36 h-36 overflow-hidden pointer-events-none z-10">
+                      <div className="bg-emerald-500 text-white font-bold text-xs uppercase tracking-widest py-1.5 text-center transform -rotate-45 -translate-x-10 translate-y-7 shadow-md w-48">
+                        Paid
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Document Header */}
+                  <div className="flex flex-col sm:flex-row justify-between items-start gap-6 border-b border-slate-200 pb-8">
+                    {/* Company Address Block */}
+                    <div className="text-xs text-slate-600 space-y-1 max-w-md">
+                      <div className="font-bold text-slate-900 text-sm">Season Travels</div>
+                      <div>Sweden, Denmark, Italy, UAE and Sri Lanka</div>
+                      <div>Njalsgade 21F, 2 Copenhagen S 2300</div>
+                      <div className="font-mono">eu@seasontravels.com</div>
+                      <div className="font-mono">+46 737887845 &nbsp; +39 0599127871</div>
+                    </div>
+
+                    {/* Order No & Balance Due Header */}
+                    <div className="text-right space-y-2 shrink-0">
+                      <div className="font-mono font-black text-slate-900 text-sm">
+                        ORDER NO : {viewInvoice.invoiceNumber}
+                      </div>
+                      <div>
+                        <span className="text-[11px] text-slate-500 block uppercase font-bold tracking-wider">Balance Due</span>
+                        <span className="text-lg font-black font-mono text-slate-900">
+                          {viewInvoice.currency} {Number(viewInvoice.outstandingAmount ?? (viewInvoice.totalAmount - (viewInvoice.paidAmount || 0))).toLocaleString(undefined, { minimumFractionDigits: 2 })}
                         </span>
-                      </td>
-                      <td className="p-4">
-                        <div className="font-semibold text-xs text-slate-800 dark:text-slate-200">
-                          {(() => {
-                            const cust = customers.find(c => c.customerId === inv.customerId || c._id === inv.customerId);
-                            return cust?.displayName || cust?.fullName || inv.customerName || inv.customerId;
-                          })()}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Bill To & Meta Section */}
+                  {(() => {
+                    const cust = customers.find((c) => c.customerId === viewInvoice.customerId || c._id === viewInvoice.customerId);
+                    const custName = cust?.displayName || cust?.fullName || viewInvoice.customerName || viewInvoice.customerId || 'Customer';
+                    const custEmail = cust?.email || viewInvoice.customerEmail || viewInvoiceQuote?.customerEmail;
+                    const custPhone = cust?.mobile || cust?.phone || viewInvoice.customerMobile || viewInvoiceQuote?.customerMobile;
+                    const bookingRef = viewInvoice.bookingReference || viewInvoiceQuote?.bookingReference || '-';
+                    const salesPerson = viewInvoice.salesperson || viewInvoiceQuote?.salesperson || 'Sheron';
+                    const subject = viewInvoice.subject || viewInvoiceQuote?.subject;
+
+                    return (
+                      <div className="py-6 border-b border-slate-200 grid grid-cols-1 sm:grid-cols-2 gap-6 text-xs">
+                        {/* Left: Bill To */}
+                        <div className="space-y-1.5">
+                          <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block">Bill To</span>
+                          <div className="font-bold text-sky-600 text-sm">{custName}</div>
+                          {custEmail && <div className="text-slate-600 font-mono">{custEmail}</div>}
+                          {custPhone && <div className="text-slate-600 font-mono">{custPhone}</div>}
+
+                          {subject && (
+                            <div className="pt-3">
+                              <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">SUBJECT :</span>
+                              <span className="font-bold text-slate-800 text-xs">{subject}</span>
+                            </div>
+                          )}
                         </div>
-                        <div className="font-mono text-[10px] text-slate-400">
-                          {inv.customerId}
+
+                        {/* Right: Date, Booking Ref, Sales Person */}
+                        <div className="space-y-2.5 text-right font-mono">
+                          <div className="flex justify-between sm:justify-end sm:space-x-4">
+                            <span className="text-slate-500">DATE :</span>
+                            <span className="font-bold text-slate-900">{viewInvoice.invoiceDate}</span>
+                          </div>
+                          <div className="flex justify-between sm:justify-end sm:space-x-4">
+                            <span className="text-slate-500">BOOKING RF. :</span>
+                            <span className="font-bold text-slate-900">{bookingRef}</span>
+                          </div>
+                          <div className="flex justify-between sm:justify-end sm:space-x-4">
+                            <span className="text-slate-500">SALES PERSON :</span>
+                            <span className="font-bold text-slate-900">{salesPerson}</span>
+                          </div>
                         </div>
-                      </td>
-                      <td className="p-4 text-slate-500 dark:text-slate-400">
-                        <div className="font-medium text-slate-800 dark:text-slate-200">{inv.invoiceDate}</div>
-                        {inv.dueDate && (
-                          <div className={`text-[10px] font-mono ${
-                            (() => {
-                              const d = getDayDiff(inv.dueDate, todayStr);
-                              if (inv.outstandingAmount > 0) {
-                                if (d !== null && d < 0) return 'text-rose-500 font-bold';
-                                if (d === 0) return 'text-sky-500 font-bold';
-                                if (d !== null && d <= 30) return 'text-indigo-500 font-semibold';
-                              }
-                              return 'text-slate-400';
-                            })()
-                          }`}>
-                            Due: {inv.dueDate}
+                      </div>
+                    );
+                  })()}
+
+                  {/* Items Table */}
+                  {(() => {
+                    const items = (viewInvoice.items && viewInvoice.items.length > 0 && viewInvoice.items[0].description)
+                      ? viewInvoice.items
+                      : (viewInvoiceQuote?.items && viewInvoiceQuote.items.length > 0)
+                      ? viewInvoiceQuote.items
+                      : (viewInvoice.items || []);
+
+                    return (
+                      <div className="py-6 border-b border-slate-200">
+                        <table className="w-full text-left text-xs">
+                          <thead>
+                            <tr className="bg-slate-800 text-white uppercase text-[10px] tracking-wider">
+                              <th className="p-3 rounded-l-lg">Item Details</th>
+                              <th className="p-3 text-right">Quantity</th>
+                              <th className="p-3 text-right">Rate</th>
+                              <th className="p-3 text-right rounded-r-lg">Amount</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-100">
+                            {items.map((it: any, i: number) => {
+                              const airlineCode = it.airlineCode || (it.flightNumber ? it.flightNumber.slice(0, 2) : '');
+
+                              return (
+                                <tr key={i} className="hover:bg-slate-50/50">
+                                  <td className="p-3.5 space-y-1.5">
+                                    <div className="flex items-center space-x-2.5">
+                                      {airlineCode && (
+                                        <div className="w-6 h-6 rounded bg-white border border-slate-200 p-0.5 flex items-center justify-center shrink-0">
+                                          <img
+                                            src={getAirlineLogoUrl(airlineCode)}
+                                            alt={airlineCode}
+                                            className="w-full h-full object-contain"
+                                            onError={(e) => { (e.target as HTMLElement).style.display = 'none'; }}
+                                          />
+                                        </div>
+                                      )}
+                                      <span className="font-bold text-slate-900 text-xs">
+                                        {it.passengerName || it.airlineName || 'Passenger Ticket'} {airlineCode ? `(${airlineCode})` : ''}
+                                      </span>
+                                      {it.flightNumber && (
+                                        <span className="font-mono text-sky-600 font-bold text-[11px]">
+                                          {it.flightNumber}
+                                        </span>
+                                      )}
+                                    </div>
+
+                                    {it.description && (
+                                      <div className="bg-slate-50 p-2 rounded-lg font-mono text-[11px] text-slate-700 whitespace-pre-line leading-relaxed">
+                                        {it.description}
+                                      </div>
+                                    )}
+
+                                    {it.baggage && (
+                                      <div className="text-[11px] text-slate-600 font-medium">
+                                        Baggage: <strong>{it.baggage}</strong>
+                                      </div>
+                                    )}
+                                  </td>
+                                  <td className="p-3.5 text-right font-mono text-slate-700">{it.quantity || 1}</td>
+                                  <td className="p-3.5 text-right font-mono text-slate-700">
+                                    {Number(it.rate || it.unitPrice || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                                  </td>
+                                  <td className="p-3.5 text-right font-mono font-bold text-slate-900">
+                                    {Number(it.total || (it.unitPrice || 0) * (it.quantity || 1)).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+                      </div>
+                    );
+                  })()}
+
+                  {/* Financial Totals & Payment Summary */}
+                  <div className="py-6 flex flex-col sm:flex-row justify-between items-start gap-6 border-b border-slate-200 text-xs">
+                    {/* Left: Payment Notes */}
+                    <div className="space-y-1.5 max-w-sm">
+                      <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block">Notes</span>
+                      <div className="text-slate-600 text-[11px] space-y-1">
+                        <div>Thank you for choosing Season Travels.</div>
+                        {viewInvoice.paidAmount > 0 && (
+                          <div className="text-emerald-700 font-semibold font-mono">
+                            Payment received on {viewInvoice.invoiceDate}
                           </div>
                         )}
-                      </td>
-                      <td className="p-4 text-right font-mono font-bold text-slate-900 dark:text-slate-100">{inv.currency} {inv.totalAmount.toLocaleString()}</td>
-                      <td className="p-4 text-right font-mono text-emerald-600 dark:text-emerald-400 font-semibold">{inv.currency} {inv.paidAmount.toLocaleString()}</td>
-                      <td className="p-4 text-right font-mono font-bold text-amber-600 dark:text-amber-400">{inv.currency} {inv.outstandingAmount.toLocaleString()}</td>
-                      <td className="p-4 text-center">
-                        <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold ${
-                          inv.paymentStatus === 'PAID' ? 'bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400' : 'bg-amber-100 dark:bg-amber-500/20 text-amber-700 dark:text-amber-400'
-                        }`}>
-                          {inv.paymentStatus}
+                      </div>
+                    </div>
+
+                    {/* Right: Subtotal, Payment Made, Balance Due */}
+                    <div className="w-full sm:w-64 space-y-2 text-right">
+                      <div className="flex justify-between items-center text-slate-600">
+                        <span>Total</span>
+                        <span className="font-mono font-bold text-slate-900">
+                          {viewInvoice.currency} {Number(viewInvoice.totalAmount).toLocaleString(undefined, { minimumFractionDigits: 2 })}
                         </span>
+                      </div>
+
+                      <div className="flex justify-between items-center text-slate-600">
+                        <span>Payment Made</span>
+                        <span className="font-mono font-bold text-rose-600">
+                          (-) {Number(viewInvoice.paidAmount || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                        </span>
+                      </div>
+
+                      <div className="flex justify-between items-center p-2.5 rounded-lg bg-slate-100 border border-slate-200">
+                        <span className="font-bold text-slate-900">Balance Due</span>
+                        <span className="font-mono font-black text-slate-900 text-sm">
+                          {viewInvoice.currency} {Number(viewInvoice.outstandingAmount ?? (viewInvoice.totalAmount - (viewInvoice.paidAmount || 0))).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Document Footer: Terms & Bank */}
+                  <div className="pt-6 text-[10px] text-slate-500 space-y-2">
+                    <div className="font-bold uppercase tracking-wider text-slate-700">Terms & Conditions:</div>
+                    <ul className="list-disc pl-4 space-y-0.5 leading-relaxed">
+                      <li>The current schedule can be canceled without prior notice from the airline.</li>
+                      <li>The current air ticket itinerary date changes, penalties apply.</li>
+                      <li>Non-refundable air fares for all tickets once issued.</li>
+                    </ul>
+                    <div className="pt-4 border-t border-slate-200 text-center font-mono font-bold text-slate-600 text-xs">
+                      6759-456111611 Handelsbanken BG 5200-1310 &bull; WWW.SEASONTRAVELS.COM
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          ) : (
+            /* Full Table View when no single invoice is open */
+            <div className="glass-card rounded-2xl overflow-hidden shadow-sm">
+              <table className="w-full text-left text-xs text-slate-700 dark:text-slate-300">
+                <thead className="bg-slate-100/80 dark:bg-slate-950/80 text-slate-600 dark:text-slate-400 uppercase text-[10px] tracking-wider border-b border-slate-200 dark:border-slate-800">
+                  <tr>
+                    <th className="p-4">Country</th>
+                    <th className="p-4">Invoice #</th>
+                    <th className="p-4">Customer</th>
+                    <th className="p-4">Invoice / Due Date</th>
+                    <th className="p-4 text-right">Total Amount</th>
+                    <th className="p-4 text-right">Paid Amount</th>
+                    <th className="p-4 text-right">Outstanding</th>
+                    <th className="p-4 text-center">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-200/60 dark:divide-slate-800/50">
+                  {loading ? (
+                    <tr>
+                      <td colSpan={8} className="p-8 text-center text-slate-400">Loading invoices...</td>
+                    </tr>
+                  ) : filteredInvoices.length === 0 ? (
+                    <tr>
+                      <td colSpan={8} className="p-8 text-center text-slate-400 italic">
+                        {statusFilter !== 'ALL' ? 'No invoices match the selected filter.' : 'No invoices issued for this company yet.'}
                       </td>
                     </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
+                  ) : (
+                    filteredInvoices.map((inv) => (
+                      <tr
+                        key={inv._id}
+                        onClick={() => handleOpenViewInvoice(inv)}
+                        className="hover:bg-sky-50/60 dark:hover:bg-slate-800/40 transition cursor-pointer group"
+                      >
+                        <td className="p-4">
+                          <div className="flex items-center space-x-2">
+                            <CountryFlag country={inv.companyCountry} code={inv.companyCode} size="sm" />
+                            <span className="font-semibold text-xs text-slate-800 dark:text-slate-200">
+                              {inv.companyCountry || inv.companyName || 'Season Travels'}
+                            </span>
+                          </div>
+                        </td>
+                        <td className="p-4 font-mono font-bold text-sky-600 dark:text-sky-400 whitespace-nowrap">
+                          <span className="group-hover:underline">
+                            {inv.invoiceNumber}
+                          </span>
+                        </td>
+                        <td className="p-4">
+                          <div className="font-semibold text-xs text-slate-800 dark:text-slate-200">
+                            {(() => {
+                              const cust = customers.find(c => c.customerId === inv.customerId || c._id === inv.customerId);
+                              return cust?.displayName || cust?.fullName || inv.customerName || inv.customerId;
+                            })()}
+                          </div>
+                          <div className="font-mono text-[10px] text-slate-400">
+                            {inv.customerId}
+                          </div>
+                        </td>
+                        <td className="p-4 text-slate-500 dark:text-slate-400">
+                          <div className="font-medium text-slate-800 dark:text-slate-200">{inv.invoiceDate}</div>
+                          {inv.dueDate && (
+                            <div className={`text-[10px] font-mono ${
+                              (() => {
+                                const d = getDayDiff(inv.dueDate, todayStr);
+                                if (inv.outstandingAmount > 0) {
+                                  if (d !== null && d < 0) return 'text-rose-500 font-bold';
+                                  if (d === 0) return 'text-sky-500 font-bold';
+                                  if (d !== null && d <= 30) return 'text-indigo-500 font-semibold';
+                                }
+                                return 'text-slate-400';
+                              })()
+                            }`}>
+                              Due: {inv.dueDate}
+                            </div>
+                          )}
+                        </td>
+                        <td className="p-4 text-right font-mono font-bold text-slate-900 dark:text-slate-100">{inv.currency} {inv.totalAmount.toLocaleString()}</td>
+                        <td className="p-4 text-right font-mono text-emerald-600 dark:text-emerald-400 font-semibold">{inv.currency} {inv.paidAmount.toLocaleString()}</td>
+                        <td className="p-4 text-right font-mono font-bold text-amber-600 dark:text-amber-400">{inv.currency} {inv.outstandingAmount.toLocaleString()}</td>
+                        <td className="p-4 text-center">
+                          <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold ${
+                            inv.paymentStatus === 'PAID' ? 'bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400' : 'bg-amber-100 dark:bg-amber-500/20 text-amber-700 dark:text-amber-400'
+                          }`}>
+                            {inv.paymentStatus}
+                          </span>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          )}
 
           {/* Record Payment Modal */}
           {paymentModalOpen && selectedInvoice && (
@@ -691,301 +1112,6 @@ export default function InvoicesPage() {
                     {recording ? 'Processing...' : 'Submit Payment'}
                   </button>
                 </form>
-              </div>
-            </div>
-          )}
-
-          {/* Invoice Summary Detail Modal with PAID Tag */}
-          {viewInvoice && (
-            <div className="fixed inset-0 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4 z-50">
-              <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 w-full max-w-2xl space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto">
-                {/* Header */}
-                <div className="flex justify-between items-start border-b border-slate-200 dark:border-slate-800 pb-3">
-                  <div>
-                    <div className="flex items-center space-x-2.5">
-                      <h3 className="text-base font-bold text-slate-900 dark:text-white font-mono">
-                        {viewInvoice.invoiceNumber}
-                      </h3>
-                      {/* PAID / Payment Status Tag */}
-                      {(viewInvoice.paymentStatus === 'PAID' || viewInvoice.outstandingAmount <= 0 || (Number(viewInvoice.paidAmount || 0) >= Number(viewInvoice.totalAmount || 0) && Number(viewInvoice.totalAmount || 0) > 0)) ? (
-                        <span className="px-2.5 py-0.5 rounded-full text-xs font-bold uppercase bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 border border-emerald-400 dark:border-emerald-700 flex items-center space-x-1 shadow-xs">
-                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                          <span>PAID</span>
-                        </span>
-                      ) : viewInvoice.paidAmount > 0 ? (
-                        <span className="px-2.5 py-0.5 rounded-full text-xs font-bold uppercase bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-400 border border-amber-400 dark:border-amber-700 flex items-center space-x-1">
-                          <span>PARTIALLY PAID</span>
-                        </span>
-                      ) : (
-                        <span className="px-2.5 py-0.5 rounded-full text-xs font-bold uppercase bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-400 border border-rose-300 dark:border-rose-700 flex items-center space-x-1">
-                          <span>DRAFT</span>
-                        </span>
-                      )}
-                    </div>
-                    {(viewInvoice.subject || viewInvoiceQuote?.subject) && (
-                      <p className="text-xs font-semibold text-slate-700 dark:text-slate-300 mt-1">
-                        {viewInvoice.subject || viewInvoiceQuote?.subject}
-                      </p>
-                    )}
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => setViewInvoice(null)}
-                    className="text-slate-400 hover:text-slate-600 dark:hover:text-white cursor-pointer"
-                  >
-                    <X className="w-5 h-5" />
-                  </button>
-                </div>
-
-                {/* Meta Grid */}
-                {(() => {
-                  const cust = customers.find((c) => c.customerId === viewInvoice.customerId || c._id === viewInvoice.customerId);
-                  const custName = cust?.displayName || cust?.fullName || viewInvoice.customerName || viewInvoice.customerId || 'Customer';
-                  const custPhone = cust?.mobile || cust?.phone || viewInvoice.customerMobile || viewInvoiceQuote?.customerMobile;
-                  const salesPerson = viewInvoice.salesperson || viewInvoiceQuote?.salesperson || 'Sheron';
-
-                  return (
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-slate-50 dark:bg-slate-950/70 p-3 rounded-xl border border-slate-200 dark:border-slate-800 text-xs">
-                      <div>
-                        <span className="text-slate-400 text-[10px] block">Customer</span>
-                        <span className="font-semibold text-slate-900 dark:text-slate-100 block truncate" title={custName}>
-                          {custName}
-                        </span>
-                        {custPhone && <span className="text-[10px] text-slate-500 block">{custPhone}</span>}
-                      </div>
-                      <div>
-                        <span className="text-slate-400 text-[10px] block">Invoice Date</span>
-                        <span className="text-slate-900 dark:text-slate-100">{viewInvoice.invoiceDate}</span>
-                      </div>
-                      <div>
-                        <span className="text-slate-400 text-[10px] block">Due Date</span>
-                        <span className="text-slate-900 dark:text-slate-100">{viewInvoice.dueDate || '-'}</span>
-                      </div>
-                      <div>
-                        <span className="text-slate-400 text-[10px] block">Sales Person</span>
-                        <span className="text-slate-900 dark:text-slate-100">{salesPerson}</span>
-                      </div>
-                    </div>
-                  );
-                })()}
-
-                {/* Items & Flights */}
-                {(() => {
-                  const items = (viewInvoice.items && viewInvoice.items.length > 0 && viewInvoice.items[0].description)
-                    ? viewInvoice.items
-                    : (viewInvoiceQuote?.items && viewInvoiceQuote.items.length > 0)
-                      ? viewInvoiceQuote.items
-                      : (viewInvoice.items || []);
-
-                  return (
-                    <div className="space-y-3">
-                      <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                        Invoice Items & Booking Description
-                      </h4>
-                      {loadingInvoiceDetail ? (
-                        <div className="p-4 text-center text-xs text-slate-400">Loading booking details...</div>
-                      ) : (
-                        <div className="space-y-2">
-                          {items.map((it: any, i: number) => (
-                            <div
-                              key={i}
-                              className="p-3 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl space-y-2 text-xs"
-                            >
-                              <div className="flex items-center justify-between">
-                                <div className="flex items-center space-x-2">
-                                  {it.airlineCode && (
-                                    <div className="w-6 h-6 rounded-md overflow-hidden bg-white border border-slate-200 p-0.5 flex items-center justify-center">
-                                      <img
-                                        src={getAirlineLogoUrl(it.airlineCode)}
-                                        alt={it.airlineName || it.airlineCode}
-                                        className="w-full h-full object-contain"
-                                        onError={(e) => {
-                                          (e.currentTarget as HTMLImageElement).style.display = 'none';
-                                        }}
-                                      />
-                                    </div>
-                                  )}
-                                  <span className="font-bold text-slate-900 dark:text-slate-100">
-                                    {it.passengerName || it.airlineName || 'Passenger / Route'} {it.airlineCode ? `(${it.airlineCode})` : ''}
-                                  </span>
-                                  {it.flightNumber && (
-                                    <span className="font-mono text-sky-600 dark:text-sky-400 text-[11px]">
-                                      {it.flightNumber}
-                                    </span>
-                                  )}
-                                </div>
-
-                                <div className="font-mono font-bold text-sky-600 dark:text-sky-400 text-sm">
-                                  {viewInvoice.currency}{' '}
-                                  {(it.total || (it.unitPrice || 0) * (it.quantity || 1))?.toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                                </div>
-                              </div>
-
-                              {it.description ? (
-                                <div className="bg-slate-50 dark:bg-slate-900 p-2 rounded-lg font-mono text-[11px] text-slate-700 dark:text-slate-300 whitespace-pre-line leading-relaxed">
-                                  {it.description}
-                                </div>
-                              ) : it.route ? (
-                                <div className="bg-slate-50 dark:bg-slate-900 p-2 rounded-lg text-[11px] text-slate-700 dark:text-slate-300">
-                                  Route: {it.route}
-                                </div>
-                              ) : null}
-
-                              {(it.baggage || it.inclusions) && (
-                                <div className="text-[11px] text-slate-600 dark:text-slate-400 space-y-0.5">
-                                  {it.baggage && <div>Baggage: {it.baggage}</div>}
-                                  {it.inclusions && <div>Inclusions: {it.inclusions}</div>}
-                                </div>
-                              )}
-
-                              <div className="flex items-center justify-between text-[11px] text-slate-500 border-t border-slate-100 dark:border-slate-800 pt-2">
-                                <span>Qty: {it.quantity || 1}</span>
-                                <span>Rate: {viewInvoice.currency} {(it.rate || it.unitPrice || 0)?.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
-                                {it.discount > 0 && <span className="text-rose-500">Disc: -{viewInvoice.currency} {it.discount}</span>}
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  );
-                })()}
-
-                {/* Financial Summary */}
-                <div className="bg-slate-50 dark:bg-slate-950 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 space-y-2 text-xs">
-                  <div className="flex justify-between items-center text-slate-600 dark:text-slate-400">
-                    <span>Total Amount</span>
-                    <span className="font-mono font-bold text-slate-900 dark:text-slate-100 text-sm">
-                      {viewInvoice.currency} {viewInvoice.totalAmount?.toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                    </span>
-                  </div>
-
-                  <div className="flex justify-between items-center text-slate-600 dark:text-slate-400">
-                    <span>Payment Made</span>
-                    <span className="font-mono font-semibold text-rose-600 dark:text-rose-400">
-                      (-) {viewInvoice.currency} {Number(viewInvoice.paidAmount || 0)?.toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                    </span>
-                  </div>
-
-                  <div className="flex justify-between items-center pt-2 border-t border-slate-200 dark:border-slate-800">
-                    <span className="font-bold text-slate-800 dark:text-slate-200">Balance Due</span>
-                    <span className={`font-mono text-base font-bold ${
-                      viewInvoice.outstandingAmount <= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'
-                    }`}>
-                      {viewInvoice.currency} {Number(viewInvoice.outstandingAmount ?? (viewInvoice.totalAmount - (viewInvoice.paidAmount || 0)))?.toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                    </span>
-                  </div>
-                </div>
-
-                {/* Payment History / Receipts (if any) */}
-                {(() => {
-                  const invPayments = payments.filter((p: any) => p.invoiceId === viewInvoice._id);
-                  if (invPayments.length === 0) return null;
-
-                  return (
-                    <div className="space-y-1.5 text-xs">
-                      <h4 className="font-bold text-slate-500 uppercase tracking-wider text-[10px]">
-                        Payment History
-                      </h4>
-                      <div className="bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-800/60 rounded-xl p-3 space-y-2">
-                        {invPayments.map((pay: any, idx: number) => (
-                          <div key={idx} className="flex justify-between items-center text-xs">
-                            <div>
-                              <span className="font-semibold text-emerald-800 dark:text-emerald-300">
-                                {pay.paymentMethod || 'Payment Received'}
-                              </span>
-                              {pay.referenceNumber && (
-                                <span className="text-[10px] text-slate-400 ml-2 font-mono">
-                                  Ref: {pay.referenceNumber}
-                                </span>
-                              )}
-                              <span className="text-[10px] text-slate-500 block">
-                                {new Date(pay.paymentDate || pay.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
-                              </span>
-                            </div>
-                            <span className="font-mono font-bold text-emerald-700 dark:text-emerald-400">
-                              + {pay.currency} {Number(pay.amount).toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  );
-                })()}
-
-                {/* Modal Footer Actions (compact) */}
-                <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {viewInvoice.quotationId && (
-                      <button
-                        type="button"
-                        onClick={() => router.push(`/sales/quotations/new?id=${viewInvoice.quotationId}`)}
-                        className="px-2.5 py-1.5 border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold text-xs rounded-lg flex items-center space-x-1.5 transition cursor-pointer whitespace-nowrap"
-                        title="Edit Linked Quotation"
-                      >
-                        <Edit3 className="w-3.5 h-3.5 text-sky-500" />
-                        <span>Edit Quote</span>
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => handleDownloadPDF(viewInvoice)}
-                      className="px-2.5 py-1.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold text-xs rounded-lg flex items-center justify-center space-x-1.5 transition cursor-pointer border border-slate-200 dark:border-slate-700 whitespace-nowrap"
-                    >
-                      <Download className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
-                      <span>Download PDF</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleEmailPDF(viewInvoice)}
-                      disabled={sendingEmailId === viewInvoice._id}
-                      className="px-2.5 py-1.5 bg-slate-100 dark:bg-slate-800 hover:bg-sky-50 dark:hover:bg-sky-950/40 text-slate-700 dark:text-slate-200 hover:text-sky-600 dark:hover:text-sky-400 font-semibold text-xs rounded-lg flex items-center justify-center space-x-1.5 transition cursor-pointer border border-slate-200 dark:border-slate-700 whitespace-nowrap disabled:opacity-50"
-                      title="Email PDF to Customer"
-                    >
-                      {sendingEmailId === viewInvoice._id ? (
-                        <Loader2 className="w-3.5 h-3.5 animate-spin text-sky-500" />
-                      ) : (
-                        <Mail className="w-3.5 h-3.5 text-sky-500" />
-                      )}
-                      <span>Email PDF</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        handleDeleteInvoice(viewInvoice._id, viewInvoice.invoiceNumber);
-                        setViewInvoice(null);
-                      }}
-                      className="px-2.5 py-1.5 border border-red-200 dark:border-red-900/60 hover:bg-red-50 dark:hover:bg-red-950/40 text-red-600 dark:text-red-400 font-semibold text-xs rounded-lg flex items-center space-x-1.5 transition cursor-pointer whitespace-nowrap"
-                      title="Delete Invoice"
-                    >
-                      <Trash2 className="w-3.5 h-3.5 text-red-500" />
-                      <span>Delete</span>
-                    </button>
-                  </div>
-
-                  <div className="flex items-center gap-1.5">
-                    {viewInvoice.outstandingAmount > 0 ? (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const target = viewInvoice;
-                          setViewInvoice(null);
-                          openPaymentModal(target);
-                        }}
-                        className="px-3 py-1.5 bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-xs rounded-lg transition shadow-sm inline-flex items-center space-x-1.5 cursor-pointer whitespace-nowrap"
-                      >
-                        <CreditCard className="w-3.5 h-3.5" />
-                        <span>Record Payment</span>
-                      </button>
-                    ) : (
-                      <span className="text-xs text-emerald-700 dark:text-emerald-300 font-bold flex items-center space-x-1.5 px-2.5 py-1.5 bg-emerald-100 dark:bg-emerald-950/40 rounded-lg border border-emerald-300 dark:border-emerald-800 whitespace-nowrap">
-                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                        <span>Paid in Full</span>
-                      </span>
-                    )}
-                  </div>
-                </div>
               </div>
             </div>
           )}

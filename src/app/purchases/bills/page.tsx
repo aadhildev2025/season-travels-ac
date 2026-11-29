@@ -1,0 +1,712 @@
+'use client';
+
+import React, { useEffect, useState, useMemo, Suspense } from 'react';
+import { useApp } from '@/context/AppContext';
+import { Header } from '@/components/layout/Header';
+import { Sidebar } from '@/components/layout/Sidebar';
+import { fetchApi, clearApiCache } from '@/lib/client-api';
+import { IBill, IVendor } from '@/types';
+import { exportToExcel } from '@/lib/excel-export';
+import {
+  ShoppingBag,
+  Plus,
+  Search,
+  Filter,
+  DollarSign,
+  Calendar,
+  Clock,
+  CheckCircle2,
+  AlertCircle,
+  FileText,
+  Trash2,
+  Edit2,
+  X,
+  Save,
+  Download,
+  Building,
+  Eye,
+  Check,
+} from 'lucide-react';
+
+function BillsContent() {
+  const { selectedCompany, selectedFY } = useApp();
+  const currency = selectedCompany?.defaultCurrency || 'SEK';
+
+  const [bills, setBills] = useState<IBill[]>([]);
+  const [vendors, setVendors] = useState<IVendor[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'ALL' | 'OPEN' | 'PAID' | 'DRAFT'>('ALL');
+
+  // Modal states
+  const [createModalOpen, setCreateModalOpen] = useState(false);
+  const [viewBill, setViewBill] = useState<IBill | null>(null);
+  const [editingBill, setEditingBill] = useState<IBill | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const [notification, setNotification] = useState('');
+
+  // Form states for new/edit bill
+  const [billNumber, setBillNumber] = useState('');
+  const [vendorId, setVendorId] = useState('');
+  const [billDate, setBillDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [dueDate, setDueDate] = useState('');
+  const [orderNumber, setOrderNumber] = useState('');
+  const [status, setStatus] = useState<'DRAFT' | 'OPEN' | 'PAID'>('OPEN');
+  const [notes, setNotes] = useState('');
+  const [items, setItems] = useState<{ description: string; quantity: number; unitPrice: number; total: number }[]>([
+    { description: 'Flight Tickets Purchase / Booking', quantity: 1, unitPrice: 0, total: 0 },
+  ]);
+
+  const loadData = async () => {
+    setLoading(true);
+    const compId = selectedCompany?._id || 'ALL';
+    const [billsRes, vendorsRes] = await Promise.all([
+      fetchApi<IBill[]>(`/api/bills?companyId=${compId}`),
+      fetchApi<{ vendors: IVendor[] } | IVendor[]>(`/api/vendors?companyId=${compId}`),
+    ]);
+
+    if (billsRes.success && Array.isArray(billsRes.data)) {
+      setBills(billsRes.data);
+    }
+    if (vendorsRes.success) {
+      const vData = Array.isArray(vendorsRes.data) ? vendorsRes.data : (vendorsRes.data as any)?.vendors || [];
+      setVendors(vData);
+    }
+    setLoading(false);
+  };
+
+  useEffect(() => {
+    loadData();
+  }, [selectedCompany?._id]);
+
+  const handleOpenCreate = () => {
+    setEditingBill(null);
+    const nextNum = `BILL-${String(bills.length + 1).padStart(4, '0')}`;
+    setBillNumber(nextNum);
+    setVendorId(vendors[0]?._id || '');
+    setBillDate(new Date().toISOString().slice(0, 10));
+    const due = new Date();
+    due.setDate(due.getDate() + 30);
+    setDueDate(due.toISOString().slice(0, 10));
+    setOrderNumber('');
+    setStatus('OPEN');
+    setNotes('');
+    setItems([{ description: 'Flight Tickets Purchase', quantity: 1, unitPrice: 0, total: 0 }]);
+    setError('');
+    setCreateModalOpen(true);
+  };
+
+  const handleItemChange = (index: number, field: string, val: any) => {
+    const updated = [...items];
+    const item = { ...updated[index], [field]: val };
+    const q = Number(item.quantity) || 0;
+    const p = Number(item.unitPrice) || 0;
+    item.total = q * p;
+    updated[index] = item;
+    setItems(updated);
+  };
+
+  const addItemRow = () => {
+    setItems([...items, { description: '', quantity: 1, unitPrice: 0, total: 0 }]);
+  };
+
+  const removeItemRow = (index: number) => {
+    if (items.length <= 1) return;
+    setItems(items.filter((_, i) => i !== index));
+  };
+
+  const subtotal = useMemo(() => items.reduce((sum, it) => sum + (it.total || 0), 0), [items]);
+
+  const handleSaveBill = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!billNumber.trim() || !vendorId) {
+      setError('Please provide Bill Number and select a Vendor');
+      return;
+    }
+
+    setSaving(true);
+    setError('');
+
+    const vendorObj = vendors.find((v) => v._id === vendorId || v.vendorId === vendorId);
+    const vendorName = vendorObj?.vendorName || vendorObj?.displayName || 'Vendor';
+
+    const payload = {
+      billNumber: billNumber.trim(),
+      vendorId,
+      vendorName,
+      companyId: selectedCompany?._id,
+      financialYearId: selectedFY?._id,
+      billDate,
+      dueDate,
+      orderNumber,
+      currency,
+      items,
+      subtotal,
+      totalAmount: subtotal,
+      paidAmount: status === 'PAID' ? subtotal : 0,
+      status,
+      notes,
+    };
+
+    const res = await fetchApi('/api/bills', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+
+    if (res.success) {
+      clearApiCache();
+      setCreateModalOpen(false);
+      setNotification(`✓ Bill ${billNumber} created successfully!`);
+      setTimeout(() => setNotification(''), 4000);
+      loadData();
+    } else {
+      setError(res.error || 'Failed to save bill');
+    }
+    setSaving(false);
+  };
+
+  const handleMarkAsPaid = async (bill: IBill) => {
+    const res = await fetchApi('/api/bills', {
+      method: 'PUT',
+      body: JSON.stringify({
+        _id: bill._id,
+        status: 'PAID',
+        paidAmount: bill.totalAmount,
+      }),
+    });
+    if (res.success) {
+      setNotification(`✓ Bill ${bill.billNumber} marked as PAID`);
+      setTimeout(() => setNotification(''), 4000);
+      if (viewBill?._id === bill._id) {
+        setViewBill({ ...viewBill, status: 'PAID', paidAmount: bill.totalAmount } as IBill);
+      }
+      loadData();
+    } else {
+      alert(res.error || 'Failed to update bill');
+    }
+  };
+
+  const handleDeleteBill = async (id: string, num: string) => {
+    if (!confirm(`Are you sure you want to delete bill ${num}?`)) return;
+    const res = await fetchApi(`/api/bills?id=${id}`, { method: 'DELETE' });
+    if (res.success) {
+      setNotification(`✓ Bill ${num} deleted`);
+      setTimeout(() => setNotification(''), 4000);
+      setViewBill(null);
+      loadData();
+    } else {
+      alert(res.error || 'Failed to delete bill');
+    }
+  };
+
+  const handleExport = () => {
+    const exportData = bills.map((b) => ({
+      'Bill Number': b.billNumber,
+      'Vendor': b.vendorName,
+      'Date': b.billDate,
+      'Due Date': b.dueDate || '-',
+      'Order Ref': b.orderNumber || '-',
+      'Currency': b.currency,
+      'Total Amount': b.totalAmount,
+      'Paid Amount': b.paidAmount,
+      'Status': b.status,
+    }));
+    exportToExcel(`Bills_${selectedCompany?.name || 'All'}`, 'Bills', exportData);
+  };
+
+  // KPIs
+  const totalBillsAmount = bills.reduce((sum, b) => sum + (Number(b.totalAmount) || 0), 0);
+  const openBills = bills.filter((b) => b.status === 'OPEN');
+  const openAmount = openBills.reduce((sum, b) => sum + ((Number(b.totalAmount) || 0) - (Number(b.paidAmount) || 0)), 0);
+  const paidBills = bills.filter((b) => b.status === 'PAID');
+  const paidAmount = paidBills.reduce((sum, b) => sum + (Number(b.paidAmount) || 0), 0);
+
+  const filteredBills = bills.filter((b) => {
+    if (statusFilter !== 'ALL' && b.status !== statusFilter) return false;
+    if (search.trim()) {
+      const s = search.toLowerCase();
+      return (
+        b.billNumber?.toLowerCase().includes(s) ||
+        b.vendorName?.toLowerCase().includes(s) ||
+        b.orderNumber?.toLowerCase().includes(s)
+      );
+    }
+    return true;
+  });
+
+  return (
+    <div className="flex min-h-screen bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-slate-100 transition-colors duration-200">
+      <Sidebar />
+      <div className="flex-1 flex flex-col min-w-0">
+        <Header />
+
+        {notification && (
+          <div className="fixed top-6 left-1/2 -translate-x-1/2 z-50 transition-all duration-300">
+            <div className="flex items-center space-x-2 px-5 py-3 bg-emerald-600 text-white font-semibold text-xs rounded-2xl shadow-xl border border-emerald-400">
+              <CheckCircle2 className="w-4 h-4 shrink-0" />
+              <span>{notification}</span>
+            </div>
+          </div>
+        )}
+
+        <main className="p-8 space-y-6 flex-1 overflow-y-auto">
+          {/* Header */}
+          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+            <div>
+              <h1 className="text-xl font-bold text-slate-900 dark:text-white flex items-center space-x-2">
+                <ShoppingBag className="w-5 h-5 text-sky-600 dark:text-sky-400" />
+                <span>Vendor Bills</span>
+              </h1>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                Manage vendor invoices, ticket supplier purchases, and accounts payable
+              </p>
+            </div>
+
+            <div className="flex items-center space-x-2">
+              <button
+                onClick={handleExport}
+                className="px-3.5 py-2 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold rounded-xl border border-slate-200 dark:border-slate-700 flex items-center space-x-2 transition shadow-sm cursor-pointer"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>Export</span>
+              </button>
+              <button
+                onClick={handleOpenCreate}
+                className="flex items-center space-x-2 px-4 py-2 bg-sky-500 hover:bg-sky-600 active:bg-sky-700 text-white font-semibold rounded-xl text-xs shadow-sm shadow-sky-500/20 transition cursor-pointer"
+              >
+                <Plus className="w-4 h-4" />
+                <span>New Bill</span>
+              </button>
+            </div>
+          </div>
+
+          {/* KPI Cards */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="glass-card p-4 rounded-2xl border-l-4 border-l-sky-500 space-y-1">
+              <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">Total Purchases</span>
+              <div className="text-xl font-extrabold text-slate-900 dark:text-white font-mono">
+                {currency} {totalBillsAmount.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+              </div>
+              <span className="text-[11px] text-slate-400">{bills.length} total bill(s)</span>
+            </div>
+
+            <div className="glass-card p-4 rounded-2xl border-l-4 border-l-amber-500 space-y-1">
+              <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">Unpaid / Open</span>
+              <div className="text-xl font-extrabold text-amber-600 dark:text-amber-400 font-mono">
+                {currency} {openAmount.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+              </div>
+              <span className="text-[11px] text-slate-400">{openBills.length} pending payment</span>
+            </div>
+
+            <div className="glass-card p-4 rounded-2xl border-l-4 border-l-emerald-500 space-y-1">
+              <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">Paid to Vendors</span>
+              <div className="text-xl font-extrabold text-emerald-600 dark:text-emerald-400 font-mono">
+                {currency} {paidAmount.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+              </div>
+              <span className="text-[11px] text-slate-400">{paidBills.length} settled bill(s)</span>
+            </div>
+          </div>
+
+          {/* Filters & Search */}
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 bg-white dark:bg-slate-950 p-4 rounded-2xl border border-slate-200 dark:border-slate-800/80 shadow-sm">
+            <div className="relative flex-1 max-w-md">
+              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+              <input
+                type="text"
+                placeholder="Search bills by number, vendor, order ref..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl pl-10 pr-9 py-2 text-xs text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:border-sky-500 transition"
+              />
+              {search && (
+                <button onClick={() => setSearch('')} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400">
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+
+            <div className="flex items-center space-x-2">
+              {(['ALL', 'OPEN', 'PAID', 'DRAFT'] as const).map((st) => (
+                <button
+                  key={st}
+                  onClick={() => setStatusFilter(st)}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer ${
+                    statusFilter === st
+                      ? 'bg-sky-500 text-white shadow-sm'
+                      : 'bg-slate-100 dark:bg-slate-900 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-800'
+                  }`}
+                >
+                  {st}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Table */}
+          <div className="glass-card rounded-2xl overflow-hidden shadow-sm">
+            <table className="w-full text-left text-xs text-slate-700 dark:text-slate-300">
+              <thead className="bg-slate-100/80 dark:bg-slate-950/80 text-slate-600 dark:text-slate-400 uppercase text-[10px] tracking-wider border-b border-slate-200 dark:border-slate-800">
+                <tr>
+                  <th className="p-4">Bill #</th>
+                  <th className="p-4">Vendor</th>
+                  <th className="p-4">Date / Due Date</th>
+                  <th className="p-4">Order Ref</th>
+                  <th className="p-4 text-right">Total Amount</th>
+                  <th className="p-4 text-center">Status</th>
+                  <th className="p-4 text-center">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200/60 dark:divide-slate-800/50">
+                {loading ? (
+                  <tr>
+                    <td colSpan={7} className="p-8 text-center text-slate-400">Loading bills...</td>
+                  </tr>
+                ) : filteredBills.length === 0 ? (
+                  <tr>
+                    <td colSpan={7} className="p-12 text-center text-slate-400">
+                      <ShoppingBag className="w-8 h-8 mx-auto mb-2 opacity-40" />
+                      <p>No bills found. Click "New Bill" to record a vendor purchase.</p>
+                    </td>
+                  </tr>
+                ) : (
+                  filteredBills.map((b) => (
+                    <tr
+                      key={b._id}
+                      onClick={() => setViewBill(b)}
+                      className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition cursor-pointer"
+                    >
+                      <td className="p-4 font-mono font-bold text-sky-600 dark:text-sky-400">
+                        {b.billNumber}
+                      </td>
+                      <td className="p-4">
+                        <div className="font-semibold text-slate-900 dark:text-slate-100 flex items-center space-x-1.5">
+                          <Building className="w-3.5 h-3.5 text-slate-400" />
+                          <span>{b.vendorName || 'Vendor'}</span>
+                        </div>
+                      </td>
+                      <td className="p-4 text-slate-500">
+                        <div>{b.billDate}</div>
+                        {b.dueDate && <div className="text-[10px] text-slate-400">Due: {b.dueDate}</div>}
+                      </td>
+                      <td className="p-4 font-mono text-slate-500">
+                        {b.orderNumber || '-'}
+                      </td>
+                      <td className="p-4 text-right font-mono font-bold text-slate-900 dark:text-slate-100">
+                        {b.currency} {Number(b.totalAmount || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                      </td>
+                      <td className="p-4 text-center">
+                        <span
+                          className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase ${
+                            b.status === 'PAID'
+                              ? 'bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400'
+                              : b.status === 'OPEN'
+                              ? 'bg-amber-100 dark:bg-amber-500/20 text-amber-700 dark:text-amber-400'
+                              : 'bg-slate-100 dark:bg-slate-800 text-slate-500'
+                          }`}
+                        >
+                          {b.status}
+                        </span>
+                      </td>
+                      <td className="p-4 text-center" onClick={(e) => e.stopPropagation()}>
+                        <div className="flex items-center justify-center space-x-1.5">
+                          {b.status !== 'PAID' && (
+                            <button
+                              onClick={() => handleMarkAsPaid(b)}
+                              className="px-2 py-1 bg-emerald-500 hover:bg-emerald-600 text-white rounded-lg text-[10px] font-bold transition cursor-pointer"
+                              title="Mark as Paid"
+                            >
+                              Pay
+                            </button>
+                          )}
+                          <button
+                            onClick={() => handleDeleteBill(b._id!, b.billNumber)}
+                            className="p-1 hover:bg-rose-50 dark:hover:bg-rose-950/30 text-slate-400 hover:text-rose-500 rounded-lg transition"
+                            title="Delete Bill"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </main>
+      </div>
+
+      {/* New Bill Modal */}
+      {createModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-xs animate-in fade-in">
+          <div className="bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+            <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+              <h3 className="font-bold text-sm text-slate-900 dark:text-white flex items-center space-x-2">
+                <ShoppingBag className="w-4 h-4 text-sky-500" />
+                <span>Create Vendor Bill</span>
+              </h3>
+              <button onClick={() => setCreateModalOpen(false)} className="text-slate-400 hover:text-slate-600">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {error && (
+              <div className="mx-6 mt-4 p-3 bg-red-500/10 border border-red-500/30 text-red-500 text-xs rounded-xl flex items-center space-x-2">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{error}</span>
+              </div>
+            )}
+
+            <form onSubmit={handleSaveBill} className="p-6 space-y-4 overflow-y-auto flex-1">
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-semibold mb-1">Bill Number *</label>
+                  <input
+                    type="text"
+                    required
+                    value={billNumber}
+                    onChange={(e) => setBillNumber(e.target.value)}
+                    className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs font-mono font-bold"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold mb-1">Vendor *</label>
+                  <select
+                    required
+                    value={vendorId}
+                    onChange={(e) => setVendorId(e.target.value)}
+                    className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs"
+                  >
+                    <option value="">Select Vendor...</option>
+                    {vendors.map((v) => (
+                      <option key={v._id} value={v._id}>
+                        {v.vendorName || v.displayName}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-3 gap-4">
+                <div>
+                  <label className="block text-xs font-semibold mb-1">Bill Date *</label>
+                  <input
+                    type="date"
+                    required
+                    value={billDate}
+                    onChange={(e) => setBillDate(e.target.value)}
+                    className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold mb-1">Due Date</label>
+                  <input
+                    type="date"
+                    value={dueDate}
+                    onChange={(e) => setDueDate(e.target.value)}
+                    className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold mb-1">Order / Ref #</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. PO-987"
+                    value={orderNumber}
+                    onChange={(e) => setOrderNumber(e.target.value)}
+                    className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs"
+                  />
+                </div>
+              </div>
+
+              {/* Items Section */}
+              <div className="space-y-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                <div className="flex justify-between items-center">
+                  <span className="text-xs font-bold uppercase tracking-wider text-slate-500">Bill Items</span>
+                  <button
+                    type="button"
+                    onClick={addItemRow}
+                    className="text-xs font-semibold text-sky-500 hover:text-sky-600 flex items-center space-x-1"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Add Item</span>
+                  </button>
+                </div>
+
+                <div className="space-y-2">
+                  {items.map((it, idx) => (
+                    <div key={idx} className="flex items-center space-x-2">
+                      <input
+                        type="text"
+                        placeholder="Item description..."
+                        value={it.description}
+                        onChange={(e) => handleItemChange(idx, 'description', e.target.value)}
+                        className="flex-3 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs"
+                      />
+                      <input
+                        type="number"
+                        min="1"
+                        placeholder="Qty"
+                        value={it.quantity}
+                        onChange={(e) => handleItemChange(idx, 'quantity', e.target.value)}
+                        className="w-16 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs font-mono"
+                      />
+                      <input
+                        type="number"
+                        step="any"
+                        placeholder="Price"
+                        value={it.unitPrice}
+                        onChange={(e) => handleItemChange(idx, 'unitPrice', e.target.value)}
+                        className="w-28 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs font-mono"
+                      />
+                      <div className="w-24 text-right font-mono font-bold text-xs">
+                        {currency} {it.total.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => removeItemRow(idx)}
+                        className="p-1.5 text-slate-400 hover:text-rose-500"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="flex justify-end items-center pt-2 border-t border-slate-100 dark:border-slate-800 space-x-3">
+                  <span className="text-xs text-slate-500 font-semibold">Total Amount:</span>
+                  <span className="text-sm font-mono font-bold text-sky-600 dark:text-sky-400">
+                    {currency} {subtotal.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                  </span>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold mb-1">Notes</label>
+                <textarea
+                  rows={2}
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  placeholder="Additional bill notes or payment instructions..."
+                  className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs"
+                />
+              </div>
+
+              <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex justify-end space-x-2">
+                <button
+                  type="button"
+                  onClick={() => setCreateModalOpen(false)}
+                  className="px-4 py-2 text-xs font-semibold rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="px-5 py-2 bg-sky-500 hover:bg-sky-600 text-white rounded-xl text-xs font-semibold transition disabled:opacity-50"
+                >
+                  {saving ? 'Saving...' : 'Save Bill'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* View Bill Modal */}
+      {viewBill && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-xs">
+          <div className="bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-lg shadow-2xl p-6 space-y-4">
+            <div className="flex justify-between items-start border-b border-slate-200 dark:border-slate-800 pb-3">
+              <div>
+                <div className="flex items-center space-x-2">
+                  <h3 className="font-bold text-base font-mono">{viewBill.billNumber}</h3>
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                      viewBill.status === 'PAID' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'
+                    }`}
+                  >
+                    {viewBill.status}
+                  </span>
+                </div>
+                <p className="text-xs text-slate-500 mt-0.5">Vendor: {viewBill.vendorName}</p>
+              </div>
+              <button onClick={() => setViewBill(null)} className="text-slate-400 hover:text-slate-600">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3 text-xs bg-slate-50 dark:bg-slate-900 p-3 rounded-xl">
+              <div>
+                <span className="text-slate-400 text-[10px] block">Bill Date</span>
+                <span className="font-semibold">{viewBill.billDate}</span>
+              </div>
+              <div>
+                <span className="text-slate-400 text-[10px] block">Due Date</span>
+                <span className="font-semibold">{viewBill.dueDate || '-'}</span>
+              </div>
+              <div>
+                <span className="text-slate-400 text-[10px] block">Order Ref</span>
+                <span className="font-semibold font-mono">{viewBill.orderNumber || '-'}</span>
+              </div>
+              <div>
+                <span className="text-slate-400 text-[10px] block">Total Amount</span>
+                <span className="font-semibold font-mono text-sky-600 dark:text-sky-400">
+                  {viewBill.currency} {viewBill.totalAmount.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                </span>
+              </div>
+            </div>
+
+            {/* Line items */}
+            <div className="space-y-1.5">
+              <span className="text-xs font-bold text-slate-500 uppercase">Items</span>
+              <div className="space-y-1">
+                {viewBill.items?.map((it, idx) => (
+                  <div key={idx} className="flex justify-between text-xs p-2 bg-slate-50 dark:bg-slate-900 rounded-lg">
+                    <span>{it.description} (x{it.quantity})</span>
+                    <span className="font-mono font-semibold">
+                      {viewBill.currency} {it.total.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {viewBill.notes && (
+              <div className="text-xs text-slate-500 bg-slate-50 dark:bg-slate-900 p-2.5 rounded-lg">
+                <span className="font-semibold block mb-0.5">Notes:</span>
+                {viewBill.notes}
+              </div>
+            )}
+
+            <div className="flex justify-end space-x-2 pt-3 border-t border-slate-200 dark:border-slate-800">
+              {viewBill.status !== 'PAID' && (
+                <button
+                  onClick={() => handleMarkAsPaid(viewBill)}
+                  className="px-4 py-2 bg-emerald-500 hover:bg-emerald-600 text-white rounded-xl text-xs font-semibold cursor-pointer"
+                >
+                  Mark as Paid
+                </button>
+              )}
+              <button
+                onClick={() => setViewBill(null)}
+                className="px-4 py-2 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-xl text-xs font-semibold cursor-pointer"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default function BillsPage() {
+  return (
+    <Suspense fallback={<div className="p-8 text-center text-xs text-slate-400">Loading Bills...</div>}>
+      <BillsContent />
+    </Suspense>
+  );
+}
