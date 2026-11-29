@@ -234,11 +234,8 @@ export function AllCountryInvoicesSection() {
               <Receipt className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="text-base font-black tracking-tight text-slate-900 dark:text-white flex items-center space-x-2">
-                <span>All Invoices (Multi-Country Overview)</span>
-                <span className="text-xs font-mono font-bold px-2 py-0.5 rounded-full bg-sky-100 dark:bg-sky-950/70 text-sky-700 dark:text-sky-300 border border-sky-300 dark:border-sky-800">
-                  {filteredInvoices.length} {filteredInvoices.length === 1 ? 'Invoice' : 'Invoices'}
-                </span>
+              <h2 className="text-base font-black tracking-tight text-slate-900 dark:text-white">
+                All Invoices (Multi-Country Overview)
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                 Consolidated live invoices across all branches & countries with real-time country prefixes (SVE, DK, IT, LK)
