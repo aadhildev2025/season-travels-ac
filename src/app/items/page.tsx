@@ -39,21 +39,9 @@ function ItemsContent() {
     return `/api/items${query}`;
   };
 
-  const [items, setItems] = useState<IItem[]>(() => {
-    if (typeof window !== 'undefined') {
-      const query = selectedCompany?._id ? `?companyId=${selectedCompany._id}` : '';
-      const cached = getCachedData(`/api/items${query}`);
-      if (Array.isArray(cached)) return cached;
-    }
-    return [];
-  });
-  const [loading, setLoading] = useState<boolean>(() => {
-    if (typeof window !== 'undefined') {
-      const query = selectedCompany?._id ? `?companyId=${selectedCompany._id}` : '';
-      return !hasCachedApiData(`/api/items${query}`);
-    }
-    return true;
-  });
+  const [isMounted, setIsMounted] = useState(false);
+  const [items, setItems] = useState<IItem[]>([]);
+  const [loading, setLoading] = useState<boolean>(true);
   const [search, setSearch] = useState('');
   const [viewMode, setViewMode] = useState<'grid' | 'table'>('grid');
 
@@ -101,6 +89,13 @@ function ItemsContent() {
   };
 
   useEffect(() => {
+    setIsMounted(true);
+    const query = selectedCompany?._id ? `?companyId=${selectedCompany._id}` : '';
+    const cached = getCachedData(`/api/items${query}`);
+    if (Array.isArray(cached) && cached.length > 0) {
+      setItems(cached);
+      setLoading(false);
+    }
     loadItems();
   }, [selectedCompany?._id]);
 
@@ -325,9 +320,9 @@ function ItemsContent() {
               <button
                 onClick={loadItems}
                 title="Refresh list"
-                className="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-900 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition"
+                className="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-900 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition cursor-pointer"
               >
-                <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+                <RefreshCw className={`w-4 h-4 ${isMounted && loading ? 'animate-spin' : ''}`} />
               </button>
             </div>
           </div>
