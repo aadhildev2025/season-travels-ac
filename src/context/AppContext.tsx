@@ -25,64 +25,12 @@ interface AppContextType {
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
-  const [user, setUser] = useState<IUser | null>(() => {
-    if (typeof window !== 'undefined') {
-      try {
-        const saved = localStorage.getItem('cached_user');
-        if (saved) return JSON.parse(saved);
-      } catch {}
-    }
-    return null;
-  });
-
-  const [companies, setCompanies] = useState<ICompany[]>(() => {
-    if (typeof window !== 'undefined') {
-      try {
-        const saved = localStorage.getItem('cached_companies');
-        if (saved) return JSON.parse(saved);
-      } catch {}
-    }
-    return [];
-  });
-
-  const [selectedCompany, setSelectedCompanyState] = useState<ICompany | null>(() => {
-    if (typeof window !== 'undefined') {
-      try {
-        const saved = localStorage.getItem('cached_selected_company');
-        if (saved) return JSON.parse(saved);
-      } catch {}
-    }
-    return null;
-  });
-
-  const [financialYears, setFinancialYears] = useState<IFinancialYear[]>(() => {
-    if (typeof window !== 'undefined') {
-      try {
-        const saved = localStorage.getItem('cached_fy_list');
-        if (saved) return JSON.parse(saved);
-      } catch {}
-    }
-    return [];
-  });
-
-  const [selectedFY, setSelectedFYState] = useState<IFinancialYear | null>(() => {
-    if (typeof window !== 'undefined') {
-      try {
-        const saved = localStorage.getItem('cached_selected_fy');
-        if (saved) return JSON.parse(saved);
-      } catch {}
-    }
-    return null;
-  });
-
-  const [isLoading, setIsLoading] = useState<boolean>(() => {
-    if (typeof window !== 'undefined') {
-      const token = localStorage.getItem('token');
-      const savedUser = localStorage.getItem('cached_user');
-      if (token && savedUser) return false;
-    }
-    return true;
-  });
+  const [user, setUser] = useState<IUser | null>(null);
+  const [companies, setCompanies] = useState<ICompany[]>([]);
+  const [selectedCompany, setSelectedCompanyState] = useState<ICompany | null>(null);
+  const [financialYears, setFinancialYears] = useState<IFinancialYear[]>([]);
+  const [selectedFY, setSelectedFYState] = useState<IFinancialYear | null>(null);
+  const [isLoading, setIsLoading] = useState<boolean>(true);
   
   // Theme state defaulting to 'light'
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
@@ -250,6 +198,22 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   };
 
   useEffect(() => {
+    // Immediately hydrate from client local cache on mount
+    try {
+      const savedUser = localStorage.getItem('cached_user');
+      const savedCompanies = localStorage.getItem('cached_companies');
+      const savedCompany = localStorage.getItem('cached_selected_company');
+      const savedFYs = localStorage.getItem('cached_fy_list');
+      const savedFY = localStorage.getItem('cached_selected_fy');
+
+      if (savedUser) setUser(JSON.parse(savedUser));
+      if (savedCompanies) setCompanies(JSON.parse(savedCompanies));
+      if (savedCompany) setSelectedCompanyState(JSON.parse(savedCompany));
+      if (savedFYs) setFinancialYears(JSON.parse(savedFYs));
+      if (savedFY) setSelectedFYState(JSON.parse(savedFY));
+      if (savedUser) setIsLoading(false);
+    } catch {}
+
     refreshData();
   }, []);
 

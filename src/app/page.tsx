@@ -80,8 +80,21 @@ export default function DashboardPage() {
     }
   }, [user, selectedCompany, selectedFY, authLoading]);
 
-  if (authLoading || !user) {
-    return <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex items-center justify-center text-slate-500">Loading Season Travels...</div>;
+  if (authLoading && !user) {
+    return (
+      <div className="flex min-h-screen bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-slate-100 transition-colors duration-200">
+        <Sidebar />
+        <div className="flex-1 flex flex-col min-w-0">
+          <Header />
+          <main className="p-8 space-y-8 flex-1 overflow-y-auto flex items-center justify-center">
+            <div className="flex items-center space-x-2 text-slate-400 text-xs">
+              <RefreshCw className="w-4 h-4 animate-spin text-sky-500" />
+              <span>Loading Season Travels...</span>
+            </div>
+          </main>
+        </div>
+      </div>
+    );
   }
 
   const currency = metrics?.currency || selectedCompany?.defaultCurrency || 'SEK';
