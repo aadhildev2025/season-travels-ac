@@ -3,6 +3,7 @@ import { connectToDatabase } from '@/lib/db';
 import { Payment, Invoice, Company, FinancialYear, AccountingTransaction } from '@/models';
 import { verifyApiAuth, hasCompanyAccess, jsonError, jsonSuccess } from '@/lib/auth';
 import { recordAuditLog } from '@/lib/audit';
+import { sendPaidInvoiceEmail } from '@/lib/email';
 
 export async function GET(req: NextRequest) {
   try {
@@ -171,7 +172,22 @@ export async function POST(req: NextRequest) {
       newValues: { paymentNumber, amount: numAmount, invoiceStatus: invoice?.paymentStatus },
     });
 
-    return jsonSuccess({ payment, invoice }, 201);
+    // If invoice is fully PAID, automatically generate and email the official Invoice PDF to customer
+    if (invoice && invoice.paymentStatus === 'PAID') {
+      sendPaidInvoiceEmail(invoice._id.toString())
+        .then((res) => {
+          if (res.success) {
+            console.log(`[PAYMENT] ✓ Automatically emailed paid invoice PDF for ${invoice.invoiceNumber} to ${res.recipient}`);
+          } else {
+            console.warn(`[PAYMENT] Note: Auto-email for paid invoice ${invoice.invoiceNumber}: ${res.error}`);
+          }
+        })
+        .catch((err) => {
+          console.error(`[PAYMENT] Exception auto-emailing paid invoice ${invoice.invoiceNumber}:`, err);
+        });
+    }
+
+    return jsonSuccess({ payment, invoice, emailScheduled: invoice?.paymentStatus === 'PAID' }, 201);
   } catch (error: any) {
     return jsonError(error.message, 500);
   }

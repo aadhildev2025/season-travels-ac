@@ -26,6 +26,8 @@ import {
   CheckCircle2,
   FileText,
   Globe,
+  Mail,
+  Loader2,
 } from 'lucide-react';
 
 export default function InvoicesPage() {
@@ -69,6 +71,8 @@ export default function InvoicesPage() {
   const [referenceNumber, setReferenceNumber] = useState('');
   const [recording, setRecording] = useState(false);
   const [error, setError] = useState('');
+  const [sendingEmailId, setSendingEmailId] = useState<string | null>(null);
+  const [notification, setNotification] = useState<string>('');
 
   // View Invoice Summary Modal State
   const [viewInvoice, setViewInvoice] = useState<any | null>(null);
@@ -151,10 +155,34 @@ export default function InvoicesPage() {
     if (res.success) {
       setPaymentModalOpen(false);
       loadInvoices();
+      if (res.data?.emailScheduled || res.data?.invoice?.paymentStatus === 'PAID') {
+        setNotification('✓ Payment recorded & Paid Invoice PDF automatically sent to customer!');
+        setTimeout(() => setNotification(''), 4500);
+      }
     } else {
       setError(res.error || 'Failed to record payment');
     }
     setRecording(false);
+  };
+
+  const handleEmailPDF = async (inv: any) => {
+    setSendingEmailId(inv._id);
+    try {
+      const res = await fetchApi('/api/invoices/send-email', {
+        method: 'POST',
+        body: JSON.stringify({ invoiceId: inv._id }),
+      });
+      if (res.success) {
+        setNotification(`✓ Invoice PDF successfully emailed to ${res.data?.recipient || 'customer'}!`);
+        setTimeout(() => setNotification(''), 4500);
+      } else {
+        alert(res.error || 'Failed to email invoice PDF. Please ensure customer email is provided.');
+      }
+    } catch (err: any) {
+      alert(`Error sending email: ${err.message}`);
+    } finally {
+      setSendingEmailId(null);
+    }
   };
 
   const handleDownloadPDF = async (inv: any) => {
@@ -332,6 +360,16 @@ export default function InvoicesPage() {
       <Sidebar />
       <div className="flex-1 flex flex-col min-w-0">
         <Header />
+
+        {/* Top Slide-down Notification Popup */}
+        {notification && (
+          <div className="fixed top-6 left-1/2 -translate-x-1/2 z-50 transition-all duration-300 animate-in fade-in slide-in-from-top-4">
+            <div className="flex items-center space-x-2 px-5 py-3 bg-emerald-600 text-white font-semibold text-xs rounded-2xl shadow-xl shadow-emerald-600/30 border border-emerald-400">
+              <CheckCircle2 className="w-4 h-4 shrink-0" />
+              <span>{notification}</span>
+            </div>
+          </div>
+        )}
 
         <main className="p-8 space-y-6 flex-1 overflow-y-auto">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -624,6 +662,20 @@ export default function InvoicesPage() {
                             className="h-7 px-2.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-medium rounded-lg transition border border-slate-200 dark:border-slate-700 inline-flex items-center justify-center cursor-pointer whitespace-nowrap"
                           >
                             PDF
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleEmailPDF(inv)}
+                            disabled={sendingEmailId === inv._id}
+                            className="h-7 px-2 bg-slate-100 dark:bg-slate-800 hover:bg-sky-50 dark:hover:bg-sky-950/40 text-slate-700 dark:text-slate-200 hover:text-sky-600 dark:hover:text-sky-400 text-xs font-medium rounded-lg transition border border-slate-200 dark:border-slate-700 inline-flex items-center space-x-1 cursor-pointer whitespace-nowrap disabled:opacity-50"
+                            title="Email PDF to Customer"
+                          >
+                            {sendingEmailId === inv._id ? (
+                              <Loader2 className="w-3 h-3 animate-spin text-sky-500" />
+                            ) : (
+                              <Mail className="w-3 h-3 text-sky-500" />
+                            )}
+                            <span className="hidden sm:inline">Email</span>
                           </button>
                           <button
                             type="button"
@@ -951,6 +1003,20 @@ export default function InvoicesPage() {
                     >
                       <Download className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
                       <span>Download PDF</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleEmailPDF(viewInvoice)}
+                      disabled={sendingEmailId === viewInvoice._id}
+                      className="px-2.5 py-1.5 bg-slate-100 dark:bg-slate-800 hover:bg-sky-50 dark:hover:bg-sky-950/40 text-slate-700 dark:text-slate-200 hover:text-sky-600 dark:hover:text-sky-400 font-semibold text-xs rounded-lg flex items-center justify-center space-x-1.5 transition cursor-pointer border border-slate-200 dark:border-slate-700 whitespace-nowrap disabled:opacity-50"
+                      title="Email PDF to Customer"
+                    >
+                      {sendingEmailId === viewInvoice._id ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin text-sky-500" />
+                      ) : (
+                        <Mail className="w-3.5 h-3.5 text-sky-500" />
+                      )}
+                      <span>Email PDF</span>
                     </button>
                     <button
                       type="button"

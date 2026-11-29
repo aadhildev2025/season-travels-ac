@@ -32,19 +32,30 @@ export async function resolveAirlineLogo(item: any): Promise<string | null> {
     return item.logoUrl;
   }
 
-  // 4. Try fetching from pics.avs.io
+  // 4. Try fetching from pics.avs.io or URL
   const url = item.logoUrl || (code ? `https://pics.avs.io/200/200/${code}.png` : null);
-  if (url && typeof window !== 'undefined') {
+  if (url) {
     try {
-      const res = await fetch(url);
-      if (res.ok) {
-        const blob = await res.blob();
-        return new Promise((resolve) => {
-          const reader = new FileReader();
-          reader.onloadend = () => resolve(reader.result as string);
-          reader.onerror = () => resolve(null);
-          reader.readAsDataURL(blob);
-        });
+      if (typeof window !== 'undefined') {
+        const res = await fetch(url);
+        if (res.ok) {
+          const blob = await res.blob();
+          return new Promise((resolve) => {
+            const reader = new FileReader();
+            reader.onloadend = () => resolve(reader.result as string);
+            reader.onerror = () => resolve(null);
+            reader.readAsDataURL(blob);
+          });
+        }
+      } else {
+        // Server-side Node.js
+        const res = await fetch(url);
+        if (res.ok) {
+          const arrayBuffer = await res.arrayBuffer();
+          const base64 = Buffer.from(arrayBuffer).toString('base64');
+          const contentType = res.headers.get('content-type') || 'image/png';
+          return `data:${contentType};base64,${base64}`;
+        }
       }
     } catch {}
   }
