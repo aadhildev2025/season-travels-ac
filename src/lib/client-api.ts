@@ -116,6 +116,7 @@ export async function fetchApi<T = any>(
   // Clear cache on write operations (POST, PUT, DELETE, PATCH)
   if (method !== 'GET') {
     apiCache.clear();
+    clearStorageCache();
   }
 
   // Check cache for GET requests

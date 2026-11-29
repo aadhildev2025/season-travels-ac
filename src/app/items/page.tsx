@@ -5,7 +5,7 @@ import { useSearchParams } from 'next/navigation';
 import { useApp } from '@/context/AppContext';
 import { Header } from '@/components/layout/Header';
 import { Sidebar } from '@/components/layout/Sidebar';
-import { fetchApi, getCachedData, hasCachedApiData } from '@/lib/client-api';
+import { fetchApi, getCachedData, hasCachedApiData, clearApiCache } from '@/lib/client-api';
 import { detectAirlineFromItemName, findAirlineByIata, DetectedAirline } from '@/lib/countries';
 import { IItem } from '@/types';
 import {
@@ -154,7 +154,8 @@ function ItemsContent() {
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) {
+    const upperName = name.trim().toUpperCase();
+    if (!upperName) {
       setError('Item name is required.');
       return;
     }
@@ -163,7 +164,7 @@ function ItemsContent() {
     setSaving(true);
 
     try {
-      const finalAirline = detectAirlineFromItemName(name);
+      const finalAirline = detectAirlineFromItemName(upperName);
       const finalImageUrl = imageUrl.trim() || (finalAirline ? finalAirline.logoUrl : '');
       const finalAirlineCode = finalAirline ? finalAirline.iata : (editingItem?.airlineCode || '');
       const parsedPrice = price.trim() !== '' && !isNaN(Number(price)) ? Number(price) : 0;
@@ -174,7 +175,7 @@ function ItemsContent() {
           method: 'PUT',
           body: JSON.stringify({
             _id: editingItem._id,
-            name: name.trim(),
+            name: upperName,
             price: parsedPrice,
             airlineCode: finalAirlineCode,
             imageUrl: finalImageUrl,
@@ -182,6 +183,7 @@ function ItemsContent() {
         });
 
         if (res.success) {
+          clearApiCache();
           setModalOpen(false);
           loadItems();
         } else {
@@ -192,7 +194,7 @@ function ItemsContent() {
         const res = await fetchApi<IItem>('/api/items', {
           method: 'POST',
           body: JSON.stringify({
-            name: name.trim(),
+            name: upperName,
             price: parsedPrice,
             airlineCode: finalAirlineCode,
             imageUrl: finalImageUrl,
@@ -201,6 +203,7 @@ function ItemsContent() {
         });
 
         if (res.success) {
+          clearApiCache();
           setModalOpen(false);
           loadItems();
         } else {
@@ -215,18 +218,24 @@ function ItemsContent() {
   };
 
   const handleDelete = async (id: string) => {
-    setDeleting(true);
-    const res = await fetchApi(`/api/items?id=${id}`, {
-      method: 'DELETE',
-    });
+    // 1. Instantly close confirmation modal
+    setDeleteConfirmId(null);
+    // 2. Instantly remove from items list (0ms optimistic UI update)
+    setItems((prev) => prev.filter((item) => item._id !== id));
 
-    if (res.success) {
-      setDeleteConfirmId(null);
+    setDeleting(true);
+    try {
+      clearApiCache();
+      await fetchApi(`/api/items?id=${id}`, {
+        method: 'DELETE',
+      });
+      clearApiCache();
       loadItems();
-    } else {
-      alert(res.error || 'Failed to delete item.');
+    } catch (err) {
+      console.error('Delete item error:', err);
+    } finally {
+      setDeleting(false);
     }
-    setDeleting(false);
   };
 
   // Filter items based on search input
@@ -384,13 +393,13 @@ function ItemsContent() {
                           )}
                         </td>
 
-                        <td className="p-4 font-mono font-bold">
+                        <td className="p-4 font-mono font-medium text-slate-900 dark:text-white">
                           {item.price !== undefined && item.price !== null && Number(item.price) > 0 ? (
-                            <span className="text-emerald-600 dark:text-emerald-400">
+                            <span>
                               {currency} {Number(item.price).toLocaleString(undefined, { minimumFractionDigits: 2 })}
                             </span>
                           ) : (
-                            <span className="text-slate-400 font-normal italic">Optional / Custom</span>
+                            <span className="text-slate-400 dark:text-slate-600 font-normal">-</span>
                           )}
                         </td>
 
@@ -474,10 +483,10 @@ function ItemsContent() {
                   type="text"
                   required
                   autoFocus
-                  placeholder="e.g. QR ADULT, EK CHILD, ticket, Visa Service..."
+                  placeholder="E.G. QR ADULT, EK CHILD, TICKET, VISA SERVICE..."
                   value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:border-sky-500 transition font-medium"
+                  onChange={(e) => setName(e.target.value.toUpperCase())}
+                  className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:border-sky-500 transition font-medium uppercase"
                 />
 
                 {/* Auto Detection Feedback Alert */}

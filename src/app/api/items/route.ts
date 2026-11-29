@@ -155,22 +155,20 @@ export async function DELETE(req: NextRequest) {
     await connectToDatabase();
 
     const deleted = await Item.findByIdAndDelete(id);
-    if (!deleted) {
-      return jsonError('Item not found', 404);
-    }
-
-    try {
-      await recordAuditLog({
-        userId: auth.userId,
-        userName: auth.email,
-        companyId: deleted.companyId,
-        action: 'DELETE_ITEM',
-        module: 'ITEMS',
-        recordId: id,
-        oldValues: { name: deleted.name },
-      });
-    } catch {
-      // Ignore audit log error
+    if (deleted) {
+      try {
+        await recordAuditLog({
+          userId: auth.userId,
+          userName: auth.email,
+          companyId: deleted.companyId,
+          action: 'DELETE_ITEM',
+          module: 'ITEMS',
+          recordId: id,
+          oldValues: { name: deleted.name },
+        });
+      } catch {
+        // Ignore audit log error
+      }
     }
 
     return jsonSuccess({ message: 'Item deleted successfully', id });
