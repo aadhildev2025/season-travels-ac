@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import React, { Suspense } from 'react';
 import './globals.css';
 import { AppProvider } from '@/context/AppContext';
 import { TopProgressBar } from '@/components/ui/TopProgressBar';
@@ -26,7 +27,9 @@ export default function RootLayout({
     <html lang="en" suppressHydrationWarning>
       <body className="bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-slate-100 antialiased selection:bg-sky-500 selection:text-white transition-colors duration-200">
         <AppProvider>
-          <TopProgressBar />
+          <Suspense fallback={null}>
+            <TopProgressBar />
+          </Suspense>
           {children}
         </AppProvider>
       </body>
