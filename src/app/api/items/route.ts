@@ -36,7 +36,7 @@ export async function POST(req: NextRequest) {
     if (!auth) return jsonError('Unauthorized', 401);
 
     const body = await req.json();
-    const { name, imageUrl, companyId } = body;
+    const { name, price, airlineCode, imageUrl, companyId } = body;
 
     if (!name || !name.trim()) {
       return jsonError('Item name is required', 400);
@@ -44,8 +44,12 @@ export async function POST(req: NextRequest) {
 
     await connectToDatabase();
 
+    const parsedPrice = price !== undefined && price !== '' && !isNaN(Number(price)) ? Number(price) : 0;
+
     const item = await Item.create({
       name: name.trim(),
+      price: parsedPrice,
+      airlineCode: airlineCode?.trim() || '',
       imageUrl: imageUrl?.trim() || '',
       companyId: companyId || auth.assignedCompanies?.[0] || 'all',
     });
@@ -76,7 +80,7 @@ export async function PUT(req: NextRequest) {
     if (!auth) return jsonError('Unauthorized', 401);
 
     const body = await req.json();
-    const { _id, name, imageUrl } = body;
+    const { _id, name, price, airlineCode, imageUrl } = body;
 
     if (!_id) {
       return jsonError('Item ID is required', 400);
@@ -92,14 +96,19 @@ export async function PUT(req: NextRequest) {
       return jsonError('Item not found', 404);
     }
 
-    const updated = await Item.findByIdAndUpdate(
-      _id,
-      {
-        name: name.trim(),
-        imageUrl: imageUrl !== undefined ? imageUrl.trim() : existing.imageUrl,
-      },
-      { new: true }
-    );
+    const updateData: any = {
+      name: name.trim(),
+      imageUrl: imageUrl !== undefined ? imageUrl.trim() : existing.imageUrl,
+    };
+
+    if (price !== undefined) {
+      updateData.price = price !== '' && !isNaN(Number(price)) ? Number(price) : 0;
+    }
+    if (airlineCode !== undefined) {
+      updateData.airlineCode = airlineCode.trim();
+    }
+
+    const updated = await Item.findByIdAndUpdate(_id, updateData, { new: true });
 
     try {
       await recordAuditLog({

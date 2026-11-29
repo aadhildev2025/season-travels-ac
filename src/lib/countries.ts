@@ -266,6 +266,67 @@ export function findAirlineByIata(code: string): (AirlineItem & { logoUrl: strin
   };
 }
 
+export interface DetectedAirline {
+  iata: string;
+  name: string;
+  logoUrl: string;
+}
+
+/**
+ * Automatically detects an airline IATA code from an item name (e.g. "QR ADULT", "EK CHILD", "TK Economy").
+ * If the first token is a recognized 2-character IATA code (or known airline prefix), returns the airline info and logo URL.
+ * If the item name is generic like "ticket", "Visa Service", "hotel", returns null.
+ */
+export function detectAirlineFromItemName(itemName: string): DetectedAirline | null {
+  if (!itemName || !itemName.trim()) return null;
+  const trimmed = itemName.trim();
+
+  // Split by whitespace or delimiter (-, /, _)
+  const tokens = trimmed.split(/[\s\-_/]+/);
+  if (tokens.length === 0) return null;
+
+  const firstToken = tokens[0].trim().toUpperCase();
+
+  // Check if first token matches a known airline IATA code in directory
+  if (firstToken.length === 2 && /^[A-Z0-9]{2}$/.test(firstToken)) {
+    const match = AIRLINE_DIRECTORY.find((a) => a.iata.toUpperCase() === firstToken);
+    if (match) {
+      return {
+        iata: match.iata,
+        name: match.name,
+        logoUrl: getAirlineLogoUrl(match.iata),
+      };
+    }
+  }
+
+  // Also check if full airline name or alias is used at the start (e.g. "Qatar Airways Adult", "Emirates Adult")
+  for (const al of AIRLINE_DIRECTORY) {
+    const alName = al.name.toLowerCase();
+    const inputLower = trimmed.toLowerCase();
+    if (inputLower === alName || inputLower.startsWith(alName + ' ') || inputLower.startsWith(alName + '-')) {
+      return {
+        iata: al.iata,
+        name: al.name,
+        logoUrl: getAirlineLogoUrl(al.iata),
+      };
+    }
+    if (al.aliases) {
+      for (const alias of al.aliases) {
+        const aliasLower = alias.toLowerCase();
+        if (inputLower === aliasLower || inputLower.startsWith(aliasLower + ' ') || inputLower.startsWith(aliasLower + '-')) {
+          return {
+            iata: al.iata,
+            name: al.name,
+            logoUrl: getAirlineLogoUrl(al.iata),
+          };
+        }
+      }
+    }
+  }
+
+  return null;
+}
+
 /**
  * Returns suggestions for autocomplete
  */

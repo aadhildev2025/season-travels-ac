@@ -476,6 +476,8 @@ EmailTemplateSchema.index({ companyId: 1, templateType: 1 }, { unique: true });
 const ItemSchema = new Schema<IItem>({
   companyId: { type: String, index: true },
   name: { type: String, required: true, trim: true },
+  price: { type: Number, default: 0 },
+  airlineCode: { type: String, default: '' },
   imageUrl: { type: String, default: '' },
 }, { timestamps: true });
 
@@ -486,6 +488,7 @@ ItemSchema.index({ companyId: 1, name: 1 });
 if (process.env.NODE_ENV !== 'production') {
   delete (mongoose.models as any).Customer;
   delete (mongoose.models as any).Quotation;
+  delete (mongoose.models as any).Item;
 }
 
 export const User: Model<IUser> = mongoose.models.User || mongoose.model<IUser>('User', UserSchema);

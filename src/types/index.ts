@@ -474,6 +474,8 @@ export interface IItem {
   _id?: string;
   companyId?: string;
   name: string;
+  price?: number;
+  airlineCode?: string;
   imageUrl?: string;
   createdAt?: string;
   updatedAt?: string;
