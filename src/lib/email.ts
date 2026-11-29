@@ -193,7 +193,153 @@ export function buildInvoicePaidEmailHTML(invoice: any, company: any, customer: 
 }
 
 /**
- * Automatically generates the official Invoice PDF with PAID badge and emails it to the customer.
+ * Generates an HTML email body for an issued/unpaid invoice with balance due and payment details.
+ */
+export function buildInvoiceIssuedEmailHTML(invoice: any, company: any, customer: any): string {
+  const currency = invoice.currency || company?.defaultCurrency || 'SEK';
+  const customerName = customer?.displayName || customer?.fullName || invoice.customerName || 'Valued Customer';
+  const companyName = company?.name || 'Season Travels';
+  const companyEmail = company?.email || process.env.SMTP_USER || 'eu@seasontravels.com';
+  const companyPhone = company?.phone || '';
+
+  const formatAmount = (val: number) =>
+    Number(val || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+  const itemRows = (invoice.items || [])
+    .map((item: any, idx: number) => {
+      const name = item.airlineName || item.passengerName || item.route || `Item ${idx + 1}`;
+      const qty = item.quantity || 1;
+      const rate = item.unitPrice || item.rate || item.total || 0;
+      const total = item.total || rate * qty;
+      return `
+        <tr style="border-bottom: 1px solid #e2e8f0;">
+          <td style="padding: 10px 12px; font-size: 13px; color: #334155;">${idx + 1}</td>
+          <td style="padding: 10px 12px; font-size: 13px; color: #334155;">${name}</td>
+          <td style="padding: 10px 12px; font-size: 13px; color: #334155; text-align: center;">${qty}</td>
+          <td style="padding: 10px 12px; font-size: 13px; color: #334155; text-align: right;">${currency} ${formatAmount(rate)}</td>
+          <td style="padding: 10px 12px; font-size: 13px; color: #334155; text-align: right; font-weight: 600;">${currency} ${formatAmount(total)}</td>
+        </tr>`;
+    })
+    .join('');
+
+  const bankSection = company?.bankDetails?.bankName
+    ? `
+      <div style="margin-top: 24px; padding: 16px; background: #f1f5f9; border-radius: 8px;">
+        <h3 style="margin: 0 0 8px 0; font-size: 13px; color: #475569; font-weight: 700;">Payment & Bank Details</h3>
+        <p style="margin: 0; font-size: 12px; color: #64748b; line-height: 1.6;">
+          ${company.bankDetails.bankName ? `Bank: ${company.bankDetails.bankName}<br/>` : ''}
+          ${company.bankDetails.accountName ? `Account Name: ${company.bankDetails.accountName}<br/>` : ''}
+          ${company.bankDetails.accountNumber ? `Account Number: ${company.bankDetails.accountNumber}<br/>` : ''}
+          ${company.bankDetails.iban ? `IBAN: ${company.bankDetails.iban}<br/>` : ''}
+          ${company.bankDetails.swiftCode ? `SWIFT/BIC: ${company.bankDetails.swiftCode}` : ''}
+        </p>
+      </div>`
+    : '';
+
+  return `
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+</head>
+<body style="margin: 0; padding: 0; background-color: #f8fafc; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
+  <div style="max-width: 640px; margin: 0 auto; padding: 32px 16px;">
+    <!-- Header -->
+    <div style="background: linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%); border-radius: 12px 12px 0 0; padding: 32px; text-align: center;">
+      <h1 style="margin: 0; color: white; font-size: 22px; font-weight: 700;">Invoice ${invoice.invoiceNumber}</h1>
+      <p style="margin: 8px 0 0; color: rgba(255,255,255,0.85); font-size: 13px;">Thank you for choosing Season Travels</p>
+    </div>
+
+    <!-- Body -->
+    <div style="background: white; padding: 32px; border-radius: 0 0 12px 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.1);">
+      <p style="margin: 0 0 16px; font-size: 14px; color: #334155;">Dear <strong>${customerName}</strong>,</p>
+      <p style="margin: 0 0 24px; font-size: 14px; color: #475569; line-height: 1.6;">
+        Please find attached your invoice <strong>${invoice.invoiceNumber}</strong>.
+        ${invoice.dueDate ? `Payment is due by <strong>${invoice.dueDate}</strong>.` : ''}
+        Please review the invoice and payment details below.
+      </p>
+
+      <!-- Invoice Summary -->
+      <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 16px; margin-bottom: 24px;">
+        <table style="width: 100%; border-collapse: collapse;">
+          <tr>
+            <td style="padding: 4px 0; font-size: 13px; color: #64748b;">Invoice Number</td>
+            <td style="padding: 4px 0; font-size: 13px; color: #0f172a; font-weight: 600; text-align: right;">${invoice.invoiceNumber}</td>
+          </tr>
+          <tr>
+            <td style="padding: 4px 0; font-size: 13px; color: #64748b;">Invoice Date</td>
+            <td style="padding: 4px 0; font-size: 13px; color: #0f172a; text-align: right;">${invoice.invoiceDate || '-'}</td>
+          </tr>
+          ${invoice.dueDate ? `
+          <tr>
+            <td style="padding: 4px 0; font-size: 13px; color: #64748b;">Due Date</td>
+            <td style="padding: 4px 0; font-size: 13px; color: #0f172a; text-align: right;">${invoice.dueDate}</td>
+          </tr>` : ''}
+          <tr>
+            <td style="padding: 4px 0; font-size: 13px; color: #64748b;">Total Amount</td>
+            <td style="padding: 4px 0; font-size: 13px; color: #0f172a; font-weight: 600; text-align: right;">${currency} ${formatAmount(invoice.totalAmount)}</td>
+          </tr>
+          ${Number(invoice.paidAmount || 0) > 0 ? `
+          <tr>
+            <td style="padding: 4px 0; font-size: 13px; color: #059669;">Amount Paid</td>
+            <td style="padding: 4px 0; font-size: 13px; color: #059669; font-weight: 600; text-align: right;">${currency} ${formatAmount(invoice.paidAmount)}</td>
+          </tr>` : ''}
+          <tr style="border-top: 1px solid #e2e8f0;">
+            <td style="padding: 8px 0 4px; font-size: 14px; color: #d97706; font-weight: 700;">Balance Due</td>
+            <td style="padding: 8px 0 4px; font-size: 14px; color: #d97706; font-weight: 700; text-align: right;">${currency} ${formatAmount(invoice.outstandingAmount ?? invoice.totalAmount)}</td>
+          </tr>
+        </table>
+      </div>
+
+      <!-- Items Table -->
+      <h3 style="margin: 0 0 12px; font-size: 14px; color: #0f172a; font-weight: 700;">Invoice Items</h3>
+      <table style="width: 100%; border-collapse: collapse; border: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden; margin-bottom: 16px;">
+        <thead>
+          <tr style="background: #f1f5f9;">
+            <th style="padding: 10px 12px; font-size: 11px; color: #64748b; text-align: left; font-weight: 600;">#</th>
+            <th style="padding: 10px 12px; font-size: 11px; color: #64748b; text-align: left; font-weight: 600;">Description</th>
+            <th style="padding: 10px 12px; font-size: 11px; color: #64748b; text-align: center; font-weight: 600;">Qty</th>
+            <th style="padding: 10px 12px; font-size: 11px; color: #64748b; text-align: right; font-weight: 600;">Rate</th>
+            <th style="padding: 10px 12px; font-size: 11px; color: #64748b; text-align: right; font-weight: 600;">Amount</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${itemRows}
+        </tbody>
+        <tfoot>
+          <tr style="background: #f8fafc;">
+            <td colspan="4" style="padding: 10px 12px; font-size: 13px; color: #0f172a; font-weight: 700; text-align: right;">Total</td>
+            <td style="padding: 10px 12px; font-size: 14px; color: #0ea5e9; font-weight: 700; text-align: right;">${currency} ${formatAmount(invoice.totalAmount)}</td>
+          </tr>
+        </tfoot>
+      </table>
+
+      ${bankSection}
+
+      <!-- Footer Message -->
+      <div style="margin-top: 24px; padding-top: 20px; border-top: 1px solid #e2e8f0;">
+        <p style="margin: 0 0 4px; font-size: 13px; color: #475569;">Thank you for choosing <strong>${companyName}</strong>.</p>
+        <p style="margin: 0; font-size: 12px; color: #94a3b8;">
+          If you have any questions or require assistance, please contact us at 
+          <a href="mailto:${companyEmail}" style="color: #0ea5e9;">${companyEmail}</a>
+          ${companyPhone ? ` or call ${companyPhone}` : ''}.
+        </p>
+      </div>
+    </div>
+
+    <!-- Email Footer -->
+    <div style="text-align: center; padding: 20px; font-size: 11px; color: #94a3b8;">
+      <p style="margin: 0;">© ${new Date().getFullYear()} ${companyName}. All rights reserved.</p>
+      <p style="margin: 4px 0 0;">This is an automated email. Please do not reply directly.</p>
+    </div>
+  </div>
+</body>
+</html>`;
+}
+
+/**
+ * Automatically generates the official Invoice PDF (with PAID badge if paid) and emails it to the customer.
  */
 export async function sendPaidInvoiceEmail(
   invoiceId: string
@@ -228,7 +374,7 @@ export async function sendPaidInvoiceEmail(
 
     if (!recipientEmail || !recipientEmail.includes('@') || recipientEmail.includes('.local')) {
       console.warn(
-        `[EMAIL] Invoice ${invoice.invoiceNumber}: No valid recipient email found (got "${recipientEmail}"). Skipping auto-send.`
+        `[EMAIL] Invoice ${invoice.invoiceNumber}: No valid recipient email found (got "${recipientEmail}"). Skipping email.`
       );
       return { success: false, error: `No valid customer email address found for invoice ${invoice.invoiceNumber}` };
     }
@@ -242,7 +388,7 @@ export async function sendPaidInvoiceEmail(
       address: customer?.address || '',
     };
 
-    // Generate Invoice PDF (with Green PAID Stamp)
+    // Generate Invoice PDF
     let pdfBuffer: Buffer | null = null;
     try {
       const doc = await generateInvoicePDF(invoice, company, custForPdf, quotation, payments);
@@ -254,8 +400,14 @@ export async function sendPaidInvoiceEmail(
       console.error(`[EMAIL] Failed to generate PDF for invoice ${invoice.invoiceNumber}:`, pdfErr?.message);
     }
 
-    const html = buildInvoicePaidEmailHTML(invoice, company, custForPdf);
-    const subject = `Paid Invoice ${invoice.invoiceNumber} - Season Travels`;
+    // Determine if invoice is PAID
+    const isPaid = invoice.paymentStatus === 'PAID' || Number(invoice.outstandingAmount) <= 0;
+    const html = isPaid
+      ? buildInvoicePaidEmailHTML(invoice, company, custForPdf)
+      : buildInvoiceIssuedEmailHTML(invoice, company, custForPdf);
+    const subject = isPaid
+      ? `Paid Invoice & Receipt: ${invoice.invoiceNumber} - Season Travels`
+      : `Invoice ${invoice.invoiceNumber} - Season Travels`;
 
     const attachments = pdfBuffer
       ? [
@@ -275,14 +427,16 @@ export async function sendPaidInvoiceEmail(
     });
 
     if (sendRes.success) {
-      console.log(`[EMAIL] ✓ Paid Invoice PDF successfully sent to ${recipientEmail} for invoice ${invoice.invoiceNumber}`);
+      console.log(`[EMAIL] ✓ Invoice PDF successfully sent to ${recipientEmail} for invoice ${invoice.invoiceNumber} (isPaid=${isPaid})`);
       return { success: true, recipient: recipientEmail };
     } else {
       return { success: false, error: sendRes.error, recipient: recipientEmail };
     }
   } catch (err: any) {
-    console.error(`[EMAIL] Exception sending paid invoice email:`, err);
+    console.error(`[EMAIL] Exception sending invoice email:`, err);
     return { success: false, error: err.message };
   }
 }
+
+export const sendInvoiceEmail = sendPaidInvoiceEmail;
 

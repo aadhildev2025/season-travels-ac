@@ -4,7 +4,7 @@ import { connectToDatabase } from '@/lib/db';
 import { Invoice, Company, Customer, Quotation, Payment } from '@/models';
 import { verifyApiAuth, hasCompanyAccess, jsonError, jsonSuccess } from '@/lib/auth';
 import { recordAuditLog } from '@/lib/audit';
-import { sendEmail, buildInvoicePaidEmailHTML, sendPaidInvoiceEmail } from '@/lib/email';
+import { sendEmail, buildInvoicePaidEmailHTML, buildInvoiceIssuedEmailHTML, sendPaidInvoiceEmail } from '@/lib/email';
 import { generateInvoicePDF } from '@/lib/pdf-generator';
 
 export async function POST(req: NextRequest) {
@@ -64,10 +64,12 @@ export async function POST(req: NextRequest) {
         console.error(`[EMAIL] Failed to generate PDF for invoice ${invoice.invoiceNumber}:`, pdfErr?.message);
       }
 
-      const html = buildInvoicePaidEmailHTML(invoice, company, custForPdf);
-      const isPaid = invoice.paymentStatus === 'PAID';
+      const isPaid = invoice.paymentStatus === 'PAID' || Number(invoice.outstandingAmount) <= 0;
+      const html = isPaid
+        ? buildInvoicePaidEmailHTML(invoice, company, custForPdf)
+        : buildInvoiceIssuedEmailHTML(invoice, company, custForPdf);
       const subject = isPaid
-        ? `Paid Invoice ${invoice.invoiceNumber} - Season Travels`
+        ? `Paid Invoice & Receipt: ${invoice.invoiceNumber} - Season Travels`
         : `Invoice ${invoice.invoiceNumber} - Season Travels`;
 
       const attachments = pdfBuffer

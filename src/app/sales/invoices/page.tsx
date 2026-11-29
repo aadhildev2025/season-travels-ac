@@ -558,17 +558,16 @@ export default function InvoicesPage() {
                   <th className="p-4 text-right">Paid Amount</th>
                   <th className="p-4 text-right">Outstanding</th>
                   <th className="p-4 text-center">Status</th>
-                  <th className="p-4 text-center">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200/60 dark:divide-slate-800/50">
                 {loading ? (
                   <tr>
-                    <td colSpan={9} className="p-8 text-center text-slate-400">Loading invoices...</td>
+                    <td colSpan={8} className="p-8 text-center text-slate-400">Loading invoices...</td>
                   </tr>
                 ) : filteredInvoices.length === 0 ? (
                   <tr>
-                    <td colSpan={9} className="p-8 text-center text-slate-400 italic">
+                    <td colSpan={8} className="p-8 text-center text-slate-400 italic">
                       {statusFilter !== 'ALL' ? 'No invoices match the selected filter.' : 'No invoices issued for this company yet.'}
                     </td>
                   </tr>
@@ -630,62 +629,6 @@ export default function InvoicesPage() {
                         }`}>
                           {inv.paymentStatus}
                         </span>
-                      </td>
-                      <td
-                        className="p-4 text-center whitespace-nowrap"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        <div className="inline-flex items-center justify-center gap-1.5">
-                          {inv.quotationId && (
-                            <button
-                              type="button"
-                              onClick={() => router.push(`/sales/quotations/new?id=${inv.quotationId}`)}
-                              className="h-7 px-2.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-medium rounded-lg transition border border-slate-200 dark:border-slate-700 inline-flex items-center space-x-1 cursor-pointer whitespace-nowrap"
-                              title="Edit Quotation"
-                            >
-                              <Edit3 className="w-3 h-3 text-sky-500" />
-                              <span>Edit Quote</span>
-                            </button>
-                          )}
-                          {inv.outstandingAmount > 0 && (
-                            <button
-                              type="button"
-                              onClick={() => openPaymentModal(inv)}
-                              className="h-7 px-3 bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-xs rounded-lg transition shadow-sm inline-flex items-center justify-center cursor-pointer whitespace-nowrap"
-                            >
-                              Record Payment
-                            </button>
-                          )}
-                          <button
-                            type="button"
-                            onClick={() => handleDownloadPDF(inv)}
-                            className="h-7 px-2.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-medium rounded-lg transition border border-slate-200 dark:border-slate-700 inline-flex items-center justify-center cursor-pointer whitespace-nowrap"
-                          >
-                            PDF
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleEmailPDF(inv)}
-                            disabled={sendingEmailId === inv._id}
-                            className="h-7 px-2 bg-slate-100 dark:bg-slate-800 hover:bg-sky-50 dark:hover:bg-sky-950/40 text-slate-700 dark:text-slate-200 hover:text-sky-600 dark:hover:text-sky-400 text-xs font-medium rounded-lg transition border border-slate-200 dark:border-slate-700 inline-flex items-center space-x-1 cursor-pointer whitespace-nowrap disabled:opacity-50"
-                            title="Email PDF to Customer"
-                          >
-                            {sendingEmailId === inv._id ? (
-                              <Loader2 className="w-3 h-3 animate-spin text-sky-500" />
-                            ) : (
-                              <Mail className="w-3 h-3 text-sky-500" />
-                            )}
-                            <span className="hidden sm:inline">Email</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteInvoice(inv._id, inv.invoiceNumber)}
-                            className="h-7 w-7 text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-lg transition inline-flex items-center justify-center cursor-pointer"
-                            title="Delete Invoice"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
                       </td>
                     </tr>
                   ))
