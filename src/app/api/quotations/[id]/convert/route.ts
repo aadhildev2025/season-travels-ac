@@ -105,7 +105,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
       quotationId: quotation._id.toString(),
       subject: quotation.subject,
       salesperson: quotation.salesperson,
-      bookingReference: quotation.bookingReference || quotation.pnr || quotation.items?.[0]?.pnr || '',
+      bookingReference: quotation.bookingReference || quotation.pnr || quotation.referenceNumber || quotation.items?.[0]?.pnr || '',
       invoiceDate,
       dueDate,
       currency: quotation.currency,

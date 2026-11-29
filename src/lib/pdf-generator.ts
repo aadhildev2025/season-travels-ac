@@ -295,8 +295,21 @@ export async function generateInvoicePDF(
   // Right Meta: DATE, SALES PERSON
   let rightY = 54;
   const salesPerson = invoice.salesperson || quotation?.salesperson || 'Sheron';
+  const bookingPnr =
+    invoice.pnr ||
+    invoice.bookingReference ||
+    quotation?.pnr ||
+    quotation?.bookingReference ||
+    quotation?.referenceNumber ||
+    invoice.items?.find((it: any) => it.pnr)?.pnr ||
+    quotation?.items?.find((it: any) => it.pnr)?.pnr ||
+    (invoice.items?.[0]?.description ? invoice.items[0].description.match(/\b([A-Z0-9]{6})\b/)?.[1] : '') ||
+    (quotation?.items?.[0]?.description ? quotation.items[0].description.match(/\b([A-Z0-9]{6})\b/)?.[1] : '') ||
+    '';
+
   const metaLabels = [
     { label: 'DATE :', val: invoice.invoiceDate || new Date().toISOString().slice(0, 10) },
+    { label: 'BOOKING RF. :', val: bookingPnr || '-' },
     { label: 'SALES PERSON :', val: salesPerson },
   ];
 
@@ -695,9 +708,18 @@ export async function generateQuotationPDF(quotation: any, company: any, custome
 
   // Right: Quote Meta
   let rightY = 54;
+  const quotePnr =
+    quotation.pnr ||
+    quotation.bookingReference ||
+    quotation.referenceNumber ||
+    quotation.items?.find((it: any) => it.pnr)?.pnr ||
+    (quotation.items?.[0]?.description ? quotation.items[0].description.match(/\b([A-Z0-9]{6})\b/)?.[1] : '') ||
+    '';
+
   const metaLabels = [
     { label: 'ESTIMATE DATE :', val: quotation.quotationDate || new Date().toISOString().slice(0, 10) },
     { label: 'EXPIRE DATE :', val: quotation.validUntil || quotation.quotationDate || new Date().toISOString().slice(0, 10) },
+    { label: 'BOOKING RF. :', val: quotePnr || '-' },
     { label: 'SALES PERSON :', val: quotation.salesperson || 'Sheron' },
     { label: 'FARE VALIDITY :', val: quotation.fareValidity || '12 HOURS' },
   ];

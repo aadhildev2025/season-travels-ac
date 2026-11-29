@@ -537,6 +537,8 @@ function QuotationFormContent() {
       financialYearId: selectedFY._id,
       quotationNumber: quotationNumber.trim(),
       referenceNumber: referenceNumber.trim(),
+      bookingReference: referenceNumber.trim(),
+      pnr: referenceNumber.trim(),
       customerId,
       firstName: firstName.trim(),
       lastName: lastName.trim(),
@@ -748,17 +750,17 @@ function QuotationFormContent() {
                 />
               </div>
 
-              {/* Reference Number */}
+              {/* Booking Reference / PNR */}
               <div>
                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Reference Number
+                  Booking Reference / PNR
                 </label>
                 <input
                   type="text"
                   value={referenceNumber}
-                  onChange={(e) => setReferenceNumber(e.target.value)}
-                  placeholder="e.g. REF-2026-001 or Inquiry #"
-                  className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500"
+                  onChange={(e) => setReferenceNumber(e.target.value.toUpperCase())}
+                  placeholder="e.g. YMFMSY, XZHFM5, PNR..."
+                  className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-slate-900 dark:text-slate-100 uppercase font-mono font-bold focus:outline-none focus:border-sky-500"
                 />
               </div>
 

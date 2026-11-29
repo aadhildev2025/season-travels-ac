@@ -783,7 +783,17 @@ export default function InvoicesPage() {
                     const custName = cust?.displayName || cust?.fullName || viewInvoice.customerName || viewInvoice.customerId || 'Customer';
                     const custEmail = cust?.email || viewInvoice.customerEmail || viewInvoiceQuote?.customerEmail;
                     const custPhone = cust?.mobile || cust?.phone || viewInvoice.customerMobile || viewInvoiceQuote?.customerMobile;
-                    const bookingRef = viewInvoice.bookingReference || viewInvoiceQuote?.bookingReference || '-';
+                    const bookingRef =
+                      viewInvoice.pnr ||
+                      viewInvoice.bookingReference ||
+                      viewInvoiceQuote?.pnr ||
+                      viewInvoiceQuote?.bookingReference ||
+                      viewInvoiceQuote?.referenceNumber ||
+                      viewInvoice.items?.find((it: any) => it.pnr)?.pnr ||
+                      viewInvoiceQuote?.items?.find((it: any) => it.pnr)?.pnr ||
+                      (viewInvoice.items?.[0]?.description ? viewInvoice.items[0].description.match(/\b([A-Z0-9]{6})\b/)?.[1] : '') ||
+                      (viewInvoiceQuote?.items?.[0]?.description ? viewInvoiceQuote.items[0].description.match(/\b([A-Z0-9]{6})\b/)?.[1] : '') ||
+                      '-';
                     const salesPerson = viewInvoice.salesperson || viewInvoiceQuote?.salesperson || 'Sheron';
                     const subject = viewInvoice.subject || viewInvoiceQuote?.subject;
 

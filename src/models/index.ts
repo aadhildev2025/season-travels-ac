@@ -85,6 +85,11 @@ const CompanySchema = new Schema<ICompany>({
     showAirlineLogo: { type: Boolean, default: true },
     showPaidStamp: { type: Boolean, default: true },
     customLogoUrl: { type: String, default: '' },
+    logoX: { type: Number, default: 14 },
+    logoY: { type: Number, default: 12 },
+    logoWidth: { type: Number, default: 56 },
+    logoHeight: { type: Number, default: 9.1 },
+    logoAlignment: { type: String, default: 'left' },
   },
 }, { timestamps: true });
 
@@ -320,6 +325,7 @@ const InvoiceSchema = new Schema<IInvoice>({
   subject: { type: String },
   salesperson: { type: String },
   bookingReference: { type: String },
+  pnr: { type: String, default: '' },
   invoiceDate: { type: String, required: true, index: true },
   dueDate: { type: String, required: true },
   currency: { type: String, required: true },
