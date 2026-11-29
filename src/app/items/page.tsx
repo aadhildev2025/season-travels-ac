@@ -321,11 +321,11 @@ function ItemsContent() {
               <h3 className="text-sm font-semibold text-slate-800 dark:text-slate-200">
                 {search ? 'No items match your search' : 'No items added yet'}
               </h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-sm mx-auto">
-                {search
-                  ? `No items found with name containing "${search}". Try another keyword.`
-                  : 'Start creating your catalog items. Try entering an IATA code like "QR ADULT" to automatically detect the airline logo!'}
-              </p>
+              {search && (
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-sm mx-auto">
+                  No items found with name containing "{search}". Try another keyword.
+                </p>
+              )}
               {!search && (
                 <button
                   onClick={handleOpenCreate}
