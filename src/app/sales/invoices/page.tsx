@@ -34,34 +34,13 @@ export default function InvoicesPage() {
   const router = useRouter();
   const { selectedCompany, selectedFY, companies } = useApp();
 
-  const [customers, setCustomers] = useState<any[]>(() => {
-    if (typeof window !== 'undefined') {
-      const compId = selectedCompany?._id || 'ALL';
-      const cached = getCachedData(`/api/customers?companyId=${compId}&limit=200`) ||
-                     getCachedData(`/api/customers?companyId=${compId}`);
-      return cached?.customers || (Array.isArray(cached) ? cached : []);
-    }
-    return [];
-  });
+  const [isMounted, setIsMounted] = useState(false);
+  const [customers, setCustomers] = useState<any[]>([]);
   const [payments, setPayments] = useState<any[]>([]);
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'OUTSTANDING' | 'DUE_TODAY' | 'DUE_30' | 'OVERDUE'>('ALL');
   const [countryFilter, setCountryFilter] = useState<string>('ALL');
-
-  // Instant render from cache if available
-  const [invoices, setInvoices] = useState<any[]>(() => {
-    if (typeof window !== 'undefined') {
-      const cached = getCachedData('/api/invoices?companyId=ALL');
-      if (Array.isArray(cached)) return cached;
-      if (Array.isArray(cached?.data)) return cached.data;
-    }
-    return [];
-  });
-  const [loading, setLoading] = useState<boolean>(() => {
-    if (typeof window !== 'undefined') {
-      return !hasCachedApiData('/api/invoices?companyId=ALL');
-    }
-    return true;
-  });
+  const [invoices, setInvoices] = useState<any[]>([]);
+  const [loading, setLoading] = useState<boolean>(true);
 
   // Payment Modal State
   const [paymentModalOpen, setPaymentModalOpen] = useState(false);
@@ -121,6 +100,16 @@ export default function InvoicesPage() {
   };
 
   useEffect(() => {
+    setIsMounted(true);
+    // Instant populate from cache on client mount
+    const cached = getCachedData('/api/invoices?companyId=ALL');
+    if (Array.isArray(cached) && cached.length > 0) {
+      setInvoices(cached);
+      setLoading(false);
+    } else if (Array.isArray(cached?.data) && cached.data.length > 0) {
+      setInvoices(cached.data);
+      setLoading(false);
+    }
     loadInvoices(countryFilter);
   }, [countryFilter, selectedCompany]);
 
