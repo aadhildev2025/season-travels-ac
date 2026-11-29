@@ -9,10 +9,9 @@ import { Sidebar } from '@/components/layout/Sidebar';
 import { CountryFlag } from '@/components/ui/CountryFlag';
 import { fetchApi, getCachedData } from '@/lib/client-api';
 import {
-  findAirlineByName,
   findAirlineByIata,
   getAirlineLogoUrl,
-  AIRLINE_DIRECTORY,
+  detectAirlineFromItemName,
 } from '@/lib/countries';
 import {
   FileText,
@@ -58,6 +57,8 @@ function QuotationFormContent() {
 
   const [customers, setCustomers] = useState<any[]>([]);
   const [usersList, setUsersList] = useState<any[]>([]);
+  const [catalogItems, setCatalogItems] = useState<any[]>([]);
+  const [activeDropdownIdx, setActiveDropdownIdx] = useState<number | null>(null);
   const [loadingInitial, setLoadingInitial] = useState(true);
 
   // Customer Form State
@@ -132,7 +133,14 @@ function QuotationFormContent() {
       }
     });
 
-    // 3. If NOT editing, fetch next quotation number
+    // 3. Fetch Catalog Items from Item section
+    fetchApi(`/api/items?companyId=${selectedCompany._id}`).then((res) => {
+      if (res.success && Array.isArray(res.data)) {
+        setCatalogItems(res.data);
+      }
+    });
+
+    // 4. If NOT editing, fetch next quotation number
     if (!editId) {
       fetchApi(`/api/quotations?companyId=${selectedCompany._id}&action=next-number`).then((res) => {
         if (res.success && res.data?.quotationNumber) {
@@ -330,67 +338,86 @@ function QuotationFormContent() {
     setItems(updated);
   };
 
-  // Airline Input in Item Row (handles IATA code or Airline Name)
-  const handleAirlineInput = (index: number, val: string) => {
+  // Item Name Input in Item Row (handles catalog items + IATA code detection)
+  const handleItemNameInput = (index: number, val: string) => {
+    const upper = val.toUpperCase();
     const updated = [...items];
     const current = { ...updated[index] };
-    const clean = val.trim();
+    const clean = upper.trim();
 
-    // 1. If 2 chars: check IATA
-    if (clean.length === 2) {
+    current.airlineName = upper;
+
+    // Try to detect airline from item name (e.g. "QR ADULT" → QR logo)
+    const detected = detectAirlineFromItemName(clean);
+    if (detected) {
+      current.airlineCode = detected.iata;
+      current.logoUrl = detected.logoUrl;
+    } else if (clean.length === 2 && /^[A-Z0-9]{2}$/.test(clean)) {
+      // Fallback: 2-char IATA code typed
       const byIata = findAirlineByIata(clean);
-      if (byIata && byIata.name !== byIata.iata) {
-        current.airlineName = byIata.name;
+      if (byIata) {
         current.airlineCode = byIata.iata;
         current.logoUrl = byIata.logoUrl;
-        updated[index] = current;
-        setItems(updated);
-        return;
+      } else {
+        current.airlineCode = clean;
+        current.logoUrl = getAirlineLogoUrl(clean);
       }
+    } else if (!detected) {
+      // No airline detected — clear airline-specific fields
+      current.airlineCode = '';
+      current.logoUrl = '';
     }
 
-    // 2. If name match
-    const byName = findAirlineByName(clean);
-    if (byName) {
-      current.airlineName = byName.name;
-      current.airlineCode = byName.iata;
-      current.logoUrl = byName.logoUrl;
-      updated[index] = current;
-      setItems(updated);
-      return;
+    // Show catalog dropdown when typing
+    if (clean.length > 0) {
+      setActiveDropdownIdx(index);
+    } else {
+      setActiveDropdownIdx(null);
     }
 
-    current.airlineName = val;
-    current.airlineCode = clean.length === 2 ? clean.toUpperCase() : current.airlineCode;
-    current.logoUrl = clean.length === 2 ? getAirlineLogoUrl(clean) : current.logoUrl;
     updated[index] = current;
     setItems(updated);
   };
 
-  const handleAirlineBlur = (index: number) => {
+  // Select a catalog item from the dropdown
+  const selectCatalogItem = (index: number, ci: any) => {
     const updated = [...items];
     const current = { ...updated[index] };
-    const clean = (current.airlineName || '').trim();
-    if (!clean) return;
 
-    const byIata = findAirlineByIata(clean);
-    if (byIata && byIata.name !== byIata.iata) {
-      current.airlineName = byIata.name;
-      current.airlineCode = byIata.iata;
-      current.logoUrl = byIata.logoUrl;
-      updated[index] = current;
-      setItems(updated);
-      return;
+    current.airlineName = (ci.name || '').toUpperCase();
+
+    // Detect airline from catalog item name
+    const detected = detectAirlineFromItemName(ci.name);
+    current.airlineCode = detected?.iata || ci.airlineCode || '';
+    current.logoUrl = ci.imageUrl || detected?.logoUrl || '';
+
+    // Auto-fill price if catalog item has a price
+    if (ci.price && Number(ci.price) > 0) {
+      current.rate = Number(ci.price);
+      const qty = Number(current.quantity) || 1;
+      const disc = Number(current.discount) || 0;
+      current.total = Math.max(0, qty * current.rate - disc);
     }
 
-    const byName = findAirlineByName(clean);
-    if (byName) {
-      current.airlineName = byName.name;
-      current.airlineCode = byName.iata;
-      current.logoUrl = byName.logoUrl;
-      updated[index] = current;
-      setItems(updated);
-    }
+    updated[index] = current;
+    setItems(updated);
+    setActiveDropdownIdx(null);
+  };
+
+  const handleItemNameBlur = (index: number) => {
+    // Delay closing dropdown so click on dropdown item can register
+    setTimeout(() => {
+      setActiveDropdownIdx((prev) => (prev === index ? null : prev));
+    }, 200);
+  };
+
+  // Get filtered catalog items matching user input
+  const getFilteredCatalogItems = (query: string) => {
+    const q = query.trim().toUpperCase();
+    if (!q) return [];
+    return catalogItems.filter((ci: any) =>
+      (ci.name || '').toUpperCase().includes(q)
+    );
   };
 
   // Smart snippet inclusion appender
@@ -908,37 +935,32 @@ function QuotationFormContent() {
                   </div>
 
                   <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
-                    {/* Airline Code / Name with Logo Preview */}
-                    <div className="md:col-span-3">
+                    {/* Item Name with Logo Preview + Catalog Dropdown */}
+                    <div className="md:col-span-5 relative">
                       <label className="block text-[10px] font-semibold text-slate-500 dark:text-slate-400 mb-1">
-                        Airline Code / Name *
+                        Item Name *
                       </label>
                       <div className="relative">
                         <input
                           type="text"
                           required
-                          list={`airline-dir-${idx}`}
-                          placeholder="e.g. QR, EK, UL, 6E..."
+                          placeholder="e.g. QR ADULT, EK CHILD, ticket, Visa Service..."
                           value={item.airlineName}
-                          onChange={(e) => handleAirlineInput(idx, e.target.value)}
-                          onBlur={() => handleAirlineBlur(idx)}
-                          className={`w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-2 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500 ${
+                          onChange={(e) => handleItemNameInput(idx, e.target.value)}
+                          onBlur={() => handleItemNameBlur(idx)}
+                          onFocus={() => {
+                            if ((item.airlineName || '').trim()) setActiveDropdownIdx(idx);
+                          }}
+                          className={`w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-2 text-xs text-slate-900 dark:text-slate-100 uppercase focus:outline-none focus:border-sky-500 ${
                             item.logoUrl ? 'pr-9' : ''
                           }`}
                         />
-                        <datalist id={`airline-dir-${idx}`}>
-                          {AIRLINE_DIRECTORY.map((al) => (
-                            <option key={al.iata} value={al.name}>
-                              {al.iata} ({al.icao}) • {al.country}
-                            </option>
-                          ))}
-                        </datalist>
 
                         {item.logoUrl && (
                           <div className="absolute right-2 top-1/2 -translate-y-1/2 w-6 h-6 rounded-md overflow-hidden bg-white border border-slate-200 p-0.5 flex items-center justify-center shadow-xs pointer-events-none">
                             <img
                               src={item.logoUrl}
-                              alt="Airline Logo"
+                              alt="Logo"
                               className="w-full h-full object-contain"
                               onError={(e) => {
                                 (e.currentTarget as HTMLImageElement).style.display = 'none';
@@ -947,20 +969,44 @@ function QuotationFormContent() {
                           </div>
                         )}
                       </div>
-                    </div>
 
-                    {/* Flight Number */}
-                    <div className="md:col-span-2">
-                      <label className="block text-[10px] font-semibold text-slate-500 dark:text-slate-400 mb-1">
-                        Flight # (Optional)
-                      </label>
-                      <input
-                        type="text"
-                        placeholder="e.g. QR168"
-                        value={item.flightNumber}
-                        onChange={(e) => handleItemChange(idx, 'flightNumber', e.target.value.toUpperCase())}
-                        className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-2 text-xs text-slate-900 dark:text-slate-100 font-mono uppercase focus:outline-none focus:border-sky-500"
-                      />
+                      {/* Catalog Items Dropdown */}
+                      {activeDropdownIdx === idx && (item.airlineName || '').trim() && (() => {
+                        const filtered = getFilteredCatalogItems(item.airlineName);
+                        if (filtered.length === 0) return null;
+                        return (
+                          <div className="absolute z-50 left-0 right-0 top-full mt-1 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl shadow-xl max-h-48 overflow-y-auto">
+                            {filtered.map((ci: any) => {
+                              const ciAirline = detectAirlineFromItemName(ci.name);
+                              const ciLogo = ci.imageUrl || ciAirline?.logoUrl || '';
+                              return (
+                                <button
+                                  key={ci._id}
+                                  type="button"
+                                  onMouseDown={(e) => { e.preventDefault(); selectCatalogItem(idx, ci); }}
+                                  className="w-full flex items-center gap-2 px-3 py-2 hover:bg-sky-50 dark:hover:bg-sky-900/30 transition text-left cursor-pointer"
+                                >
+                                  {ciLogo ? (
+                                    <div className="w-6 h-6 rounded-md overflow-hidden bg-white border border-slate-200 p-0.5 flex-shrink-0 flex items-center justify-center">
+                                      <img src={ciLogo} alt="" className="w-full h-full object-contain" onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }} />
+                                    </div>
+                                  ) : (
+                                    <div className="w-6 h-6 rounded-md bg-slate-100 dark:bg-slate-700 flex-shrink-0 flex items-center justify-center">
+                                      <Tag className="w-3 h-3 text-slate-400" />
+                                    </div>
+                                  )}
+                                  <span className="text-xs font-semibold text-slate-800 dark:text-slate-200 uppercase">{ci.name}</span>
+                                  {ci.price > 0 && (
+                                    <span className="ml-auto text-[10px] font-mono text-sky-600 dark:text-sky-400">
+                                      {Number(ci.price).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                                    </span>
+                                  )}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        );
+                      })()}
                     </div>
 
                     {/* Quantity (Default 1) */}

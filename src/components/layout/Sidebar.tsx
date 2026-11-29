@@ -75,7 +75,6 @@ export function Sidebar() {
       items: [
         { label: 'All Tickets', href: '/ticketing/tickets' },
         { label: 'New Ticket', href: '/ticketing/new' },
-        { label: 'Airlines Database', href: '/ticketing/airlines' },
       ],
     },
     {
