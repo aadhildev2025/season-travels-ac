@@ -24,8 +24,6 @@ import {
   RefreshCw,
   Plane,
   DollarSign,
-  LayoutGrid,
-  List,
   Sparkles,
 } from 'lucide-react';
 
@@ -43,7 +41,6 @@ function ItemsContent() {
   const [items, setItems] = useState<IItem[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [search, setSearch] = useState('');
-  const [viewMode, setViewMode] = useState<'grid' | 'table'>('grid');
 
   // Modal State
   const [modalOpen, setModalOpen] = useState(false);
@@ -288,32 +285,6 @@ function ItemsContent() {
             </div>
 
             <div className="flex items-center space-x-3 text-xs text-slate-500 dark:text-slate-400">
-              {/* View Mode Toggle */}
-              <div className="flex items-center bg-slate-100 dark:bg-slate-900 p-0.5 rounded-xl border border-slate-200 dark:border-slate-800">
-                <button
-                  onClick={() => setViewMode('grid')}
-                  className={`p-1.5 rounded-lg transition ${
-                    viewMode === 'grid'
-                      ? 'bg-white dark:bg-slate-800 text-sky-600 dark:text-sky-400 shadow-xs'
-                      : 'text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'
-                  }`}
-                  title="Grid View"
-                >
-                  <LayoutGrid className="w-3.5 h-3.5" />
-                </button>
-                <button
-                  onClick={() => setViewMode('table')}
-                  className={`p-1.5 rounded-lg transition ${
-                    viewMode === 'table'
-                      ? 'bg-white dark:bg-slate-800 text-sky-600 dark:text-sky-400 shadow-xs'
-                      : 'text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'
-                  }`}
-                  title="Table View"
-                >
-                  <List className="w-3.5 h-3.5" />
-                </button>
-              </div>
-
               <span className="font-medium bg-slate-100 dark:bg-slate-900 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800">
                 Total: <strong className="text-slate-900 dark:text-white">{filteredItems.length}</strong> items
               </span>
@@ -327,7 +298,7 @@ function ItemsContent() {
             </div>
           </div>
 
-          {/* Items Display */}
+          {/* Items Display: Clean Table View Only */}
           {loading ? (
             <div className="flex flex-col items-center justify-center p-16 space-y-3">
               <div className="w-8 h-8 border-2 border-sky-500 border-t-transparent rounded-full animate-spin" />
@@ -356,136 +327,7 @@ function ItemsContent() {
                 </button>
               )}
             </div>
-          ) : viewMode === 'grid' ? (
-            /* Grid View */
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-5">
-              {filteredItems.map((item) => {
-                const itemAirline = detectAirlineFromItemName(item.name) || (item.airlineCode ? findAirlineByIata(item.airlineCode) : null);
-                const displayLogo = item.imageUrl || (itemAirline ? itemAirline.logoUrl : '');
-
-                return (
-                  <div
-                    key={item._id}
-                    className="group bg-white dark:bg-slate-950 rounded-2xl border border-slate-200 dark:border-slate-800/80 overflow-hidden shadow-sm hover:shadow-md transition-all duration-200 flex flex-col"
-                  >
-                    {/* Image / Logo Display Container */}
-                    <div className="relative aspect-square w-full bg-slate-50 dark:bg-slate-900/60 flex items-center justify-center overflow-hidden border-b border-slate-100 dark:border-slate-800/80 p-6">
-                      {displayLogo ? (
-                        <img
-                          src={displayLogo}
-                          alt={item.name}
-                          className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-300 drop-shadow-sm"
-                          onError={(e) => {
-                            (e.target as HTMLElement).style.display = 'none';
-                            const parent = (e.target as HTMLElement).parentElement;
-                            if (parent) {
-                              const fallback = parent.querySelector('.image-fallback');
-                              if (fallback) fallback.classList.remove('hidden');
-                            }
-                          }}
-                        />
-                      ) : null}
-
-                      {/* Fallback for items with no image or generic names like 'ticket' */}
-                      <div
-                        className={`image-fallback flex flex-col items-center justify-center text-slate-300 dark:text-slate-600 p-4 ${
-                          displayLogo ? 'hidden' : ''
-                        }`}
-                      >
-                        <Package className="w-12 h-12 stroke-[1.2] mb-2 text-slate-300 dark:text-slate-600" />
-                        <span className="text-[10px] font-mono tracking-wider uppercase text-slate-400 dark:text-slate-500">
-                          Catalog Item
-                        </span>
-                      </div>
-
-                      {/* Airline Badge if detected */}
-                      {itemAirline && (
-                        <div className="absolute top-2.5 left-2.5">
-                          <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-white/95 dark:bg-slate-900/95 text-sky-600 dark:text-sky-400 border border-slate-200/80 dark:border-slate-700 shadow-xs backdrop-blur-xs">
-                            <Plane className="w-2.5 h-2.5" />
-                            <span>{itemAirline.iata}</span>
-                          </span>
-                        </div>
-                      )}
-
-                      {/* Quick Action Overlay Buttons */}
-                      <div className="absolute top-2.5 right-2.5 flex items-center space-x-1.5 opacity-90 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity duration-200">
-                        <button
-                          onClick={() => handleOpenEdit(item)}
-                          title="Edit Item"
-                          className="p-1.5 rounded-lg bg-white/95 dark:bg-slate-900/95 text-slate-700 dark:text-slate-200 hover:text-sky-600 dark:hover:text-sky-400 hover:bg-white dark:hover:bg-slate-900 shadow-sm backdrop-blur-xs transition"
-                        >
-                          <Edit2 className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          onClick={() => setDeleteConfirmId(item._id!)}
-                          title="Delete Item"
-                          className="p-1.5 rounded-lg bg-white/95 dark:bg-slate-900/95 text-slate-700 dark:text-slate-200 hover:text-red-600 dark:hover:text-red-400 hover:bg-white dark:hover:bg-slate-900 shadow-sm backdrop-blur-xs transition"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    </div>
-
-                    {/* Item Details: Name, Logo badge & Price */}
-                    <div className="p-4 flex-1 flex flex-col justify-between space-y-3">
-                      <div>
-                        <div className="flex items-center space-x-2">
-                          {itemAirline && displayLogo ? (
-                            <img
-                              src={displayLogo}
-                              alt={itemAirline.name}
-                              className="w-5 h-5 object-contain rounded shrink-0 bg-slate-50 dark:bg-slate-800 p-0.5 border border-slate-200 dark:border-slate-700"
-                              onError={(e) => { (e.target as HTMLElement).style.display = 'none'; }}
-                            />
-                          ) : null}
-                          <h4
-                            className="font-bold text-sm text-slate-900 dark:text-white line-clamp-1"
-                            title={item.name}
-                          >
-                            {item.name}
-                          </h4>
-                        </div>
-
-                        {itemAirline && (
-                          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 truncate">
-                            {itemAirline.name}
-                          </p>
-                        )}
-                      </div>
-
-                      {/* Price Section */}
-                      <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between">
-                        <div>
-                          <span className="text-[10px] uppercase font-mono tracking-wider text-slate-400 block">
-                            Price
-                          </span>
-                          <span className="text-xs font-bold font-mono">
-                            {item.price !== undefined && item.price !== null && Number(item.price) > 0 ? (
-                              <span className="text-emerald-600 dark:text-emerald-400">
-                                {currency} {Number(item.price).toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                              </span>
-                            ) : (
-                              <span className="text-slate-400 dark:text-slate-500 font-normal italic">
-                                Optional / Custom
-                              </span>
-                            )}
-                          </span>
-                        </div>
-
-                        {item.createdAt && (
-                          <span className="text-[10px] text-slate-400 font-mono">
-                            {new Date(item.createdAt).toLocaleDateString()}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
           ) : (
-            /* Table View */
             <div className="glass-card rounded-2xl overflow-hidden shadow-sm">
               <table className="w-full text-left text-xs text-slate-700 dark:text-slate-300">
                 <thead className="bg-slate-100/80 dark:bg-slate-950/80 text-slate-600 dark:text-slate-400 uppercase text-[10px] tracking-wider border-b border-slate-200 dark:border-slate-800">
