@@ -533,6 +533,11 @@ ItemSchema.index({ companyId: 1, name: 1 });
 
 // 20. Bill Schema
 const BillItemSchema = new Schema({
+  itemName: { type: String, default: '' },
+  airlineName: { type: String, default: '' },
+  airlineCode: { type: String, default: '' },
+  flightNumber: { type: String, default: '' },
+  imageUrl: { type: String, default: '' },
   description: { type: String, required: true },
   quantity: { type: Number, required: true, default: 1 },
   unitPrice: { type: Number, required: true, default: 0 },

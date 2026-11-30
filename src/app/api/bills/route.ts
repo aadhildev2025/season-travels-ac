@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server';
 import { connectToDatabase } from '@/lib/db';
-import { Bill, Vendor, Invoice } from '@/models';
+import { Bill, Vendor, Invoice, Item } from '@/models';
 import { verifyApiAuth, jsonError, jsonSuccess } from '@/lib/auth';
 import { recordAuditLog } from '@/lib/audit';
 import { buildBillItemsFromInvoice, isGenericBillItems } from '@/lib/bill-items';
@@ -34,26 +34,30 @@ export async function GET(req: NextRequest) {
 
     const bills = await Bill.find(query).sort({ createdAt: -1 }).lean();
 
-    // Hydrate any legacy bills that only have generic placeholder items or are missing logo metadata from their linked Invoice
+    // Hydrate bills from their linked Invoice & Item catalog (for logos, date, passenger name, baggage details)
     const orderNumsToFetch = Array.from(
       new Set(
         bills
-          .filter(
-            (b: any) =>
-              b.orderNumber &&
-              (isGenericBillItems(b.items) ||
-                (Array.isArray(b.items) && b.items.some((it: any) => !it.airlineCode && !it.imageUrl)))
-          )
+          .filter((b: any) => b.orderNumber)
           .map((b: any) => String(b.orderNumber).replace(/-\d+$/, '').trim())
           .filter(Boolean)
       )
     );
 
     if (orderNumsToFetch.length > 0) {
-      const linkedInvoices = await Invoice.find({ invoiceNumber: { $in: orderNumsToFetch } }).lean();
+      const [linkedInvoices, catalogDocs] = await Promise.all([
+        Invoice.find({ invoiceNumber: { $in: orderNumsToFetch } }).lean(),
+        Item.find(companyId && companyId !== 'ALL' ? { companyId } : {}).lean(),
+      ]);
+
       const invoiceMap = new Map<string, any>();
       linkedInvoices.forEach((inv: any) => {
         if (inv.invoiceNumber) invoiceMap.set(inv.invoiceNumber, inv);
+      });
+
+      const catalogMap = new Map<string, any>();
+      catalogDocs.forEach((ci: any) => {
+        if (ci.name) catalogMap.set(ci.name.trim().toUpperCase(), ci);
       });
 
       bills.forEach((b: any) => {
@@ -66,22 +70,29 @@ export async function GET(req: NextRequest) {
           const vcItems = Array.isArray(inv.vendorCostItems)
             ? inv.vendorCostItems.filter((vc: any) => !b.vendorId || String(vc.vendorId) === String(b.vendorId))
             : [];
-          b.items = buildBillItemsFromInvoice(inv, vcItems, Number(b.totalAmount) || 0);
+          b.items = buildBillItemsFromInvoice(inv, vcItems, Number(b.totalAmount) || 0, catalogMap);
         } else if (Array.isArray(b.items) && Array.isArray(inv.items)) {
           b.items = b.items.map((it: any, idx: number) => {
-            if (it.airlineCode || it.imageUrl) return it;
+            const firstLine = (it.itemName || String(it.description || '').split('\n')[0] || '').trim().toUpperCase();
             const matchedInvItem =
-              inv.items.find(
-                (ii: any) =>
-                  (ii.airlineName || '').trim().toUpperCase() === (it.itemName || String(it.description || '').split('\n')[0] || '').trim().toUpperCase()
-              ) || inv.items[idx];
-            if (!matchedInvItem) return it;
+              inv.items.find((ii: any) => (ii.airlineName || '').trim().toUpperCase() === firstLine) ||
+              inv.items[idx];
+            const catalogItem = catalogMap.get(firstLine);
+            if (!matchedInvItem) {
+              return catalogItem && !it.imageUrl ? { ...it, imageUrl: catalogItem.imageUrl || '' } : it;
+            }
+            const amount = Number(it.total) || Number(matchedInvItem.vendorCost) || 0;
+            const formatted = buildBillItemsFromInvoice(
+              { ...inv, items: [matchedInvItem] },
+              [],
+              amount,
+              catalogMap
+            )[0];
             return {
-              ...it,
-              airlineName: it.airlineName || matchedInvItem.airlineName || it.itemName,
-              airlineCode: matchedInvItem.airlineCode || '',
-              flightNumber: matchedInvItem.flightNumber || '',
-              imageUrl: matchedInvItem.imageUrl || '',
+              ...formatted,
+              quantity: it.quantity || formatted.quantity,
+              unitPrice: it.unitPrice ?? formatted.unitPrice,
+              total: it.total ?? formatted.total,
             };
           });
         }

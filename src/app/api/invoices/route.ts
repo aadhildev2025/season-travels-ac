@@ -1,7 +1,7 @@
 import { NextRequest } from 'next/server';
 import mongoose from 'mongoose';
 import { connectToDatabase } from '@/lib/db';
-import { Invoice, Company, FinancialYear, Customer, AccountingTransaction, Vendor, Bill } from '@/models';
+import { Invoice, Company, FinancialYear, Customer, AccountingTransaction, Vendor, Bill, Item } from '@/models';
 import { verifyApiAuth, hasCompanyAccess, jsonError, jsonSuccess } from '@/lib/auth';
 import { recordAuditLog } from '@/lib/audit';
 import { getCompanyInvoicePrefix } from '@/lib/countries';
@@ -377,7 +377,13 @@ export async function PUT(req: NextRequest) {
       const billNumber = `BILL-${invoice.invoiceNumber}${suffix}`;
       const orderRef = suffix ? `${invoice.invoiceNumber}${suffix}` : invoice.invoiceNumber;
 
-      const billItems = buildBillItemsFromInvoice(invoice, incomingItems, batchAmount);
+      const catalogDocs = await Item.find({ companyId: invoice.companyId }).lean();
+      const catalogMap = new Map<string, any>();
+      catalogDocs.forEach((ci: any) => {
+        if (ci.name) catalogMap.set(ci.name.trim().toUpperCase(), ci);
+      });
+
+      const billItems = buildBillItemsFromInvoice(invoice, incomingItems, batchAmount, catalogMap);
 
       await Bill.findOneAndUpdate(
         { companyId: invoice.companyId, orderNumber: orderRef },

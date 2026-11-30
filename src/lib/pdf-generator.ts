@@ -67,14 +67,20 @@ export function extractPNR(primaryDoc: any, fallbackDoc?: any): string {
 export const FLIGHT_REGEX = /^\s*(?:(\d+)\s+)?([A-Z0-9]{2})\s*(\d{1,4})\s+([0-9]{1,2}[A-Z]{3})\s+([A-Z]{3}\s*[-/]?\s*[A-Z]{3})\s+([0-9]{2}:?[0-9]{2})\s+([0-9]{2}:?[0-9]{2}(?:\+\d)?)/i;
 
 export async function resolveAirlineLogo(item: any): Promise<string | null> {
+  const customLogo = item.imageUrl || item.logoUrl;
   const rawName = (item.airlineName || '').trim().toUpperCase();
   const isSpecialNonAirline =
     !item.airlineCode &&
     !item.flightNumber &&
     (rawName === 'CHILD' || rawName === 'INFANT' || rawName.startsWith('CHILD ') || rawName.startsWith('INFANT ') || rawName.includes('VISA') || rawName.includes('INSURANCE') || rawName.includes('HOTEL'));
 
-  if (isSpecialNonAirline) {
+  if (isSpecialNonAirline && !(customLogo && customLogo.startsWith('data:image'))) {
     return null;
+  }
+
+  // Prioritize the user-uploaded logo from the Item section
+  if (customLogo && customLogo.startsWith('data:image')) {
+    return customLogo;
   }
 
   const code = (
@@ -85,9 +91,6 @@ export async function resolveAirlineLogo(item: any): Promise<string | null> {
   ).toUpperCase();
 
   if (!code && !(item.airlineName && item.airlineName.toLowerCase().includes('turkish'))) {
-    if (item.logoUrl && item.logoUrl.startsWith('data:image')) {
-      return item.logoUrl;
-    }
     return null;
   }
 

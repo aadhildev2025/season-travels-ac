@@ -1,26 +1,59 @@
 /**
- * Formats an invoice line item into a structured bill item with full item name and details.
+ * Formats an invoice line item into a structured bill item:
+ * 1. Item Name
+ * 2. Date
+ * 3. Passenger Name
+ * 4. Baggage Details
+ * Plus catalog logo (`imageUrl`) & airline metadata.
  */
-export function formatSingleBillItem(invItem: any, amount: number, fallbackName?: string) {
+export function formatSingleBillItem(
+  invItem: any,
+  amount: number,
+  fallbackName?: string,
+  invoice?: any,
+  catalogItem?: any
+) {
   const itemName = (invItem?.airlineName || invItem?.itemName || fallbackName || 'Item').trim();
-  const detailParts: string[] = [];
+  const detailLines: string[] = [];
 
-  if (invItem?.description && invItem.description.trim()) {
-    detailParts.push(invItem.description.trim());
-  } else {
-    if (invItem?.route) detailParts.push(`Route: ${invItem.route}`);
-    if (invItem?.flightNumber) detailParts.push(`Flight: ${invItem.flightNumber}`);
-    if (invItem?.departureDate) detailParts.push(`Date: ${invItem.departureDate}`);
+  // 1. Date (departureDate -> date line in description -> invoiceDate)
+  const descLines = String(invItem?.description || '')
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean);
+
+  const dateVal =
+    invItem?.departureDate ||
+    descLines.find((l) => /\b\d{1,2}[A-Z]{3}\b|\b\d{4}-\d{2}-\d{2}\b/i.test(l)) ||
+    invoice?.invoiceDate ||
+    '';
+  if (dateVal) {
+    detailLines.push(dateVal.startsWith('Date') ? dateVal : `Date: ${dateVal}`);
   }
 
-  if (invItem?.pnr && !detailParts.some((d) => d.includes(invItem.pnr))) {
-    detailParts.push(`PNR: ${invItem.pnr}`);
-  }
-  if (invItem?.passengerName && !detailParts.some((d) => d.includes(invItem.passengerName))) {
-    detailParts.push(`Passenger: ${invItem.passengerName}`);
+  // 2. Passenger Name (item.passengerName -> invoice.customerName)
+  const rawPassenger = (invItem?.passengerName || '').trim();
+  const passengerName =
+    rawPassenger && rawPassenger.toLowerCase() !== 'passenger' && rawPassenger !== '-'
+      ? rawPassenger
+      : (invoice?.customerName || '').trim();
+  if (passengerName) {
+    detailLines.push(`Passenger: ${passengerName}`);
   }
 
-  const description = detailParts.length > 0 ? `${itemName}\n${detailParts.join('\n')}` : itemName;
+  // 3. Baggage Details (item.baggage -> catalogItem.baggage -> baggage line in description)
+  const baggageFromDesc = descLines.find((l) => /baggage|\bkg\b|\bpc\b/i.test(l));
+  const baggageVal = (invItem?.baggage || catalogItem?.baggage || baggageFromDesc || '').trim();
+  if (baggageVal) {
+    detailLines.push(/^baggage/i.test(baggageVal) ? baggageVal : `Baggage: ${baggageVal}`);
+  }
+
+  // Include route if present and not already shown
+  if (invItem?.route && invItem.route !== '-' && !detailLines.some((d) => d.includes(invItem.route))) {
+    detailLines.push(`Route: ${invItem.route}`);
+  }
+
+  const description = detailLines.length > 0 ? `${itemName}\n${detailLines.join('\n')}` : itemName;
   const qty = Math.max(1, Number(invItem?.quantity) || 1);
   const total = Number(amount) || 0;
   const unitPrice = qty > 0 ? total / qty : total;
@@ -28,9 +61,9 @@ export function formatSingleBillItem(invItem: any, amount: number, fallbackName?
   return {
     itemName,
     airlineName: invItem?.airlineName || itemName,
-    airlineCode: invItem?.airlineCode || '',
+    airlineCode: invItem?.airlineCode || catalogItem?.airlineCode || '',
     flightNumber: invItem?.flightNumber || '',
-    imageUrl: invItem?.imageUrl || '',
+    imageUrl: invItem?.imageUrl || catalogItem?.imageUrl || '',
     description,
     quantity: qty,
     unitPrice,
@@ -39,18 +72,25 @@ export function formatSingleBillItem(invItem: any, amount: number, fallbackName?
 }
 
 /**
- * Builds bill items from an invoice and optional vendor-cost item selections.
+ * Builds bill items from an invoice, optional vendor-cost item selections, and optional catalog Item map.
  */
 export function buildBillItemsFromInvoice(
   invoice: any,
   incomingItems: any[] = [],
-  batchAmount = 0
+  batchAmount = 0,
+  catalogMap?: Map<string, any>
 ) {
+  const lookupCatalog = (invItem: any, fallback?: string) => {
+    if (!catalogMap) return undefined;
+    const key = (invItem?.airlineName || invItem?.itemName || fallback || '').trim().toUpperCase();
+    return key ? catalogMap.get(key) : undefined;
+  };
+
   if (Array.isArray(incomingItems) && incomingItems.length > 0) {
     return incomingItems.map((it: any) => {
       const invItem = invoice?.items?.[it.itemIndex];
       const amount = Number(it.amount) || 0;
-      return formatSingleBillItem(invItem, amount, it.itemName);
+      return formatSingleBillItem(invItem, amount, it.itemName, invoice, lookupCatalog(invItem, it.itemName));
     });
   }
 
@@ -68,13 +108,17 @@ export function buildBillItemsFromInvoice(
           amount = idx === 0 ? batchAmount : 0;
         }
       }
-      return formatSingleBillItem(invItem, amount);
+      return formatSingleBillItem(invItem, amount, undefined, invoice, lookupCatalog(invItem));
     });
   }
 
   return [
     {
       itemName: `Vendor / Ticket Cost (${invoice?.invoiceNumber || ''})`,
+      airlineName: `Vendor / Ticket Cost (${invoice?.invoiceNumber || ''})`,
+      airlineCode: '',
+      flightNumber: '',
+      imageUrl: '',
       description: `Vendor / Ticket Cost (${invoice?.invoiceNumber || ''})`,
       quantity: 1,
       unitPrice: batchAmount,
