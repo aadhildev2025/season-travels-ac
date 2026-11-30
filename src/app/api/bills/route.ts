@@ -34,11 +34,16 @@ export async function GET(req: NextRequest) {
 
     const bills = await Bill.find(query).sort({ createdAt: -1 }).lean();
 
-    // Hydrate any legacy bills that only have generic placeholder items from their linked Invoice
+    // Hydrate any legacy bills that only have generic placeholder items or are missing logo metadata from their linked Invoice
     const orderNumsToFetch = Array.from(
       new Set(
         bills
-          .filter((b: any) => b.orderNumber && isGenericBillItems(b.items))
+          .filter(
+            (b: any) =>
+              b.orderNumber &&
+              (isGenericBillItems(b.items) ||
+                (Array.isArray(b.items) && b.items.some((it: any) => !it.airlineCode && !it.imageUrl)))
+          )
           .map((b: any) => String(b.orderNumber).replace(/-\d+$/, '').trim())
           .filter(Boolean)
       )
@@ -52,16 +57,34 @@ export async function GET(req: NextRequest) {
       });
 
       bills.forEach((b: any) => {
-        if (!b.orderNumber || !isGenericBillItems(b.items)) return;
+        if (!b.orderNumber) return;
         const baseOrder = String(b.orderNumber).replace(/-\d+$/, '').trim();
         const inv = invoiceMap.get(baseOrder);
         if (!inv) return;
 
-        // Match vendorCostItems for this bill if available
-        const vcItems = Array.isArray(inv.vendorCostItems)
-          ? inv.vendorCostItems.filter((vc: any) => !b.vendorId || String(vc.vendorId) === String(b.vendorId))
-          : [];
-        b.items = buildBillItemsFromInvoice(inv, vcItems, Number(b.totalAmount) || 0);
+        if (isGenericBillItems(b.items)) {
+          const vcItems = Array.isArray(inv.vendorCostItems)
+            ? inv.vendorCostItems.filter((vc: any) => !b.vendorId || String(vc.vendorId) === String(b.vendorId))
+            : [];
+          b.items = buildBillItemsFromInvoice(inv, vcItems, Number(b.totalAmount) || 0);
+        } else if (Array.isArray(b.items) && Array.isArray(inv.items)) {
+          b.items = b.items.map((it: any, idx: number) => {
+            if (it.airlineCode || it.imageUrl) return it;
+            const matchedInvItem =
+              inv.items.find(
+                (ii: any) =>
+                  (ii.airlineName || '').trim().toUpperCase() === (it.itemName || String(it.description || '').split('\n')[0] || '').trim().toUpperCase()
+              ) || inv.items[idx];
+            if (!matchedInvItem) return it;
+            return {
+              ...it,
+              airlineName: it.airlineName || matchedInvItem.airlineName || it.itemName,
+              airlineCode: matchedInvItem.airlineCode || '',
+              flightNumber: matchedInvItem.flightNumber || '',
+              imageUrl: matchedInvItem.imageUrl || '',
+            };
+          });
+        }
       });
     }
 

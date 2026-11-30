@@ -8,6 +8,7 @@ import { fetchApi, clearApiCache } from '@/lib/client-api';
 import { IBill, IVendor } from '@/types';
 import { exportToExcel } from '@/lib/excel-export';
 import { generateBillPDF } from '@/lib/pdf-generator';
+import { getAirlineLogoUrl } from '@/lib/countries';
 import {
   ShoppingBag,
   Plus,
@@ -200,7 +201,7 @@ function BillsContent() {
 
     setSendingEmail(true);
     try {
-      const doc = generateBillPDF(bill, selectedCompany, { download: false });
+      const doc = await generateBillPDF(bill, selectedCompany, { download: false });
       const dataUri = doc.output('datauristring');
       const base64 = dataUri.split(',')[1] || '';
 
@@ -805,16 +806,42 @@ function BillsContent() {
                           ? `${it.itemName}\n${it.description}`
                           : (it.description || it.itemName || 'Item');
                         const [firstLine, ...restLines] = String(rawDesc).split('\n');
+                        const upperName = (it.airlineName || it.itemName || firstLine || '').trim().toUpperCase();
+                        const isNonAirline =
+                          !it.airlineCode &&
+                          !it.flightNumber &&
+                          (upperName === 'CHILD' ||
+                            upperName === 'INFANT' ||
+                            upperName.startsWith('CHILD ') ||
+                            upperName.startsWith('INFANT ') ||
+                            upperName.includes('VISA') ||
+                            upperName.includes('INSURANCE') ||
+                            upperName.includes('HOTEL'));
+                        const inferredCode = it.airlineCode || (it.flightNumber ? it.flightNumber.slice(0, 2) : '') || (!isNonAirline && /^[A-Z0-9]{2}\s/.test(upperName) ? upperName.slice(0, 2) : '');
+                        const logoSrc = isNonAirline ? '' : (it.imageUrl || (inferredCode ? getAirlineLogoUrl(inferredCode) : ''));
+
                         return (
                           <tr key={idx}>
                             <td className="py-4 px-3 text-center text-slate-600 align-top">{idx + 1}</td>
                             <td className="py-4 px-3 text-slate-800 align-top">
-                              <div className="font-semibold text-slate-900">{firstLine}</div>
-                              {restLines.length > 0 && (
-                                <div className="text-[11px] text-slate-500 whitespace-pre-line mt-0.5">
-                                  {restLines.join('\n')}
+                              <div className="flex items-start space-x-3">
+                                {logoSrc && (
+                                  <img
+                                    src={logoSrc}
+                                    alt={firstLine}
+                                    className="w-10 h-10 object-contain shrink-0 mt-0.5"
+                                    onError={(e) => { (e.target as HTMLElement).style.display = 'none'; }}
+                                  />
+                                )}
+                                <div>
+                                  <div className="font-semibold text-slate-900">{firstLine}</div>
+                                  {restLines.length > 0 && (
+                                    <div className="text-[11px] text-slate-500 whitespace-pre-line mt-0.5 leading-relaxed">
+                                      {restLines.join('\n')}
+                                    </div>
+                                  )}
                                 </div>
-                              )}
+                              </div>
                             </td>
                             <td className="py-4 px-3 text-right font-mono text-slate-700 align-top">
                               {qty.toFixed(2)}

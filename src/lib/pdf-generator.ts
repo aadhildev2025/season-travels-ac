@@ -726,13 +726,23 @@ export async function generateInvoicePDF(
   return doc;
 }
 
-export function generateBillPDF(bill: any, company?: any, options?: { download?: boolean }) {
+export async function generateBillPDF(bill: any, company?: any, options?: { download?: boolean }) {
   const doc = new jsPDF();
   const currency = bill.currency || company?.defaultCurrency || 'SEK';
   const billTotal = Number(bill.totalAmount) || 0;
   const billPaid = bill.status === 'PAID' ? billTotal : (Number(bill.paidAmount) || 0);
   const balanceDue = Math.max(0, billTotal - billPaid);
   const isPaid = bill.status === 'PAID' || balanceDue <= 0;
+
+  const billItems = Array.isArray(bill.items) ? bill.items : [];
+  const itemLogos: (string | null)[] = await Promise.all(
+    billItems.map((it: any) =>
+      resolveAirlineLogo({
+        ...it,
+        airlineName: it.airlineName || it.itemName || String(it.description || '').split('\n')[0],
+      })
+    )
+  );
 
   // Top-Middle Green PAID Box Stamp (matching Paid Invoice)
   if (isPaid) {
@@ -821,16 +831,23 @@ export function generateBillPDF(bill: any, company?: any, options?: { download?:
   doc.line(14, 82, 196, 82);
 
   // --- Items Table ---
-  const tableData = (bill.items || []).map((it: any, i: number) => {
+  const parsedRows = billItems.map((it: any) => {
+    const rawDesc = it.itemName && it.description && !String(it.description).startsWith(it.itemName)
+      ? `${it.itemName}\n${it.description}`
+      : (it.description || it.itemName || it.name || '-');
+    const lines = String(rawDesc).split('\n').map((l) => l.trim()).filter(Boolean);
+    const title = lines[0] || '-';
+    const details = lines.slice(1);
+    return { title, details, fullText: lines.join('\n') };
+  });
+
+  const tableData = billItems.map((it: any, i: number) => {
     const qty = Number(it.quantity || it.qty || 1);
     const total = Number(it.total ?? it.amount ?? 0);
     const rate = Number(it.unitPrice ?? it.rate ?? (qty > 0 ? total / qty : total));
-    const descText = it.itemName && it.description && !String(it.description).startsWith(it.itemName)
-      ? `${it.itemName}\n${it.description}`
-      : (it.description || it.itemName || it.name || '-');
     return [
       String(i + 1),
-      descText,
+      parsedRows[i].fullText,
       qty.toFixed(2),
       `${currency}${rate.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
       `${currency}${total.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
@@ -843,15 +860,54 @@ export function generateBillPDF(bill: any, company?: any, options?: { download?:
     body: tableData,
     theme: 'plain',
     headStyles: { fillColor: [61, 61, 61], textColor: [255, 255, 255], fontSize: 8.5, fontStyle: 'bold', cellPadding: 3 },
-    styles: { fontSize: 8.5, cellPadding: 3.5, textColor: [25, 25, 25] },
+    styles: { fontSize: 8.2, cellPadding: { top: 4, bottom: 4, left: 3, right: 3 }, textColor: [25, 25, 25], minCellHeight: 20, valign: 'top' },
     columnStyles: {
       0: { cellWidth: 10, halign: 'center' },
-      1: { cellWidth: 112, halign: 'left' },
+      1: { cellWidth: 112, halign: 'left', cellPadding: { top: 4, bottom: 4, left: 21, right: 3 } },
       2: { cellWidth: 16, halign: 'right' },
       3: { cellWidth: 22, halign: 'right' },
       4: { cellWidth: 22, halign: 'right' },
     },
     margin: { left: 14, right: 14 },
+    willDrawCell: (data: any) => {
+      if (data.column.index === 1 && data.section === 'body') {
+        data.cell.text = [];
+      }
+    },
+    didDrawCell: (data: any) => {
+      if (data.column.index === 1 && data.section === 'body') {
+        const rowInfo = parsedRows[data.row.index];
+        const logo = itemLogos[data.row.index];
+        const hasLogo = Boolean(logo && logo.startsWith('data:image'));
+
+        if (hasLogo && logo) {
+          try {
+            doc.addImage(logo, 'PNG', data.cell.x + 2.5, data.cell.y + 3.5, 15, 15);
+          } catch {
+            // ignore image render error
+          }
+        }
+
+        const textX = hasLogo ? data.cell.x + 20 : data.cell.x + 3;
+        let curY = data.cell.y + 6;
+
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(8.5);
+        doc.setTextColor(20, 20, 20);
+        doc.text(rowInfo.title, textX, curY);
+        curY += 4.5;
+
+        if (rowInfo.details.length > 0) {
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(7.8);
+          doc.setTextColor(60, 60, 60);
+          rowInfo.details.forEach((line: string) => {
+            doc.text(line, textX, curY);
+            curY += 3.8;
+          });
+        }
+      }
+    },
   });
 
   const finalY = ((doc as any).lastAutoTable?.finalY || 110) + 8;

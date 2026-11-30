@@ -27,6 +27,10 @@ export function formatSingleBillItem(invItem: any, amount: number, fallbackName?
 
   return {
     itemName,
+    airlineName: invItem?.airlineName || itemName,
+    airlineCode: invItem?.airlineCode || '',
+    flightNumber: invItem?.flightNumber || '',
+    imageUrl: invItem?.imageUrl || '',
     description,
     quantity: qty,
     unitPrice,
