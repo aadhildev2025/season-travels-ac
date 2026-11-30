@@ -95,7 +95,7 @@ const CompanySchema = new Schema<ICompany>({
     contentTopMargin: { type: Number, default: 58 },
     contentBottomMargin: { type: Number, default: 30 },
   },
-}, { timestamps: true });
+}, { timestamps: true, strict: false });
 
 // 3. Financial Year Schema
 const FinancialYearSchema = new Schema<IFinancialYear>({

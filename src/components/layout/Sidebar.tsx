@@ -59,7 +59,11 @@ export function Sidebar() {
   const toggleGroup = (label: string) => {
     setOpenGroups((prev) => {
       const isCurrentlyOpen = prev[label] !== undefined ? prev[label] : false;
-      const updated = { ...prev, [label]: !isCurrentlyOpen };
+      // Single-accordion: close all others when opening a new one
+      const updated: Record<string, boolean> = {};
+      if (!isCurrentlyOpen) {
+        updated[label] = true;
+      }
       cachedOpenGroups = updated;
       return updated;
     });
@@ -223,37 +227,44 @@ export function Sidebar() {
                   <Icon className="w-4 h-4 text-slate-400" />
                   <span>{group.label}</span>
                 </div>
-                {isOpen ? (
-                  <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
-                ) : (
-                  <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
-                )}
+                <ChevronDown
+                  className={`w-3.5 h-3.5 text-slate-400 transition-transform duration-300 ease-in-out ${
+                    isOpen ? 'rotate-0' : '-rotate-90'
+                  }`}
+                />
               </button>
 
-              {isOpen && (
-                <div className="mt-1 ml-4 pl-3 border-l border-slate-800 space-y-1">
-                  {group.items.map((item) => {
-                    const isActive = activePath === item.href;
+              {/* Animated dropdown — always rendered, collapsed via CSS grid */}
+              <div
+                className={`grid transition-[grid-template-rows] duration-300 ease-in-out ${
+                  isOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0 pointer-events-none'
+                }`}
+              >
+                <div className="overflow-hidden">
+                  <div className="mt-1 ml-4 pl-3 border-l border-slate-800 space-y-1 py-1">
+                    {group.items.map((item) => {
+                      const isActive = activePath === item.href;
 
-                    return (
-                      <Link
-                        key={item.href}
-                        href={item.href}
-                        prefetch={true}
-                        onPointerDown={() => handleNavigate(item.href)}
-                        onClick={() => handleNavigate(item.href)}
-                        className={`flex items-center justify-between px-3 py-1.5 rounded-lg text-xs font-medium transition-colors duration-75 active:scale-[0.98] ${
-                          isActive
-                            ? 'bg-sky-500/15 text-sky-400 font-semibold border border-sky-500/20'
-                            : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900/60'
-                        }`}
-                      >
-                        <span>{item.label}</span>
-                      </Link>
-                    );
-                  })}
+                      return (
+                        <Link
+                          key={item.href}
+                          href={item.href}
+                          prefetch={true}
+                          onPointerDown={() => handleNavigate(item.href)}
+                          onClick={() => handleNavigate(item.href)}
+                          className={`flex items-center justify-between px-3 py-1.5 rounded-lg text-xs font-medium transition-colors duration-75 active:scale-[0.98] ${
+                            isActive
+                              ? 'bg-sky-500/15 text-sky-400 font-semibold border border-sky-500/20'
+                              : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900/60'
+                          }`}
+                        >
+                          <span>{item.label}</span>
+                        </Link>
+                      );
+                    })}
+                  </div>
                 </div>
-              )}
+              </div>
             </div>
           );
         })}

@@ -189,6 +189,19 @@ export default function InvoicesPage() {
   };
 
   const handleDownloadPDF = async (inv: any) => {
+    // Always fetch freshest company data so saved template changes are reflected
+    const targetCompanyId = inv.companyId || selectedCompany?._id;
+    let freshCompany: any = selectedCompany;
+    if (targetCompanyId) {
+      try {
+        const compRes = await fetchApi(`/api/companies?id=${targetCompanyId}`);
+        if (compRes.success && compRes.data) {
+          freshCompany = Array.isArray(compRes.data)
+            ? compRes.data.find((c: any) => c._id === targetCompanyId) || compRes.data[0]
+            : compRes.data;
+        }
+      } catch {}
+    }
     let customer: any = customers.find(c => c.customerId === inv.customerId || c._id === inv.customerId);
     if (!customer) {
       const custRes = await fetchApi(`/api/customers?companyId=${selectedCompany?._id}&search=${inv.customerId}`);
@@ -214,7 +227,7 @@ export default function InvoicesPage() {
     const invPayments = payments.filter((p: any) => p.invoiceId === inv._id);
     const doc = await generateInvoicePDF(
       inv,
-      selectedCompany,
+      freshCompany,
       customer || {
         displayName: inv.customerName || inv.customerId,
         fullName: inv.customerName || inv.customerId,

@@ -204,6 +204,17 @@ function QuotationsContent() {
   // Download PDF
   const handleDownloadPDF = async (quotation: any) => {
     if (!selectedCompany) return;
+    // Always fetch the freshest company data so saved template changes are applied
+    const targetCompanyId = quotation.companyId || selectedCompany._id;
+    let freshCompany: any = selectedCompany;
+    try {
+      const compRes = await fetchApi(`/api/companies?id=${targetCompanyId}`);
+      if (compRes.success && compRes.data) {
+        freshCompany = Array.isArray(compRes.data)
+          ? compRes.data.find((c: any) => c._id === targetCompanyId) || compRes.data[0]
+          : compRes.data;
+      }
+    } catch {}
     const cust = customers.find(
       (c) => c.customerId === quotation.customerId || c._id === quotation.customerId
     ) || {
@@ -211,7 +222,7 @@ function QuotationsContent() {
       email: quotation.customerEmail,
       mobile: quotation.customerMobile,
     };
-    const doc = await generateQuotationPDF(quotation, selectedCompany, cust);
+    const doc = await generateQuotationPDF(quotation, freshCompany, cust);
     doc.save(`${quotation.quotationNumber}.pdf`);
   };
 

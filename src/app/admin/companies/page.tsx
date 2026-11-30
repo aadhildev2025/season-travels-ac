@@ -30,7 +30,7 @@ import {
 } from 'lucide-react';
 
 export default function CompaniesPage() {
-  const { user, selectedCompany, companies = [], refreshData } = useApp();
+  const { user, selectedCompany, setSelectedCompany, companies = [], refreshData } = useApp();
 
   // Tab State: 'profile', 'users', 'company', or 'pdf'
   const [activeTab, setActiveTab] = useState<'profile' | 'users' | 'company' | 'pdf'>('company');
@@ -595,6 +595,18 @@ export default function CompaniesPage() {
 
     if (res.success) {
       setPdfSaved(true);
+      // Immediately sync context & localStorage with the returned updated company
+      if (res.data) {
+        setSelectedCompany(res.data);
+        try {
+          localStorage.setItem('cached_selected_company', JSON.stringify(res.data));
+          const cachedCompanies = JSON.parse(localStorage.getItem('cached_companies') || '[]');
+          const updatedCompanies = cachedCompanies.map((c: any) =>
+            c._id === res.data._id ? res.data : c
+          );
+          localStorage.setItem('cached_companies', JSON.stringify(updatedCompanies));
+        } catch {}
+      }
       await refreshData();
       setTimeout(() => setPdfSaved(false), 3000);
     } else {
