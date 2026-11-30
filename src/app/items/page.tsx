@@ -46,6 +46,8 @@ function ItemsContent() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<IItem | null>(null);
   const [name, setName] = useState('');
+  const [description, setDescription] = useState('');
+  const [baggage, setBaggage] = useState('');
   const [price, setPrice] = useState<string>('');
   const [imageUrl, setImageUrl] = useState('');
   const [customImageChosen, setCustomImageChosen] = useState(false);
@@ -122,6 +124,8 @@ function ItemsContent() {
   const handleOpenCreate = () => {
     setEditingItem(null);
     setName('');
+    setDescription('');
+    setBaggage('');
     setPrice('');
     setImageUrl('');
     setCustomImageChosen(false);
@@ -135,6 +139,8 @@ function ItemsContent() {
   const handleOpenEdit = (item: IItem) => {
     setEditingItem(item);
     setName(item.name);
+    setDescription(item.description || '');
+    setBaggage(item.baggage || '');
     setPrice(item.price !== undefined && item.price !== null && item.price > 0 ? String(item.price) : '');
     setImageUrl(item.imageUrl || '');
     setCustomImageChosen(!!item.imageUrl && !detectAirlineFromItemName(item.name));
@@ -202,6 +208,8 @@ function ItemsContent() {
             price: parsedPrice,
             airlineCode: finalAirlineCode,
             imageUrl: finalImageUrl,
+            description: description.trim(),
+            baggage: baggage.trim(),
           }),
         });
 
@@ -221,6 +229,8 @@ function ItemsContent() {
             price: parsedPrice,
             airlineCode: finalAirlineCode,
             imageUrl: finalImageUrl,
+            description: description.trim(),
+            baggage: baggage.trim(),
             companyId: selectedCompany?._id,
           }),
         });
@@ -396,8 +406,22 @@ function ItemsContent() {
                               <span className="font-bold text-slate-900 dark:text-white block">
                                 {item.name}
                               </span>
+                              {(item.description || item.baggage) && (
+                                <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
+                                  {item.description && (
+                                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-medium">
+                                      {item.description}
+                                    </span>
+                                  )}
+                                  {item.baggage && (
+                                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-400 font-mono font-bold">
+                                      BAGGAGE **{item.baggage.replace(/^BAGGAGE\s*\*\*/i, '').replace(/\*\*$/i, '').trim()}**
+                                    </span>
+                                  )}
+                                </div>
+                              )}
                               {itemAirline && (
-                                <span className="text-[10px] text-slate-400 font-mono">
+                                <span className="text-[10px] text-slate-400 font-mono block">
                                   IATA: {itemAirline.iata}
                                 </span>
                               )}
@@ -512,6 +536,33 @@ function ItemsContent() {
                   className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:border-sky-500 transition font-medium uppercase"
                 />
 
+                {/* Quick Presets for CHILD and INFANT */}
+                <div className="flex flex-wrap items-center gap-2 mt-2">
+                  <span className="text-[11px] text-slate-400 font-medium">Quick presets:</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setName('CHILD');
+                      setDescription('2-11 YEARS');
+                      setBaggage('7+40KG');
+                    }}
+                    className="text-[11px] px-2.5 py-1 rounded-lg border border-sky-300 dark:border-sky-800 bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 font-semibold hover:bg-sky-100 dark:hover:bg-sky-900/60 transition cursor-pointer"
+                  >
+                    👶 CHILD (2-11 YRS, 7+40KG)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setName('INFANT');
+                      setDescription('');
+                      setBaggage('10KG');
+                    }}
+                    className="text-[11px] px-2.5 py-1 rounded-lg border border-sky-300 dark:border-sky-800 bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 font-semibold hover:bg-sky-100 dark:hover:bg-sky-900/60 transition cursor-pointer"
+                  >
+                    🍼 INFANT (10KG)
+                  </button>
+                </div>
+
                 {/* Auto Detection Feedback Alert */}
                 {detectedAirline ? (
                   <div className="mt-2.5 p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/80 flex items-center justify-between animate-in fade-in duration-150">
@@ -568,6 +619,40 @@ function ItemsContent() {
                 </div>
                 <p className="text-[11px] text-slate-400 mt-1">
                   Keep empty or 0 if pricing is flexible or decided on quotation.
+                </p>
+              </div>
+
+              {/* 3. Description / Age Category (Optional) */}
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                  Description / Age Category <span className="text-slate-400 font-normal">(Optional)</span>
+                </label>
+                <input
+                  type="text"
+                  placeholder="e.g. 2-11 YEARS, ADULT, UNDER 2 YEARS"
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:border-sky-500 transition"
+                />
+                <p className="text-[11px] text-slate-400 mt-1">
+                  Appears under the item name in quotations and invoices.
+                </p>
+              </div>
+
+              {/* 4. Baggage Allowance (Optional) */}
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                  Baggage Allowance <span className="text-slate-400 font-normal">(Optional)</span>
+                </label>
+                <input
+                  type="text"
+                  placeholder="e.g. 7+40KG, 10KG, 2PC 23KG"
+                  value={baggage}
+                  onChange={(e) => setBaggage(e.target.value)}
+                  className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:border-sky-500 transition font-mono"
+                />
+                <p className="text-[11px] text-slate-400 mt-1">
+                  Will auto-append as BAGGAGE **allowance** when chosen in quotation.
                 </p>
               </div>
 

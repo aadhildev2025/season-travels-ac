@@ -500,6 +500,8 @@ export interface IItem {
   price?: number;
   airlineCode?: string;
   imageUrl?: string;
+  description?: string;
+  baggage?: string;
   createdAt?: string;
   updatedAt?: string;
 }

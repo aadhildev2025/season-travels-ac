@@ -408,6 +408,27 @@ function QuotationFormContent() {
       current.total = Math.max(0, qty * current.rate - disc);
     }
 
+    // Auto-fill description & baggage (e.g. 2-11 YEARS, BAGGAGE **7+40KG**)
+    const descParts: string[] = [];
+    if (ci.description) {
+      descParts.push(ci.description);
+    }
+    if (ci.baggage) {
+      const cleanBag = ci.baggage.replace(/^BAGGAGE\s*\*\*/i, '').replace(/\*\*$/i, '').trim();
+      descParts.push(`BAGGAGE **${cleanBag}**`);
+      current.baggage = cleanBag;
+    }
+    if (descParts.length > 0) {
+      const newBlock = descParts.join('\n');
+      if (current.description) {
+        if (!current.description.includes(newBlock)) {
+          current.description = `${current.description}\n${newBlock}`.trim();
+        }
+      } else {
+        current.description = newBlock;
+      }
+    }
+
     updated[index] = current;
     setItems(updated);
     setActiveDropdownIdx(null);
@@ -420,13 +441,51 @@ function QuotationFormContent() {
     }, 200);
   };
 
+  // Built-in presets for CHILD and INFANT
+  const PRESET_SPECIAL_ITEMS = [
+    {
+      _id: 'preset-child',
+      name: 'CHILD',
+      description: '2-11 YEARS',
+      baggage: '7+40KG',
+      price: 0,
+    },
+    {
+      _id: 'preset-infant',
+      name: 'INFANT',
+      description: '',
+      baggage: '10KG',
+      price: 0,
+    },
+  ];
+
   // Get filtered catalog items matching user input
   const getFilteredCatalogItems = (query: string) => {
     const q = query.trim().toUpperCase();
     if (!q) return [];
-    return catalogItems.filter((ci: any) =>
-      (ci.name || '').toUpperCase().includes(q)
-    );
+
+    // Combine database catalog items with built-in presets
+    const allItems = [...catalogItems];
+    if (!allItems.some((ci) => (ci.name || '').toUpperCase().trim() === 'CHILD')) {
+      allItems.push(PRESET_SPECIAL_ITEMS[0]);
+    }
+    if (!allItems.some((ci) => (ci.name || '').toUpperCase().trim() === 'INFANT')) {
+      allItems.push(PRESET_SPECIAL_ITEMS[1]);
+    }
+
+    return allItems.filter((ci: any) => {
+      const name = (ci.name || '').toUpperCase();
+      const desc = (ci.description || '').toUpperCase();
+      const bag = (ci.baggage || '').toUpperCase();
+      return (
+        name.includes(q) ||
+        desc.includes(q) ||
+        bag.includes(q) ||
+        q.includes(name) ||
+        (name === 'CHILD' && (q.includes('CH') || q.includes('KID') || q.includes('CHILD'))) ||
+        (name === 'INFANT' && (q.includes('INF') || q.includes('BABY') || q.includes('INFANT')))
+      );
+    });
   };
 
   // Apply Baggage Allowance from Dropdown
@@ -1014,7 +1073,7 @@ function QuotationFormContent() {
                         const filtered = getFilteredCatalogItems(item.airlineName);
                         if (filtered.length === 0) return null;
                         return (
-                          <div className="absolute z-50 left-0 right-0 top-full mt-1 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl shadow-xl max-h-48 overflow-y-auto">
+                          <div className="absolute z-50 left-0 right-0 top-full mt-1 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl shadow-xl max-h-56 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-700/60">
                             {filtered.map((ci: any) => {
                               const ciAirline = detectAirlineFromItemName(ci.name);
                               const ciLogo = ci.imageUrl || ciAirline?.logoUrl || '';
@@ -1023,20 +1082,34 @@ function QuotationFormContent() {
                                   key={ci._id}
                                   type="button"
                                   onMouseDown={(e) => { e.preventDefault(); selectCatalogItem(idx, ci); }}
-                                  className="w-full flex items-center gap-2 px-3 py-2 hover:bg-sky-50 dark:hover:bg-sky-900/30 transition text-left cursor-pointer"
+                                  className="w-full flex items-start gap-2.5 px-3 py-2.5 hover:bg-sky-50 dark:hover:bg-sky-900/30 transition text-left cursor-pointer"
                                 >
                                   {ciLogo ? (
-                                    <div className="w-6 h-6 rounded-md overflow-hidden bg-white border border-slate-200 p-0.5 flex-shrink-0 flex items-center justify-center">
+                                    <div className="w-6 h-6 rounded-md overflow-hidden bg-white border border-slate-200 p-0.5 flex-shrink-0 flex items-center justify-center mt-0.5">
                                       <img src={ciLogo} alt="" className="w-full h-full object-contain" onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }} />
                                     </div>
                                   ) : (
-                                    <div className="w-6 h-6 rounded-md bg-slate-100 dark:bg-slate-700 flex-shrink-0 flex items-center justify-center">
+                                    <div className="w-6 h-6 rounded-md bg-slate-100 dark:bg-slate-700 flex-shrink-0 flex items-center justify-center mt-0.5">
                                       <Tag className="w-3 h-3 text-slate-400" />
                                     </div>
                                   )}
-                                  <span className="text-xs font-semibold text-slate-800 dark:text-slate-200 uppercase">{ci.name}</span>
+                                  <div className="flex-1 min-w-0">
+                                    <div className="text-xs font-bold text-slate-800 dark:text-slate-100 uppercase tracking-wide">
+                                      {ci.name}
+                                    </div>
+                                    {ci.description && (
+                                      <div className="text-[11px] text-slate-500 dark:text-slate-400 font-medium leading-tight mt-0.5">
+                                        {ci.description}
+                                      </div>
+                                    )}
+                                    {ci.baggage && (
+                                      <div className="text-[11px] font-bold text-sky-600 dark:text-sky-400 font-mono leading-tight mt-0.5">
+                                        BAGGAGE **{ci.baggage.replace(/^BAGGAGE\s*\*\*/i, '').replace(/\*\*$/i, '').trim()}**
+                                      </div>
+                                    )}
+                                  </div>
                                   {ci.price > 0 && (
-                                    <span className="ml-auto text-[10px] font-mono text-sky-600 dark:text-sky-400">
+                                    <span className="ml-auto text-[10px] font-mono text-sky-600 dark:text-sky-400 whitespace-nowrap self-center">
                                       {Number(ci.price).toLocaleString(undefined, { minimumFractionDigits: 2 })}
                                     </span>
                                   )}

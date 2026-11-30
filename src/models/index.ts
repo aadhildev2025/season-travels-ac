@@ -503,6 +503,8 @@ const ItemSchema = new Schema<IItem>({
   price: { type: Number, default: 0 },
   airlineCode: { type: String, default: '' },
   imageUrl: { type: String, default: '' },
+  description: { type: String, default: '' },
+  baggage: { type: String, default: '' },
 }, { timestamps: true });
 
 ItemSchema.index({ companyId: 1, name: 1 });

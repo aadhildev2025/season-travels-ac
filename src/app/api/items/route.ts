@@ -23,7 +23,43 @@ export async function GET(req: NextRequest) {
       query.name = { $regex: search, $options: 'i' };
     }
 
-    const items = await Item.find(query).sort({ createdAt: -1 }).lean();
+    let items = await Item.find(query).sort({ createdAt: -1 }).lean();
+
+    // Auto-seed CHILD and INFANT standard presets if not yet created for this company
+    if (companyId && !search) {
+      const hasChild = items.some((i: any) => (i.name || '').toUpperCase().trim() === 'CHILD');
+      const hasInfant = items.some((i: any) => (i.name || '').toUpperCase().trim() === 'INFANT');
+      if (!hasChild || !hasInfant) {
+        const toSeed: any[] = [];
+        if (!hasChild) {
+          toSeed.push({
+            name: 'CHILD',
+            price: 0,
+            airlineCode: '',
+            imageUrl: '',
+            description: '2-11 YEARS',
+            baggage: '7+40KG',
+            companyId,
+          });
+        }
+        if (!hasInfant) {
+          toSeed.push({
+            name: 'INFANT',
+            price: 0,
+            airlineCode: '',
+            imageUrl: '',
+            description: '',
+            baggage: '10KG',
+            companyId,
+          });
+        }
+        if (toSeed.length > 0) {
+          await Item.insertMany(toSeed);
+          items = await Item.find(query).sort({ createdAt: -1 }).lean();
+        }
+      }
+    }
+
     return jsonSuccess(items);
   } catch (error: any) {
     return jsonError(error.message, 500);
@@ -36,7 +72,7 @@ export async function POST(req: NextRequest) {
     if (!auth) return jsonError('Unauthorized', 401);
 
     const body = await req.json();
-    const { name, price, airlineCode, imageUrl, companyId } = body;
+    const { name, price, airlineCode, imageUrl, companyId, description, baggage } = body;
 
     if (!name || !name.trim()) {
       return jsonError('Item name is required', 400);
@@ -51,6 +87,8 @@ export async function POST(req: NextRequest) {
       price: parsedPrice,
       airlineCode: airlineCode?.trim() || '',
       imageUrl: imageUrl?.trim() || '',
+      description: description !== undefined ? description.trim() : '',
+      baggage: baggage !== undefined ? baggage.trim() : '',
       companyId: companyId || auth.assignedCompanies?.[0] || 'all',
     });
 
@@ -80,7 +118,7 @@ export async function PUT(req: NextRequest) {
     if (!auth) return jsonError('Unauthorized', 401);
 
     const body = await req.json();
-    const { _id, name, price, airlineCode, imageUrl } = body;
+    const { _id, name, price, airlineCode, imageUrl, description, baggage } = body;
 
     if (!_id) {
       return jsonError('Item ID is required', 400);
@@ -106,6 +144,12 @@ export async function PUT(req: NextRequest) {
     }
     if (airlineCode !== undefined) {
       updateData.airlineCode = airlineCode.trim();
+    }
+    if (description !== undefined) {
+      updateData.description = description.trim();
+    }
+    if (baggage !== undefined) {
+      updateData.baggage = baggage.trim();
     }
 
     const updated = await Item.findByIdAndUpdate(_id, updateData, { new: true });
