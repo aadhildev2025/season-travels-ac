@@ -409,13 +409,11 @@ function QuotationsContent() {
                     {selectedQuote.status !== 'INVOICED' && selectedQuote.status !== 'CONVERTED' ? (
                       <button
                         type="button"
-                        onClick={() => {
-                          setInvoiceNumInput('');
-                          setConvertModalQuote(selectedQuote);
-                        }}
-                        className="px-3.5 py-1.5 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-bold text-xs rounded-xl shadow-sm transition cursor-pointer flex items-center space-x-1.5"
+                        disabled={convertingId === selectedQuote._id}
+                        onClick={() => handleConvert(selectedQuote._id)}
+                        className="px-3.5 py-1.5 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-bold text-xs rounded-xl shadow-sm transition cursor-pointer flex items-center space-x-1.5 disabled:opacity-50"
                       >
-                        <span>Convert to Invoice</span>
+                        <span>{convertingId === selectedQuote._id ? 'Generating Invoice...' : 'Convert to Invoice'}</span>
                       </button>
                     ) : (
                       <span className="text-xs text-emerald-700 dark:text-emerald-300 font-bold flex items-center space-x-1.5 px-3 py-1.5 bg-emerald-100 dark:bg-emerald-950/40 rounded-xl border border-emerald-300 dark:border-emerald-800">
