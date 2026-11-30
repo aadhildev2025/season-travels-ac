@@ -42,6 +42,18 @@ const BAGGAGE_OPTIONS = [
   '8+20 KG',
 ];
 
+const PAYMENT_CURRENCIES = [
+  'SEK',
+  'DKK',
+  'EUR',
+  'NOK',
+  'AED',
+  'CHF',
+  'USD',
+  'LKR',
+  'GBP',
+];
+
 interface QuotationItemRow {
   airlineCode: string;
   airlineName: string;
@@ -85,6 +97,7 @@ function QuotationFormContent() {
   const [validUntil, setValidUntil] = useState(
     new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString().split('T')[0]
   );
+  const [currency, setCurrency] = useState('SEK');
   const [salesperson, setSalesperson] = useState('');
   const [subject, setSubject] = useState('');
   const [notes, setNotes] = useState('');
@@ -171,6 +184,9 @@ function QuotationFormContent() {
           setSubject(q.subject || '');
           setNotes(q.notes || '');
           setTerms(q.terms || '');
+          if (q.currency) {
+            setCurrency(q.currency);
+          }
           setCustomerId(q.customerId || '');
           setCustomerName(q.customerName || '');
           setCustomerEmail(q.customerEmail || '');
@@ -207,6 +223,11 @@ function QuotationFormContent() {
           }
         }
       });
+    }
+
+    // Set default currency from company
+    if (selectedCompany?.defaultCurrency && !editId) {
+      setCurrency(selectedCompany.defaultCurrency);
     }
 
     // Set default salesperson to logged in user
@@ -301,7 +322,7 @@ function QuotationFormContent() {
         fullName: newDisplayName.trim(),
         email: newEmail.trim(),
         mobile: newMobile.trim(),
-        preferredCurrency: selectedCompany.defaultCurrency || 'SEK',
+        preferredCurrency: currency || selectedCompany.defaultCurrency || 'SEK',
         country: selectedCompany.country || 'Sweden',
         address: '',
       }),
@@ -568,6 +589,7 @@ function QuotationFormContent() {
   const totalAmount = Math.max(0, subtotal - totalDiscount);
   const totalVendorCost = items.reduce((acc, it) => acc + (Number(it.vendorCost) || 0), 0);
   const profitTotal = Math.max(0, totalAmount - totalVendorCost);
+  const displayCurrency = currency || selectedCompany?.defaultCurrency || 'SEK';
 
   // Submit Handler: Draft vs Sent
   const handleSaveQuotation = async (status: 'DRAFT' | 'SENT') => {
@@ -609,7 +631,7 @@ function QuotationFormContent() {
       subject: subject.trim(),
       quotationDate,
       validUntil,
-      currency: selectedCompany.defaultCurrency,
+      currency: currency || selectedCompany.defaultCurrency || 'SEK',
       exchangeRate: 1,
       items: items.map((it) => ({
         airlineCode: it.airlineCode,
@@ -975,12 +997,35 @@ function QuotationFormContent() {
                   className="w-full max-w-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg py-1.5 px-3 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500"
                 />
               </div>
+
+              {/* 9. Payment Currency */}
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-0.5">
+                  Payment Currency *
+                </label>
+                <div className="flex items-center space-x-2">
+                  <select
+                    value={currency}
+                    onChange={(e) => setCurrency(e.target.value)}
+                    className="w-full max-w-xs bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg py-1.5 px-3 text-xs font-bold font-mono text-sky-600 dark:text-sky-400 focus:outline-none focus:border-sky-500 cursor-pointer"
+                  >
+                    {PAYMENT_CURRENCIES.map((curr) => (
+                      <option key={curr} value={curr} className="bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 font-mono font-medium">
+                        {curr}
+                      </option>
+                    ))}
+                  </select>
+                  <span className="text-[11px] text-slate-400 hidden sm:inline">
+                    Currency applied to all flight items and totals
+                  </span>
+                </div>
+              </div>
             </div>
           </div>
 
           {/* Item Table Section */}
           <div className="glass-card p-6 rounded-2xl space-y-4">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h2 className="text-xs font-bold uppercase tracking-wider text-sky-600 dark:text-sky-400 flex items-center space-x-2">
                   <Plane className="w-4 h-4" />
@@ -991,14 +1036,40 @@ function QuotationFormContent() {
                 </p>
               </div>
 
-              <button
-                type="button"
-                onClick={addItemRow}
-                className="px-3 py-1.5 bg-sky-50 dark:bg-sky-950/60 hover:bg-sky-100 text-sky-600 dark:text-sky-400 font-semibold text-xs rounded-xl flex items-center space-x-1.5 transition cursor-pointer"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>Add Item Option</span>
-              </button>
+              <div className="flex items-center space-x-2.5">
+                {/* Currency selector dropdown */}
+                <div className="flex items-center space-x-1.5 bg-sky-50/80 dark:bg-sky-950/60 border border-sky-200 dark:border-sky-800/80 rounded-xl px-2.5 py-1.5 shadow-2xs">
+                  <DollarSign className="w-3.5 h-3.5 text-sky-500 shrink-0" />
+                  <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                    Currency:
+                  </span>
+                  <select
+                    value={currency}
+                    onChange={(e) => setCurrency(e.target.value)}
+                    className="bg-transparent text-xs font-bold font-mono text-sky-700 dark:text-sky-300 focus:outline-none cursor-pointer"
+                    title="Select payment currency"
+                  >
+                    {PAYMENT_CURRENCIES.map((curr) => (
+                      <option
+                        key={curr}
+                        value={curr}
+                        className="bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 font-bold font-mono"
+                      >
+                        {curr}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={addItemRow}
+                  className="px-3 py-1.5 bg-sky-50 dark:bg-sky-950/60 hover:bg-sky-100 text-sky-600 dark:text-sky-400 font-semibold text-xs rounded-xl flex items-center space-x-1.5 transition cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Add Item Option</span>
+                </button>
+              </div>
             </div>
 
             <div className="space-y-4">
@@ -1139,7 +1210,7 @@ function QuotationFormContent() {
                     {/* Rate (Manual Entry) */}
                     <div className="md:col-span-2">
                       <label className="block text-[10px] font-semibold text-slate-500 dark:text-slate-400 mb-1">
-                        Rate ({selectedCompany?.defaultCurrency}) *
+                        Rate ({displayCurrency}) *
                       </label>
                       <input
                         type="number"
@@ -1172,7 +1243,7 @@ function QuotationFormContent() {
                     {/* Item Total (Calculated) */}
                     <div className="md:col-span-2">
                       <label className="block text-[10px] font-semibold text-slate-500 dark:text-slate-400 mb-1">
-                        Amount ({selectedCompany?.defaultCurrency})
+                        Amount ({displayCurrency})
                       </label>
                       <div className="w-full bg-slate-100 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 rounded-xl p-2 text-xs font-mono font-bold text-sky-600 dark:text-sky-400">
                         {item.total.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
@@ -1260,7 +1331,7 @@ function QuotationFormContent() {
                 <div>
                   <span className="text-slate-500 dark:text-slate-400">Subtotal: </span>
                   <span className="font-mono font-semibold text-slate-800 dark:text-slate-200">
-                    {selectedCompany?.defaultCurrency} {subtotal.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                    {displayCurrency} {subtotal.toLocaleString(undefined, { minimumFractionDigits: 2 })}
                   </span>
                 </div>
 
@@ -1268,7 +1339,7 @@ function QuotationFormContent() {
                   <div>
                     <span className="text-rose-500">Discount: </span>
                     <span className="font-mono font-semibold text-rose-600 dark:text-rose-400">
-                      -{selectedCompany?.defaultCurrency} {totalDiscount.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                      -{displayCurrency} {totalDiscount.toLocaleString(undefined, { minimumFractionDigits: 2 })}
                     </span>
                   </div>
                 )}
@@ -1276,7 +1347,7 @@ function QuotationFormContent() {
                 <div className="text-sm font-bold text-slate-900 dark:text-white flex items-center space-x-1.5 bg-sky-50 dark:bg-sky-950/60 px-3 py-1.5 rounded-xl border border-sky-200 dark:border-sky-800/80">
                   <span>Grand Total:</span>
                   <span className="text-sky-600 dark:text-sky-400 font-mono">
-                    {selectedCompany?.defaultCurrency} {totalAmount.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                    {displayCurrency} {totalAmount.toLocaleString(undefined, { minimumFractionDigits: 2 })}
                   </span>
                 </div>
               </div>
