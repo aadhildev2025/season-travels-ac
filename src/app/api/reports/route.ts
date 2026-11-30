@@ -96,6 +96,25 @@ export async function GET(req: NextRequest) {
       const recentQuotations = quotations.slice(-5).reverse();
       const recentPayments = payments.slice(-5).reverse();
 
+      // Build last-6-months revenue line chart data
+      const monthlyChartData: { month: string; revenue: number; profit: number }[] = [];
+      for (let i = 5; i >= 0; i--) {
+        const d = new Date();
+        d.setDate(1);
+        d.setMonth(d.getMonth() - i);
+        const yyyy = d.getFullYear();
+        const mm = String(d.getMonth() + 1).padStart(2, '0');
+        const prefix = `${yyyy}-${mm}`;
+        const label = d.toLocaleString('default', { month: 'short', year: '2-digit' });
+        const monthRevenue = invoices
+          .filter(inv => inv.invoiceDate?.startsWith(prefix))
+          .reduce((acc, inv) => acc + inv.totalAmount, 0);
+        const monthProfit = invoices
+          .filter(inv => inv.invoiceDate?.startsWith(prefix))
+          .reduce((acc, inv) => acc + inv.profitTotal, 0);
+        monthlyChartData.push({ month: label, revenue: monthRevenue, profit: monthProfit });
+      }
+
       return jsonSuccess({
         currency: baseCurrency,
         todaySales,
@@ -116,6 +135,7 @@ export async function GET(req: NextRequest) {
         recentInvoices,
         recentQuotations,
         recentPayments,
+        monthlyChartData,
       });
     }
 

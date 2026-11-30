@@ -23,13 +23,13 @@ import {
 } from 'lucide-react';
 import {
   ResponsiveContainer,
-  BarChart,
-  Bar,
-  Cell,
+  LineChart,
+  Line,
   XAxis,
   YAxis,
   Tooltip,
-  CartesianGrid
+  CartesianGrid,
+  Dot
 } from 'recharts';
 
 export default function DashboardPage() {
@@ -99,11 +99,13 @@ export default function DashboardPage() {
 
   const currency = metrics?.currency || selectedCompany?.defaultCurrency || 'SEK';
 
-  const chartData = [
-    { name: "Today's Sales", amount: metrics?.todaySales || 0 },
-    { name: "This Month", amount: (metrics?.monthlySales || 0) / 10 },
-    { name: "Gross Profit", amount: metrics?.grossProfit || 0 },
-    { name: "Net Profit", amount: metrics?.netProfit || 0 },
+  const chartData = metrics?.monthlyChartData || [
+    { month: 'Jan', revenue: 0, profit: 0 },
+    { month: 'Feb', revenue: 0, profit: 0 },
+    { month: 'Mar', revenue: 0, profit: 0 },
+    { month: 'Apr', revenue: 0, profit: 0 },
+    { month: 'May', revenue: 0, profit: 0 },
+    { month: 'Jun', revenue: 0, profit: 0 },
   ];
 
   return (
@@ -240,25 +242,70 @@ export default function DashboardPage() {
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             {/* Chart */}
             <div className="lg:col-span-2 glass-card p-6 rounded-2xl space-y-4">
-              <h2 className="text-sm font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">
-                Financial Breakdown ({currency})
-              </h2>
+              <div className="flex items-center justify-between">
+                <h2 className="text-sm font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">
+                  Revenue & Profit — Last 6 Months ({currency})
+                </h2>
+                <div className="flex items-center gap-4 text-xs text-slate-500 dark:text-slate-400">
+                  <span className="flex items-center gap-1.5">
+                    <span className="inline-block w-3 h-0.5 bg-sky-500 rounded-full" />
+                    Revenue
+                  </span>
+                  <span className="flex items-center gap-1.5">
+                    <span className="inline-block w-3 h-0.5 bg-emerald-500 rounded-full" />
+                    Profit
+                  </span>
+                </div>
+              </div>
               <div className="h-64">
                 <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={chartData}>
-                    <CartesianGrid strokeDasharray="3 3" stroke={theme === 'dark' ? '#334155' : '#e2e8f0'} />
-                    <XAxis dataKey="name" stroke={theme === 'dark' ? '#94a3b8' : '#64748b'} fontSize={11} />
-                    <YAxis stroke={theme === 'dark' ? '#94a3b8' : '#64748b'} fontSize={11} />
-                    <Tooltip contentStyle={{ backgroundColor: theme === 'dark' ? '#0f172a' : '#ffffff', borderColor: theme === 'dark' ? '#334155' : '#e2e8f0', color: theme === 'dark' ? '#ffffff' : '#0f172a', borderRadius: '12px' }} />
-                    <Bar dataKey="amount" radius={[6, 6, 0, 0]}>
-                      {chartData.map((entry, index) => (
-                        <Cell
-                          key={`cell-${index}`}
-                          fill={entry.amount < 0 ? '#f43f5e' : '#0284c7'}
-                        />
-                      ))}
-                    </Bar>
-                  </BarChart>
+                  <LineChart data={chartData} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke={theme === 'dark' ? '#1e293b' : '#e2e8f0'} vertical={false} />
+                    <XAxis
+                      dataKey="month"
+                      stroke={theme === 'dark' ? '#475569' : '#94a3b8'}
+                      fontSize={11}
+                      tickLine={false}
+                      axisLine={false}
+                    />
+                    <YAxis
+                      stroke={theme === 'dark' ? '#475569' : '#94a3b8'}
+                      fontSize={11}
+                      tickLine={false}
+                      axisLine={false}
+                      width={55}
+                      tickFormatter={(v) => v >= 1000 ? `${(v / 1000).toFixed(0)}k` : v}
+                    />
+                    <Tooltip
+                      contentStyle={{
+                        backgroundColor: theme === 'dark' ? '#0f172a' : '#ffffff',
+                        borderColor: theme === 'dark' ? '#334155' : '#e2e8f0',
+                        color: theme === 'dark' ? '#ffffff' : '#0f172a',
+                        borderRadius: '12px',
+                        fontSize: '12px',
+                      }}
+                      formatter={(value: number, name: string) => [
+                        `${currency} ${value.toLocaleString()}`,
+                        name === 'revenue' ? 'Revenue' : 'Profit',
+                      ]}
+                    />
+                    <Line
+                      type="monotone"
+                      dataKey="revenue"
+                      stroke="#0284c7"
+                      strokeWidth={2.5}
+                      dot={{ r: 4, fill: '#0284c7', strokeWidth: 0 }}
+                      activeDot={{ r: 6, fill: '#0284c7', strokeWidth: 0 }}
+                    />
+                    <Line
+                      type="monotone"
+                      dataKey="profit"
+                      stroke="#10b981"
+                      strokeWidth={2.5}
+                      dot={{ r: 4, fill: '#10b981', strokeWidth: 0 }}
+                      activeDot={{ r: 6, fill: '#10b981', strokeWidth: 0 }}
+                    />
+                  </LineChart>
                 </ResponsiveContainer>
               </div>
             </div>
