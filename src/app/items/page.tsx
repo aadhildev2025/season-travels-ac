@@ -555,12 +555,12 @@ function ItemsContent() {
                 <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
                   Description <span className="text-slate-400 font-normal">(Optional)</span>
                 </label>
-                <input
-                  type="text"
+                <textarea
+                  rows={2}
                   placeholder="e.g. Baggage 7+40KG, includes seat selection, meals..."
                   value={baggage}
                   onChange={(e) => setBaggage(e.target.value)}
-                  className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-1.5 text-xs text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:border-sky-500 transition font-mono"
+                  className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-1.5 text-xs text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:border-sky-500 transition font-mono resize-y min-h-[52px]"
                 />
               </div>
 
