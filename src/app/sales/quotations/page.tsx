@@ -8,7 +8,7 @@ import { Header } from '@/components/layout/Header';
 import { Sidebar } from '@/components/layout/Sidebar';
 import { CountryFlag } from '@/components/ui/CountryFlag';
 import { fetchApi, getCachedData, hasCachedApiData } from '@/lib/client-api';
-import { generateQuotationPDF } from '@/lib/pdf-generator';
+import { generateQuotationPDF, extractPNR } from '@/lib/pdf-generator';
 import { getAirlineLogoUrl, getCompanyInvoicePrefix } from '@/lib/countries';
 import {
   FileText,
@@ -333,12 +333,15 @@ function QuotationsContent() {
                           <span className="font-bold text-sky-600 dark:text-sky-400">{q.quotationNumber}</span>
                           <span>•</span>
                           <span>{q.quotationDate}</span>
-                          {q.referenceNumber && (
-                            <>
-                              <span>•</span>
-                              <span>{q.referenceNumber}</span>
-                            </>
-                          )}
+                          {(() => {
+                            const qPnr = extractPNR(q);
+                            return qPnr !== '-' ? (
+                              <>
+                                <span>•</span>
+                                <span className="font-mono font-bold">{qPnr}</span>
+                              </>
+                            ) : null;
+                          })()}
                         </div>
                         <div className="flex items-center justify-between mt-2 pt-1">
                           <span
@@ -503,7 +506,7 @@ function QuotationsContent() {
                     const custName = selectedQuote.customerName || cust?.displayName || cust?.fullName || selectedQuote.customerId || 'Customer';
                     const custEmail = cust?.email || selectedQuote.customerEmail;
                     const custPhone = cust?.mobile || cust?.phone || selectedQuote.customerMobile;
-                    const bookingRef = selectedQuote.bookingReference || selectedQuote.referenceNumber || '-';
+                    const bookingRef = extractPNR(selectedQuote);
                     const salesPerson = selectedQuote.salesperson || 'Sheron';
                     const subject = selectedQuote.subject;
 
@@ -535,7 +538,7 @@ function QuotationsContent() {
                             <span className="font-bold text-slate-900">{selectedQuote.validUntil}</span>
                           </div>
                           <div className="flex justify-between sm:justify-end sm:space-x-4">
-                            <span className="text-slate-500">REFERENCE :</span>
+                            <span className="text-slate-500">BOOKING RF. :</span>
                             <span className="font-bold text-slate-900">{bookingRef}</span>
                           </div>
                           <div className="flex justify-between sm:justify-end sm:space-x-4">

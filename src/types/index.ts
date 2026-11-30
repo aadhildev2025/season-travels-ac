@@ -84,6 +84,11 @@ export interface ICompany {
     showAirlineLogo?: boolean;
     showPaidStamp?: boolean;
     customLogoUrl?: string;
+    logoX?: number;
+    logoY?: number;
+    logoWidth?: number;
+    logoHeight?: number;
+    logoAlignment?: 'left' | 'center' | 'right';
   };
   createdAt?: string;
   updatedAt?: string;
@@ -320,6 +325,7 @@ export interface IInvoice {
   subject?: string;
   salesperson?: string;
   bookingReference?: string;
+  pnr?: string;
   invoiceDate: string;
   dueDate: string;
   currency: string;

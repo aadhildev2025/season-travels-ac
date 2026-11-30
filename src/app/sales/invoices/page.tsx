@@ -7,7 +7,7 @@ import { Header } from '@/components/layout/Header';
 import { Sidebar } from '@/components/layout/Sidebar';
 import { CountryFlag } from '@/components/ui/CountryFlag';
 import { fetchApi, getCachedApiData, getCachedData, hasCachedApiData } from '@/lib/client-api';
-import { generateInvoicePDF } from '@/lib/pdf-generator';
+import { generateInvoicePDF, extractPNR } from '@/lib/pdf-generator';
 import { exportToExcel } from '@/lib/excel-export';
 import { getAirlineLogoUrl } from '@/lib/countries';
 import {
@@ -409,11 +409,11 @@ export default function InvoicesPage() {
                 <span>Total Outstanding</span>
                 <DollarSign className="w-4 h-4 text-amber-500" />
               </div>
-              <div className="text-xl font-extrabold text-amber-600 dark:text-amber-400 font-mono">
-                {currency} {totalOutstanding.toLocaleString()}
+              <div suppressHydrationWarning className="text-xl font-extrabold text-amber-600 dark:text-amber-400 font-mono">
+                {currency} {isMounted ? totalOutstanding.toLocaleString() : '0'}
               </div>
-              <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                {unpaidInvoicesCount} unpaid invoice{unpaidInvoicesCount === 1 ? '' : 's'}
+              <div suppressHydrationWarning className="text-[11px] text-slate-500 dark:text-slate-400">
+                {isMounted ? unpaidInvoicesCount : 0} unpaid invoice{unpaidInvoicesCount === 1 ? '' : 's'}
               </div>
             </div>
 
@@ -429,11 +429,11 @@ export default function InvoicesPage() {
                 <span>Due Today</span>
                 <Clock className="w-4 h-4 text-sky-500" />
               </div>
-              <div className="text-xl font-extrabold text-sky-600 dark:text-sky-400 font-mono">
-                {currency} {dueTodayAmount.toLocaleString()}
+              <div suppressHydrationWarning className="text-xl font-extrabold text-sky-600 dark:text-sky-400 font-mono">
+                {currency} {isMounted ? dueTodayAmount.toLocaleString() : '0'}
               </div>
-              <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                {dueTodayCount} invoice{dueTodayCount === 1 ? '' : 's'} due today
+              <div suppressHydrationWarning className="text-[11px] text-slate-500 dark:text-slate-400">
+                {isMounted ? dueTodayCount : 0} invoice{dueTodayCount === 1 ? '' : 's'} due today
               </div>
             </div>
 
@@ -449,11 +449,11 @@ export default function InvoicesPage() {
                 <span>Due Within 30 Days</span>
                 <Calendar className="w-4 h-4 text-indigo-500" />
               </div>
-              <div className="text-xl font-extrabold text-indigo-600 dark:text-indigo-400 font-mono">
-                {currency} {dueWithin30Amount.toLocaleString()}
+              <div suppressHydrationWarning className="text-xl font-extrabold text-indigo-600 dark:text-indigo-400 font-mono">
+                {currency} {isMounted ? dueWithin30Amount.toLocaleString() : '0'}
               </div>
-              <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                {dueWithin30Count} upcoming invoice{dueWithin30Count === 1 ? '' : 's'}
+              <div suppressHydrationWarning className="text-[11px] text-slate-500 dark:text-slate-400">
+                {isMounted ? dueWithin30Count : 0} upcoming invoice{dueWithin30Count === 1 ? '' : 's'}
               </div>
             </div>
 
@@ -469,11 +469,11 @@ export default function InvoicesPage() {
                 <span>Overdue Invoices</span>
                 <AlertCircle className="w-4 h-4 text-rose-500" />
               </div>
-              <div className="text-xl font-extrabold text-rose-600 dark:text-rose-400 font-mono">
-                {currency} {overdueAmount.toLocaleString()}
+              <div suppressHydrationWarning className="text-xl font-extrabold text-rose-600 dark:text-rose-400 font-mono">
+                {currency} {isMounted ? overdueAmount.toLocaleString() : '0'}
               </div>
-              <div className={`text-[11px] ${overdueCount > 0 ? 'text-rose-500 font-semibold' : 'text-slate-500 dark:text-slate-400'}`}>
-                {overdueCount} invoice{overdueCount === 1 ? '' : 's'} overdue
+              <div suppressHydrationWarning className={`text-[11px] ${overdueCount > 0 ? 'text-rose-500 font-semibold' : 'text-slate-500 dark:text-slate-400'}`}>
+                {isMounted ? overdueCount : 0} invoice{overdueCount === 1 ? '' : 's'} overdue
               </div>
             </div>
 
@@ -599,12 +599,15 @@ export default function InvoicesPage() {
                           <span className="font-bold text-sky-600 dark:text-sky-400">{inv.invoiceNumber}</span>
                           <span>•</span>
                           <span>{inv.invoiceDate}</span>
-                          {inv.bookingReference && (
-                            <>
-                              <span>•</span>
-                              <span>{inv.bookingReference}</span>
-                            </>
-                          )}
+                          {(() => {
+                            const invPnr = extractPNR(inv);
+                            return invPnr !== '-' ? (
+                              <>
+                                <span>•</span>
+                                <span className="font-mono font-bold">{invPnr}</span>
+                              </>
+                            ) : null;
+                          })()}
                         </div>
                         <div className="flex items-center justify-between mt-2 pt-1">
                           <span
@@ -783,17 +786,7 @@ export default function InvoicesPage() {
                     const custName = cust?.displayName || cust?.fullName || viewInvoice.customerName || viewInvoice.customerId || 'Customer';
                     const custEmail = cust?.email || viewInvoice.customerEmail || viewInvoiceQuote?.customerEmail;
                     const custPhone = cust?.mobile || cust?.phone || viewInvoice.customerMobile || viewInvoiceQuote?.customerMobile;
-                    const bookingRef =
-                      viewInvoice.pnr ||
-                      viewInvoice.bookingReference ||
-                      viewInvoiceQuote?.pnr ||
-                      viewInvoiceQuote?.bookingReference ||
-                      viewInvoiceQuote?.referenceNumber ||
-                      viewInvoice.items?.find((it: any) => it.pnr)?.pnr ||
-                      viewInvoiceQuote?.items?.find((it: any) => it.pnr)?.pnr ||
-                      (viewInvoice.items?.[0]?.description ? viewInvoice.items[0].description.match(/\b([A-Z0-9]{6})\b/)?.[1] : '') ||
-                      (viewInvoiceQuote?.items?.[0]?.description ? viewInvoiceQuote.items[0].description.match(/\b([A-Z0-9]{6})\b/)?.[1] : '') ||
-                      '-';
+                    const bookingRef = extractPNR(viewInvoice, viewInvoiceQuote);
                     const salesPerson = viewInvoice.salesperson || viewInvoiceQuote?.salesperson || 'Sheron';
                     const subject = viewInvoice.subject || viewInvoiceQuote?.subject;
 

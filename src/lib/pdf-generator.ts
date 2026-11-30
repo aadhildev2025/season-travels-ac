@@ -7,6 +7,63 @@ import {
   AIRLINE_LOGOS_PRESET
 } from './pdf-assets';
 
+// ---------------------------------------------------------
+// PNR Extraction Helper
+// ---------------------------------------------------------
+export function extractPNR(primaryDoc: any, fallbackDoc?: any): string {
+  // 1. Direct fields
+  const candidates = [
+    primaryDoc?.pnr,
+    primaryDoc?.bookingReference,
+    primaryDoc?.referenceNumber,
+    fallbackDoc?.pnr,
+    fallbackDoc?.bookingReference,
+    fallbackDoc?.referenceNumber,
+  ];
+  for (const c of candidates) {
+    if (typeof c === 'string') {
+      const trimmed = c.trim().toUpperCase();
+      if (trimmed && trimmed !== '-' && trimmed !== 'N/A' && trimmed !== 'NULL' && trimmed !== 'UNDEFINED') {
+        const m = trimmed.match(/(?:PNR|BOOKING|REF|LOCATOR)[\s:#-]*([A-Z0-9]{5,8})\b/i);
+        if (m) return m[1].toUpperCase();
+        return trimmed;
+      }
+    }
+  }
+
+  // 2. Check items in both docs
+  const allItems = [...(primaryDoc?.items || []), ...(fallbackDoc?.items || [])];
+  for (const it of allItems) {
+    if (it?.pnr && typeof it.pnr === 'string' && it.pnr.trim()) {
+      return it.pnr.trim().toUpperCase();
+    }
+    if (it?.bookingReference && typeof it.bookingReference === 'string' && it.bookingReference.trim()) {
+      return it.bookingReference.trim().toUpperCase();
+    }
+    const text = `${it?.description || ''} ${it?.notes || ''}`;
+    const m = text.match(/(?:PNR|BOOKING|REF|LOCATOR)[\s:#-]*([A-Z0-9]{5,8})\b/i);
+    if (m) return m[1].toUpperCase();
+  }
+
+  // 3. Check subject/notes
+  const fullText = `${primaryDoc?.subject || ''} ${primaryDoc?.notes || ''} ${fallbackDoc?.subject || ''} ${fallbackDoc?.notes || ''}`;
+  const sm = fullText.match(/(?:PNR|BOOKING|REF|LOCATOR)[\s:#-]*([A-Z0-9]{5,8})\b/i);
+  if (sm) return sm[1].toUpperCase();
+
+  // 4. Scan item descriptions for standard 6-char PNR codes
+  for (const it of allItems) {
+    const desc = it?.description || '';
+    const codes = desc.match(/\b([A-Z0-9]{6})\b/g);
+    if (codes) {
+      const blacklist = ['FLIGHT', 'TICKET', 'ADULTS', 'PERSON', 'SECTOR', 'RETURN', 'DIRECT', 'TRAVEL', 'SYSTEM', 'SEASON', 'SWEDEN', 'EUROPE', 'CLIENT', 'AGENCY'];
+      const valid = codes.find((c: string) => !blacklist.includes(c.toUpperCase()) && /[A-Z]/.test(c));
+      if (valid) return valid.toUpperCase();
+    }
+  }
+
+  return '-';
+}
+
 export const FLIGHT_REGEX = /^\s*(?:(\d+)\s+)?([A-Z0-9]{2})\s*(\d{1,4})\s+([0-9]{1,2}[A-Z]{3})\s+([A-Z]{3}\s*[-/]?\s*[A-Z]{3})\s+([0-9]{2}:?[0-9]{2})\s+([0-9]{2}:?[0-9]{2}(?:\+\d)?)/i;
 
 export async function resolveAirlineLogo(item: any): Promise<string | null> {
@@ -162,14 +219,27 @@ export async function generateInvoicePDF(
   );
 
   // 1. Header Left: Season Travels Logo & Company Subheader
-  if (SEASON_TRAVELS_LOGO_BASE64) {
+  const pdfSettings = company?.pdfSettings || {};
+  const logoWidth = Number(pdfSettings.logoWidth) || 56;
+  const logoHeight = Number(pdfSettings.logoHeight) || (logoWidth * (9.1 / 56));
+  let logoX = typeof pdfSettings.logoX === 'number' && !isNaN(pdfSettings.logoX) ? pdfSettings.logoX : 14;
+  let logoY = typeof pdfSettings.logoY === 'number' && !isNaN(pdfSettings.logoY) ? pdfSettings.logoY : 12;
+
+  if (pdfSettings.logoAlignment === 'center') {
+    logoX = (210 - logoWidth) / 2;
+  } else if (pdfSettings.logoAlignment === 'right') {
+    logoX = 196 - logoWidth;
+  }
+
+  const logoSrc = pdfSettings.customLogoUrl || SEASON_TRAVELS_LOGO_BASE64;
+  if (logoSrc) {
     try {
-      doc.addImage(SEASON_TRAVELS_LOGO_BASE64, 'PNG', 14, 12, 56, 9.1);
+      doc.addImage(logoSrc, 'PNG', logoX, logoY, logoWidth, logoHeight);
     } catch {
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(18);
       doc.setTextColor(220, 38, 38);
-      doc.text('SEASON TRAVELS', 14, 20);
+      doc.text('SEASON TRAVELS', logoX, logoY + 8);
     }
   }
 
@@ -295,21 +365,11 @@ export async function generateInvoicePDF(
   // Right Meta: DATE, SALES PERSON
   let rightY = 54;
   const salesPerson = invoice.salesperson || quotation?.salesperson || 'Sheron';
-  const bookingPnr =
-    invoice.pnr ||
-    invoice.bookingReference ||
-    quotation?.pnr ||
-    quotation?.bookingReference ||
-    quotation?.referenceNumber ||
-    invoice.items?.find((it: any) => it.pnr)?.pnr ||
-    quotation?.items?.find((it: any) => it.pnr)?.pnr ||
-    (invoice.items?.[0]?.description ? invoice.items[0].description.match(/\b([A-Z0-9]{6})\b/)?.[1] : '') ||
-    (quotation?.items?.[0]?.description ? quotation.items[0].description.match(/\b([A-Z0-9]{6})\b/)?.[1] : '') ||
-    '';
+  const bookingPnr = extractPNR(invoice, quotation);
 
   const metaLabels = [
     { label: 'DATE :', val: invoice.invoiceDate || new Date().toISOString().slice(0, 10) },
-    { label: 'BOOKING RF. :', val: bookingPnr || '-' },
+    { label: 'BOOKING RF. :', val: bookingPnr },
     { label: 'SALES PERSON :', val: salesPerson },
   ];
 
@@ -615,14 +675,27 @@ export async function generateQuotationPDF(quotation: any, company: any, custome
   } catch {}
 
   // 2. Header Left: Season Travels Logo & Company Subheader
-  if (SEASON_TRAVELS_LOGO_BASE64) {
+  const quotePdfSettings = company?.pdfSettings || {};
+  const qLogoWidth = Number(quotePdfSettings.logoWidth) || 56;
+  const qLogoHeight = Number(quotePdfSettings.logoHeight) || (qLogoWidth * (9.1 / 56));
+  let qLogoX = typeof quotePdfSettings.logoX === 'number' && !isNaN(quotePdfSettings.logoX) ? quotePdfSettings.logoX : 14;
+  let qLogoY = typeof quotePdfSettings.logoY === 'number' && !isNaN(quotePdfSettings.logoY) ? quotePdfSettings.logoY : 12;
+
+  if (quotePdfSettings.logoAlignment === 'center') {
+    qLogoX = (210 - qLogoWidth) / 2;
+  } else if (quotePdfSettings.logoAlignment === 'right') {
+    qLogoX = 196 - qLogoWidth;
+  }
+
+  const qLogoSrc = quotePdfSettings.customLogoUrl || SEASON_TRAVELS_LOGO_BASE64;
+  if (qLogoSrc) {
     try {
-      doc.addImage(SEASON_TRAVELS_LOGO_BASE64, 'PNG', 14, 12, 56, 9.1);
+      doc.addImage(qLogoSrc, 'PNG', qLogoX, qLogoY, qLogoWidth, qLogoHeight);
     } catch {
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(18);
       doc.setTextColor(220, 38, 38);
-      doc.text('SEASON TRAVELS', 14, 20);
+      doc.text('SEASON TRAVELS', qLogoX, qLogoY + 8);
     }
   }
 
@@ -708,18 +781,12 @@ export async function generateQuotationPDF(quotation: any, company: any, custome
 
   // Right: Quote Meta
   let rightY = 54;
-  const quotePnr =
-    quotation.pnr ||
-    quotation.bookingReference ||
-    quotation.referenceNumber ||
-    quotation.items?.find((it: any) => it.pnr)?.pnr ||
-    (quotation.items?.[0]?.description ? quotation.items[0].description.match(/\b([A-Z0-9]{6})\b/)?.[1] : '') ||
-    '';
+  const quotePnr = extractPNR(quotation);
 
   const metaLabels = [
     { label: 'ESTIMATE DATE :', val: quotation.quotationDate || new Date().toISOString().slice(0, 10) },
     { label: 'EXPIRE DATE :', val: quotation.validUntil || quotation.quotationDate || new Date().toISOString().slice(0, 10) },
-    { label: 'BOOKING RF. :', val: quotePnr || '-' },
+    { label: 'BOOKING RF. :', val: quotePnr },
     { label: 'SALES PERSON :', val: quotation.salesperson || 'Sheron' },
     { label: 'FARE VALIDITY :', val: quotation.fareValidity || '12 HOURS' },
   ];
