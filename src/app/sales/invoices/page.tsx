@@ -66,11 +66,10 @@ export default function InvoicesPage() {
 
   // Vendor cost tracking state (per invoice detail view)
   const [vendorCostVendorId, setVendorCostVendorId] = useState('');
-  const [vendorCostAmount, setVendorCostAmount] = useState<number>(0);
-  const [vendorCostStatus, setVendorCostStatus] = useState<'PAID' | 'UNPAID'>('UNPAID');
-  const [vendorCostNote, setVendorCostNote] = useState('');
+  const [vendorCostPaymentMethod, setVendorCostPaymentMethod] = useState('BANK_TRANSFER');
   const [vendorCostDate, setVendorCostDate] = useState(() => new Date().toISOString().split('T')[0]);
   const [selectedVendorItemIndices, setSelectedVendorItemIndices] = useState<number[]>([]);
+  const [itemVendorAmounts, setItemVendorAmounts] = useState<Record<number, number>>({});
   const [savingVendorCost, setSavingVendorCost] = useState(false);
 
   const handleOpenViewInvoice = async (inv: any) => {
@@ -78,15 +77,18 @@ export default function InvoicesPage() {
     setViewInvoiceQuote(null);
     // Populate vendor cost form from existing saved data
     setVendorCostVendorId(inv.vendorCostVendorId || '');
-    setVendorCostAmount(0);
-    setVendorCostStatus(inv.vendorCostPaid ? 'PAID' : 'UNPAID');
-    setVendorCostNote('');
+    setVendorCostPaymentMethod('BANK_TRANSFER');
     setVendorCostDate(inv.vendorCostDate || new Date().toISOString().split('T')[0]);
     const alreadyPaidIndices = new Set((inv.vendorCostItems || []).map((x: any) => x.itemIndex));
     const unpaidIndices = (inv.items || [])
       .map((_: any, i: number) => i)
       .filter((i: number) => !alreadyPaidIndices.has(i));
     setSelectedVendorItemIndices(unpaidIndices);
+    const initialAmounts: Record<number, number> = {};
+    (inv.items || []).forEach((it: any, i: number) => {
+      initialAmounts[i] = Number(it.vendorCost) || 0;
+    });
+    setItemVendorAmounts(initialAmounts);
     if (inv.quotationId) {
       setLoadingInvoiceDetail(true);
       const qRes = await fetchApi(`/api/quotations?companyId=${selectedCompany?._id}&id=${inv.quotationId}`);
@@ -103,29 +105,26 @@ export default function InvoicesPage() {
       alert('Please select a vendor.');
       return;
     }
-    if (!vendorCostAmount || Number(vendorCostAmount) <= 0) {
-      alert('Please enter the amount paid to the vendor.');
-      return;
-    }
     const itemsList = viewInvoice.items || [];
     if (itemsList.length > 0 && selectedVendorItemIndices.length === 0) {
       alert('Please select at least one item to pay for the vendor.');
       return;
     }
 
-    const perItemAmount =
-      selectedVendorItemIndices.length > 0
-        ? Number((Number(vendorCostAmount) / selectedVendorItemIndices.length).toFixed(2))
-        : Number(vendorCostAmount) || 0;
-
     const vendorCostItemsPayload = selectedVendorItemIndices.map((idx) => {
       const it = itemsList[idx];
       return {
         itemIndex: idx,
         itemName: it?.airlineName || it?.route || `Item #${idx + 1}`,
-        amount: perItemAmount,
+        amount: Number(itemVendorAmounts[idx]) || 0,
       };
     });
+
+    const totalBatchAmount = vendorCostItemsPayload.reduce((s, it) => s + it.amount, 0);
+    if (totalBatchAmount <= 0) {
+      alert('Please enter the vendor cost amount for the selected item(s).');
+      return;
+    }
 
     setSavingVendorCost(true);
     const res = await fetchApi('/api/invoices', {
@@ -133,10 +132,10 @@ export default function InvoicesPage() {
       body: JSON.stringify({
         id: viewInvoice._id,
         vendorCostVendorId,
-        vendorCostAmount: Number(vendorCostAmount) || 0,
+        vendorCostAmount: totalBatchAmount,
         vendorCostDate,
         vendorCostPaid: true,
-        vendorCostNote,
+        vendorCostPaymentMethod,
         vendorCostItems: vendorCostItemsPayload,
       }),
     });
@@ -149,8 +148,6 @@ export default function InvoicesPage() {
           .map((_: any, i: number) => i)
           .filter((i: number) => !alreadyPaid.has(i));
         setSelectedVendorItemIndices(remaining);
-        setVendorCostAmount(0);
-        setVendorCostNote('');
       }
       setNotification('✓ Vendor payment recorded & added to Purchase Bills!');
       setTimeout(() => setNotification(''), 3500);
@@ -737,33 +734,33 @@ export default function InvoicesPage() {
 
               {/* Right Column: Zoho-Style Invoice Preview & Actions Panel */}
               <div className="flex-1 min-w-0 space-y-4">
-                {/* Top Action Bar (Reference Image Style) */}
-                <div className="bg-white dark:bg-slate-950 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h2 className="text-xl font-black font-mono text-slate-900 dark:text-white">
+                {/* Top Action Bar (Single-Line Compact Alignment) */}
+                <div className="bg-white dark:bg-slate-950 px-3.5 py-2.5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex items-center justify-between gap-2 overflow-x-auto">
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <h2 className="text-base font-black font-mono text-slate-900 dark:text-white whitespace-nowrap">
                       {viewInvoice.invoiceNumber}
                     </h2>
                     {viewInvoice.paidAmount > 0 && viewInvoice.outstandingAmount > 0 ? (
-                      <span className="px-2.5 py-0.5 rounded-full text-xs font-bold uppercase bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-400 border border-amber-300 dark:border-amber-700 flex items-center space-x-1">
-                        <Clock className="w-3.5 h-3.5" />
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-400 border border-amber-300 dark:border-amber-700 flex items-center space-x-1 whitespace-nowrap">
+                        <Clock className="w-3 h-3" />
                         <span>BALANCE</span>
                       </span>
                     ) : !(viewInvoice.paymentStatus === 'PAID' || viewInvoice.outstandingAmount <= 0 || viewInvoice.quotePaymentStatus === 'PAID') ? (
-                      <span className="px-2.5 py-0.5 rounded-full text-xs font-bold uppercase bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-400 border border-amber-300 dark:border-amber-700">
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-400 border border-amber-300 dark:border-amber-700 whitespace-nowrap">
                         DUE
                       </span>
                     ) : null}
                   </div>
 
                   {/* Actions Right Buttons */}
-                  <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex items-center gap-1.5 shrink-0">
                     {viewInvoice.quotationId && (
                       <button
                         type="button"
                         onClick={() => router.push(`/sales/quotations/new?id=${viewInvoice.quotationId}`)}
-                        className="px-3 py-1.5 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold text-xs rounded-xl flex items-center space-x-1.5 transition cursor-pointer"
+                        className="px-2.5 py-1 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold text-[11px] rounded-xl flex items-center space-x-1 transition cursor-pointer whitespace-nowrap"
                       >
-                        <Edit3 className="w-3.5 h-3.5 text-sky-500" />
+                        <Edit3 className="w-3 h-3 text-sky-500" />
                         <span>Edit Quote</span>
                       </button>
                     )}
@@ -772,9 +769,9 @@ export default function InvoicesPage() {
                       <button
                         type="button"
                         onClick={() => openPaymentModal(viewInvoice)}
-                        className="px-3 py-1.5 bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-xs rounded-xl shadow-sm transition inline-flex items-center space-x-1.5 cursor-pointer"
+                        className="px-2.5 py-1 bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-[11px] rounded-xl shadow-sm transition inline-flex items-center space-x-1 cursor-pointer whitespace-nowrap"
                       >
-                        <CreditCard className="w-3.5 h-3.5" />
+                        <CreditCard className="w-3 h-3" />
                         <span>Record Payment</span>
                       </button>
                     )}
@@ -783,12 +780,12 @@ export default function InvoicesPage() {
                       type="button"
                       onClick={() => handleEmailPDF(viewInvoice)}
                       disabled={sendingEmailId === viewInvoice._id}
-                      className="px-3 py-1.5 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold text-xs rounded-xl flex items-center space-x-1.5 transition cursor-pointer disabled:opacity-50"
+                      className="px-2.5 py-1 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold text-[11px] rounded-xl flex items-center space-x-1 transition cursor-pointer disabled:opacity-50 whitespace-nowrap"
                     >
                       {sendingEmailId === viewInvoice._id ? (
-                        <Loader2 className="w-3.5 h-3.5 animate-spin text-sky-500" />
+                        <Loader2 className="w-3 h-3 animate-spin text-sky-500" />
                       ) : (
-                        <Mail className="w-3.5 h-3.5 text-sky-500" />
+                        <Mail className="w-3 h-3 text-sky-500" />
                       )}
                       <span>Send Email</span>
                     </button>
@@ -796,19 +793,19 @@ export default function InvoicesPage() {
                     <button
                       type="button"
                       onClick={() => handleShareInvoice(viewInvoice)}
-                      className="px-3 py-1.5 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold text-xs rounded-xl flex items-center space-x-1.5 transition cursor-pointer"
+                      className="px-2.5 py-1 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold text-[11px] rounded-xl flex items-center space-x-1 transition cursor-pointer whitespace-nowrap"
                       title="Copy Share Link"
                     >
-                      <Share2 className="w-3.5 h-3.5 text-indigo-500" />
+                      <Share2 className="w-3 h-3 text-indigo-500" />
                       <span>Share</span>
                     </button>
 
                     <button
                       type="button"
                       onClick={() => handleDownloadPDF(viewInvoice)}
-                      className="px-3 py-1.5 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold text-xs rounded-xl flex items-center space-x-1.5 transition cursor-pointer"
+                      className="px-2.5 py-1 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold text-[11px] rounded-xl flex items-center space-x-1 transition cursor-pointer whitespace-nowrap"
                     >
-                      <Download className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
+                      <Download className="w-3 h-3 text-sky-600 dark:text-sky-400" />
                       <span>PDF / Print</span>
                     </button>
 
@@ -821,16 +818,16 @@ export default function InvoicesPage() {
                       className="p-1.5 border border-red-200 dark:border-red-900/60 hover:bg-red-50 dark:hover:bg-red-950/40 text-red-600 dark:text-red-400 rounded-xl transition cursor-pointer"
                       title="Delete Invoice"
                     >
-                      <Trash2 className="w-4 h-4" />
+                      <Trash2 className="w-3.5 h-3.5" />
                     </button>
 
                     <button
                       type="button"
                       onClick={() => setViewInvoice(null)}
-                      className="p-1.5 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-slate-700 dark:hover:text-white rounded-xl transition cursor-pointer"
+                      className="p-1 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-slate-700 dark:hover:text-white rounded-xl transition cursor-pointer"
                       title="Close Preview"
                     >
-                      <X className="w-5 h-5" />
+                      <X className="w-4 h-4" />
                     </button>
                   </div>
                 </div>
@@ -1163,30 +1160,30 @@ export default function InvoicesPage() {
                         Select items from this invoice to pay the vendor separately, choose payment date and amount.
                       </p>
 
-                      {/* Item Selection Checklist */}
+                      {/* Item Selection Checklist with Per-Item Vendor Cost */}
                       {Array.isArray(viewInvoice.items) && viewInvoice.items.length > 0 && (() => {
                         const paidIdxSet = new Set((viewInvoice.vendorCostItems || []).map((x: any) => x.itemIndex));
                         return (
                           <div className="space-y-1.5">
                             <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300">
-                              Select Items to Pay Vendor
+                              Select Items & Enter Separate Vendor Cost ({viewInvoice.currency})
                             </label>
-                            <div className="space-y-1.5 max-h-40 overflow-y-auto">
+                            <div className="space-y-1.5 max-h-56 overflow-y-auto">
                               {viewInvoice.items.map((it: any, idx: number) => {
                                 const alreadyPaid = paidIdxSet.has(idx);
                                 const checked = selectedVendorItemIndices.includes(idx);
                                 return (
-                                  <label
+                                  <div
                                     key={idx}
-                                    className={`flex items-center justify-between p-2 rounded-xl border text-xs ${
+                                    className={`flex items-center justify-between gap-3 p-2.5 rounded-xl border text-xs ${
                                       alreadyPaid
-                                        ? 'bg-emerald-50/40 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-800/50 opacity-60 cursor-not-allowed'
+                                        ? 'bg-emerald-50/40 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-800/50 opacity-60'
                                         : checked
-                                        ? 'bg-purple-50/70 dark:bg-purple-950/30 border-purple-300 dark:border-purple-700 cursor-pointer'
-                                        : 'bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 cursor-pointer'
+                                        ? 'bg-purple-50/70 dark:bg-purple-950/30 border-purple-300 dark:border-purple-700'
+                                        : 'bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800'
                                     }`}
                                   >
-                                    <div className="flex items-center space-x-2.5 min-w-0">
+                                    <label className="flex items-center space-x-2.5 min-w-0 flex-1 cursor-pointer">
                                       <input
                                         type="checkbox"
                                         disabled={alreadyPaid}
@@ -1210,11 +1207,32 @@ export default function InvoicesPage() {
                                           </span>
                                         )}
                                       </div>
-                                    </div>
-                                    <span className="font-mono font-semibold text-slate-700 dark:text-slate-300 shrink-0 ml-2">
-                                      {alreadyPaid ? 'PAID' : `${viewInvoice.currency} ${Number(it.total || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}`}
-                                    </span>
-                                  </label>
+                                    </label>
+                                    {alreadyPaid ? (
+                                      <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400 shrink-0">
+                                        PAID
+                                      </span>
+                                    ) : (
+                                      <div className="flex items-center space-x-2 shrink-0">
+                                        <span className="text-[10px] text-slate-400 font-mono">
+                                          Sale: {viewInvoice.currency} {Number(it.total || 0).toLocaleString()}
+                                        </span>
+                                        <input
+                                          type="number"
+                                          min="0"
+                                          step="any"
+                                          disabled={!checked}
+                                          value={itemVendorAmounts[idx] || ''}
+                                          onChange={(e) => {
+                                            const val = parseFloat(e.target.value) || 0;
+                                            setItemVendorAmounts((prev) => ({ ...prev, [idx]: val }));
+                                          }}
+                                          placeholder="Vendor Cost"
+                                          className="w-28 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg py-1 px-2 text-xs font-mono text-right text-slate-900 dark:text-slate-100 focus:outline-none focus:border-purple-500 disabled:opacity-50"
+                                        />
+                                      </div>
+                                    )}
+                                  </div>
                                 );
                               })}
                             </div>
@@ -1222,7 +1240,7 @@ export default function InvoicesPage() {
                         );
                       })()}
 
-                      <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                         {/* Vendor Selector */}
                         <div>
                           <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">Select Vendor</label>
@@ -1251,32 +1269,20 @@ export default function InvoicesPage() {
                           />
                         </div>
 
-                        {/* Amount */}
+                        {/* Payment Method */}
                         <div>
-                          <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                            Amount Paid to Vendor ({viewInvoice.currency})
-                          </label>
-                          <input
-                            type="number"
-                            min="0"
-                            step="any"
-                            value={vendorCostAmount || ''}
-                            onChange={(e) => setVendorCostAmount(parseFloat(e.target.value) || 0)}
-                            placeholder="0.00"
-                            className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl py-1.5 px-3 text-xs font-mono text-slate-800 dark:text-slate-100 focus:outline-none focus:border-purple-500"
-                          />
-                        </div>
-
-                        {/* Note */}
-                        <div>
-                          <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">Note (Optional)</label>
-                          <input
-                            type="text"
-                            value={vendorCostNote}
-                            onChange={(e) => setVendorCostNote(e.target.value)}
-                            placeholder="e.g. Paid via bank transfer"
-                            className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl py-1.5 px-3 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:border-purple-500"
-                          />
+                          <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">Payment Method</label>
+                          <select
+                            value={vendorCostPaymentMethod}
+                            onChange={(e) => setVendorCostPaymentMethod(e.target.value)}
+                            className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl py-1.5 px-3 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:border-purple-500 cursor-pointer"
+                          >
+                            <option value="BANK_TRANSFER">Bank Transfer</option>
+                            <option value="CARD">Card</option>
+                            <option value="CASH">Cash</option>
+                            <option value="ONLINE">Online</option>
+                            <option value="OTHER">Other</option>
+                          </select>
                         </div>
                       </div>
 
@@ -1288,11 +1294,14 @@ export default function InvoicesPage() {
                               Vendor: <span className="font-semibold text-slate-800 dark:text-slate-200">{vendors.find(v => v._id === vendorCostVendorId)?.vendorName || '-'}</span>
                             </div>
                           )}
-                          {vendorCostAmount > 0 && (
-                            <div className="text-slate-500 dark:text-slate-400">
-                              Cost: <span className="font-mono font-bold text-purple-600 dark:text-purple-400">{viewInvoice.currency} {vendorCostAmount.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
-                            </div>
-                          )}
+                          {(() => {
+                            const totalSelectedCost = selectedVendorItemIndices.reduce((s, i) => s + (Number(itemVendorAmounts[i]) || 0), 0);
+                            return totalSelectedCost > 0 ? (
+                              <div className="text-slate-500 dark:text-slate-400">
+                                Total Selected Cost: <span className="font-mono font-bold text-purple-600 dark:text-purple-400">{viewInvoice.currency} {totalSelectedCost.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+                              </div>
+                            ) : null;
+                          })()}
                         </div>
                         <button
                           type="button"

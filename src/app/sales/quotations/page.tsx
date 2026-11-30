@@ -488,6 +488,15 @@ function QuotationsContent() {
                     </div>
                   )}
 
+                  {/* Diagonal Ribbon if Draft */}
+                  {selectedQuote.status === 'DRAFT' && (
+                    <div className="absolute top-0 left-0 w-36 h-36 overflow-hidden pointer-events-none z-10">
+                      <div className="bg-slate-400 text-white font-bold text-xs uppercase tracking-widest py-1.5 text-center transform -rotate-45 -translate-x-10 translate-y-7 shadow-md w-48">
+                        Draft
+                      </div>
+                    </div>
+                  )}
+
                   {/* Document Header */}
                   <div className="flex flex-col sm:flex-row justify-between items-start gap-6 border-b border-slate-200 pb-8">
                     {/* Company Address Block */}

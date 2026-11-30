@@ -536,36 +536,7 @@ function ItemsContent() {
                   className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:border-sky-500 transition font-medium uppercase"
                 />
 
-                {/* Auto Detection Feedback Alert */}
-                {detectedAirline ? (
-                  <div className="mt-2.5 p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/80 flex items-center justify-between animate-in fade-in duration-150">
-                    <div className="flex items-center space-x-3">
-                      <div className="w-8 h-8 rounded-lg bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-700/80 flex items-center justify-center p-1 overflow-hidden shrink-0 shadow-2xs">
-                        <img
-                          src={detectedAirline.logoUrl}
-                          alt={detectedAirline.name}
-                          className="w-full h-full object-contain"
-                          onError={(e) => { (e.target as HTMLElement).style.display = 'none'; }}
-                        />
-                      </div>
-                      <div>
-                        <div className="flex items-center space-x-1.5">
-                          <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                          <span className="text-xs font-bold text-emerald-900 dark:text-emerald-200">
-                            Airline Detected: {detectedAirline.name} ({detectedAirline.iata})
-                          </span>
-                        </div>
-                        <p className="text-[11px] text-emerald-700 dark:text-emerald-400 mt-0.5">
-                          Logo automatically detected & attached to <strong>"{name}"</strong>
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-                ) : name.trim() ? (
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1.5 flex items-center space-x-1">
-                    <span>Standard item (no airline code detected). Will display normally.</span>
-                  </p>
-                ) : null}
+
               </div>
 
               {/* 2. Price Input (Optional) */}
@@ -612,20 +583,20 @@ function ItemsContent() {
                 </p>
               </div>
 
-              {/* 4. Baggage Allowance (Optional) */}
+              {/* 4. Description (Optional) */}
               <div>
                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                  Baggage Allowance <span className="text-slate-400 font-normal">(Optional)</span>
+                  Description <span className="text-slate-400 font-normal">(Optional)</span>
                 </label>
                 <input
                   type="text"
-                  placeholder="e.g. 7+40KG, 10KG, 2PC 23KG"
+                  placeholder="e.g. Baggage 7+40KG, includes seat selection, meals..."
                   value={baggage}
                   onChange={(e) => setBaggage(e.target.value)}
                   className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:border-sky-500 transition font-mono"
                 />
                 <p className="text-[11px] text-slate-400 mt-1">
-                  Will auto-append as BAGGAGE **allowance** when chosen in quotation.
+                  Additional description shown in quotations and invoices.
                 </p>
               </div>
 
@@ -657,18 +628,13 @@ function ItemsContent() {
                       >
                         <X className="w-3.5 h-3.5" />
                       </button>
-                      {detectedAirline && imageUrl === detectedAirline.logoUrl && (
-                        <div className="absolute bottom-2 left-2 px-2 py-0.5 rounded-md bg-emerald-600/90 text-white text-[10px] font-medium flex items-center space-x-1 shadow">
-                          <Check className="w-2.5 h-2.5" />
-                          <span>Auto-detected {detectedAirline.name} Logo</span>
-                        </div>
-                      )}
+
                     </div>
                   ) : (
                     <div className="border border-dashed border-slate-200 dark:border-slate-800 rounded-xl p-4 text-center text-slate-400">
                       <ImageIcon className="w-6 h-6 mx-auto mb-1 stroke-1 text-slate-400 dark:text-slate-500" />
                       <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                        No picture chosen. If an IATA code (like QR) is entered, its airline logo will be detected automatically.
+                        No picture chosen. Upload an airline logo or image.
                       </p>
                     </div>
                   )}

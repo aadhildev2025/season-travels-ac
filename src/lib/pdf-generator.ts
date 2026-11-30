@@ -436,6 +436,7 @@ export async function generateInvoicePDF(
   const bookingPnr = extractPNR(invoice, quotation);
 
   const metaLabels = [
+    { label: 'CUSTOMER ID :', val: customer?.customerId || invoice.customerId || '-' },
     { label: 'DATE :', val: invoice.invoiceDate || new Date().toISOString().slice(0, 10) },
     { label: 'BOOKING RF. :', val: bookingPnr },
     { label: 'SALES PERSON :', val: salesPerson },
@@ -725,6 +726,160 @@ export async function generateInvoicePDF(
   return doc;
 }
 
+export function generateBillPDF(bill: any, company?: any) {
+  const doc = new jsPDF();
+  const currency = bill.currency || company?.defaultCurrency || 'SEK';
+  const billTotal = Number(bill.totalAmount) || 0;
+  const billPaid = bill.status === 'PAID' ? billTotal : (Number(bill.paidAmount) || 0);
+  const balanceDue = Math.max(0, billTotal - billPaid);
+  const isPaid = bill.status === 'PAID' || balanceDue <= 0;
+
+  // Top-Middle Green PAID Box Stamp (matching Paid Invoice)
+  if (isPaid) {
+    const paidBoxX = 96.5;
+    const paidBoxY = 15;
+    const paidBoxW = 19;
+    const paidBoxH = 7.5;
+    doc.setDrawColor(46, 125, 50);
+    doc.setLineWidth(0.5);
+    doc.rect(paidBoxX, paidBoxY, paidBoxW, paidBoxH, 'S');
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(11);
+    doc.setTextColor(46, 125, 50);
+    doc.text('PAID', paidBoxX + paidBoxW / 2, paidBoxY + 5.3, { align: 'center' });
+  }
+
+  // --- Left: Company Details ---
+  let leftY = 25;
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(11);
+  doc.setTextColor(15, 23, 42);
+  doc.text((company?.name || 'Season Travels').toUpperCase(), 14, leftY);
+  leftY += 5.5;
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8);
+  doc.setTextColor(90, 90, 90);
+  if (company?.address) { doc.text(company.address, 14, leftY); leftY += 4.5; }
+  if (company?.country) { doc.text(company.country, 14, leftY); leftY += 4.5; }
+  if (company?.phone) { doc.text(company.phone, 14, leftY); leftY += 4.5; }
+  if (company?.email) { doc.text(company.email, 14, leftY); leftY += 4.5; }
+
+  // --- Right: Bill Title + Number + Balance ---
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(22);
+  doc.setTextColor(15, 23, 42);
+  doc.text('Bill', 196, 30, { align: 'right' });
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(9);
+  doc.text(`Bill# ${bill.billNumber || '-'}`, 196, 37, { align: 'right' });
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8);
+  doc.setTextColor(90, 90, 90);
+  doc.text('Balance Due', 196, 46, { align: 'right' });
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(12);
+  doc.setTextColor(15, 23, 42);
+  doc.text(`${currency}${balanceDue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, 196, 53, { align: 'right' });
+
+  // Divider line
+  doc.setDrawColor(210, 210, 210);
+  doc.setLineWidth(0.3);
+  doc.line(14, 60, 196, 60);
+
+  // --- Bill From + Meta ---
+  let metaY = 68;
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8);
+  doc.setTextColor(130, 130, 130);
+  doc.text('Bill From', 14, metaY);
+  metaY += 5;
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(9);
+  doc.setTextColor(15, 23, 42);
+  doc.text((bill.vendorName || 'Vendor').toUpperCase(), 14, metaY);
+
+  const metaDates = [
+    { label: 'Order Number :', val: bill.orderNumber || '-' },
+    { label: 'Bill Date :', val: bill.billDate || '-' },
+    { label: 'DueDate :', val: bill.dueDate || bill.billDate || '-' },
+    { label: 'Terms :', val: 'Due On Receipt' },
+  ];
+  let datesY = 68;
+  metaDates.forEach((m) => {
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8);
+    doc.setTextColor(130, 130, 130);
+    doc.text(m.label, 120, datesY);
+    doc.setTextColor(15, 23, 42);
+    doc.text(m.val, 196, datesY, { align: 'right' });
+    datesY += 5;
+  });
+
+  // Divider
+  doc.setDrawColor(210, 210, 210);
+  doc.setLineWidth(0.3);
+  doc.line(14, 82, 196, 82);
+
+  // --- Items Table ---
+  const tableData = (bill.items || []).map((it: any, i: number) => [
+    String(i + 1),
+    it.description || it.itemName || it.name || '-',
+    String(it.quantity || it.qty || 1),
+    `${currency}${Number(it.rate || it.unitPrice || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}`,
+    `${currency}${Number(it.total || it.amount || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}`,
+  ]);
+
+  autoTable(doc, {
+    startY: 86,
+    head: [['#', 'Item & Description', 'Qty', 'Rate', 'Amount']],
+    body: tableData,
+    theme: 'plain',
+    headStyles: { fillColor: [61, 61, 61], textColor: [255, 255, 255], fontSize: 8.5, fontStyle: 'bold', cellPadding: 3 },
+    styles: { fontSize: 8.5, cellPadding: 3.5, textColor: [25, 25, 25] },
+    columnStyles: {
+      0: { cellWidth: 10, halign: 'center' },
+      1: { cellWidth: 112, halign: 'left' },
+      2: { cellWidth: 16, halign: 'right' },
+      3: { cellWidth: 22, halign: 'right' },
+      4: { cellWidth: 22, halign: 'right' },
+    },
+    margin: { left: 14, right: 14 },
+  });
+
+  const finalY = ((doc as any).lastAutoTable?.finalY || 110) + 8;
+  let totY = finalY;
+
+  const drawTotalRow = (label: string, val: string, bold = false, red = false, shaded = false) => {
+    if (shaded) {
+      doc.setFillColor(243, 244, 246);
+      doc.rect(120, totY - 4.5, 76, 7, 'F');
+    }
+    doc.setFont('helvetica', bold ? 'bold' : 'normal');
+    doc.setFontSize(8.5);
+    doc.setTextColor(bold ? 15 : 80, bold ? 23 : 80, bold ? 42 : 80);
+    doc.text(label, 122, totY);
+    doc.setTextColor(red ? 220 : 15, red ? 38 : 23, red ? 38 : 42);
+    doc.text(val, 194, totY, { align: 'right' });
+    totY += 6;
+  };
+
+  drawTotalRow('Sub Total', Number(bill.subtotal || billTotal).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+  drawTotalRow('Total', `${currency}${billTotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, true);
+  if (billPaid > 0) {
+    drawTotalRow('Payments Made', `(-) ${billPaid.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, false, true);
+  }
+  drawTotalRow('Balance Due', `${currency}${balanceDue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, true, false, true);
+
+  if (bill.notes) {
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8);
+    doc.setTextColor(100, 100, 100);
+    doc.text(`Notes: ${bill.notes}`, 14, totY + 6);
+  }
+
+  doc.save(`${bill.billNumber || 'Bill'}.pdf`);
+}
+
 export async function generateQuotationPDF(quotation: any, company: any, customer: any) {
   const doc = new jsPDF();
   const currency = quotation.currency || company?.defaultCurrency || 'SEK';
@@ -898,6 +1053,7 @@ export async function generateQuotationPDF(quotation: any, company: any, custome
   const quotePnr = extractPNR(quotation);
 
   const metaLabels = [
+    { label: 'CUSTOMER ID :', val: customer?.customerId || quotation.customerId || '-' },
     { label: 'ESTIMATE DATE :', val: quotation.quotationDate || new Date().toISOString().slice(0, 10) },
     { label: 'EXPIRE DATE :', val: quotation.validUntil || quotation.quotationDate || new Date().toISOString().slice(0, 10) },
     { label: 'BOOKING RF. :', val: quotePnr },
