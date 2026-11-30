@@ -218,73 +218,86 @@ export async function generateInvoicePDF(
     rawItems.map((item: any) => resolveAirlineLogo(item))
   );
 
-  // 1. Header Left: Season Travels Logo & Company Subheader
+  // 1. Header: Season Travels Logo & Company Subheader OR Full A4 Letterhead
   const pdfSettings = company?.pdfSettings || {};
-  const logoWidth = Number(pdfSettings.logoWidth) || 56;
-  const logoHeight = Number(pdfSettings.logoHeight) || (logoWidth * (9.1 / 56));
-  let logoX = typeof pdfSettings.logoX === 'number' && !isNaN(pdfSettings.logoX) ? pdfSettings.logoX : 14;
-  let logoY = typeof pdfSettings.logoY === 'number' && !isNaN(pdfSettings.logoY) ? pdfSettings.logoY : 12;
+  const useLetterhead = Boolean(pdfSettings.letterheadUrl && (pdfSettings.useLetterhead !== false));
+  const contentTopMargin = Number(pdfSettings.contentTopMargin) || 58;
 
-  if (pdfSettings.logoAlignment === 'center') {
-    logoX = (210 - logoWidth) / 2;
-  } else if (pdfSettings.logoAlignment === 'right') {
-    logoX = 196 - logoWidth;
-  }
-
-  const logoSrc = pdfSettings.customLogoUrl || SEASON_TRAVELS_LOGO_BASE64;
-  if (logoSrc) {
+  if (useLetterhead && pdfSettings.letterheadUrl) {
     try {
-      doc.addImage(logoSrc, 'PNG', logoX, logoY, logoWidth, logoHeight);
-    } catch {
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(18);
-      doc.setTextColor(220, 38, 38);
-      doc.text('SEASON TRAVELS', logoX, logoY + 8);
+      const isPng = pdfSettings.letterheadUrl.startsWith('data:image/png') || pdfSettings.letterheadUrl.toLowerCase().endsWith('.png');
+      doc.addImage(pdfSettings.letterheadUrl, isPng ? 'PNG' : 'JPEG', 0, 0, 210, 297);
+    } catch (e) {
+      console.error('Failed to draw custom A4 letterhead background:', e);
     }
-  }
+  } else {
+    const logoWidth = Number(pdfSettings.logoWidth) || 56;
+    const logoHeight = Number(pdfSettings.logoHeight) || (logoWidth * (9.1 / 56));
+    let logoX = typeof pdfSettings.logoX === 'number' && !isNaN(pdfSettings.logoX) ? pdfSettings.logoX : 14;
+    let logoY = typeof pdfSettings.logoY === 'number' && !isNaN(pdfSettings.logoY) ? pdfSettings.logoY : 12;
 
-  // Company Contact Details (under logo)
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(7.5);
-  doc.setTextColor(60, 60, 60);
-  const companyLines = [
-    company?.tagline || 'Sweden,Denmark,Italy,UAE and Sri Lanka',
-    company?.address || 'Njalsgade 21F, 2 Copenhagen S 2300',
-    company?.email || 'eu@seasontravels.com',
-    `${company?.phone || '+46 737887845'} ${company?.altPhone || '+39 0599127871'}`.trim(),
-  ];
-  let compY = 26;
-  companyLines.forEach((line) => {
-    if (line) {
-      doc.text(line, 14, compY);
-      compY += 3.8;
+    if (pdfSettings.logoAlignment === 'center') {
+      logoX = (210 - logoWidth) / 2;
+    } else if (pdfSettings.logoAlignment === 'right') {
+      logoX = 196 - logoWidth;
     }
-  });
+
+    const logoSrc = pdfSettings.customLogoUrl || SEASON_TRAVELS_LOGO_BASE64;
+    if (logoSrc) {
+      try {
+        doc.addImage(logoSrc, 'PNG', logoX, logoY, logoWidth, logoHeight);
+      } catch {
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(18);
+        doc.setTextColor(220, 38, 38);
+        doc.text('SEASON TRAVELS', logoX, logoY + 8);
+      }
+    }
+
+    // Company Contact Details (under logo)
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.5);
+    doc.setTextColor(60, 60, 60);
+    const companyLines = [
+      company?.tagline || 'Sweden,Denmark,Italy,UAE and Sri Lanka',
+      company?.address || 'Njalsgade 21F, 2 Copenhagen S 2300',
+      company?.email || 'eu@seasontravels.com',
+      `${company?.phone || '+46 737887845'} ${company?.altPhone || '+39 0599127871'}`.trim(),
+    ];
+    let compY = 26;
+    companyLines.forEach((line) => {
+      if (line) {
+        doc.text(line, 14, compY);
+        compY += 3.8;
+      }
+    });
+  }
 
   // 2. Header Right: INVOICE Title, ORDER NO & Balance Due
+  let headerRightY = useLetterhead ? Math.max(14, contentTopMargin - 26) : 21;
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(26);
   doc.setTextColor(14, 56, 122); // Royal navy blue
-  doc.text('INVOICE', 196, 21, { align: 'right' });
+  doc.text(pdfSettings.invoiceTitle || 'INVOICE', 196, headerRightY, { align: 'right' });
 
   // ORDER NO : SVE02142
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(9.5);
   doc.setTextColor(15, 23, 42);
   const orderNo = invoice.invoiceNumber ? invoice.invoiceNumber.replace(/^#\s*/, '') : 'SVE02142';
-  doc.text(`ORDER NO : ${orderNo}`, 196, 27.5, { align: 'right' });
+  doc.text(`ORDER NO : ${orderNo}`, 196, headerRightY + 6.5, { align: 'right' });
 
   // Balance Due header text & amount
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8);
   doc.setTextColor(90, 90, 90);
-  doc.text('Balance Due', 196, 34, { align: 'right' });
+  doc.text('Balance Due', 196, headerRightY + 13, { align: 'right' });
 
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(10.5);
   doc.setTextColor(15, 23, 42);
   const balDue = Number(invoice.outstandingAmount ?? (invoice.totalAmount - (invoice.paidAmount || 0)));
-  doc.text(`${currency}${balDue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, 196, 39, { align: 'right' });
+  doc.text(`${currency}${balDue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, 196, headerRightY + 18, { align: 'right' });
 
   // Green PAID Badge Stamp if invoice is paid, else Red DRAFT Badge Stamp only if explicitly draft
   const isPaid = invoice.paymentStatus === 'PAID' || balDue <= 0 || (Number(invoice.paidAmount || 0) >= Number(invoice.totalAmount || 0) && Number(invoice.totalAmount || 0) > 0);
@@ -318,7 +331,7 @@ export async function generateInvoicePDF(
   }
 
   // 3. Middle Section: Bill To (Left) & Meta (Right)
-  let leftY = 54;
+  let leftY = useLetterhead ? contentTopMargin : 54;
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8.5);
   doc.setTextColor(100, 100, 100);
@@ -363,7 +376,7 @@ export async function generateInvoicePDF(
   doc.text(rawSubj, 14, leftY);
 
   // Right Meta: DATE, SALES PERSON
-  let rightY = 54;
+  let rightY = useLetterhead ? contentTopMargin : 54;
   const salesPerson = invoice.salesperson || quotation?.salesperson || 'Sheron';
   const bookingPnr = extractPNR(invoice, quotation);
 
@@ -630,26 +643,28 @@ export async function generateInvoicePDF(
     tY += 4.0;
   });
 
-  // 7. Footer (Pinned at bottom)
-  doc.setDrawColor(210, 210, 210);
-  doc.setLineWidth(0.35);
-  doc.line(14, 270, 196, 270);
+  // 7. Footer (Pinned at bottom - only drawn if not using custom pre-designed letterhead)
+  if (!useLetterhead) {
+    doc.setDrawColor(210, 210, 210);
+    doc.setLineWidth(0.35);
+    doc.line(14, 270, 196, 270);
 
-  // Page 1 number
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(7);
-  doc.setTextColor(110, 110, 110);
-  doc.text('1', 196, 274.5, { align: 'right' });
+    // Page 1 number
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7);
+    doc.setTextColor(110, 110, 110);
+    doc.text('1', 196, 274.5, { align: 'right' });
 
-  // Official Branded Footer Strip
-  try {
-    doc.addImage(SEASON_TRAVELS_FOOTER_BASE64, 'PNG', 14, 276, 182, 11.14);
-  } catch {
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(7.5);
-    doc.setTextColor(30, 41, 59);
-    doc.text('6759-456111611 Handelsbanken BG 5200-1310', 105, 280, { align: 'center' });
-    doc.text('WWW.SEASONTRAVELS.COM', 105, 284, { align: 'center' });
+    // Official Branded Footer Strip
+    try {
+      doc.addImage(SEASON_TRAVELS_FOOTER_BASE64, 'PNG', 14, 276, 182, 11.14);
+    } catch {
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(7.5);
+      doc.setTextColor(30, 41, 59);
+      doc.text('6759-456111611 Handelsbanken BG 5200-1310', 105, 280, { align: 'center' });
+      doc.text('WWW.SEASONTRAVELS.COM', 105, 284, { align: 'center' });
+    }
   }
 
   return doc;
@@ -674,69 +689,82 @@ export async function generateQuotationPDF(quotation: any, company: any, custome
     doc.restoreGraphicsState();
   } catch {}
 
-  // 2. Header Left: Season Travels Logo & Company Subheader
+  // 2. Header: Season Travels Logo & Company Subheader OR Full A4 Letterhead
   const quotePdfSettings = company?.pdfSettings || {};
-  const qLogoWidth = Number(quotePdfSettings.logoWidth) || 56;
-  const qLogoHeight = Number(quotePdfSettings.logoHeight) || (qLogoWidth * (9.1 / 56));
-  let qLogoX = typeof quotePdfSettings.logoX === 'number' && !isNaN(quotePdfSettings.logoX) ? quotePdfSettings.logoX : 14;
-  let qLogoY = typeof quotePdfSettings.logoY === 'number' && !isNaN(quotePdfSettings.logoY) ? quotePdfSettings.logoY : 12;
+  const qUseLetterhead = Boolean(quotePdfSettings.letterheadUrl && (quotePdfSettings.useLetterhead !== false));
+  const qContentTopMargin = Number(quotePdfSettings.contentTopMargin) || 58;
 
-  if (quotePdfSettings.logoAlignment === 'center') {
-    qLogoX = (210 - qLogoWidth) / 2;
-  } else if (quotePdfSettings.logoAlignment === 'right') {
-    qLogoX = 196 - qLogoWidth;
-  }
-
-  const qLogoSrc = quotePdfSettings.customLogoUrl || SEASON_TRAVELS_LOGO_BASE64;
-  if (qLogoSrc) {
+  if (qUseLetterhead && quotePdfSettings.letterheadUrl) {
     try {
-      doc.addImage(qLogoSrc, 'PNG', qLogoX, qLogoY, qLogoWidth, qLogoHeight);
-    } catch {
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(18);
-      doc.setTextColor(220, 38, 38);
-      doc.text('SEASON TRAVELS', qLogoX, qLogoY + 8);
+      const isPng = quotePdfSettings.letterheadUrl.startsWith('data:image/png') || quotePdfSettings.letterheadUrl.toLowerCase().endsWith('.png');
+      doc.addImage(quotePdfSettings.letterheadUrl, isPng ? 'PNG' : 'JPEG', 0, 0, 210, 297);
+    } catch (e) {
+      console.error('Failed to draw custom A4 letterhead background for quote:', e);
     }
-  }
+  } else {
+    const qLogoWidth = Number(quotePdfSettings.logoWidth) || 56;
+    const qLogoHeight = Number(quotePdfSettings.logoHeight) || (qLogoWidth * (9.1 / 56));
+    let qLogoX = typeof quotePdfSettings.logoX === 'number' && !isNaN(quotePdfSettings.logoX) ? quotePdfSettings.logoX : 14;
+    let qLogoY = typeof quotePdfSettings.logoY === 'number' && !isNaN(quotePdfSettings.logoY) ? quotePdfSettings.logoY : 12;
 
-  // Company Contact Details (under logo)
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(7.5);
-  doc.setTextColor(60, 60, 60);
-  const companyLines = [
-    company?.tagline || 'Sweden,Denmark,Italy,UAE and Sri Lanka',
-    company?.address || 'Njalsgade 21F, 2 Copenhagen S 2300',
-    company?.email || 'eu@seasontravels.com',
-    `${company?.phone || '+46 737887845'} ${company?.altPhone || '+39 0599127871'}`.trim(),
-  ];
-  let compY = 26;
-  companyLines.forEach((line) => {
-    if (line) {
-      doc.text(line, 14, compY);
-      compY += 3.8;
+    if (quotePdfSettings.logoAlignment === 'center') {
+      qLogoX = (210 - qLogoWidth) / 2;
+    } else if (quotePdfSettings.logoAlignment === 'right') {
+      qLogoX = 196 - qLogoWidth;
     }
-  });
+
+    const qLogoSrc = quotePdfSettings.customLogoUrl || SEASON_TRAVELS_LOGO_BASE64;
+    if (qLogoSrc) {
+      try {
+        doc.addImage(qLogoSrc, 'PNG', qLogoX, qLogoY, qLogoWidth, qLogoHeight);
+      } catch {
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(18);
+        doc.setTextColor(220, 38, 38);
+        doc.text('SEASON TRAVELS', qLogoX, qLogoY + 8);
+      }
+    }
+
+    // Company Contact Details (under logo)
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.5);
+    doc.setTextColor(60, 60, 60);
+    const companyLines = [
+      company?.tagline || 'Sweden,Denmark,Italy,UAE and Sri Lanka',
+      company?.address || 'Njalsgade 21F, 2 Copenhagen S 2300',
+      company?.email || 'eu@seasontravels.com',
+      `${company?.phone || '+46 737887845'} ${company?.altPhone || '+39 0599127871'}`.trim(),
+    ];
+    let compY = 26;
+    companyLines.forEach((line) => {
+      if (line) {
+        doc.text(line, 14, compY);
+        compY += 3.8;
+      }
+    });
+  }
 
   // 3. Header Right: QUOTE Title & Quote Number & DRAFT label
+  let qHeaderRightY = qUseLetterhead ? Math.max(14, qContentTopMargin - 26) : 21;
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(26);
   doc.setTextColor(14, 56, 122); // Royal navy blue
-  doc.text('QUOTE', 196, 21, { align: 'right' });
+  doc.text('QUOTE', 196, qHeaderRightY, { align: 'right' });
 
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(10.5);
   doc.setTextColor(15, 23, 42);
-  doc.text(`# ${quotation.quotationNumber || 'QT-006490'}`, 196, 27.5, { align: 'right' });
+  doc.text(`# ${quotation.quotationNumber || 'QT-006490'}`, 196, qHeaderRightY + 6.5, { align: 'right' });
 
   // DRAFT Label
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(9.5);
   doc.setTextColor(220, 38, 38); // Crimson red
-  doc.text('DRAFT', 196, 33.5, { align: 'right' });
+  doc.text('DRAFT', 196, qHeaderRightY + 12.5, { align: 'right' });
 
   // 4. Middle Section: Bill To (Left) & Meta (Right)
   // Left: Bill To
-  let leftY = 54;
+  let leftY = qUseLetterhead ? qContentTopMargin : 54;
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8.5);
   doc.setTextColor(100, 100, 100);
@@ -780,7 +808,7 @@ export async function generateQuotationPDF(quotation: any, company: any, custome
   doc.text((quotation.subject || 'COPENHAGEN / COLOMBO / TURKISH AIR').toUpperCase(), 14, leftY);
 
   // Right: Quote Meta
-  let rightY = 54;
+  let rightY = qUseLetterhead ? qContentTopMargin : 54;
   const quotePnr = extractPNR(quotation);
 
   const metaLabels = [
@@ -1078,27 +1106,29 @@ export async function generateQuotationPDF(quotation: any, company: any, custome
     tY += 4.0;
   });
 
-  // 8. Footer (Pinned at bottom)
-  // Top divider line
-  doc.setDrawColor(210, 210, 210);
-  doc.setLineWidth(0.35);
-  doc.line(14, 270, 196, 270);
+  // 8. Footer (Pinned at bottom - only drawn if not using custom pre-designed letterhead)
+  if (!qUseLetterhead) {
+    // Top divider line
+    doc.setDrawColor(210, 210, 210);
+    doc.setLineWidth(0.35);
+    doc.line(14, 270, 196, 270);
 
-  // Page 1 number (right below divider line)
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(7);
-  doc.setTextColor(110, 110, 110);
-  doc.text('1', 196, 274.5, { align: 'right' });
+    // Page 1 number (right below divider line)
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7);
+    doc.setTextColor(110, 110, 110);
+    doc.text('1', 196, 274.5, { align: 'right' });
 
-  // Official Branded Footer Strip (Swish, Visa, Mastercard, Handelsbanken/Website, IATA Accredited Agent)
-  try {
-    doc.addImage(SEASON_TRAVELS_FOOTER_BASE64, 'PNG', 14, 276, 182, 11.14);
-  } catch {
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(7.5);
-    doc.setTextColor(30, 41, 59);
-    doc.text('6759-456111611 Handelsbanken BG 5200-1310', 105, 280, { align: 'center' });
-    doc.text('WWW.SEASONTRAVELS.COM', 105, 284, { align: 'center' });
+    // Official Branded Footer Strip (Swish, Visa, Mastercard, Handelsbanken/Website, IATA Accredited Agent)
+    try {
+      doc.addImage(SEASON_TRAVELS_FOOTER_BASE64, 'PNG', 14, 276, 182, 11.14);
+    } catch {
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(7.5);
+      doc.setTextColor(30, 41, 59);
+      doc.text('6759-456111611 Handelsbanken BG 5200-1310', 105, 280, { align: 'center' });
+      doc.text('WWW.SEASONTRAVELS.COM', 105, 284, { align: 'center' });
+    }
   }
 
   return doc;

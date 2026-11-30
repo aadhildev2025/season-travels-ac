@@ -89,6 +89,10 @@ export default function CompaniesPage() {
   const [pdfShowAirlineLogo, setPdfShowAirlineLogo] = useState(true);
   const [pdfShowPaidStamp, setPdfShowPaidStamp] = useState(true);
   const [pdfCustomLogoUrl, setPdfCustomLogoUrl] = useState('');
+  const [pdfLetterheadUrl, setPdfLetterheadUrl] = useState('');
+  const [pdfUseLetterhead, setPdfUseLetterhead] = useState(false);
+  const [pdfContentTopMargin, setPdfContentTopMargin] = useState(58);
+  const [pdfContentBottomMargin, setPdfContentBottomMargin] = useState(30);
   const [pdfSaving, setPdfSaving] = useState(false);
   const [pdfSaved, setPdfSaved] = useState(false);
   // Logo drag position state (percentage of canvas width/height)
@@ -513,6 +517,50 @@ export default function CompaniesPage() {
     }
   }, [selectedCompany]);
 
+  // Upload and compress A4 letterhead image (JPG / PNG)
+  const handleA4ImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (!file.type.startsWith('image/')) {
+      alert('Please upload a valid image file (JPG or PNG).');
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      const dataUrl = event.target?.result as string;
+      if (!dataUrl) return;
+
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        const maxW = 1240;
+        const scale = Math.min(1, maxW / img.width);
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          const compressedUrl = canvas.toDataURL(file.type === 'image/png' ? 'image/png' : 'image/jpeg', 0.88);
+          setPdfLetterheadUrl(compressedUrl);
+          setPdfUseLetterhead(true);
+        } else {
+          setPdfLetterheadUrl(dataUrl);
+          setPdfUseLetterhead(true);
+        }
+      };
+      img.src = dataUrl;
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleRemoveLetterhead = () => {
+    setPdfLetterheadUrl('');
+    setPdfUseLetterhead(false);
+  };
+
   // Save PDF Customization
   const handlePdfSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -537,6 +585,10 @@ export default function CompaniesPage() {
           logoX,
           logoY,
           logoWidth,
+          letterheadUrl: pdfLetterheadUrl,
+          useLetterhead: pdfUseLetterhead,
+          contentTopMargin: pdfContentTopMargin,
+          contentBottomMargin: pdfContentBottomMargin,
         },
       }),
     });
@@ -1166,7 +1218,7 @@ export default function CompaniesPage() {
                       )}
                     </h2>
                     <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                      Drag the logo on the live canvas, adjust positioning, colors, titles, and terms for {selectedCompany?.name || 'Season Travels'} PDFs.
+                      Upload your edited A4 image with Header &amp; Footer, or position logo &amp; inner content for {selectedCompany?.name || 'Season Travels'} PDFs.
                     </p>
                   </div>
                 </div>
@@ -1194,7 +1246,7 @@ export default function CompaniesPage() {
               {/* Two-Column Workspace: Left Controls | Right Live A4 Canvas */}
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
 
-                {/* LEFT COLUMN: Controls (4 cols) */}
+                {/* LEFT COLUMN: Controls (5 cols) */}
                 <div className="lg:col-span-5 space-y-4">
                   {/* Preview Mode Selector */}
                   <div className="p-4 rounded-2xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
@@ -1229,138 +1281,257 @@ export default function CompaniesPage() {
                     </div>
                   </div>
 
-                  {/* Logo Drag & Positioning Controls */}
-                  <div className="p-5 rounded-2xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+                  {/* 🌟 FEATURE: PRE-EDITED A4 IMAGE TEMPLATE UPLOAD (HEADER & FOOTER) */}
+                  <div className="p-5 rounded-2xl bg-gradient-to-br from-white via-sky-50/20 to-indigo-50/20 dark:from-slate-950 dark:via-sky-950/20 dark:to-slate-900 border-2 border-sky-500/30 dark:border-sky-500/20 shadow-md space-y-4">
                     <div className="flex items-center justify-between">
-                      <h3 className="text-xs font-bold text-sky-600 dark:text-sky-400 uppercase tracking-wider flex items-center space-x-1.5">
-                        <span>Logo Position & Size</span>
+                      <h3 className="text-xs font-bold text-sky-600 dark:text-sky-400 uppercase tracking-wider flex items-center space-x-2">
+                        <FileText className="w-4 h-4 text-sky-500" />
+                        <span>A4 Letterhead Template (Header &amp; Footer)</span>
                       </h3>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setLogoX(3.5);
-                          setLogoY(2.8);
-                          setLogoWidth(26);
-                        }}
-                        className="text-[10px] text-slate-400 hover:text-sky-500 font-semibold underline cursor-pointer"
-                      >
-                        Reset Position
-                      </button>
+                      {pdfLetterheadUrl && (
+                        <button
+                          type="button"
+                          onClick={handleRemoveLetterhead}
+                          className="text-[10px] text-red-500 hover:text-red-700 font-semibold underline cursor-pointer"
+                        >
+                          Remove Image
+                        </button>
+                      )}
                     </div>
 
-                    <div className="p-2.5 rounded-xl bg-sky-50/70 dark:bg-sky-950/30 border border-sky-100 dark:border-sky-900/40 text-[11px] text-sky-700 dark:text-sky-300">
-                      💡 <strong>Interactive:</strong> Click and drag the logo directly on the paper canvas on the right to position it!
+                    <p className="text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed">
+                      Upload your edited A4 image (JPG or PNG) where your <strong>Header and Footer are already included</strong>. Only the inner invoice/quote text and tables will be printed on top of it.
+                    </p>
+
+                    {/* File Upload Box */}
+                    <div className="space-y-3">
+                      <label className="flex flex-col items-center justify-center border-2 border-dashed border-sky-300 dark:border-sky-800 hover:border-sky-500 rounded-2xl p-4 cursor-pointer bg-white/70 dark:bg-slate-900/60 transition group">
+                        <input
+                          type="file"
+                          accept="image/png, image/jpeg, image/jpg"
+                          onChange={handleA4ImageUpload}
+                          className="hidden"
+                        />
+                        <div className="w-10 h-10 rounded-full bg-sky-100 dark:bg-sky-900/50 text-sky-600 dark:text-sky-400 flex items-center justify-center group-hover:scale-110 transition mb-2">
+                          <FileText className="w-5 h-5" />
+                        </div>
+                        <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
+                          {pdfLetterheadUrl ? 'Click to Change A4 Template Image' : 'Upload Edited A4 Template (JPG or PNG)'}
+                        </span>
+                        <span className="text-[10px] text-slate-400 mt-0.5">
+                          Drag &amp; drop or click to browse (Standard A4 210 x 297 mm)
+                        </span>
+                      </label>
+
+                      {/* Enable / Disable toggle if image uploaded */}
+                      {pdfLetterheadUrl && (
+                        <div className="p-3 rounded-xl bg-sky-100/60 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800 flex items-center justify-between">
+                          <div className="flex items-center space-x-2.5">
+                            <input
+                              type="checkbox"
+                              id="useLetterheadToggle"
+                              checked={pdfUseLetterhead}
+                              onChange={(e) => setPdfUseLetterhead(e.target.checked)}
+                              className="w-4 h-4 rounded text-sky-600 border-slate-300 focus:ring-sky-500"
+                            />
+                            <label htmlFor="useLetterheadToggle" className="text-xs font-bold text-sky-900 dark:text-sky-200 cursor-pointer">
+                              Use Uploaded A4 Letterhead as Background
+                            </label>
+                          </div>
+                          <span className="text-[10px] font-mono text-emerald-600 dark:text-emerald-400 font-bold">
+                            Active
+                          </span>
+                        </div>
+                      )}
                     </div>
 
-                    {/* Presets */}
-                    <div>
-                      <span className="block text-[10px] font-semibold text-slate-500 uppercase tracking-wider mb-1.5">
-                        Quick Alignment Presets
-                      </span>
-                      <div className="grid grid-cols-3 gap-2">
+                    {/* Inner Content Positioning Sliders (Top & Bottom Margins) */}
+                    {pdfUseLetterhead && (
+                      <div className="space-y-3.5 pt-2 border-t border-slate-200 dark:border-slate-800">
+                        <div className="flex items-center justify-between">
+                          <span className="text-[11px] font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
+                            Inner Content Placement
+                          </span>
+                          <span className="text-[10px] text-sky-600 dark:text-sky-400 font-mono font-bold">
+                            Top: {pdfContentTopMargin}mm | Bottom: {pdfContentBottomMargin}mm
+                          </span>
+                        </div>
+
+                        <div>
+                          <div className="flex justify-between text-xs text-slate-600 dark:text-slate-400 mb-1">
+                            <span>Inner Content Top Margin (Y Start)</span>
+                            <span className="font-mono font-bold">{pdfContentTopMargin} mm</span>
+                          </div>
+                          <input
+                            type="range"
+                            min={30}
+                            max={110}
+                            step={1}
+                            value={pdfContentTopMargin}
+                            onChange={(e) => setPdfContentTopMargin(Number(e.target.value))}
+                            className="w-full accent-sky-500 cursor-pointer"
+                          />
+                          <p className="text-[10px] text-slate-400 mt-0.5">
+                            Adjust this to move the inner invoice/quote content below your image&apos;s header.
+                          </p>
+                        </div>
+
+                        <div>
+                          <div className="flex justify-between text-xs text-slate-600 dark:text-slate-400 mb-1">
+                            <span>Inner Content Bottom Margin</span>
+                            <span className="font-mono font-bold">{pdfContentBottomMargin} mm</span>
+                          </div>
+                          <input
+                            type="range"
+                            min={15}
+                            max={60}
+                            step={1}
+                            value={pdfContentBottomMargin}
+                            onChange={(e) => setPdfContentBottomMargin(Number(e.target.value))}
+                            className="w-full accent-sky-500 cursor-pointer"
+                          />
+                          <p className="text-[10px] text-slate-400 mt-0.5">
+                            Prevents invoice text from overlapping your image&apos;s footer.
+                          </p>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Standard Logo Drag & Positioning Controls (Only relevant if not using A4 background) */}
+                  {!pdfUseLetterhead && (
+                    <div className="p-5 rounded-2xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+                      <div className="flex items-center justify-between">
+                        <h3 className="text-xs font-bold text-sky-600 dark:text-sky-400 uppercase tracking-wider flex items-center space-x-1.5">
+                          <span>Logo Position &amp; Size</span>
+                        </h3>
                         <button
                           type="button"
                           onClick={() => {
                             setLogoX(3.5);
                             setLogoY(2.8);
+                            setLogoWidth(26);
                           }}
-                          className="py-1.5 text-xs font-semibold rounded-lg border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-900 text-slate-700 dark:text-slate-300 cursor-pointer"
+                          className="text-[10px] text-slate-400 hover:text-sky-500 font-semibold underline cursor-pointer"
                         >
-                          Left (Default)
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setLogoX(37);
-                            setLogoY(2.8);
-                          }}
-                          className="py-1.5 text-xs font-semibold rounded-lg border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-900 text-slate-700 dark:text-slate-300 cursor-pointer"
-                        >
-                          Center
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setLogoX(70);
-                            setLogoY(2.8);
-                          }}
-                          className="py-1.5 text-xs font-semibold rounded-lg border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-900 text-slate-700 dark:text-slate-300 cursor-pointer"
-                        >
-                          Right
+                          Reset Position
                         </button>
                       </div>
-                    </div>
 
-                    {/* Sliders */}
-                    <div className="space-y-3">
+                      <div className="p-2.5 rounded-xl bg-sky-50/70 dark:bg-sky-950/30 border border-sky-100 dark:border-sky-900/40 text-[11px] text-sky-700 dark:text-sky-300">
+                        💡 <strong>Interactive:</strong> Click and drag the logo directly on the paper canvas on the right to position it!
+                      </div>
+
+                      {/* Presets */}
                       <div>
-                        <div className="flex justify-between text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                          <span>Horizontal (X)</span>
-                          <span className="font-mono">{logoX.toFixed(1)}%</span>
+                        <span className="block text-[10px] font-semibold text-slate-500 uppercase tracking-wider mb-1.5">
+                          Quick Alignment Presets
+                        </span>
+                        <div className="grid grid-cols-3 gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setLogoX(3.5);
+                              setLogoY(2.8);
+                            }}
+                            className="py-1.5 text-xs font-semibold rounded-lg border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-900 text-slate-700 dark:text-slate-300 cursor-pointer"
+                          >
+                            Left (Default)
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setLogoX(37);
+                              setLogoY(2.8);
+                            }}
+                            className="py-1.5 text-xs font-semibold rounded-lg border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-900 text-slate-700 dark:text-slate-300 cursor-pointer"
+                          >
+                            Center
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setLogoX(70);
+                              setLogoY(2.8);
+                            }}
+                            className="py-1.5 text-xs font-semibold rounded-lg border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-900 text-slate-700 dark:text-slate-300 cursor-pointer"
+                          >
+                            Right
+                          </button>
                         </div>
-                        <input
-                          type="range"
-                          min={0}
-                          max={75}
-                          step={0.5}
-                          value={logoX}
-                          onChange={(e) => setLogoX(Number(e.target.value))}
-                          className="w-full accent-sky-500 cursor-pointer"
-                        />
+                      </div>
+
+                      {/* Sliders */}
+                      <div className="space-y-3">
+                        <div>
+                          <div className="flex justify-between text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                            <span>Horizontal (X)</span>
+                            <span className="font-mono">{logoX.toFixed(1)}%</span>
+                          </div>
+                          <input
+                            type="range"
+                            min={0}
+                            max={75}
+                            step={0.5}
+                            value={logoX}
+                            onChange={(e) => setLogoX(Number(e.target.value))}
+                            className="w-full accent-sky-500 cursor-pointer"
+                          />
+                        </div>
+
+                        <div>
+                          <div className="flex justify-between text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                            <span>Vertical (Y)</span>
+                            <span className="font-mono">{logoY.toFixed(1)}%</span>
+                          </div>
+                          <input
+                            type="range"
+                            min={0}
+                            max={15}
+                            step={0.2}
+                            value={logoY}
+                            onChange={(e) => setLogoY(Number(e.target.value))}
+                            className="w-full accent-sky-500 cursor-pointer"
+                          />
+                        </div>
+
+                        <div>
+                          <div className="flex justify-between text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                            <span>Logo Width</span>
+                            <span className="font-mono">{logoWidth.toFixed(0)}%</span>
+                          </div>
+                          <input
+                            type="range"
+                            min={15}
+                            max={55}
+                            step={1}
+                            value={logoWidth}
+                            onChange={(e) => setLogoWidth(Number(e.target.value))}
+                            className="w-full accent-sky-500 cursor-pointer"
+                          />
+                        </div>
                       </div>
 
                       <div>
-                        <div className="flex justify-between text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                          <span>Vertical (Y)</span>
-                          <span className="font-mono">{logoY.toFixed(1)}%</span>
-                        </div>
+                        <label className="block text-[10px] font-semibold text-slate-500 uppercase tracking-wider mb-1">
+                          Custom Logo URL Override (Optional)
+                        </label>
                         <input
-                          type="range"
-                          min={0}
-                          max={15}
-                          step={0.2}
-                          value={logoY}
-                          onChange={(e) => setLogoY(Number(e.target.value))}
-                          className="w-full accent-sky-500 cursor-pointer"
-                        />
-                      </div>
-
-                      <div>
-                        <div className="flex justify-between text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                          <span>Logo Width</span>
-                          <span className="font-mono">{logoWidth.toFixed(0)}%</span>
-                        </div>
-                        <input
-                          type="range"
-                          min={15}
-                          max={55}
-                          step={1}
-                          value={logoWidth}
-                          onChange={(e) => setLogoWidth(Number(e.target.value))}
-                          className="w-full accent-sky-500 cursor-pointer"
+                          type="text"
+                          value={pdfCustomLogoUrl}
+                          onChange={(e) => setPdfCustomLogoUrl(e.target.value)}
+                          placeholder="https://... or leave blank for default"
+                          className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs font-mono"
                         />
                       </div>
                     </div>
-
-                    <div>
-                      <label className="block text-[10px] font-semibold text-slate-500 uppercase tracking-wider mb-1">
-                        Custom Logo URL Override (Optional)
-                      </label>
-                      <input
-                        type="text"
-                        value={pdfCustomLogoUrl}
-                        onChange={(e) => setPdfCustomLogoUrl(e.target.value)}
-                        placeholder="https://... or leave blank for default"
-                        className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs font-mono"
-                      />
-                    </div>
-                  </div>
+                  )}
 
                   {/* Branding Color & Document Titles */}
                   <div className="p-5 rounded-2xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
                     <h3 className="text-xs font-bold text-sky-600 dark:text-sky-400 uppercase tracking-wider flex items-center space-x-1.5">
                       <Palette className="w-3.5 h-3.5" />
-                      <span>Branding & Header Titles</span>
+                      <span>Branding &amp; Header Titles</span>
                     </h3>
 
                     <div>
@@ -1472,12 +1643,12 @@ export default function CompaniesPage() {
                   {/* Terms & Conditions Customization */}
                   <div className="p-5 rounded-2xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
                     <h3 className="text-xs font-bold text-sky-600 dark:text-sky-400 uppercase tracking-wider">
-                      Terms & Conditions
+                      Terms &amp; Conditions
                     </h3>
 
                     <div>
                       <label className="block text-[10px] font-semibold text-slate-500 uppercase tracking-wider mb-1">
-                        Invoice Terms & Conditions
+                        Invoice Terms &amp; Conditions
                       </label>
                       <textarea
                         rows={4}
@@ -1490,7 +1661,7 @@ export default function CompaniesPage() {
 
                     <div>
                       <label className="block text-[10px] font-semibold text-slate-500 uppercase tracking-wider mb-1">
-                        Quotation Terms & Conditions
+                        Quotation Terms &amp; Conditions
                       </label>
                       <textarea
                         rows={4}
@@ -1529,7 +1700,7 @@ export default function CompaniesPage() {
                         minHeight: '1020px',
                       }}
                       onMouseMove={(e) => {
-                        if (!isDraggingLogo || !dragStart || !pdfCanvasRef.current) return;
+                        if (!isDraggingLogo || !dragStart || !pdfCanvasRef.current || pdfUseLetterhead) return;
                         const rect = pdfCanvasRef.current.getBoundingClientRect();
                         const dx = ((e.clientX - dragStart.mx) / rect.width) * 100;
                         const dy = ((e.clientY - dragStart.my) / rect.height) * 100;
@@ -1545,71 +1716,99 @@ export default function CompaniesPage() {
                         setDragStart(null);
                       }}
                     >
+                      {/* 🌟 Background A4 Letterhead Image (Covering the whole page) */}
+                      {pdfUseLetterhead && pdfLetterheadUrl && (
+                        <img
+                          src={pdfLetterheadUrl}
+                          alt="A4 Letterhead Background"
+                          className="absolute inset-0 w-full h-full object-fill pointer-events-none z-0"
+                          draggable={false}
+                        />
+                      )}
+
                       {/* Green Diagonal "Paid" Ribbon Stamp (matching image 3) */}
                       {pdfPreviewMode === 'invoice' && pdfShowPaidStamp && (
-                        <div className="absolute top-0 left-0 w-36 h-36 overflow-hidden pointer-events-none z-10">
+                        <div className="absolute top-0 left-0 w-36 h-36 overflow-hidden pointer-events-none z-20">
                           <div className="bg-emerald-500 text-white font-bold text-xs uppercase tracking-widest py-1.5 text-center transform -rotate-45 -translate-x-10 translate-y-7 shadow-md w-48">
                             Paid
                           </div>
                         </div>
                       )}
 
-                      {/* DRAGGABLE LOGO BOX */}
-                      <div
-                        className={`absolute z-20 cursor-move border-2 rounded transition-shadow ${
-                          isDraggingLogo
-                            ? 'border-sky-500 ring-4 ring-sky-500/20 shadow-xl bg-sky-50/10'
-                            : 'border-dashed border-sky-400/60 hover:border-sky-500 hover:shadow-md'
-                        }`}
-                        style={{
-                          left: `${logoX}%`,
-                          top: `${logoY}%`,
-                          width: `${logoWidth}%`,
-                        }}
-                        onMouseDown={(e) => {
-                          e.preventDefault();
-                          if (!pdfCanvasRef.current) return;
-                          setIsDraggingLogo(true);
-                          setDragStart({ mx: e.clientX, my: e.clientY, lx: logoX, ly: logoY });
-                        }}
-                      >
-                        <div className="relative w-full" style={{ aspectRatio: '56 / 9.1' }}>
-                          {pdfCustomLogoUrl ? (
-                            <img
-                              src={pdfCustomLogoUrl}
-                              alt="Company Logo"
-                              className="w-full h-full object-contain pointer-events-none"
-                              draggable={false}
-                            />
-                          ) : (
-                            <div className="w-full h-full flex items-center justify-center bg-sky-50 border border-sky-100 rounded px-2">
-                              <span className="text-[10px] font-black text-sky-800 tracking-wider">
-                                SEASON TRAVELS
-                              </span>
-                            </div>
-                          )}
+                      {/* DRAGGABLE LOGO BOX (Only shown when not using custom A4 letterhead) */}
+                      {!pdfUseLetterhead && (
+                        <div
+                          className={`absolute z-20 cursor-move border-2 rounded transition-shadow ${
+                            isDraggingLogo
+                              ? 'border-sky-500 ring-4 ring-sky-500/20 shadow-xl bg-sky-50/10'
+                              : 'border-dashed border-sky-400/60 hover:border-sky-500 hover:shadow-md'
+                          }`}
+                          style={{
+                            left: `${logoX}%`,
+                            top: `${logoY}%`,
+                            width: `${logoWidth}%`,
+                          }}
+                          onMouseDown={(e) => {
+                            e.preventDefault();
+                            if (!pdfCanvasRef.current) return;
+                            setIsDraggingLogo(true);
+                            setDragStart({ mx: e.clientX, my: e.clientY, lx: logoX, ly: logoY });
+                          }}
+                        >
+                          <div className="relative w-full" style={{ aspectRatio: '56 / 9.1' }}>
+                            {pdfCustomLogoUrl ? (
+                              <img
+                                src={pdfCustomLogoUrl}
+                                alt="Company Logo"
+                                className="w-full h-full object-contain pointer-events-none"
+                                draggable={false}
+                              />
+                            ) : (
+                              <div className="w-full h-full flex items-center justify-center bg-sky-50 border border-sky-100 rounded px-2">
+                                <span className="text-[10px] font-black text-sky-800 tracking-wider">
+                                  SEASON TRAVELS
+                                </span>
+                              </div>
+                            )}
 
-                          {/* Hover drag indicator tag */}
-                          <div className="absolute -top-6 left-0 bg-sky-600 text-white text-[9px] font-bold px-1.5 py-0.5 rounded shadow whitespace-nowrap flex items-center space-x-1 opacity-90">
-                            <span>✥ Drag Logo</span>
-                            <span className="opacity-70 font-mono">({logoX.toFixed(0)}%, {logoY.toFixed(0)}%)</span>
+                            {/* Hover drag indicator tag */}
+                            <div className="absolute -top-6 left-0 bg-sky-600 text-white text-[9px] font-bold px-1.5 py-0.5 rounded shadow whitespace-nowrap flex items-center space-x-1 opacity-90">
+                              <span>✥ Drag Logo</span>
+                              <span className="opacity-70 font-mono">({logoX.toFixed(0)}%, {logoY.toFixed(0)}%)</span>
+                            </div>
                           </div>
                         </div>
-                      </div>
+                      )}
 
-                      {/* Document Sheet Padding Area */}
-                      <div className="p-8 sm:p-12 space-y-6 pt-24 font-sans text-xs">
+                      {/* 🌟 INNER CONTENT WRAPPER: Moves dynamically based on pdfContentTopMargin & pdfContentBottomMargin */}
+                      <div
+                        className="relative z-10 font-sans text-xs space-y-6 transition-all"
+                        style={{
+                          paddingTop: pdfUseLetterhead ? `${(pdfContentTopMargin / 297) * 100}%` : '5.5rem',
+                          paddingBottom: pdfUseLetterhead ? `${(pdfContentBottomMargin / 297) * 100}%` : '2rem',
+                          paddingLeft: '2.5rem',
+                          paddingRight: '2.5rem',
+                        }}
+                      >
                         {/* Header Row: Company Address (Left) & Order/Balance Due (Right) */}
-                        <div className="flex justify-between items-start border-b border-slate-200 pb-6 gap-6">
-                          {/* Company Details */}
+                        <div className="flex justify-between items-start border-b border-slate-200 pb-5 gap-6">
+                          {/* Company Details (Only shown if NOT using custom letterhead) */}
                           <div className="text-slate-600 space-y-1 max-w-[55%]">
-                            <div className="font-bold text-slate-900 text-sm">Season Travels</div>
-                            <div>{selectedCompany?.address || 'Sweden, Denmark, Italy, UAE and Sri Lanka'}</div>
-                            <div>Njalsgade 21F, 2 Copenhagen S 2300</div>
-                            <div className="font-mono text-slate-500">{selectedCompany?.email || 'eu@seasontravels.com'}</div>
-                            <div className="font-mono text-slate-500">
-                              {selectedCompany?.phone || '+46 737887845'} {(selectedCompany as any)?.altPhone || '+39 0599127871'}
-                            </div>
+                            {!pdfUseLetterhead ? (
+                              <>
+                                <div className="font-bold text-slate-900 text-sm">Season Travels</div>
+                                <div>{selectedCompany?.address || 'Sweden, Denmark, Italy, UAE and Sri Lanka'}</div>
+                                <div>Njalsgade 21F, 2 Copenhagen S 2300</div>
+                                <div className="font-mono text-slate-500">{selectedCompany?.email || 'eu@seasontravels.com'}</div>
+                                <div className="font-mono text-slate-500">
+                                  {selectedCompany?.phone || '+46 737887845'} {(selectedCompany as any)?.altPhone || '+39 0599127871'}
+                                </div>
+                              </>
+                            ) : (
+                              <div className="text-[11px] text-slate-400 font-mono italic">
+                                [ Header loaded from your A4 background image ]
+                              </div>
+                            )}
                           </div>
 
                           {/* Order / Quote Number & Balance Due */}
@@ -1627,7 +1826,7 @@ export default function CompaniesPage() {
                         </div>
 
                         {/* Bill To & Meta Section (Matches Image 3) */}
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 border-b border-slate-200 pb-6">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 border-b border-slate-200 pb-5">
                           {/* Left: Customer Info */}
                           <div className="space-y-1">
                             <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
@@ -1639,7 +1838,7 @@ export default function CompaniesPage() {
                             <div className="text-slate-600 font-mono">merhawit.were@gmail.com</div>
                             <div className="text-slate-600 font-mono">+46-762764552</div>
 
-                            <div className="pt-3">
+                            <div className="pt-2.5">
                               <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">
                                 SUBJECT :
                               </span>
@@ -1679,7 +1878,7 @@ export default function CompaniesPage() {
                           <table className="w-full text-left border-collapse text-xs">
                             <thead>
                               <tr className="border-b border-slate-300 text-[10px] font-bold text-slate-500 uppercase tracking-wider">
-                                <th className="pb-2">ITEM & DESCRIPTION</th>
+                                <th className="pb-2">ITEM &amp; DESCRIPTION</th>
                                 {pdfShowAirlineLogo && <th className="pb-2">AIRLINE</th>}
                                 <th className="pb-2">FLIGHT</th>
                                 <th className="pb-2">DATE</th>
@@ -1690,24 +1889,24 @@ export default function CompaniesPage() {
                             </thead>
                             <tbody className="divide-y divide-slate-100">
                               <tr>
-                                <td className="py-3 font-semibold text-slate-900">
+                                <td className="py-2.5 font-semibold text-slate-900">
                                   <div>SK ADULT TICKET</div>
                                   <div className="text-[11px] text-slate-500 font-mono">
                                     ARN - ZRH (Direct Flight)
                                   </div>
                                 </td>
                                 {pdfShowAirlineLogo && (
-                                  <td className="py-3">
+                                  <td className="py-2.5">
                                     <span className="px-2 py-0.5 rounded bg-sky-100 text-sky-800 font-mono text-[10px] font-bold">
                                       SK
                                     </span>
                                   </td>
                                 )}
-                                <td className="py-3 font-mono">SK 1205</td>
-                                <td className="py-3 font-mono">2026-12-05</td>
-                                <td className="py-3 font-mono text-slate-600">8+20 KG</td>
-                                <td className="py-3 text-right font-mono">SEK 3,500.00</td>
-                                <td className="py-3 text-right font-mono font-bold">SEK 3,500.00</td>
+                                <td className="py-2.5 font-mono">SK 1205</td>
+                                <td className="py-2.5 font-mono">2026-12-05</td>
+                                <td className="py-2.5 font-mono text-slate-600">8+20 KG</td>
+                                <td className="py-2.5 text-right font-mono">SEK 3,500.00</td>
+                                <td className="py-2.5 text-right font-mono font-bold">SEK 3,500.00</td>
                               </tr>
                             </tbody>
                           </table>
@@ -1749,9 +1948,9 @@ export default function CompaniesPage() {
 
                         {/* Bank Details Section */}
                         {pdfShowBankDetails && (
-                          <div className="border-t border-slate-200 pt-4 text-xs space-y-1">
+                          <div className="border-t border-slate-200 pt-3 text-xs space-y-1">
                             <span className="font-bold text-slate-900 block text-[11px] uppercase tracking-wider">
-                              Bank Account & Payment Details
+                              Bank Account &amp; Payment Details
                             </span>
                             <div className="text-slate-600 grid grid-cols-2 gap-2 font-mono text-[11px]">
                               <div>Bank: {selectedCompany?.bankDetails?.bankName || 'SEB / Handelsbanken'}</div>
@@ -1763,9 +1962,9 @@ export default function CompaniesPage() {
                         )}
 
                         {/* Terms & Conditions Section */}
-                        <div className="border-t border-slate-200 pt-4 text-xs space-y-1.5">
+                        <div className="border-t border-slate-200 pt-3 text-xs space-y-1.5">
                           <span className="font-bold text-slate-900 block text-[11px] uppercase tracking-wider">
-                            Terms & Conditions
+                            Terms &amp; Conditions
                           </span>
                           <div className="text-[11px] text-slate-500 font-mono whitespace-pre-line leading-relaxed">
                             {pdfPreviewMode === 'invoice'
@@ -1776,10 +1975,16 @@ export default function CompaniesPage() {
                           </div>
                         </div>
 
-                        {/* Footer Notes */}
-                        <div className="border-t border-slate-100 pt-4 text-center text-slate-400 text-[11px]">
-                          {pdfFooterNotes || 'Thank you for choosing Season Travels!'}
-                        </div>
+                        {/* Footer Notes (Only shown if NOT using custom letterhead footer) */}
+                        {!pdfUseLetterhead ? (
+                          <div className="border-t border-slate-100 pt-3 text-center text-slate-400 text-[11px]">
+                            {pdfFooterNotes || 'Thank you for choosing Season Travels!'}
+                          </div>
+                        ) : (
+                          <div className="border-t border-slate-100/40 pt-2 text-center text-slate-400/60 text-[10px] italic">
+                            [ Footer loaded from your A4 background image ]
+                          </div>
+                        )}
                       </div>
                     </div>
                   </div>

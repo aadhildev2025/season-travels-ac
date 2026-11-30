@@ -89,6 +89,10 @@ export interface ICompany {
     logoWidth?: number;
     logoHeight?: number;
     logoAlignment?: 'left' | 'center' | 'right';
+    letterheadUrl?: string;
+    useLetterhead?: boolean;
+    contentTopMargin?: number;
+    contentBottomMargin?: number;
   };
   createdAt?: string;
   updatedAt?: string;

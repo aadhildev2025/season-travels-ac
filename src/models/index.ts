@@ -90,6 +90,10 @@ const CompanySchema = new Schema<ICompany>({
     logoWidth: { type: Number, default: 56 },
     logoHeight: { type: Number, default: 9.1 },
     logoAlignment: { type: String, default: 'left' },
+    letterheadUrl: { type: String, default: '' },
+    useLetterhead: { type: Boolean, default: false },
+    contentTopMargin: { type: Number, default: 58 },
+    contentBottomMargin: { type: Number, default: 30 },
   },
 }, { timestamps: true });
 
