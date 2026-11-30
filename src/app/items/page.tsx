@@ -536,33 +536,6 @@ function ItemsContent() {
                   className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:border-sky-500 transition font-medium uppercase"
                 />
 
-                {/* Quick Presets for CHILD and INFANT */}
-                <div className="flex flex-wrap items-center gap-2 mt-2">
-                  <span className="text-[11px] text-slate-400 font-medium">Quick presets:</span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setName('CHILD');
-                      setDescription('2-11 YEARS');
-                      setBaggage('7+40KG');
-                    }}
-                    className="text-[11px] px-2.5 py-1 rounded-lg border border-sky-300 dark:border-sky-800 bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 font-semibold hover:bg-sky-100 dark:hover:bg-sky-900/60 transition cursor-pointer"
-                  >
-                    👶 CHILD (2-11 YRS, 7+40KG)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setName('INFANT');
-                      setDescription('');
-                      setBaggage('10KG');
-                    }}
-                    className="text-[11px] px-2.5 py-1 rounded-lg border border-sky-300 dark:border-sky-800 bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 font-semibold hover:bg-sky-100 dark:hover:bg-sky-900/60 transition cursor-pointer"
-                  >
-                    🍼 INFANT (10KG)
-                  </button>
-                </div>
-
                 {/* Auto Detection Feedback Alert */}
                 {detectedAirline ? (
                   <div className="mt-2.5 p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/80 flex items-center justify-between animate-in fade-in duration-150">
@@ -702,19 +675,6 @@ function ItemsContent() {
 
                   {/* Upload or Choose Airline options */}
                   <div className="flex items-center space-x-2">
-                    <button
-                      type="button"
-                      onClick={() => setShowAirlinePicker(!showAirlinePicker)}
-                      className={`flex-1 flex items-center justify-center space-x-1.5 px-3 py-2 border rounded-xl text-xs font-semibold transition cursor-pointer ${
-                        showAirlinePicker
-                          ? 'bg-sky-500 text-white border-sky-500 shadow-sm'
-                          : 'bg-sky-50 dark:bg-sky-950/40 hover:bg-sky-100 dark:hover:bg-sky-900/60 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-800'
-                      }`}
-                    >
-                      <Plane className="w-3.5 h-3.5" />
-                      <span>{showAirlinePicker ? 'Close Airline Directory' : 'Browse Airline Logos'}</span>
-                    </button>
-
                     <input
                       ref={fileInputRef}
                       type="file"
@@ -731,68 +691,6 @@ function ItemsContent() {
                       <span>Upload Picture</span>
                     </button>
                   </div>
-
-                  {/* Manual Airline Logo Directory Picker */}
-                  {showAirlinePicker && (
-                    <div className="p-3 bg-slate-50 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 rounded-xl space-y-2.5 animate-in fade-in duration-150">
-                      <div className="flex items-center justify-between">
-                        <span className="text-[11px] font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
-                          Select Airline Logo
-                        </span>
-                        <span className="text-[10px] text-slate-400">Click any airline to apply</span>
-                      </div>
-
-                      <div className="relative">
-                        <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
-                        <input
-                          type="text"
-                          placeholder="Search airline by name, code (QR, EK, SAS, TK, UL)..."
-                          value={airlineSearch}
-                          onChange={(e) => setAirlineSearch(e.target.value)}
-                          className="w-full bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg pl-8 pr-3 py-1.5 text-xs text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:border-sky-500"
-                        />
-                      </div>
-
-                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-48 overflow-y-auto p-1 pr-1.5">
-                        {filteredAirlineDirectory.map((al) => (
-                          <button
-                            key={al.iata}
-                            type="button"
-                            onClick={() => {
-                              setImageUrl(getAirlineLogoUrl(al.iata));
-                              setManualAirlineCode(al.iata);
-                              setCustomImageChosen(true);
-                              setShowAirlinePicker(false);
-                            }}
-                            className={`flex items-center space-x-2 p-2 rounded-lg border text-left transition hover:bg-sky-50 dark:hover:bg-slate-800 cursor-pointer ${
-                              manualAirlineCode === al.iata
-                                ? 'border-sky-500 bg-sky-50/60 dark:bg-sky-950/50 ring-1 ring-sky-500'
-                                : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950'
-                            }`}
-                          >
-                            <div className="w-7 h-7 rounded bg-white p-0.5 border border-slate-200 shrink-0 flex items-center justify-center overflow-hidden">
-                              <img
-                                src={getAirlineLogoUrl(al.iata)}
-                                alt={al.name}
-                                className="w-full h-full object-contain"
-                                onError={(e) => {
-                                  (e.target as HTMLElement).style.display = 'none';
-                                }}
-                              />
-                            </div>
-                            <div className="min-w-0 flex-1">
-                              <span className="block text-[11px] font-bold text-slate-800 dark:text-slate-200 truncate">
-                                {al.name}
-                              </span>
-                              <span className="text-[10px] text-sky-600 dark:text-sky-400 font-mono font-semibold">
-                                {al.iata}
-                              </span>
-                            </div>
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  )}
                 </div>
               </div>
 
