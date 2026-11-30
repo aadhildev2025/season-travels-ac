@@ -27,6 +27,7 @@ import {
   Building,
   Eye,
   Check,
+  Mail,
 } from 'lucide-react';
 
 function BillsContent() {
@@ -44,6 +45,7 @@ function BillsContent() {
   const [viewBill, setViewBill] = useState<IBill | null>(null);
   const [editingBill, setEditingBill] = useState<IBill | null>(null);
   const [saving, setSaving] = useState(false);
+  const [sendingEmail, setSendingEmail] = useState(false);
   const [error, setError] = useState('');
   const [notification, setNotification] = useState('');
 
@@ -185,6 +187,45 @@ function BillsContent() {
       loadData();
     } else {
       alert(res.error || 'Failed to update bill');
+    }
+  };
+
+  const handleSendBillEmail = async (bill: IBill) => {
+    const matchedVendor = vendors.find((v) => v._id === bill.vendorId);
+    let toEmail = matchedVendor?.email || '';
+    if (!toEmail) {
+      toEmail = window.prompt(`Enter email address for ${bill.vendorName || 'Vendor'}:`) || '';
+      if (!toEmail.trim()) return;
+    }
+
+    setSendingEmail(true);
+    try {
+      const doc = generateBillPDF(bill, selectedCompany, { download: false });
+      const dataUri = doc.output('datauristring');
+      const base64 = dataUri.split(',')[1] || '';
+
+      const res = await fetchApi('/api/email/send', {
+        method: 'POST',
+        body: JSON.stringify({
+          companyId: bill.companyId || selectedCompany?._id,
+          toEmail: toEmail.trim(),
+          subject: `Vendor Bill ${bill.billNumber} - ${selectedCompany?.name || 'Season Travels'}`,
+          htmlContent: `<p>Dear ${bill.vendorName || 'Vendor'},</p><p>Please find attached vendor bill <strong>${bill.billNumber}</strong> (${bill.currency}${Number(bill.totalAmount || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}).</p><p>Regards,<br/>${selectedCompany?.name || 'Season Travels'}</p>`,
+          attachmentName: `${bill.billNumber || 'Bill'}.pdf`,
+          attachmentBase64: base64,
+        }),
+      });
+
+      if (res.success) {
+        setNotification(`✓ Bill ${bill.billNumber} sent to ${toEmail.trim()}`);
+        setTimeout(() => setNotification(''), 4000);
+      } else {
+        alert(res.error || 'Failed to send email');
+      }
+    } catch (err: any) {
+      alert(err?.message || 'Failed to send email');
+    } finally {
+      setSendingEmail(false);
     }
   };
 
@@ -652,6 +693,14 @@ function BillsContent() {
                     </button>
                   )}
                   <button
+                    onClick={() => handleSendBillEmail(viewBill)}
+                    disabled={sendingEmail}
+                    className="px-3.5 py-1.5 bg-sky-500 hover:bg-sky-600 disabled:opacity-50 text-white rounded-xl text-xs font-semibold flex items-center space-x-1.5 cursor-pointer transition"
+                  >
+                    <Mail className="w-3.5 h-3.5" />
+                    <span>{sendingEmail ? 'Sending...' : 'Send to Vendor'}</span>
+                  </button>
+                  <button
                     onClick={() => generateBillPDF(viewBill, selectedCompany)}
                     className="px-3.5 py-1.5 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-semibold flex items-center space-x-1.5 cursor-pointer transition"
                   >
@@ -748,23 +797,37 @@ function BillsContent() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-200">
-                      {(viewBill.items || []).map((it: any, idx: number) => (
-                        <tr key={idx}>
-                          <td className="py-4 px-3 text-center text-slate-600 align-top">{idx + 1}</td>
-                          <td className="py-4 px-3 text-slate-800 align-top whitespace-pre-line font-medium">
-                            {it.description || it.itemName || 'Vendor Purchase'}
-                          </td>
-                          <td className="py-4 px-3 text-right font-mono text-slate-700 align-top">
-                            {Number(it.quantity || 1).toFixed(2)}
-                          </td>
-                          <td className="py-4 px-3 text-right font-mono text-slate-700 align-top">
-                            {Number(it.unitPrice || it.total || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                          </td>
-                          <td className="py-4 px-3 text-right font-mono font-semibold text-slate-900 align-top">
-                            {Number(it.total || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                          </td>
-                        </tr>
-                      ))}
+                      {(viewBill.items || []).map((it: any, idx: number) => {
+                        const qty = Number(it.quantity || 1);
+                        const total = Number(it.total || 0);
+                        const rate = Number(it.unitPrice ?? (qty > 0 ? total / qty : total));
+                        const rawDesc = it.itemName && it.description && !String(it.description).startsWith(it.itemName)
+                          ? `${it.itemName}\n${it.description}`
+                          : (it.description || it.itemName || 'Item');
+                        const [firstLine, ...restLines] = String(rawDesc).split('\n');
+                        return (
+                          <tr key={idx}>
+                            <td className="py-4 px-3 text-center text-slate-600 align-top">{idx + 1}</td>
+                            <td className="py-4 px-3 text-slate-800 align-top">
+                              <div className="font-semibold text-slate-900">{firstLine}</div>
+                              {restLines.length > 0 && (
+                                <div className="text-[11px] text-slate-500 whitespace-pre-line mt-0.5">
+                                  {restLines.join('\n')}
+                                </div>
+                              )}
+                            </td>
+                            <td className="py-4 px-3 text-right font-mono text-slate-700 align-top">
+                              {qty.toFixed(2)}
+                            </td>
+                            <td className="py-4 px-3 text-right font-mono text-slate-700 align-top">
+                              {rate.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                            </td>
+                            <td className="py-4 px-3 text-right font-mono font-semibold text-slate-900 align-top">
+                              {total.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                            </td>
+                          </tr>
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>

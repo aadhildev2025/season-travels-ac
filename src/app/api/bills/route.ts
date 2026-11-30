@@ -1,8 +1,9 @@
 import { NextRequest } from 'next/server';
 import { connectToDatabase } from '@/lib/db';
-import { Bill, Vendor } from '@/models';
+import { Bill, Vendor, Invoice } from '@/models';
 import { verifyApiAuth, jsonError, jsonSuccess } from '@/lib/auth';
 import { recordAuditLog } from '@/lib/audit';
+import { buildBillItemsFromInvoice, isGenericBillItems } from '@/lib/bill-items';
 
 export async function GET(req: NextRequest) {
   try {
@@ -32,6 +33,38 @@ export async function GET(req: NextRequest) {
     }
 
     const bills = await Bill.find(query).sort({ createdAt: -1 }).lean();
+
+    // Hydrate any legacy bills that only have generic placeholder items from their linked Invoice
+    const orderNumsToFetch = Array.from(
+      new Set(
+        bills
+          .filter((b: any) => b.orderNumber && isGenericBillItems(b.items))
+          .map((b: any) => String(b.orderNumber).replace(/-\d+$/, '').trim())
+          .filter(Boolean)
+      )
+    );
+
+    if (orderNumsToFetch.length > 0) {
+      const linkedInvoices = await Invoice.find({ invoiceNumber: { $in: orderNumsToFetch } }).lean();
+      const invoiceMap = new Map<string, any>();
+      linkedInvoices.forEach((inv: any) => {
+        if (inv.invoiceNumber) invoiceMap.set(inv.invoiceNumber, inv);
+      });
+
+      bills.forEach((b: any) => {
+        if (!b.orderNumber || !isGenericBillItems(b.items)) return;
+        const baseOrder = String(b.orderNumber).replace(/-\d+$/, '').trim();
+        const inv = invoiceMap.get(baseOrder);
+        if (!inv) return;
+
+        // Match vendorCostItems for this bill if available
+        const vcItems = Array.isArray(inv.vendorCostItems)
+          ? inv.vendorCostItems.filter((vc: any) => !b.vendorId || String(vc.vendorId) === String(b.vendorId))
+          : [];
+        b.items = buildBillItemsFromInvoice(inv, vcItems, Number(b.totalAmount) || 0);
+      });
+    }
+
     return jsonSuccess(bills);
   } catch (error: any) {
     return jsonError(error.message, 500);

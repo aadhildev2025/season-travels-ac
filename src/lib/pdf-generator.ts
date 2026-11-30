@@ -726,7 +726,7 @@ export async function generateInvoicePDF(
   return doc;
 }
 
-export function generateBillPDF(bill: any, company?: any) {
+export function generateBillPDF(bill: any, company?: any, options?: { download?: boolean }) {
   const doc = new jsPDF();
   const currency = bill.currency || company?.defaultCurrency || 'SEK';
   const billTotal = Number(bill.totalAmount) || 0;
@@ -821,13 +821,21 @@ export function generateBillPDF(bill: any, company?: any) {
   doc.line(14, 82, 196, 82);
 
   // --- Items Table ---
-  const tableData = (bill.items || []).map((it: any, i: number) => [
-    String(i + 1),
-    it.description || it.itemName || it.name || '-',
-    String(it.quantity || it.qty || 1),
-    `${currency}${Number(it.rate || it.unitPrice || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}`,
-    `${currency}${Number(it.total || it.amount || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}`,
-  ]);
+  const tableData = (bill.items || []).map((it: any, i: number) => {
+    const qty = Number(it.quantity || it.qty || 1);
+    const total = Number(it.total ?? it.amount ?? 0);
+    const rate = Number(it.unitPrice ?? it.rate ?? (qty > 0 ? total / qty : total));
+    const descText = it.itemName && it.description && !String(it.description).startsWith(it.itemName)
+      ? `${it.itemName}\n${it.description}`
+      : (it.description || it.itemName || it.name || '-');
+    return [
+      String(i + 1),
+      descText,
+      qty.toFixed(2),
+      `${currency}${rate.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+      `${currency}${total.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+    ];
+  });
 
   autoTable(doc, {
     startY: 86,
@@ -877,7 +885,10 @@ export function generateBillPDF(bill: any, company?: any) {
     doc.text(`Notes: ${bill.notes}`, 14, totY + 6);
   }
 
-  doc.save(`${bill.billNumber || 'Bill'}.pdf`);
+  if (options?.download !== false) {
+    doc.save(`${bill.billNumber || 'Bill'}.pdf`);
+  }
+  return doc;
 }
 
 export async function generateQuotationPDF(quotation: any, company: any, customer: any) {

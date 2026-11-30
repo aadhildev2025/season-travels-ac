@@ -5,6 +5,7 @@ import { Invoice, Company, FinancialYear, Customer, AccountingTransaction, Vendo
 import { verifyApiAuth, hasCompanyAccess, jsonError, jsonSuccess } from '@/lib/auth';
 import { recordAuditLog } from '@/lib/audit';
 import { getCompanyInvoicePrefix } from '@/lib/countries';
+import { buildBillItemsFromInvoice } from '@/lib/bill-items';
 
 export async function GET(req: NextRequest) {
   try {
@@ -376,27 +377,7 @@ export async function PUT(req: NextRequest) {
       const billNumber = `BILL-${invoice.invoiceNumber}${suffix}`;
       const orderRef = suffix ? `${invoice.invoiceNumber}${suffix}` : invoice.invoiceNumber;
 
-      const billItems =
-        incomingItems.length > 0
-          ? incomingItems.map((it: any) => {
-              const invItem = invoice.items?.[it.itemIndex];
-              return {
-                description: invItem
-                  ? `${invItem.airlineName || it.itemName || 'Flight Item'}\n${invItem.description || invItem.route || ''}`.trim()
-                  : it.itemName || `Vendor / Ticket Cost (${invoice.invoiceNumber})`,
-                quantity: invItem?.quantity || 1,
-                unitPrice: Number(it.amount) || 0,
-                total: Number(it.amount) || 0,
-              };
-            })
-          : [
-              {
-                description: `Vendor / Ticket Cost (${invoice.invoiceNumber})`,
-                quantity: 1,
-                unitPrice: batchAmount,
-                total: batchAmount,
-              },
-            ];
+      const billItems = buildBillItemsFromInvoice(invoice, incomingItems, batchAmount);
 
       await Bill.findOneAndUpdate(
         { companyId: invoice.companyId, orderNumber: orderRef },
