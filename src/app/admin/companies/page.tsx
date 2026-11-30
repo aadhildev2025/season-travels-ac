@@ -90,6 +90,7 @@ export default function CompaniesPage() {
   const [pdfShowPaidStamp, setPdfShowPaidStamp] = useState(true);
   const [pdfCustomLogoUrl, setPdfCustomLogoUrl] = useState('');
   const [pdfLetterheadUrl, setPdfLetterheadUrl] = useState('');
+  const [pdfLetterheadGallery, setPdfLetterheadGallery] = useState<string[]>([]);
   const [pdfUseLetterhead, setPdfUseLetterhead] = useState(false);
   const [pdfContentTopMargin, setPdfContentTopMargin] = useState(58);
   const [pdfContentBottomMargin, setPdfContentBottomMargin] = useState(30);
@@ -514,46 +515,76 @@ export default function CompaniesPage() {
       setLogoX(typeof ps.logoX === 'number' ? ps.logoX : 3.5);
       setLogoY(typeof ps.logoY === 'number' ? ps.logoY : 2.8);
       setLogoWidth(typeof ps.logoWidth === 'number' ? ps.logoWidth : 26);
+      // Letterhead gallery
+      const gallery: string[] = Array.isArray(ps.letterheadGallery) ? ps.letterheadGallery : (ps.letterheadUrl ? [ps.letterheadUrl] : []);
+      setPdfLetterheadGallery(gallery);
+      setPdfLetterheadUrl(ps.letterheadUrl || '');
+      setPdfUseLetterhead(!!ps.useLetterhead);
     }
   }, [selectedCompany]);
 
-  // Upload and compress A4 letterhead image (JPG / PNG)
+  // Upload and compress A4 letterhead image (JPG / PNG) — adds to gallery
   const handleA4ImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+    const files = e.target.files;
+    if (!files || files.length === 0) return;
 
-    if (!file.type.startsWith('image/')) {
-      alert('Please upload a valid image file (JPG or PNG).');
-      return;
-    }
+    Array.from(files).forEach((file) => {
+      if (!file.type.startsWith('image/')) {
+        alert(`"${file.name}" is not a valid image file. Please upload JPG or PNG.`);
+        return;
+      }
 
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      const dataUrl = event.target?.result as string;
-      if (!dataUrl) return;
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        const dataUrl = event.target?.result as string;
+        if (!dataUrl) return;
 
-      const img = new Image();
-      img.onload = () => {
-        const canvas = document.createElement('canvas');
-        const maxW = 1240;
-        const scale = Math.min(1, maxW / img.width);
-        canvas.width = Math.round(img.width * scale);
-        canvas.height = Math.round(img.height * scale);
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          const maxW = 1240;
+          const scale = Math.min(1, maxW / img.width);
+          canvas.width = Math.round(img.width * scale);
+          canvas.height = Math.round(img.height * scale);
 
-        const ctx = canvas.getContext('2d');
-        if (ctx) {
-          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-          const compressedUrl = canvas.toDataURL(file.type === 'image/png' ? 'image/png' : 'image/jpeg', 0.88);
-          setPdfLetterheadUrl(compressedUrl);
+          const ctx = canvas.getContext('2d');
+          const finalUrl = ctx
+            ? (ctx.drawImage(img, 0, 0, canvas.width, canvas.height),
+               canvas.toDataURL(file.type === 'image/png' ? 'image/png' : 'image/jpeg', 0.88))
+            : dataUrl;
+
+          // Add to gallery (avoid duplicates)
+          setPdfLetterheadGallery((prev) => {
+            if (prev.includes(finalUrl)) return prev;
+            return [...prev, finalUrl];
+          });
+          // Auto-select if none active
+          setPdfLetterheadUrl((prev) => prev || finalUrl);
           setPdfUseLetterhead(true);
-        } else {
-          setPdfLetterheadUrl(dataUrl);
-          setPdfUseLetterhead(true);
-        }
+        };
+        img.src = dataUrl;
       };
-      img.src = dataUrl;
-    };
-    reader.readAsDataURL(file);
+      reader.readAsDataURL(file);
+    });
+
+    // Reset input so same file can be re-uploaded
+    e.target.value = '';
+  };
+
+  // Select a gallery image as the active letterhead
+  const handleSelectLetterhead = (url: string) => {
+    setPdfLetterheadUrl(url);
+    setPdfUseLetterhead(true);
+  };
+
+  // Delete a specific image from the gallery
+  const handleDeleteGalleryImage = (url: string) => {
+    setPdfLetterheadGallery((prev) => prev.filter((u) => u !== url));
+    if (pdfLetterheadUrl === url) {
+      const remaining = pdfLetterheadGallery.filter((u) => u !== url);
+      setPdfLetterheadUrl(remaining[0] || '');
+      if (!remaining.length) setPdfUseLetterhead(false);
+    }
   };
 
   const handleRemoveLetterhead = () => {
@@ -586,6 +617,7 @@ export default function CompaniesPage() {
           logoY,
           logoWidth,
           letterheadUrl: pdfLetterheadUrl,
+          letterheadGallery: pdfLetterheadGallery,
           useLetterhead: pdfUseLetterhead,
           contentTopMargin: pdfContentTopMargin,
           contentBottomMargin: pdfContentBottomMargin,
@@ -1300,44 +1332,95 @@ export default function CompaniesPage() {
                         <FileText className="w-4 h-4 text-sky-500" />
                         <span>A4 Letterhead Template (Header &amp; Footer)</span>
                       </h3>
-                      {pdfLetterheadUrl && (
-                        <button
-                          type="button"
-                          onClick={handleRemoveLetterhead}
-                          className="text-[10px] text-red-500 hover:text-red-700 font-semibold underline cursor-pointer"
-                        >
-                          Remove Image
-                        </button>
+                      {pdfLetterheadGallery.length > 0 && (
+                        <span className="text-[10px] text-slate-400 font-mono">
+                          {pdfLetterheadGallery.length} image{pdfLetterheadGallery.length > 1 ? 's' : ''} in library
+                        </span>
                       )}
                     </div>
 
                     <p className="text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed">
-                      Upload your edited A4 image (JPG or PNG) where your <strong>Header and Footer are already included</strong>. Only the inner invoice/quote text and tables will be printed on top of it.
+                      Upload your edited A4 image (JPG or PNG) where your <strong>Header and Footer are already included</strong>. Only the inner invoice/quote text will be printed on top. Upload multiple versions and select which one to use.
                     </p>
 
-                    {/* File Upload Box */}
-                    <div className="space-y-3">
-                      <label className="flex flex-col items-center justify-center border-2 border-dashed border-sky-300 dark:border-sky-800 hover:border-sky-500 rounded-2xl p-4 cursor-pointer bg-white/70 dark:bg-slate-900/60 transition group">
-                        <input
-                          type="file"
-                          accept="image/png, image/jpeg, image/jpg"
-                          onChange={handleA4ImageUpload}
-                          className="hidden"
-                        />
-                        <div className="w-10 h-10 rounded-full bg-sky-100 dark:bg-sky-900/50 text-sky-600 dark:text-sky-400 flex items-center justify-center group-hover:scale-110 transition mb-2">
-                          <FileText className="w-5 h-5" />
-                        </div>
-                        <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
-                          {pdfLetterheadUrl ? 'Click to Change A4 Template Image' : 'Upload Edited A4 Template (JPG or PNG)'}
-                        </span>
-                        <span className="text-[10px] text-slate-400 mt-0.5">
-                          Drag &amp; drop or click to browse (Standard A4 210 x 297 mm)
-                        </span>
-                      </label>
+                    {/* Upload Button */}
+                    <label className="flex flex-col items-center justify-center border-2 border-dashed border-sky-300 dark:border-sky-800 hover:border-sky-500 rounded-2xl p-4 cursor-pointer bg-white/70 dark:bg-slate-900/60 transition group">
+                      <input
+                        type="file"
+                        accept="image/png, image/jpeg, image/jpg"
+                        multiple
+                        onChange={handleA4ImageUpload}
+                        className="hidden"
+                      />
+                      <div className="w-10 h-10 rounded-full bg-sky-100 dark:bg-sky-900/50 text-sky-600 dark:text-sky-400 flex items-center justify-center group-hover:scale-110 transition mb-2">
+                        <Plus className="w-5 h-5" />
+                      </div>
+                      <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
+                        Upload A4 Template Image(s)
+                      </span>
+                      <span className="text-[10px] text-slate-400 mt-0.5">
+                        JPG or PNG — you can upload multiple at once
+                      </span>
+                    </label>
 
-                      {/* Enable / Disable toggle if image uploaded */}
-                      {pdfLetterheadUrl && (
-                        <div className="p-3 rounded-xl bg-sky-100/60 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800 flex items-center justify-between">
+                    {/* Gallery: show all uploaded images */}
+                    {pdfLetterheadGallery.length > 0 && (
+                      <div className="space-y-2">
+                        <span className="text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider">
+                          Your Template Library — click to select active
+                        </span>
+                        <div className="grid grid-cols-2 gap-3">
+                          {pdfLetterheadGallery.map((url, idx) => {
+                            const isSelected = pdfLetterheadUrl === url && pdfUseLetterhead;
+                            return (
+                              <div
+                                key={idx}
+                                className={`relative group rounded-xl overflow-hidden border-2 cursor-pointer transition-all ${
+                                  isSelected
+                                    ? 'border-sky-500 ring-2 ring-sky-400/40'
+                                    : 'border-slate-200 dark:border-slate-700 hover:border-sky-400'
+                                }`}
+                                onClick={() => handleSelectLetterhead(url)}
+                              >
+                                {/* Thumbnail */}
+                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                <img
+                                  src={url}
+                                  alt={`Template ${idx + 1}`}
+                                  className="w-full h-28 object-cover object-top"
+                                />
+
+                                {/* Active badge */}
+                                {isSelected && (
+                                  <div className="absolute top-1.5 left-1.5 bg-sky-500 text-white text-[9px] font-bold px-1.5 py-0.5 rounded-full flex items-center space-x-1">
+                                    <Check className="w-2.5 h-2.5" />
+                                    <span>ACTIVE</span>
+                                  </div>
+                                )}
+
+                                {/* Delete button */}
+                                <button
+                                  type="button"
+                                  onClick={(e) => { e.stopPropagation(); handleDeleteGalleryImage(url); }}
+                                  className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-red-500 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition hover:bg-red-600"
+                                  title="Remove this image"
+                                >
+                                  <X className="w-3 h-3" />
+                                </button>
+
+                                {/* Label */}
+                                <div className="absolute bottom-0 inset-x-0 bg-gradient-to-t from-black/60 to-transparent px-2 py-1.5">
+                                  <span className="text-[10px] text-white font-semibold">
+                                    {isSelected ? '✓ Selected' : `Template ${idx + 1}`}
+                                  </span>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+
+                        {/* Use letterhead toggle */}
+                        <div className="p-3 rounded-xl bg-sky-100/60 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800 flex items-center justify-between mt-1">
                           <div className="flex items-center space-x-2.5">
                             <input
                               type="checkbox"
@@ -1347,15 +1430,15 @@ export default function CompaniesPage() {
                               className="w-4 h-4 rounded text-sky-600 border-slate-300 focus:ring-sky-500"
                             />
                             <label htmlFor="useLetterheadToggle" className="text-xs font-bold text-sky-900 dark:text-sky-200 cursor-pointer">
-                              Use Uploaded A4 Letterhead as Background
+                              Use Selected Template as PDF Background
                             </label>
                           </div>
-                          <span className="text-[10px] font-mono text-emerald-600 dark:text-emerald-400 font-bold">
-                            Active
-                          </span>
+                          {pdfUseLetterhead && pdfLetterheadUrl && (
+                            <span className="text-[10px] font-mono text-emerald-600 dark:text-emerald-400 font-bold">Active</span>
+                          )}
                         </div>
-                      )}
-                    </div>
+                      </div>
+                    )}
 
                     {/* Inner Content Positioning Sliders (Top & Bottom Margins) */}
                     {pdfUseLetterhead && (

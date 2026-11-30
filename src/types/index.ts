@@ -90,6 +90,7 @@ export interface ICompany {
     logoHeight?: number;
     logoAlignment?: 'left' | 'center' | 'right';
     letterheadUrl?: string;
+    letterheadGallery?: string[];
     useLetterhead?: boolean;
     contentTopMargin?: number;
     contentBottomMargin?: number;
