@@ -231,10 +231,42 @@ export async function generateInvoicePDF(
       console.error('Failed to draw custom A4 letterhead background:', e);
     }
   } else {
-    const logoWidth = Number(pdfSettings.logoWidth) || 56;
+    // Standard Season Travels logo dimensions on A4: 56mm x 9.1mm, positioned at x: 14mm, y: 12mm
+    let logoWidth = 56;
+    if (pdfSettings.logoWidth) {
+      const w = Number(pdfSettings.logoWidth);
+      if (w > 0) {
+        // If stored as percentage (<= 45%), convert to mm: (w / 100) * 210
+        logoWidth = w <= 45 ? (w / 100) * 210 : w;
+      }
+    }
     const logoHeight = Number(pdfSettings.logoHeight) || (logoWidth * (9.1 / 56));
-    let logoX = typeof pdfSettings.logoX === 'number' && !isNaN(pdfSettings.logoX) ? pdfSettings.logoX : 14;
-    let logoY = typeof pdfSettings.logoY === 'number' && !isNaN(pdfSettings.logoY) ? pdfSettings.logoY : 12;
+
+    let logoX = 14;
+    if (typeof pdfSettings.logoX === 'number' && !isNaN(pdfSettings.logoX)) {
+      const rawX = pdfSettings.logoX;
+      // If rawX is around 3.5 or less (old bugged percentage or corner value), use standard 14mm left margin
+      if (rawX <= 3.8) {
+        logoX = 14;
+      } else if (rawX <= 100 && rawX > 14) {
+        // Percentage of 210mm
+        logoX = (rawX / 100) * 210;
+      } else {
+        logoX = rawX;
+      }
+    }
+
+    let logoY = 12;
+    if (typeof pdfSettings.logoY === 'number' && !isNaN(pdfSettings.logoY)) {
+      const rawY = pdfSettings.logoY;
+      if (rawY <= 3.0) {
+        logoY = 12;
+      } else if (rawY <= 100 && rawY > 12) {
+        logoY = (rawY / 100) * 297;
+      } else {
+        logoY = rawY;
+      }
+    }
 
     if (pdfSettings.logoAlignment === 'center') {
       logoX = (210 - logoWidth) / 2;
@@ -278,7 +310,10 @@ export async function generateInvoicePDF(
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(26);
   doc.setTextColor(14, 56, 122); // Royal navy blue
-  doc.text(pdfSettings.invoiceTitle || 'INVOICE', 196, headerRightY, { align: 'right' });
+  const invTitle = (!pdfSettings.invoiceTitle || pdfSettings.invoiceTitle.trim() === 'TAX INVOICE')
+    ? 'INVOICE'
+    : pdfSettings.invoiceTitle;
+  doc.text(invTitle, 196, headerRightY, { align: 'right' });
 
   // ORDER NO : SVE02142
   doc.setFont('helvetica', 'bold');
@@ -702,10 +737,41 @@ export async function generateQuotationPDF(quotation: any, company: any, custome
       console.error('Failed to draw custom A4 letterhead background for quote:', e);
     }
   } else {
-    const qLogoWidth = Number(quotePdfSettings.logoWidth) || 56;
+    // Standard Season Travels logo dimensions on A4: 56mm x 9.1mm, positioned at x: 14mm, y: 12mm
+    let qLogoWidth = 56;
+    if (quotePdfSettings.logoWidth) {
+      const w = Number(quotePdfSettings.logoWidth);
+      if (w > 0) {
+        // If stored as percentage (<= 45%), convert to mm: (w / 100) * 210
+        qLogoWidth = w <= 45 ? (w / 100) * 210 : w;
+      }
+    }
     const qLogoHeight = Number(quotePdfSettings.logoHeight) || (qLogoWidth * (9.1 / 56));
-    let qLogoX = typeof quotePdfSettings.logoX === 'number' && !isNaN(quotePdfSettings.logoX) ? quotePdfSettings.logoX : 14;
-    let qLogoY = typeof quotePdfSettings.logoY === 'number' && !isNaN(quotePdfSettings.logoY) ? quotePdfSettings.logoY : 12;
+
+    let qLogoX = 14;
+    if (typeof quotePdfSettings.logoX === 'number' && !isNaN(quotePdfSettings.logoX)) {
+      const rawX = quotePdfSettings.logoX;
+      // If rawX is around 3.5 or less (old bugged percentage or corner value), use standard 14mm left margin
+      if (rawX <= 3.8) {
+        qLogoX = 14;
+      } else if (rawX <= 100 && rawX > 14) {
+        qLogoX = (rawX / 100) * 210;
+      } else {
+        qLogoX = rawX;
+      }
+    }
+
+    let qLogoY = 12;
+    if (typeof quotePdfSettings.logoY === 'number' && !isNaN(quotePdfSettings.logoY)) {
+      const rawY = quotePdfSettings.logoY;
+      if (rawY <= 3.0) {
+        qLogoY = 12;
+      } else if (rawY <= 100 && rawY > 12) {
+        qLogoY = (rawY / 100) * 297;
+      } else {
+        qLogoY = rawY;
+      }
+    }
 
     if (quotePdfSettings.logoAlignment === 'center') {
       qLogoX = (210 - qLogoWidth) / 2;

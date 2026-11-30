@@ -76,7 +76,7 @@ const CompanySchema = new Schema<ICompany>({
   footerText: { type: String },
   pdfSettings: {
     primaryColor: { type: String, default: '#0284c7' },
-    invoiceTitle: { type: String, default: 'TAX INVOICE' },
+    invoiceTitle: { type: String, default: 'INVOICE' },
     quotationTitle: { type: String, default: 'FLIGHT QUOTATION' },
     invoiceTerms: { type: String, default: '' },
     quotationTerms: { type: String, default: '' },

@@ -80,7 +80,7 @@ export default function CompaniesPage() {
 
   // PDF Customization State
   const [pdfPrimaryColor, setPdfPrimaryColor] = useState('#0284c7');
-  const [pdfInvoiceTitle, setPdfInvoiceTitle] = useState('TAX INVOICE');
+  const [pdfInvoiceTitle, setPdfInvoiceTitle] = useState('INVOICE');
   const [pdfQuotationTitle, setPdfQuotationTitle] = useState('FLIGHT QUOTATION');
   const [pdfInvoiceTerms, setPdfInvoiceTerms] = useState('');
   const [pdfQuotationTerms, setPdfQuotationTerms] = useState('');
@@ -97,9 +97,10 @@ export default function CompaniesPage() {
   const [pdfSaving, setPdfSaving] = useState(false);
   const [pdfSaved, setPdfSaved] = useState(false);
   // Logo drag position state (percentage of canvas width/height)
-  const [logoX, setLogoX] = useState(3.5);   // % from left
-  const [logoY, setLogoY] = useState(2.8);    // % from top
-  const [logoWidth, setLogoWidth] = useState(26); // % of canvas width
+  // Standard A4 margin: 14mm / 210mm = 6.67%, top: 12mm / 297mm = 4.04%, width: 56mm / 210mm = 26.67%
+  const [logoX, setLogoX] = useState(6.67);   // % from left
+  const [logoY, setLogoY] = useState(4.04);   // % from top
+  const [logoWidth, setLogoWidth] = useState(26.67); // % of canvas width
   const [isDraggingLogo, setIsDraggingLogo] = useState(false);
   const [dragStart, setDragStart] = useState<{mx:number;my:number;lx:number;ly:number} | null>(null);
   const [pdfPreviewMode, setPdfPreviewMode] = useState<'invoice' | 'quotation'>('invoice');
@@ -503,7 +504,8 @@ export default function CompaniesPage() {
 
       const ps = (selectedCompany as any).pdfSettings || {};
       setPdfPrimaryColor(ps.primaryColor || '#0284c7');
-      setPdfInvoiceTitle(ps.invoiceTitle || 'TAX INVOICE');
+      const loadedTitle = ps.invoiceTitle;
+      setPdfInvoiceTitle(!loadedTitle || loadedTitle === 'TAX INVOICE' ? 'INVOICE' : loadedTitle);
       setPdfQuotationTitle(ps.quotationTitle || 'FLIGHT QUOTATION');
       setPdfInvoiceTerms(ps.invoiceTerms || selectedCompany.termsAndConditions || '');
       setPdfQuotationTerms(ps.quotationTerms || selectedCompany.termsAndConditions || '');
@@ -512,9 +514,11 @@ export default function CompaniesPage() {
       setPdfShowAirlineLogo(ps.showAirlineLogo !== false);
       setPdfShowPaidStamp(ps.showPaidStamp !== false);
       setPdfCustomLogoUrl(ps.customLogoUrl || '');
-      setLogoX(typeof ps.logoX === 'number' ? ps.logoX : 3.5);
-      setLogoY(typeof ps.logoY === 'number' ? ps.logoY : 2.8);
-      setLogoWidth(typeof ps.logoWidth === 'number' ? ps.logoWidth : 26);
+      const rawX = typeof ps.logoX === 'number' ? ps.logoX : 6.67;
+      setLogoX(rawX <= 3.8 ? 6.67 : rawX);
+      const rawY = typeof ps.logoY === 'number' ? ps.logoY : 4.04;
+      setLogoY(rawY <= 3.0 ? 4.04 : rawY);
+      setLogoWidth(typeof ps.logoWidth === 'number' && ps.logoWidth > 0 ? ps.logoWidth : 26.67);
       // Letterhead gallery
       const gallery: string[] = Array.isArray(ps.letterheadGallery) ? ps.letterheadGallery : (ps.letterheadUrl ? [ps.letterheadUrl] : []);
       setPdfLetterheadGallery(gallery);
@@ -1308,7 +1312,7 @@ export default function CompaniesPage() {
                         }`}
                       >
                         <FileText className="w-3.5 h-3.5" />
-                        <span>Tax Invoice</span>
+                        <span>Invoice</span>
                       </button>
                       <button
                         type="button"
@@ -1503,9 +1507,9 @@ export default function CompaniesPage() {
                         <button
                           type="button"
                           onClick={() => {
-                            setLogoX(3.5);
-                            setLogoY(2.8);
-                            setLogoWidth(26);
+                            setLogoX(6.67);
+                            setLogoY(4.04);
+                            setLogoWidth(26.67);
                           }}
                           className="text-[10px] text-slate-400 hover:text-sky-500 font-semibold underline cursor-pointer"
                         >
@@ -1526,8 +1530,8 @@ export default function CompaniesPage() {
                           <button
                             type="button"
                             onClick={() => {
-                              setLogoX(3.5);
-                              setLogoY(2.8);
+                              setLogoX(6.67);
+                              setLogoY(4.04);
                             }}
                             className="py-1.5 text-xs font-semibold rounded-lg border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-900 text-slate-700 dark:text-slate-300 cursor-pointer"
                           >
@@ -1536,8 +1540,8 @@ export default function CompaniesPage() {
                           <button
                             type="button"
                             onClick={() => {
-                              setLogoX(37);
-                              setLogoY(2.8);
+                              setLogoX(Math.round((100 - logoWidth) / 2));
+                              setLogoY(4.04);
                             }}
                             className="py-1.5 text-xs font-semibold rounded-lg border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-900 text-slate-700 dark:text-slate-300 cursor-pointer"
                           >
@@ -1546,8 +1550,8 @@ export default function CompaniesPage() {
                           <button
                             type="button"
                             onClick={() => {
-                              setLogoX(70);
-                              setLogoY(2.8);
+                              setLogoX(Math.round(100 - logoWidth - 6.67));
+                              setLogoY(4.04);
                             }}
                             className="py-1.5 text-xs font-semibold rounded-lg border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-900 text-slate-700 dark:text-slate-300 cursor-pointer"
                           >
@@ -1672,7 +1676,7 @@ export default function CompaniesPage() {
                           type="text"
                           value={pdfInvoiceTitle}
                           onChange={(e) => setPdfInvoiceTitle(e.target.value)}
-                          placeholder="TAX INVOICE"
+                          placeholder="INVOICE"
                           className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs font-bold"
                         />
                       </div>
