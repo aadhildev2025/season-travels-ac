@@ -67,12 +67,29 @@ export function extractPNR(primaryDoc: any, fallbackDoc?: any): string {
 export const FLIGHT_REGEX = /^\s*(?:(\d+)\s+)?([A-Z0-9]{2})\s*(\d{1,4})\s+([0-9]{1,2}[A-Z]{3})\s+([A-Z]{3}\s*[-/]?\s*[A-Z]{3})\s+([0-9]{2}:?[0-9]{2})\s+([0-9]{2}:?[0-9]{2}(?:\+\d)?)/i;
 
 export async function resolveAirlineLogo(item: any): Promise<string | null> {
+  const rawName = (item.airlineName || '').trim().toUpperCase();
+  const isSpecialNonAirline =
+    !item.airlineCode &&
+    !item.flightNumber &&
+    (rawName === 'CHILD' || rawName === 'INFANT' || rawName.startsWith('CHILD ') || rawName.startsWith('INFANT ') || rawName.includes('VISA') || rawName.includes('INSURANCE') || rawName.includes('HOTEL'));
+
+  if (isSpecialNonAirline) {
+    return null;
+  }
+
   const code = (
     item.airlineCode ||
     (item.flightNumber ? item.flightNumber.slice(0, 2) : '') ||
     (item.description ? item.description.match(/\b([A-Z0-9]{2})\s*\d{3,4}\b/)?.[1] : '') ||
-    'TK'
+    ''
   ).toUpperCase();
+
+  if (!code && !(item.airlineName && item.airlineName.toLowerCase().includes('turkish'))) {
+    if (item.logoUrl && item.logoUrl.startsWith('data:image')) {
+      return item.logoUrl;
+    }
+    return null;
+  }
 
   // 1. Check pre-cached presets
   if (code && AIRLINE_LOGOS_PRESET[code]) {
@@ -117,7 +134,7 @@ export async function resolveAirlineLogo(item: any): Promise<string | null> {
     } catch {}
   }
 
-  return TURKISH_AIRLINES_LOGO_BASE64;
+  return null;
 }
 
 export function formatFlightItems(rawItems: any[]) {
@@ -126,14 +143,17 @@ export function formatFlightItems(rawItems: any[]) {
       item.airlineCode ||
       (item.flightNumber ? item.flightNumber.slice(0, 2) : '') ||
       (item.description ? item.description.match(/\b([A-Z0-9]{2})\s*\d{3,4}\b/)?.[1] : '') ||
-      'TK'
+      ''
     ).toUpperCase();
 
     let pType = (item.passengerName || 'ADULT').toUpperCase().trim();
     if (pType.includes('/') || pType.length > 15) {
       pType = 'ADULT';
     }
-    const title = `${airlineCode} ${pType}`;
+    const rawItemName = (item.airlineName || '').toUpperCase().trim();
+    const title = airlineCode
+      ? `${airlineCode} ${pType}`
+      : rawItemName || (item.route || pType).toUpperCase().trim();
 
     const descLines: string[] = [];
     if (item.description) {
@@ -487,12 +507,12 @@ export async function generateInvoicePDF(
     didDrawCell: (data: any) => {
       if (data.column.index === 1 && data.section === 'body') {
         const itemInfo = processedItems[data.row.index];
-        const logo = itemLogos[data.row.index] || TURKISH_AIRLINES_LOGO_BASE64;
+        const logo = itemLogos[data.row.index];
         const logoSize = 15;
         const logoX = data.cell.x + 2.5;
         const logoY = data.cell.y + 3.8;
 
-        // Draw Airline Logo
+        // Draw Airline Logo only if resolved (skip for CHILD / INFANT / non-airline items)
         if (logo && logo.startsWith('data:image')) {
           try {
             doc.addImage(logo, 'PNG', logoX, logoY, logoSize, logoSize);
@@ -502,7 +522,7 @@ export async function generateInvoicePDF(
           }
         }
 
-        const textX = data.cell.x + 20;
+        const textX = logo && logo.startsWith('data:image') ? data.cell.x + 20 : data.cell.x + 4;
         let curY = data.cell.y + 6.0;
 
         // 1. Draw Title Line
@@ -1029,12 +1049,12 @@ export async function generateQuotationPDF(quotation: any, company: any, custome
     didDrawCell: (data: any) => {
       if (data.column.index === 1 && data.section === 'body') {
         const itemInfo = processedItems[data.row.index];
-        const logo = itemLogos[data.row.index] || TURKISH_AIRLINES_LOGO_BASE64;
+        const logo = itemLogos[data.row.index];
         const logoSize = 15; // 15mm x 15mm proportional dimensions matching reference
         const logoX = data.cell.x + 2.5;
         const logoY = data.cell.y + 3.8;
 
-        // Draw Airline Logo
+        // Draw Airline Logo only if resolved (skip for CHILD / INFANT / non-airline items)
         if (logo && logo.startsWith('data:image')) {
           try {
             doc.addImage(logo, 'PNG', logoX, logoY, logoSize, logoSize);
@@ -1044,7 +1064,7 @@ export async function generateQuotationPDF(quotation: any, company: any, custome
           }
         }
 
-        const textX = data.cell.x + 20; // 20mm left margin provides 2.5mm clear space after logo
+        const textX = logo && logo.startsWith('data:image') ? data.cell.x + 20 : data.cell.x + 4; // 20mm left margin provides 2.5mm clear space after logo
         let curY = data.cell.y + 6.0;
 
         // 1. Draw Title Line: e.g. "TK ADULT" or "QR ADULT"

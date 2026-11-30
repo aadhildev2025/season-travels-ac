@@ -117,6 +117,10 @@ function QuotationsContent() {
 
   // Mark as Sent Action
   const handleMarkAsSent = async (id: string) => {
+    const target = quotations.find((q) => q._id === id);
+    if (target && (target.status === 'INVOICED' || target.status === 'CONVERTED' || target.convertedInvoiceId)) {
+      return;
+    }
     setUpdatingStatusId(id);
     const res = await fetchApi('/api/quotations', {
       method: 'PATCH',

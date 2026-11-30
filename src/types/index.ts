@@ -275,6 +275,8 @@ export interface IQuotation {
   customerMobile: string;
   quotationDate: string;
   validUntil: string;
+  expiryHours?: number;
+  quotePaymentStatus?: 'PAID' | 'DUE';
   currency: string;
   exchangeRate: number;
   baseCurrency: string;
@@ -352,6 +354,17 @@ export interface IInvoice {
   vendorCostAmount?: number;
   vendorCostPaid?: boolean;
   vendorCostNote?: string;
+  vendorCostDate?: string;
+  vendorCostItems?: {
+    itemIndex: number;
+    itemName: string;
+    vendorId: string;
+    vendorName?: string;
+    amount: number;
+    date: string;
+    note?: string;
+  }[];
+  quotePaymentStatus?: 'PAID' | 'DUE';
   paymentStatus: 'DRAFT' | 'ISSUED' | 'PARTIALLY_PAID' | 'PAID' | 'OVERDUE' | 'CANCELLED';
   notes?: string;
   terms?: string;

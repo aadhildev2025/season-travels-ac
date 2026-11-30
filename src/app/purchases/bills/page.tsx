@@ -614,91 +614,201 @@ function BillsContent() {
         </div>
       )}
 
-      {/* View Bill Modal */}
-      {viewBill && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-xs">
-          <div className="bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-lg shadow-2xl p-6 space-y-4">
-            <div className="flex justify-between items-start border-b border-slate-200 dark:border-slate-800 pb-3">
-              <div>
-                <div className="flex items-center space-x-2">
-                  <h3 className="font-bold text-base font-mono">{viewBill.billNumber}</h3>
+      {/* View Bill Document Modal (Zoho-style Bill Preview matching Quotation/Invoice & 9th Image) */}
+      {viewBill && (() => {
+        const billTotal = Number(viewBill.totalAmount) || 0;
+        const billPaid = viewBill.status === 'PAID' ? billTotal : (Number(viewBill.paidAmount) || 0);
+        const balanceDue = Math.max(0, billTotal - billPaid);
+        const isBillPaid = viewBill.status === 'PAID' || balanceDue <= 0;
+
+        return (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-xs overflow-y-auto">
+            <div className="w-full max-w-3xl my-6 space-y-3">
+              {/* Top Action Bar */}
+              <div className="bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 shadow-xl">
+                <div className="flex items-center space-x-2.5">
+                  <h3 className="font-black text-lg font-mono text-slate-900 dark:text-white">
+                    {viewBill.billNumber}
+                  </h3>
                   <span
-                    className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
-                      viewBill.status === 'PAID' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'
+                    className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                      isBillPaid
+                        ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 border border-emerald-300 dark:border-emerald-700'
+                        : 'bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-400 border border-amber-300 dark:border-amber-700'
                     }`}
                   >
                     {viewBill.status}
                   </span>
                 </div>
-                <p className="text-xs text-slate-500 mt-0.5">Vendor: {viewBill.vendorName}</p>
-              </div>
-              <button onClick={() => setViewBill(null)} className="text-slate-400 hover:text-slate-600">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
 
-            <div className="grid grid-cols-2 gap-3 text-xs bg-slate-50 dark:bg-slate-900 p-3 rounded-xl">
-              <div>
-                <span className="text-slate-400 text-[10px] block">Bill Date</span>
-                <span className="font-semibold">{viewBill.billDate}</span>
+                <div className="flex items-center space-x-2">
+                  {!isBillPaid && (
+                    <button
+                      onClick={() => handleMarkAsPaid(viewBill)}
+                      className="px-3.5 py-1.5 bg-emerald-500 hover:bg-emerald-600 text-white rounded-xl text-xs font-semibold cursor-pointer transition"
+                    >
+                      Mark as Paid
+                    </button>
+                  )}
+                  <button
+                    onClick={() => window.print()}
+                    className="px-3.5 py-1.5 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-semibold flex items-center space-x-1.5 cursor-pointer transition"
+                  >
+                    <Download className="w-3.5 h-3.5 text-sky-500" />
+                    <span>Print / PDF</span>
+                  </button>
+                  <button
+                    onClick={() => setViewBill(null)}
+                    className="p-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-lg cursor-pointer"
+                  >
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
               </div>
-              <div>
-                <span className="text-slate-400 text-[10px] block">Due Date</span>
-                <span className="font-semibold">{viewBill.dueDate || '-'}</span>
-              </div>
-              <div>
-                <span className="text-slate-400 text-[10px] block">Order Ref</span>
-                <span className="font-semibold font-mono">{viewBill.orderNumber || '-'}</span>
-              </div>
-              <div>
-                <span className="text-slate-400 text-[10px] block">Total Amount</span>
-                <span className="font-semibold font-mono text-sky-600 dark:text-sky-400">
-                  {viewBill.currency} {viewBill.totalAmount.toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                </span>
-              </div>
-            </div>
 
-            {/* Line items */}
-            <div className="space-y-1.5">
-              <span className="text-xs font-bold text-slate-500 uppercase">Items</span>
-              <div className="space-y-1">
-                {viewBill.items?.map((it, idx) => (
-                  <div key={idx} className="flex justify-between text-xs p-2 bg-slate-50 dark:bg-slate-900 rounded-lg">
-                    <span>{it.description} (x{it.quantity})</span>
-                    <span className="font-mono font-semibold">
-                      {viewBill.currency} {it.total.toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                    </span>
+              {/* Printable Bill Document */}
+              <div className="relative overflow-hidden bg-white text-slate-900 rounded-2xl border border-slate-200 shadow-2xl p-8 sm:p-10 space-y-6">
+                {/* Corner PAID Ribbon */}
+                {isBillPaid && (
+                  <div className="absolute top-6 -left-10 w-36 bg-emerald-500 text-white text-center text-[11px] font-black uppercase tracking-widest py-1 -rotate-45 shadow-md select-none">
+                    PAID
                   </div>
-                ))}
-              </div>
-            </div>
+                )}
 
-            {viewBill.notes && (
-              <div className="text-xs text-slate-500 bg-slate-50 dark:bg-slate-900 p-2.5 rounded-lg">
-                <span className="font-semibold block mb-0.5">Notes:</span>
-                {viewBill.notes}
-              </div>
-            )}
+                {/* Header Row: Company Details (left) & Bill Title (right) */}
+                <div className="flex justify-between items-start gap-6">
+                  <div className="text-xs text-slate-600 space-y-0.5 pl-4">
+                    <div className="font-bold text-sm text-slate-900 uppercase">
+                      {selectedCompany?.name || 'Season Travels'}
+                    </div>
+                    {selectedCompany?.address && <div>{selectedCompany.address}</div>}
+                    {selectedCompany?.country && <div>{selectedCompany.country}</div>}
+                    {selectedCompany?.phone && <div>{selectedCompany.phone}</div>}
+                    {selectedCompany?.email && <div>{selectedCompany.email}</div>}
+                  </div>
 
-            <div className="flex justify-end space-x-2 pt-3 border-t border-slate-200 dark:border-slate-800">
-              {viewBill.status !== 'PAID' && (
-                <button
-                  onClick={() => handleMarkAsPaid(viewBill)}
-                  className="px-4 py-2 bg-emerald-500 hover:bg-emerald-600 text-white rounded-xl text-xs font-semibold cursor-pointer"
-                >
-                  Mark as Paid
-                </button>
-              )}
-              <button
-                onClick={() => setViewBill(null)}
-                className="px-4 py-2 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-xl text-xs font-semibold cursor-pointer"
-              >
-                Close
-              </button>
+                  <div className="text-right space-y-2">
+                    <div>
+                      <div className="text-3xl font-light text-slate-900 tracking-tight">Bill</div>
+                      <div className="text-xs font-bold text-slate-800 mt-0.5">
+                        Bill# {viewBill.billNumber}
+                      </div>
+                    </div>
+                    <div className="pt-1">
+                      <div className="text-[11px] font-semibold text-slate-500">Balance Due</div>
+                      <div className="text-base font-black text-slate-900 font-mono">
+                        {viewBill.currency}{balanceDue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Bill From & Meta Dates Row */}
+                <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end gap-4 pt-4">
+                  <div className="text-xs space-y-0.5">
+                    <div className="text-slate-500 font-medium">Bill From</div>
+                    <div className="font-bold text-sm text-slate-900 uppercase">
+                      {viewBill.vendorName || 'Vendor'}
+                    </div>
+                  </div>
+
+                  <div className="text-xs space-y-1.5 min-w-[230px]">
+                    <div className="flex justify-between gap-6">
+                      <span className="text-slate-500">Order Number :</span>
+                      <span className="font-semibold text-slate-800 font-mono">{viewBill.orderNumber || '-'}</span>
+                    </div>
+                    <div className="flex justify-between gap-6">
+                      <span className="text-slate-500">Bill Date :</span>
+                      <span className="font-semibold text-slate-800">{viewBill.billDate}</span>
+                    </div>
+                    <div className="flex justify-between gap-6">
+                      <span className="text-slate-500">DueDate :</span>
+                      <span className="font-semibold text-slate-800">{viewBill.dueDate || viewBill.billDate}</span>
+                    </div>
+                    <div className="flex justify-between gap-6">
+                      <span className="text-slate-500">Terms :</span>
+                      <span className="font-semibold text-slate-800">Due On Receipt</span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Items Table */}
+                <div className="border-b border-slate-300">
+                  <table className="w-full text-xs">
+                    <thead>
+                      <tr className="bg-[#3d3d3d] text-white">
+                        <th className="py-2.5 px-3 text-center w-10 font-semibold">#</th>
+                        <th className="py-2.5 px-3 text-left font-semibold">Item & Description</th>
+                        <th className="py-2.5 px-3 text-right w-16 font-semibold">Qty</th>
+                        <th className="py-2.5 px-3 text-right w-24 font-semibold">Rate</th>
+                        <th className="py-2.5 px-3 text-right w-28 font-semibold">Amount</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-200">
+                      {(viewBill.items || []).map((it: any, idx: number) => (
+                        <tr key={idx}>
+                          <td className="py-4 px-3 text-center text-slate-600 align-top">{idx + 1}</td>
+                          <td className="py-4 px-3 text-slate-800 align-top whitespace-pre-line font-medium">
+                            {it.description || it.itemName || 'Vendor Purchase'}
+                          </td>
+                          <td className="py-4 px-3 text-right font-mono text-slate-700 align-top">
+                            {Number(it.quantity || 1).toFixed(2)}
+                          </td>
+                          <td className="py-4 px-3 text-right font-mono text-slate-700 align-top">
+                            {Number(it.unitPrice || it.total || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                          </td>
+                          <td className="py-4 px-3 text-right font-mono font-semibold text-slate-900 align-top">
+                            {Number(it.total || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                {/* Totals Block */}
+                <div className="flex justify-end">
+                  <div className="w-full max-w-xs text-xs space-y-2">
+                    <div className="flex justify-between px-3">
+                      <span className="text-slate-600">Sub Total</span>
+                      <span className="font-mono text-slate-800">
+                        {Number(viewBill.subtotal || billTotal).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      </span>
+                    </div>
+                    <div className="flex justify-between px-3 font-bold text-slate-900">
+                      <span>Total</span>
+                      <span className="font-mono">
+                        {viewBill.currency}{billTotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      </span>
+                    </div>
+                    {billPaid > 0 && (
+                      <div className="flex justify-between px-3">
+                        <span className="text-slate-600">Payments Made</span>
+                        <span className="font-mono text-rose-600 font-semibold">
+                          (-) {billPaid.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                        </span>
+                      </div>
+                    )}
+                    <div className="flex justify-between px-3 py-2 bg-slate-100 rounded font-bold text-slate-900">
+                      <span>Balance Due</span>
+                      <span className="font-mono">
+                        {viewBill.currency}{balanceDue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {viewBill.notes && (
+                  <div className="pt-4 border-t border-slate-200 text-xs text-slate-500">
+                    <span className="font-semibold text-slate-700">Notes: </span>
+                    {viewBill.notes}
+                  </div>
+                )}
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
     </div>
   );
 }

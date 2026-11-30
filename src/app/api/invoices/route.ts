@@ -291,7 +291,15 @@ export async function PUT(req: NextRequest) {
 
     await connectToDatabase();
     const body = await req.json();
-    const { id, vendorCostVendorId, vendorCostAmount, vendorCostPaid, vendorCostNote } = body;
+    const {
+      id,
+      vendorCostVendorId,
+      vendorCostAmount,
+      vendorCostPaid,
+      vendorCostNote,
+      vendorCostDate,
+      vendorCostItems,
+    } = body;
 
     if (!id) return jsonError('Invoice id is required', 400);
 
@@ -302,31 +310,89 @@ export async function PUT(req: NextRequest) {
       return jsonError('Forbidden: No access to company', 403);
     }
 
-    if (invoice.vendorCostPaid) {
+    const existingVendorItems: any[] = Array.isArray((invoice as any).vendorCostItems)
+      ? (invoice as any).vendorCostItems
+      : [];
+    const incomingItems: any[] = Array.isArray(vendorCostItems) ? vendorCostItems : [];
+
+    // Lock only if already fully paid and no new separate item payments are being added
+    if (invoice.vendorCostPaid && incomingItems.length === 0) {
       return jsonError('Vendor cost is already marked as paid and locked', 400);
     }
 
+    const effectiveDate = vendorCostDate || new Date().toISOString().split('T')[0];
+    const vendorDoc = vendorCostVendorId ? await Vendor.findById(vendorCostVendorId).lean() : null;
+    const resolvedVendorName = (vendorDoc as any)?.vendorName || (vendorDoc as any)?.displayName || 'Vendor';
+
+    const mergedVendorItems = [
+      ...existingVendorItems,
+      ...incomingItems.map((it: any) => ({
+        itemIndex: Number(it.itemIndex),
+        itemName: it.itemName || '',
+        vendorId: vendorCostVendorId || '',
+        vendorName: resolvedVendorName,
+        amount: Number(it.amount) || 0,
+        date: effectiveDate,
+        note: vendorCostNote || '',
+      })),
+    ];
+
+    const totalItemsCount = Array.isArray(invoice.items) ? invoice.items.length : 0;
+    const paidItemIndices = new Set(mergedVendorItems.map((it: any) => it.itemIndex));
+    const allItemsPaid =
+      totalItemsCount > 0 && incomingItems.length > 0
+        ? paidItemIndices.size >= totalItemsCount
+        : Boolean(vendorCostPaid);
+
+    const totalPaidCost =
+      mergedVendorItems.length > 0
+        ? mergedVendorItems.reduce((sum: number, it: any) => sum + (Number(it.amount) || 0), 0)
+        : Number(vendorCostAmount) || 0;
+
     const updateData: any = {};
     if (vendorCostVendorId !== undefined) updateData.vendorCostVendorId = vendorCostVendorId;
-    if (vendorCostAmount !== undefined) updateData.vendorCostAmount = Number(vendorCostAmount) || 0;
-    if (vendorCostPaid !== undefined) updateData.vendorCostPaid = Boolean(vendorCostPaid);
+    if (vendorCostAmount !== undefined) updateData.vendorCostAmount = totalPaidCost;
+    if (vendorCostDate !== undefined) updateData.vendorCostDate = effectiveDate;
+    if (incomingItems.length > 0) updateData.vendorCostItems = mergedVendorItems;
+    updateData.vendorCostPaid = allItemsPaid;
     if (vendorCostNote !== undefined) updateData.vendorCostNote = vendorCostNote;
 
     const updated = await Invoice.findByIdAndUpdate(id, { $set: updateData }, { new: true });
 
     // When marked as PAID with a valid vendor and amount, sync to Purchase Bills
-    const finalPaid = vendorCostPaid !== undefined ? Boolean(vendorCostPaid) : invoice.vendorCostPaid;
     const finalVendorId = vendorCostVendorId !== undefined ? vendorCostVendorId : invoice.vendorCostVendorId;
-    const finalAmount = vendorCostAmount !== undefined ? (Number(vendorCostAmount) || 0) : (invoice.vendorCostAmount || 0);
+    const batchAmount = Number(vendorCostAmount) || 0;
     const finalNote = vendorCostNote !== undefined ? vendorCostNote : (invoice.vendorCostNote || '');
 
-    if (finalPaid && finalVendorId && finalAmount > 0) {
-      const vendorDoc = await Vendor.findById(finalVendorId).lean();
-      const resolvedVendorName = (vendorDoc as any)?.vendorName || (vendorDoc as any)?.displayName || 'Vendor';
-      const billNumber = `BILL-${invoice.invoiceNumber}`;
+    if (finalVendorId && batchAmount > 0) {
+      const suffix = incomingItems.length > 0 && existingVendorItems.length > 0 ? `-${existingVendorItems.length + 1}` : '';
+      const billNumber = `BILL-${invoice.invoiceNumber}${suffix}`;
+      const orderRef = suffix ? `${invoice.invoiceNumber}${suffix}` : invoice.invoiceNumber;
+
+      const billItems =
+        incomingItems.length > 0
+          ? incomingItems.map((it: any) => {
+              const invItem = invoice.items?.[it.itemIndex];
+              return {
+                description: invItem
+                  ? `${invItem.airlineName || it.itemName || 'Flight Item'}\n${invItem.description || invItem.route || ''}`.trim()
+                  : it.itemName || `Vendor / Ticket Cost (${invoice.invoiceNumber})`,
+                quantity: invItem?.quantity || 1,
+                unitPrice: Number(it.amount) || 0,
+                total: Number(it.amount) || 0,
+              };
+            })
+          : [
+              {
+                description: `Vendor / Ticket Cost (${invoice.invoiceNumber})`,
+                quantity: 1,
+                unitPrice: batchAmount,
+                total: batchAmount,
+              },
+            ];
 
       await Bill.findOneAndUpdate(
-        { companyId: invoice.companyId, orderNumber: invoice.invoiceNumber },
+        { companyId: invoice.companyId, orderNumber: orderRef },
         {
           $set: {
             billNumber,
@@ -334,21 +400,15 @@ export async function PUT(req: NextRequest) {
             vendorName: resolvedVendorName,
             companyId: invoice.companyId,
             financialYearId: invoice.financialYearId || '',
-            billDate: new Date().toISOString().split('T')[0],
-            orderNumber: invoice.invoiceNumber,
+            billDate: effectiveDate,
+            dueDate: effectiveDate,
+            orderNumber: orderRef,
             currency: invoice.currency || 'SEK',
-            items: [
-              {
-                itemName: `Vendor / Ticket Cost (${invoice.invoiceNumber})`,
-                quantity: 1,
-                unitPrice: finalAmount,
-                total: finalAmount,
-              },
-            ],
-            subtotal: finalAmount,
+            items: billItems,
+            subtotal: batchAmount,
             taxAmount: 0,
-            totalAmount: finalAmount,
-            paidAmount: finalAmount,
+            totalAmount: batchAmount,
+            paidAmount: batchAmount,
             status: 'PAID',
             notes: finalNote || `Vendor payment for Invoice ${invoice.invoiceNumber}`,
           },

@@ -69,6 +69,8 @@ export default function InvoicesPage() {
   const [vendorCostAmount, setVendorCostAmount] = useState<number>(0);
   const [vendorCostStatus, setVendorCostStatus] = useState<'PAID' | 'UNPAID'>('UNPAID');
   const [vendorCostNote, setVendorCostNote] = useState('');
+  const [vendorCostDate, setVendorCostDate] = useState(() => new Date().toISOString().split('T')[0]);
+  const [selectedVendorItemIndices, setSelectedVendorItemIndices] = useState<number[]>([]);
   const [savingVendorCost, setSavingVendorCost] = useState(false);
 
   const handleOpenViewInvoice = async (inv: any) => {
@@ -76,9 +78,15 @@ export default function InvoicesPage() {
     setViewInvoiceQuote(null);
     // Populate vendor cost form from existing saved data
     setVendorCostVendorId(inv.vendorCostVendorId || '');
-    setVendorCostAmount(inv.vendorCostAmount || 0);
+    setVendorCostAmount(0);
     setVendorCostStatus(inv.vendorCostPaid ? 'PAID' : 'UNPAID');
-    setVendorCostNote(inv.vendorCostNote || '');
+    setVendorCostNote('');
+    setVendorCostDate(inv.vendorCostDate || new Date().toISOString().split('T')[0]);
+    const alreadyPaidIndices = new Set((inv.vendorCostItems || []).map((x: any) => x.itemIndex));
+    const unpaidIndices = (inv.items || [])
+      .map((_: any, i: number) => i)
+      .filter((i: number) => !alreadyPaidIndices.has(i));
+    setSelectedVendorItemIndices(unpaidIndices);
     if (inv.quotationId) {
       setLoadingInvoiceDetail(true);
       const qRes = await fetchApi(`/api/quotations?companyId=${selectedCompany?._id}&id=${inv.quotationId}`);
@@ -99,6 +107,26 @@ export default function InvoicesPage() {
       alert('Please enter the amount paid to the vendor.');
       return;
     }
+    const itemsList = viewInvoice.items || [];
+    if (itemsList.length > 0 && selectedVendorItemIndices.length === 0) {
+      alert('Please select at least one item to pay for the vendor.');
+      return;
+    }
+
+    const perItemAmount =
+      selectedVendorItemIndices.length > 0
+        ? Number((Number(vendorCostAmount) / selectedVendorItemIndices.length).toFixed(2))
+        : Number(vendorCostAmount) || 0;
+
+    const vendorCostItemsPayload = selectedVendorItemIndices.map((idx) => {
+      const it = itemsList[idx];
+      return {
+        itemIndex: idx,
+        itemName: it?.airlineName || it?.route || `Item #${idx + 1}`,
+        amount: perItemAmount,
+      };
+    });
+
     setSavingVendorCost(true);
     const res = await fetchApi('/api/invoices', {
       method: 'PUT',
@@ -106,18 +134,24 @@ export default function InvoicesPage() {
         id: viewInvoice._id,
         vendorCostVendorId,
         vendorCostAmount: Number(vendorCostAmount) || 0,
+        vendorCostDate,
         vendorCostPaid: true,
         vendorCostNote,
+        vendorCostItems: vendorCostItemsPayload,
       }),
     });
     if (res.success) {
-      setViewInvoice((prev: any) => ({
-        ...prev,
-        vendorCostVendorId,
-        vendorCostAmount: Number(vendorCostAmount) || 0,
-        vendorCostPaid: true,
-        vendorCostNote,
-      }));
+      const updatedInv = res.data?.invoice;
+      if (updatedInv) {
+        setViewInvoice(updatedInv);
+        const alreadyPaid = new Set((updatedInv.vendorCostItems || []).map((x: any) => x.itemIndex));
+        const remaining = (updatedInv.items || [])
+          .map((_: any, i: number) => i)
+          .filter((i: number) => !alreadyPaid.has(i));
+        setSelectedVendorItemIndices(remaining);
+        setVendorCostAmount(0);
+        setVendorCostNote('');
+      }
       setNotification('✓ Vendor payment recorded & added to Purchase Bills!');
       setTimeout(() => setNotification(''), 3500);
       loadInvoices();
@@ -681,23 +715,17 @@ export default function InvoicesPage() {
                         </div>
                         <div className="flex items-center justify-between mt-2 pt-1">
                           <div className="flex items-center space-x-2">
-                            <span
-                              className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${
-                                isPaid
-                                  ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 border border-emerald-300 dark:border-emerald-800'
-                                  : inv.paidAmount > 0
-                                  ? 'bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-400 border border-amber-300 dark:border-amber-800'
-                                  : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400'
-                              }`}
-                            >
-                              {inv.paymentStatus === 'PARTIALLY_PAID' || (inv.paidAmount > 0 && inv.outstandingAmount > 0) ? 'BALANCE' : inv.paymentStatus}
-                            </span>
-                            <span
-                              className={`w-2.5 h-2.5 rounded-full shrink-0 ${
-                                inv.vendorCostPaid ? 'bg-emerald-500' : 'bg-rose-500'
-                              }`}
-                              title={inv.vendorCostPaid ? 'Vendor Paid' : 'Vendor Unpaid'}
-                            />
+                            {!(isPaid || inv.quotePaymentStatus === 'PAID') && (
+                              <span
+                                className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${
+                                  inv.paidAmount > 0
+                                    ? 'bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-400 border border-amber-300 dark:border-amber-800'
+                                    : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400'
+                                }`}
+                              >
+                                {inv.paymentStatus === 'PARTIALLY_PAID' || (inv.paidAmount > 0 && inv.outstandingAmount > 0) ? 'BALANCE' : 'DUE'}
+                              </span>
+                            )}
                           </div>
                           <Paperclip className="w-3.5 h-3.5 text-slate-400 opacity-60" />
                         </div>
@@ -715,23 +743,16 @@ export default function InvoicesPage() {
                     <h2 className="text-xl font-black font-mono text-slate-900 dark:text-white">
                       {viewInvoice.invoiceNumber}
                     </h2>
-                    {(viewInvoice.paymentStatus === 'PAID' || viewInvoice.outstandingAmount <= 0) ? (
-                      <span className="px-2.5 py-0.5 rounded-full text-xs font-bold uppercase bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 border border-emerald-300 dark:border-emerald-700 flex items-center space-x-1">
-                        <CheckCircle2 className="w-3.5 h-3.5" />
-                        <span>PAID</span>
-                      </span>
-                    ) : viewInvoice.paidAmount > 0 && viewInvoice.outstandingAmount > 0 ? (
+                    {viewInvoice.paidAmount > 0 && viewInvoice.outstandingAmount > 0 ? (
                       <span className="px-2.5 py-0.5 rounded-full text-xs font-bold uppercase bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-400 border border-amber-300 dark:border-amber-700 flex items-center space-x-1">
                         <Clock className="w-3.5 h-3.5" />
                         <span>BALANCE</span>
                       </span>
+                    ) : !(viewInvoice.paymentStatus === 'PAID' || viewInvoice.outstandingAmount <= 0 || viewInvoice.quotePaymentStatus === 'PAID') ? (
+                      <span className="px-2.5 py-0.5 rounded-full text-xs font-bold uppercase bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-400 border border-amber-300 dark:border-amber-700">
+                        DUE
+                      </span>
                     ) : null}
-                    <span
-                      className={`w-3 h-3 rounded-full shrink-0 ${
-                        viewInvoice.vendorCostPaid ? 'bg-emerald-500' : 'bg-rose-500'
-                      }`}
-                      title={viewInvoice.vendorCostPaid ? 'Vendor Paid' : 'Vendor Unpaid'}
-                    />
                   </div>
 
                   {/* Actions Right Buttons */}
@@ -1064,8 +1085,38 @@ export default function InvoicesPage() {
                     )}
                   </div>
 
+                  {/* Recorded Vendor Item Payments (if any) */}
+                  {Array.isArray(viewInvoice.vendorCostItems) && viewInvoice.vendorCostItems.length > 0 && (
+                    <div className="space-y-1.5">
+                      <div className="text-[11px] font-bold text-slate-600 dark:text-slate-300 uppercase">
+                        Recorded Vendor Payments
+                      </div>
+                      <div className="space-y-1.5">
+                        {viewInvoice.vendorCostItems.map((vc: any, i: number) => (
+                          <div
+                            key={i}
+                            className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/70 text-xs"
+                          >
+                            <div className="flex items-center space-x-2">
+                              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                              <span className="font-semibold text-slate-800 dark:text-slate-100">
+                                {vc.itemName || `Item #${Number(vc.itemIndex) + 1}`}
+                              </span>
+                              <span className="text-slate-500 dark:text-slate-400">
+                                → {vc.vendorName || 'Vendor'} ({vc.date || viewInvoice.vendorCostDate || '-'})
+                              </span>
+                            </div>
+                            <span className="font-mono font-bold text-emerald-700 dark:text-emerald-300">
+                              {viewInvoice.currency} {Number(vc.amount || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
                   {viewInvoice.vendorCostPaid ? (
-                    /* Locked Read-Only Summary when Vendor Amount is Paid */
+                    /* Locked Read-Only Summary when all Vendor Items are Paid */
                     <div className="p-4 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/70 space-y-2.5">
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-bold text-emerald-800 dark:text-emerald-300 flex items-center space-x-1.5">
@@ -1076,7 +1127,7 @@ export default function InvoicesPage() {
                           {viewInvoice.currency} {Number(viewInvoice.vendorCostAmount || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
                         </span>
                       </div>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs pt-1 border-t border-emerald-200/70 dark:border-emerald-800/50">
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs pt-1 border-t border-emerald-200/70 dark:border-emerald-800/50">
                         <div>
                           <span className="text-slate-500 dark:text-slate-400">Vendor: </span>
                           <span className="font-semibold text-slate-900 dark:text-slate-100">
@@ -1086,13 +1137,19 @@ export default function InvoicesPage() {
                           </span>
                         </div>
                         <div>
+                          <span className="text-slate-500 dark:text-slate-400">Date: </span>
+                          <span className="font-semibold text-slate-900 dark:text-slate-100">
+                            {viewInvoice.vendorCostDate || '-'}
+                          </span>
+                        </div>
+                        <div>
                           <span className="text-slate-500 dark:text-slate-400">Purchase Bill: </span>
                           <span className="font-mono font-semibold text-purple-600 dark:text-purple-400">
                             BILL-{viewInvoice.invoiceNumber}
                           </span>
                         </div>
                         {viewInvoice.vendorCostNote && (
-                          <div className="sm:col-span-2">
+                          <div className="sm:col-span-3">
                             <span className="text-slate-500 dark:text-slate-400">Note: </span>
                             <span className="text-slate-700 dark:text-slate-300">{viewInvoice.vendorCostNote}</span>
                           </div>
@@ -1100,13 +1157,72 @@ export default function InvoicesPage() {
                       </div>
                     </div>
                   ) : (
-                    /* Editable Form when Vendor Cost is NOT Paid yet */
+                    /* Editable Form with Item Selection + Vendor + Date + Amount + Note */
                     <>
                       <p className="text-[11px] text-slate-500 dark:text-slate-400 -mt-1">
-                        Record the vendor (airline / supplier) cost paid for this invoice and track its payment status.
+                        Select items from this invoice to pay the vendor separately, choose payment date and amount.
                       </p>
 
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      {/* Item Selection Checklist */}
+                      {Array.isArray(viewInvoice.items) && viewInvoice.items.length > 0 && (() => {
+                        const paidIdxSet = new Set((viewInvoice.vendorCostItems || []).map((x: any) => x.itemIndex));
+                        return (
+                          <div className="space-y-1.5">
+                            <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300">
+                              Select Items to Pay Vendor
+                            </label>
+                            <div className="space-y-1.5 max-h-40 overflow-y-auto">
+                              {viewInvoice.items.map((it: any, idx: number) => {
+                                const alreadyPaid = paidIdxSet.has(idx);
+                                const checked = selectedVendorItemIndices.includes(idx);
+                                return (
+                                  <label
+                                    key={idx}
+                                    className={`flex items-center justify-between p-2 rounded-xl border text-xs ${
+                                      alreadyPaid
+                                        ? 'bg-emerald-50/40 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-800/50 opacity-60 cursor-not-allowed'
+                                        : checked
+                                        ? 'bg-purple-50/70 dark:bg-purple-950/30 border-purple-300 dark:border-purple-700 cursor-pointer'
+                                        : 'bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 cursor-pointer'
+                                    }`}
+                                  >
+                                    <div className="flex items-center space-x-2.5 min-w-0">
+                                      <input
+                                        type="checkbox"
+                                        disabled={alreadyPaid}
+                                        checked={alreadyPaid || checked}
+                                        onChange={(e) => {
+                                          if (e.target.checked) {
+                                            setSelectedVendorItemIndices((prev) => [...prev, idx]);
+                                          } else {
+                                            setSelectedVendorItemIndices((prev) => prev.filter((x) => x !== idx));
+                                          }
+                                        }}
+                                        className="rounded border-slate-300 text-purple-600 focus:ring-purple-500"
+                                      />
+                                      <div className="truncate">
+                                        <span className="font-bold text-slate-800 dark:text-slate-100">
+                                          {it.airlineName || it.route || `Item #${idx + 1}`}
+                                        </span>
+                                        {it.description && (
+                                          <span className="ml-2 text-[10px] text-slate-400">
+                                            {it.description.split('\n')[0]}
+                                          </span>
+                                        )}
+                                      </div>
+                                    </div>
+                                    <span className="font-mono font-semibold text-slate-700 dark:text-slate-300 shrink-0 ml-2">
+                                      {alreadyPaid ? 'PAID' : `${viewInvoice.currency} ${Number(it.total || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}`}
+                                    </span>
+                                  </label>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        );
+                      })()}
+
+                      <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
                         {/* Vendor Selector */}
                         <div>
                           <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">Select Vendor</label>
@@ -1122,6 +1238,17 @@ export default function InvoicesPage() {
                               </option>
                             ))}
                           </select>
+                        </div>
+
+                        {/* Date Selection for Vendor */}
+                        <div>
+                          <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">Vendor Payment Date</label>
+                          <input
+                            type="date"
+                            value={vendorCostDate}
+                            onChange={(e) => setVendorCostDate(e.target.value)}
+                            className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl py-1.5 px-3 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:border-purple-500"
+                          />
                         </div>
 
                         {/* Amount */}
@@ -1261,19 +1388,13 @@ export default function InvoicesPage() {
                         <td className="p-4 text-right font-mono text-emerald-600 dark:text-emerald-400 font-semibold">{inv.currency} {inv.paidAmount.toLocaleString()}</td>
                         <td className="p-4 text-right font-mono font-bold text-amber-600 dark:text-amber-400">{inv.currency} {inv.outstandingAmount.toLocaleString()}</td>
                         <td className="p-4 text-center">
-                          <div className="inline-flex items-center justify-center gap-2">
-                            <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold ${
-                              inv.paymentStatus === 'PAID' ? 'bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400' : 'bg-amber-100 dark:bg-amber-500/20 text-amber-700 dark:text-amber-400'
-                            }`}>
-                              {inv.paymentStatus === 'PARTIALLY_PAID' || (inv.paidAmount > 0 && inv.outstandingAmount > 0) ? 'BALANCE' : inv.paymentStatus}
+                          {(inv.paymentStatus === 'PAID' || inv.outstandingAmount <= 0 || inv.quotePaymentStatus === 'PAID') ? (
+                            <span className="text-slate-300 dark:text-slate-700 text-[10px]">—</span>
+                          ) : (
+                            <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-100 dark:bg-amber-500/20 text-amber-700 dark:text-amber-400">
+                              {inv.paymentStatus === 'PARTIALLY_PAID' || (inv.paidAmount > 0 && inv.outstandingAmount > 0) ? 'BALANCE' : 'DUE'}
                             </span>
-                            <span
-                              className={`w-2.5 h-2.5 rounded-full shrink-0 ${
-                                inv.vendorCostPaid ? 'bg-emerald-500' : 'bg-rose-500'
-                              }`}
-                              title={inv.vendorCostPaid ? 'Vendor Paid' : 'Vendor Unpaid'}
-                            />
-                          </div>
+                          )}
                         </td>
                       </tr>
                     ))

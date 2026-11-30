@@ -94,6 +94,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
       profit: item.profit || 0,
     }));
 
+    const isQuotePaid = quotation.quotePaymentStatus === 'PAID';
     const invoice = await Invoice.create({
       invoiceNumber,
       companyId: quotation.companyId,
@@ -116,14 +117,15 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
       taxAmount: quotation.taxAmount,
       discountAmount: quotation.discountAmount,
       totalAmount: quotation.totalAmount,
-      paidAmount: 0,
-      outstandingAmount: quotation.totalAmount,
+      paidAmount: isQuotePaid ? quotation.totalAmount : 0,
+      outstandingAmount: isQuotePaid ? 0 : quotation.totalAmount,
       baseTotalAmount: quotation.baseTotalAmount,
-      basePaidAmount: 0,
-      baseOutstandingAmount: quotation.baseTotalAmount,
+      basePaidAmount: isQuotePaid ? quotation.baseTotalAmount : 0,
+      baseOutstandingAmount: isQuotePaid ? 0 : quotation.baseTotalAmount,
       vendorCostTotal: quotation.vendorCostTotal,
       profitTotal: quotation.profitTotal,
-      paymentStatus: 'ISSUED',
+      quotePaymentStatus: quotation.quotePaymentStatus || 'DUE',
+      paymentStatus: isQuotePaid ? 'PAID' : 'ISSUED',
       notes: quotation.notes,
       terms: quotation.terms,
       createdBy: auth.userId,

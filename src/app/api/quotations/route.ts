@@ -108,6 +108,8 @@ export async function POST(req: NextRequest) {
       subject,
       quotationDate,
       validUntil,
+      expiryHours,
+      quotePaymentStatus,
       currency,
       exchangeRate = 1,
       items = [],
@@ -200,6 +202,8 @@ export async function POST(req: NextRequest) {
       customerMobile: customerMobile || 'N/A',
       quotationDate: quotationDate || new Date().toISOString().split('T')[0],
       validUntil: validUntil || new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+      expiryHours: Number(expiryHours) || 24,
+      quotePaymentStatus: quotePaymentStatus === 'PAID' ? 'PAID' : 'DUE',
       currency: currency || company.defaultCurrency,
       exchangeRate: numRate,
       baseCurrency: company.defaultCurrency,
@@ -256,6 +260,8 @@ export async function PUT(req: NextRequest) {
       subject,
       quotationDate,
       validUntil,
+      expiryHours,
+      quotePaymentStatus,
       currency,
       exchangeRate = 1,
       items = [],
@@ -289,6 +295,11 @@ export async function PUT(req: NextRequest) {
 
     const finalDisplayName = (customerName || displayName || [firstName, lastName].filter(Boolean).join(' ')).trim();
 
+    const isAlreadyInvoiced =
+      existing.status === 'INVOICED' ||
+      existing.status === 'CONVERTED' ||
+      Boolean(existing.convertedInvoiceId);
+
     // 1. Update Quotation
     const updatedQuotation = await Quotation.findByIdAndUpdate(
       existing._id,
@@ -303,6 +314,8 @@ export async function PUT(req: NextRequest) {
         subject: subject !== undefined ? subject : existing.subject,
         quotationDate: quotationDate || existing.quotationDate,
         validUntil: validUntil || existing.validUntil,
+        ...(expiryHours !== undefined ? { expiryHours: Number(expiryHours) || 24 } : {}),
+        ...(quotePaymentStatus !== undefined ? { quotePaymentStatus: quotePaymentStatus === 'PAID' ? 'PAID' : 'DUE' } : {}),
         currency: currency || existing.currency,
         exchangeRate: exchangeRate || existing.exchangeRate,
         items: items || existing.items,
@@ -314,7 +327,7 @@ export async function PUT(req: NextRequest) {
         profitTotal: profitTotal !== undefined ? profitTotal : existing.profitTotal,
         notes: notes !== undefined ? notes : existing.notes,
         terms: terms !== undefined ? terms : existing.terms,
-        ...(status ? { status } : {}),
+        ...(isAlreadyInvoiced ? { status: 'INVOICED' } : status ? { status } : {}),
       },
       { new: true }
     );
@@ -427,8 +440,17 @@ export async function PATCH(req: NextRequest) {
       return jsonError('Forbidden: No access to company', 403);
     }
 
+    const isAlreadyInvoiced =
+      existing.status === 'INVOICED' ||
+      existing.status === 'CONVERTED' ||
+      Boolean(existing.convertedInvoiceId);
+
     const updateData: any = { ...rest };
-    if (status) updateData.status = status;
+    if (isAlreadyInvoiced) {
+      updateData.status = 'INVOICED';
+    } else if (status) {
+      updateData.status = status;
+    }
 
     const updated = await Quotation.findByIdAndUpdate(existing._id, updateData, { new: true });
 

@@ -6,7 +6,7 @@ import { useApp } from '@/context/AppContext';
 import { Header } from '@/components/layout/Header';
 import { Sidebar } from '@/components/layout/Sidebar';
 import { fetchApi, getCachedData, hasCachedApiData } from '@/lib/client-api';
-import { generateStatementPDF } from '@/lib/pdf-generator';
+import { generateStatementPDF, generateInvoicePDF, generateQuotationPDF } from '@/lib/pdf-generator';
 import { exportToExcel } from '@/lib/excel-export';
 import {
   Plus,
@@ -70,6 +70,8 @@ export default function CustomersPage() {
 
   // Customer Summary: Transactions tab state
   const [txFilter, setTxFilter] = useState<'ALL' | 'INVOICE' | 'QUOTATION' | 'PAYMENT'>('ALL');
+  const [selectedTx, setSelectedTx] = useState<any | null>(null);
+  const [sendingTxEmail, setSendingTxEmail] = useState(false);
   const [customerInvoices, setCustomerInvoices] = useState<any[]>([]);
   const [customerQuotations, setCustomerQuotations] = useState<any[]>([]);
   const [customerPayments, setCustomerPayments] = useState<any[]>([]);
@@ -289,6 +291,60 @@ export default function CustomersPage() {
       showNotification(err.message || 'Error sending email', 'error');
     } finally {
       setSendingMail(false);
+    }
+  };
+
+  const handleSendTxToCustomer = async (tx: any) => {
+    if (!selectedCustomer?.email) {
+      showNotification('Customer does not have an email address configured.', 'error');
+      return;
+    }
+    setSendingTxEmail(true);
+    try {
+      const compName = selectedCompany?.name || 'Season Travels';
+      const cName = selectedCustomer.displayName || selectedCustomer.fullName || 'Customer';
+      const docLabel = tx.type === 'INVOICE' ? 'Invoice' : tx.type === 'QUOTATION' ? 'Quotation' : 'Payment Receipt';
+      const raw = tx.raw || {};
+      const itemsHtml = Array.isArray(raw.items) && raw.items.length > 0
+        ? `<table style="width:100%;border-collapse:collapse;margin-top:12px;font-size:13px;">
+            <thead><tr style="background:#f1f5f9;text-align:left;"><th style="padding:8px;">Item</th><th style="padding:8px;">Qty</th><th style="padding:8px;text-align:right;">Amount</th></tr></thead>
+            <tbody>${raw.items.map((it: any) => `<tr style="border-bottom:1px solid #e2e8f0;"><td style="padding:8px;">${it.airlineName || it.route || it.description || 'Item'}</td><td style="padding:8px;">${it.quantity || 1}</td><td style="padding:8px;text-align:right;">${tx.currency} ${Number(it.total || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}</td></tr>`).join('')}</tbody>
+          </table>`
+        : '';
+
+      const htmlContent = `
+        <div style="font-family:sans-serif;max-width:600px;color:#0f172a;line-height:1.6;">
+          <p>Dear ${cName},</p>
+          <p>Please find your <strong>${docLabel} ${tx.reference}</strong> details from ${compName}:</p>
+          <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:12px;margin:12px 0;">
+            <div><strong>Reference:</strong> ${tx.reference}</div>
+            <div><strong>Date:</strong> ${tx.date}</div>
+            <div><strong>Amount:</strong> ${tx.currency} ${Number(tx.amount).toLocaleString(undefined, { minimumFractionDigits: 2 })}</div>
+            <div><strong>Status:</strong> ${tx.status}</div>
+          </div>
+          ${itemsHtml}
+          <p style="margin-top:16px;">Best regards,<br/><strong>${compName}</strong></p>
+        </div>
+      `;
+
+      const res = await fetchApi('/api/email/send', {
+        method: 'POST',
+        body: JSON.stringify({
+          companyId: selectedCompany?._id,
+          toEmail: selectedCustomer.email,
+          subject: `${docLabel} ${tx.reference} - ${compName}`,
+          htmlContent,
+        }),
+      });
+      if (res.success) {
+        showNotification(`✓ ${docLabel} ${tx.reference} sent to ${selectedCustomer.email}!`, 'success');
+      } else {
+        showNotification(res.error || 'Failed to send email.', 'error');
+      }
+    } catch {
+      showNotification('Network error while sending email.', 'error');
+    } finally {
+      setSendingTxEmail(false);
     }
   };
 
@@ -791,7 +847,15 @@ export default function CustomersPage() {
                               </tr>
                             ) : (
                               filteredTransactions.map((tx) => (
-                                <tr key={`${tx.type}-${tx.id}`} className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition">
+                                <tr
+                                  key={`${tx.type}-${tx.id}`}
+                                  onClick={() => setSelectedTx(tx)}
+                                  className={`hover:bg-sky-50/50 dark:hover:bg-slate-800/60 transition cursor-pointer ${
+                                    selectedTx?.id === tx.id && selectedTx?.type === tx.type
+                                      ? 'bg-sky-50 dark:bg-sky-950/30'
+                                      : ''
+                                  }`}
+                                >
                                   <td className="p-3.5 text-slate-500 dark:text-slate-400 whitespace-nowrap">{tx.date}</td>
                                   <td className="p-3.5">
                                     <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold ${
@@ -842,6 +906,131 @@ export default function CustomersPage() {
                           </tbody>
                         </table>
                       </div>
+
+                      {/* Selected Transaction Detail Preview (Quotation / Invoice / Payment) */}
+                      {selectedTx && (
+                        <div className="bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-lg space-y-4">
+                          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-3">
+                            <div className="flex items-center space-x-2.5">
+                              <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold ${
+                                selectedTx.type === 'INVOICE'
+                                  ? 'bg-sky-50 dark:bg-sky-950 text-sky-600 dark:text-sky-400 border border-sky-200 dark:border-sky-800'
+                                  : selectedTx.type === 'QUOTATION'
+                                  ? 'bg-purple-50 dark:bg-purple-950 text-purple-600 dark:text-purple-400 border border-purple-200 dark:border-purple-800'
+                                  : 'bg-emerald-50 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800'
+                              }`}>
+                                {selectedTx.type}
+                              </span>
+                              <h4 className="font-mono font-black text-base text-slate-900 dark:text-white">
+                                {selectedTx.reference}
+                              </h4>
+                              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+                                {selectedTx.status}
+                              </span>
+                            </div>
+
+                            <div className="flex items-center space-x-2">
+                              {selectedCustomer?.email && (
+                                <button
+                                  type="button"
+                                  disabled={sendingTxEmail}
+                                  onClick={() => handleSendTxToCustomer(selectedTx)}
+                                  className="px-3 py-1.5 bg-sky-500 hover:bg-sky-600 text-white text-xs font-semibold rounded-xl flex items-center space-x-1.5 transition cursor-pointer disabled:opacity-50"
+                                >
+                                  <Send className="w-3.5 h-3.5" />
+                                  <span>{sendingTxEmail ? 'Sending...' : 'Send to Customer'}</span>
+                                </button>
+                              )}
+                              {(selectedTx.type === 'INVOICE' || selectedTx.type === 'QUOTATION') && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    if (selectedTx.type === 'INVOICE') {
+                                      generateInvoicePDF(selectedTx.raw, selectedCompany, selectedCustomer);
+                                    } else {
+                                      generateQuotationPDF(selectedTx.raw, selectedCompany, selectedCustomer);
+                                    }
+                                  }}
+                                  className="px-3 py-1.5 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold rounded-xl flex items-center space-x-1.5 transition cursor-pointer"
+                                >
+                                  <Download className="w-3.5 h-3.5 text-sky-500" />
+                                  <span>PDF</span>
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => setSelectedTx(null)}
+                                className="p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 rounded-lg cursor-pointer"
+                              >
+                                <X className="w-4 h-4" />
+                              </button>
+                            </div>
+                          </div>
+
+                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs bg-slate-50 dark:bg-slate-900 p-3 rounded-xl">
+                            <div>
+                              <span className="text-[10px] text-slate-400 block">Date</span>
+                              <span className="font-semibold">{selectedTx.date}</span>
+                            </div>
+                            <div>
+                              <span className="text-[10px] text-slate-400 block">Total Amount</span>
+                              <span className="font-mono font-bold text-slate-900 dark:text-white">
+                                {selectedTx.currency} {Number(selectedTx.amount || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                              </span>
+                            </div>
+                            <div>
+                              <span className="text-[10px] text-slate-400 block">Paid</span>
+                              <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                                {selectedTx.currency} {Number(selectedTx.paid || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                              </span>
+                            </div>
+                            <div>
+                              <span className="text-[10px] text-slate-400 block">Balance</span>
+                              <span className="font-mono font-bold text-amber-600 dark:text-amber-400">
+                                {selectedTx.currency} {Number(selectedTx.balance || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                              </span>
+                            </div>
+                          </div>
+
+                          {Array.isArray(selectedTx.raw?.items) && selectedTx.raw.items.length > 0 && (
+                            <div className="space-y-1.5">
+                              <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                                Item Details
+                              </div>
+                              <div className="divide-y divide-slate-100 dark:divide-slate-800 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+                                {selectedTx.raw.items.map((it: any, i: number) => (
+                                  <div key={i} className="p-3 flex justify-between items-start gap-3 text-xs bg-white dark:bg-slate-950">
+                                    <div className="space-y-0.5">
+                                      <div className="font-bold text-slate-900 dark:text-slate-100">
+                                        {it.airlineName || it.route || `Item #${i + 1}`}
+                                      </div>
+                                      {it.description && (
+                                        <div className="text-[11px] text-slate-500 dark:text-slate-400 whitespace-pre-line font-mono">
+                                          {it.description}
+                                        </div>
+                                      )}
+                                    </div>
+                                    <div className="text-right font-mono shrink-0">
+                                      <div className="font-bold text-slate-900 dark:text-slate-100">
+                                        {selectedTx.currency} {Number(it.total || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                                      </div>
+                                      <div className="text-[10px] text-slate-400">
+                                        Qty: {it.quantity || 1}
+                                      </div>
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+
+                          {selectedTx.type === 'PAYMENT' && (
+                            <div className="text-xs text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-900 p-3 rounded-xl">
+                              {selectedTx.description}
+                            </div>
+                          )}
+                        </div>
+                      )}
                     </div>
                   )}
 
@@ -1095,6 +1284,131 @@ export default function CustomersPage() {
                           </tbody>
                         </table>
                       </div>
+
+                      {/* Selected Transaction Detail Preview (Quotation / Invoice / Payment) */}
+                      {selectedTx && (
+                        <div className="bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-lg space-y-4">
+                          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-3">
+                            <div className="flex items-center space-x-2.5">
+                              <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold ${
+                                selectedTx.type === 'INVOICE'
+                                  ? 'bg-sky-50 dark:bg-sky-950 text-sky-600 dark:text-sky-400 border border-sky-200 dark:border-sky-800'
+                                  : selectedTx.type === 'QUOTATION'
+                                  ? 'bg-purple-50 dark:bg-purple-950 text-purple-600 dark:text-purple-400 border border-purple-200 dark:border-purple-800'
+                                  : 'bg-emerald-50 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800'
+                              }`}>
+                                {selectedTx.type}
+                              </span>
+                              <h4 className="font-mono font-black text-base text-slate-900 dark:text-white">
+                                {selectedTx.reference}
+                              </h4>
+                              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+                                {selectedTx.status}
+                              </span>
+                            </div>
+
+                            <div className="flex items-center space-x-2">
+                              {selectedCustomer?.email && (
+                                <button
+                                  type="button"
+                                  disabled={sendingTxEmail}
+                                  onClick={() => handleSendTxToCustomer(selectedTx)}
+                                  className="px-3 py-1.5 bg-sky-500 hover:bg-sky-600 text-white text-xs font-semibold rounded-xl flex items-center space-x-1.5 transition cursor-pointer disabled:opacity-50"
+                                >
+                                  <Send className="w-3.5 h-3.5" />
+                                  <span>{sendingTxEmail ? 'Sending...' : 'Send to Customer'}</span>
+                                </button>
+                              )}
+                              {(selectedTx.type === 'INVOICE' || selectedTx.type === 'QUOTATION') && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    if (selectedTx.type === 'INVOICE') {
+                                      generateInvoicePDF(selectedTx.raw, selectedCompany, selectedCustomer);
+                                    } else {
+                                      generateQuotationPDF(selectedTx.raw, selectedCompany, selectedCustomer);
+                                    }
+                                  }}
+                                  className="px-3 py-1.5 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold rounded-xl flex items-center space-x-1.5 transition cursor-pointer"
+                                >
+                                  <Download className="w-3.5 h-3.5 text-sky-500" />
+                                  <span>PDF</span>
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => setSelectedTx(null)}
+                                className="p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 rounded-lg cursor-pointer"
+                              >
+                                <X className="w-4 h-4" />
+                              </button>
+                            </div>
+                          </div>
+
+                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs bg-slate-50 dark:bg-slate-900 p-3 rounded-xl">
+                            <div>
+                              <span className="text-[10px] text-slate-400 block">Date</span>
+                              <span className="font-semibold">{selectedTx.date}</span>
+                            </div>
+                            <div>
+                              <span className="text-[10px] text-slate-400 block">Total Amount</span>
+                              <span className="font-mono font-bold text-slate-900 dark:text-white">
+                                {selectedTx.currency} {Number(selectedTx.amount || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                              </span>
+                            </div>
+                            <div>
+                              <span className="text-[10px] text-slate-400 block">Paid</span>
+                              <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                                {selectedTx.currency} {Number(selectedTx.paid || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                              </span>
+                            </div>
+                            <div>
+                              <span className="text-[10px] text-slate-400 block">Balance</span>
+                              <span className="font-mono font-bold text-amber-600 dark:text-amber-400">
+                                {selectedTx.currency} {Number(selectedTx.balance || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                              </span>
+                            </div>
+                          </div>
+
+                          {Array.isArray(selectedTx.raw?.items) && selectedTx.raw.items.length > 0 && (
+                            <div className="space-y-1.5">
+                              <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                                Item Details
+                              </div>
+                              <div className="divide-y divide-slate-100 dark:divide-slate-800 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+                                {selectedTx.raw.items.map((it: any, i: number) => (
+                                  <div key={i} className="p-3 flex justify-between items-start gap-3 text-xs bg-white dark:bg-slate-950">
+                                    <div className="space-y-0.5">
+                                      <div className="font-bold text-slate-900 dark:text-slate-100">
+                                        {it.airlineName || it.route || `Item #${i + 1}`}
+                                      </div>
+                                      {it.description && (
+                                        <div className="text-[11px] text-slate-500 dark:text-slate-400 whitespace-pre-line font-mono">
+                                          {it.description}
+                                        </div>
+                                      )}
+                                    </div>
+                                    <div className="text-right font-mono shrink-0">
+                                      <div className="font-bold text-slate-900 dark:text-slate-100">
+                                        {selectedTx.currency} {Number(it.total || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                                      </div>
+                                      <div className="text-[10px] text-slate-400">
+                                        Qty: {it.quantity || 1}
+                                      </div>
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+
+                          {selectedTx.type === 'PAYMENT' && (
+                            <div className="text-xs text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-900 p-3 rounded-xl">
+                              {selectedTx.description}
+                            </div>
+                          )}
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>
