@@ -699,17 +699,17 @@ function QuotationFormContent() {
           )}
 
           {/* Quotation Header & Meta Form */}
-          <div className="glass-card p-6 rounded-2xl space-y-5">
+          <div className="glass-card p-6 rounded-2xl space-y-4">
             <h2 className="text-xs font-bold uppercase tracking-wider text-sky-600 dark:text-sky-400 flex items-center space-x-2">
               <User className="w-4 h-4" />
               <span>Customer & Quotation Details</span>
             </h2>
 
-            <div className="space-y-4">
+            <div className="space-y-3">
               {/* 1. Customer Selection with Quick-Add */}
               <div>
-                <div className="flex items-center justify-between mb-1">
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                <div className="flex items-center justify-between mb-0.5 max-w-md">
+                  <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300">
                     Select Customer Profile
                   </label>
                   <button
@@ -724,7 +724,7 @@ function QuotationFormContent() {
                 <select
                   value={customerId}
                   onChange={(e) => handleCustomerSelect(e.target.value)}
-                  className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500 cursor-pointer"
+                  className="w-full max-w-md bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg py-1.5 px-3 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500 cursor-pointer"
                 >
                   <option value="">-- Choose Existing Customer --</option>
                   {customers.map((c) => (
@@ -736,21 +736,21 @@ function QuotationFormContent() {
               </div>
 
               {/* 2. Customer Details (Appears on Quote & Invoice PDF) — Stacked Downward */}
-              <div className="bg-slate-100/70 dark:bg-slate-950/60 p-4 rounded-xl border border-slate-200 dark:border-slate-800/80 space-y-3">
+              <div className="max-w-md bg-slate-100/70 dark:bg-slate-950/60 p-3 rounded-xl border border-slate-200 dark:border-slate-800/80 space-y-2.5">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold text-slate-900 dark:text-slate-100 flex items-center space-x-1.5">
                     <User className="w-3.5 h-3.5 text-sky-500" />
                     <span>Customer Details (Appears on Quote & Invoice PDF)</span>
                   </span>
                   <span className="text-[10px] text-slate-400">
-                    Display Name = First Name + Last Name
+                    Display Name = First + Last
                   </span>
                 </div>
 
-                <div className="space-y-3">
+                <div className="space-y-2">
                   {/* First Name */}
                   <div>
-                    <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-0.5">
                       First Name *
                     </label>
                     <input
@@ -758,13 +758,13 @@ function QuotationFormContent() {
                       placeholder="e.g. Astrid"
                       value={firstName}
                       onChange={(e) => handleFirstNameChange(e.target.value)}
-                      className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500"
+                      className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg py-1.5 px-3 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500"
                     />
                   </div>
 
                   {/* Last Name */}
                   <div>
-                    <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-0.5">
                       Last Name
                     </label>
                     <input
@@ -772,13 +772,13 @@ function QuotationFormContent() {
                       placeholder="e.g. Lindgren"
                       value={lastName}
                       onChange={(e) => handleLastNameChange(e.target.value)}
-                      className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500"
+                      className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg py-1.5 px-3 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500"
                     />
                   </div>
 
                   {/* Display Name */}
                   <div>
-                    <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-0.5">
                       Display Name *
                     </label>
                     <input
@@ -787,13 +787,13 @@ function QuotationFormContent() {
                       placeholder="e.g. Astrid Lindgren"
                       value={customerName}
                       onChange={(e) => setCustomerName(e.target.value)}
-                      className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs font-semibold text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500"
+                      className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg py-1.5 px-3 text-xs font-semibold text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500"
                     />
                   </div>
 
                   {/* Email */}
                   <div>
-                    <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-0.5">
                       Email Address
                     </label>
                     <input
@@ -801,13 +801,13 @@ function QuotationFormContent() {
                       placeholder="e.g. client@gmail.com"
                       value={customerEmail}
                       onChange={(e) => setCustomerEmail(e.target.value)}
-                      className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500"
+                      className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg py-1.5 px-3 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500"
                     />
                   </div>
 
                   {/* Phone / Mobile */}
                   <div>
-                    <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-0.5">
                       Phone Number
                     </label>
                     <input
@@ -815,7 +815,7 @@ function QuotationFormContent() {
                       placeholder="e.g. +46 70 123 4567"
                       value={customerMobile}
                       onChange={(e) => setCustomerMobile(e.target.value)}
-                      className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500"
+                      className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg py-1.5 px-3 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500"
                     />
                   </div>
                 </div>
@@ -823,7 +823,7 @@ function QuotationFormContent() {
 
               {/* 3. Quote Number (Auto-generated & Editable) */}
               <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-0.5">
                   Quote Number *
                 </label>
                 <input
@@ -832,13 +832,13 @@ function QuotationFormContent() {
                   value={quotationNumber}
                   onChange={(e) => setQuotationNumber(e.target.value)}
                   placeholder="e.g. QT-1001"
-                  className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs font-mono font-bold text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500"
+                  className="w-full max-w-xs bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg py-1.5 px-3 text-xs font-mono font-bold text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500"
                 />
               </div>
 
               {/* 4. Booking Reference / PNR */}
               <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-0.5">
                   Booking Reference / PNR
                 </label>
                 <input
@@ -846,13 +846,13 @@ function QuotationFormContent() {
                   value={referenceNumber}
                   onChange={(e) => setReferenceNumber(e.target.value.toUpperCase())}
                   placeholder="e.g. YMFMSY, XZHFM5, PNR..."
-                  className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-slate-900 dark:text-slate-100 uppercase font-mono font-bold focus:outline-none focus:border-sky-500"
+                  className="w-full max-w-xs bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg py-1.5 px-3 text-xs text-slate-900 dark:text-slate-100 uppercase font-mono font-bold focus:outline-none focus:border-sky-500"
                 />
               </div>
 
               {/* 5. Quote Date (Current date default) */}
               <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-0.5">
                   Quote Date *
                 </label>
                 <input
@@ -860,13 +860,13 @@ function QuotationFormContent() {
                   required
                   value={quotationDate}
                   onChange={(e) => setQuotationDate(e.target.value)}
-                  className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500"
+                  className="w-full max-w-xs bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg py-1.5 px-3 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500"
                 />
               </div>
 
               {/* 6. Expiry Date */}
               <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-0.5">
                   Expiry Date (Valid Until) *
                 </label>
                 <input
@@ -874,19 +874,19 @@ function QuotationFormContent() {
                   required
                   value={validUntil}
                   onChange={(e) => setValidUntil(e.target.value)}
-                  className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500"
+                  className="w-full max-w-xs bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg py-1.5 px-3 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500"
                 />
               </div>
 
               {/* 7. Salesperson (Users of system) */}
               <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-0.5">
                   Salesperson
                 </label>
                 <select
                   value={salesperson}
                   onChange={(e) => setSalesperson(e.target.value)}
-                  className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500 cursor-pointer"
+                  className="w-full max-w-sm bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg py-1.5 px-3 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500 cursor-pointer"
                 >
                   <option value="">-- Select Salesperson --</option>
                   {usersList.length > 0 ? (
@@ -905,7 +905,7 @@ function QuotationFormContent() {
 
               {/* 8. Subject */}
               <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-0.5">
                   Subject
                 </label>
                 <input
@@ -913,7 +913,7 @@ function QuotationFormContent() {
                   value={subject}
                   onChange={(e) => setSubject(e.target.value)}
                   placeholder="e.g. Flight Booking Inquiry ARN to CMB"
-                  className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500"
+                  className="w-full max-w-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg py-1.5 px-3 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500"
                 />
               </div>
             </div>
@@ -1211,30 +1211,30 @@ function QuotationFormContent() {
           </div>
 
           {/* Notes & Terms — Stacked Downward */}
-          <div className="space-y-4">
-            <div className="glass-card p-5 rounded-2xl space-y-2">
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+          <div className="space-y-3">
+            <div className="glass-card p-4 rounded-xl space-y-1.5">
+              <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300">
                 Customer Notes (Printed on Quote)
               </label>
               <textarea
-                rows={3}
+                rows={2}
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
                 placeholder="Special baggage instructions, check-in instructions, meal requests..."
-                className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500"
+                className="w-full max-w-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg py-1.5 px-3 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500"
               />
             </div>
 
-            <div className="glass-card p-5 rounded-2xl space-y-2">
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+            <div className="glass-card p-4 rounded-xl space-y-1.5">
+              <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300">
                 Terms & Conditions
               </label>
               <textarea
-                rows={3}
+                rows={2}
                 value={terms}
                 onChange={(e) => setTerms(e.target.value)}
                 placeholder="Payment due within 14 days. Prices subject to airline availability."
-                className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500"
+                className="w-full max-w-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg py-1.5 px-3 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500"
               />
             </div>
           </div>
