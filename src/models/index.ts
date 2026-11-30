@@ -549,6 +549,7 @@ if (process.env.NODE_ENV !== 'production') {
   delete (mongoose.models as any).Quotation;
   delete (mongoose.models as any).Item;
   delete (mongoose.models as any).Bill;
+  delete (mongoose.models as any).Invoice;
 }
 
 export const User: Model<IUser> = mongoose.models.User || mongoose.model<IUser>('User', UserSchema);

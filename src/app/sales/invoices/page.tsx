@@ -91,6 +91,16 @@ export default function InvoicesPage() {
 
   const handleSaveVendorCost = async () => {
     if (!viewInvoice?._id) return;
+    if (vendorCostStatus === 'PAID') {
+      if (!vendorCostVendorId) {
+        alert('Please select a vendor before marking as Paid.');
+        return;
+      }
+      if (!vendorCostAmount || Number(vendorCostAmount) <= 0) {
+        alert('Please enter the amount paid to the vendor.');
+        return;
+      }
+    }
     setSavingVendorCost(true);
     const res = await fetchApi('/api/invoices', {
       method: 'PUT',
@@ -110,8 +120,12 @@ export default function InvoicesPage() {
         vendorCostPaid: vendorCostStatus === 'PAID',
         vendorCostNote,
       }));
-      setNotification('✓ Vendor cost saved!');
-      setTimeout(() => setNotification(''), 3000);
+      setNotification(
+        vendorCostStatus === 'PAID'
+          ? '✓ Vendor payment recorded & added to Purchase Bills!'
+          : '✓ Vendor cost saved!'
+      );
+      setTimeout(() => setNotification(''), 3500);
       loadInvoices();
     } else {
       alert(res.error || 'Failed to save vendor cost');
@@ -672,17 +686,28 @@ export default function InvoicesPage() {
                           })()}
                         </div>
                         <div className="flex items-center justify-between mt-2 pt-1">
-                          <span
-                            className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${
-                              isPaid
-                                ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 border border-emerald-300 dark:border-emerald-800'
-                                : inv.paidAmount > 0
-                                ? 'bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-400 border border-amber-300 dark:border-amber-800'
-                                : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400'
-                            }`}
-                          >
-                            {inv.paymentStatus}
-                          </span>
+                          <div className="flex items-center space-x-1.5">
+                            <span
+                              className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${
+                                isPaid
+                                  ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 border border-emerald-300 dark:border-emerald-800'
+                                  : inv.paidAmount > 0
+                                  ? 'bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-400 border border-amber-300 dark:border-amber-800'
+                                  : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400'
+                              }`}
+                            >
+                              {inv.paymentStatus}
+                            </span>
+                            {inv.vendorCostPaid ? (
+                              <span className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded-full bg-purple-100 dark:bg-purple-950/60 text-purple-700 dark:text-purple-400 border border-purple-200 dark:border-purple-800">
+                                Vendor Paid
+                              </span>
+                            ) : (
+                              <span className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded-full bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-400 border border-rose-200 dark:border-rose-800">
+                                Vendor Unpaid
+                              </span>
+                            )}
+                          </div>
                           <Paperclip className="w-3.5 h-3.5 text-slate-400 opacity-60" />
                         </div>
                       </div>
@@ -695,7 +720,7 @@ export default function InvoicesPage() {
               <div className="flex-1 min-w-0 space-y-4">
                 {/* Top Action Bar (Reference Image Style) */}
                 <div className="bg-white dark:bg-slate-950 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
-                  <div className="flex items-center space-x-3">
+                  <div className="flex flex-wrap items-center gap-2">
                     <h2 className="text-xl font-black font-mono text-slate-900 dark:text-white">
                       {viewInvoice.invoiceNumber}
                     </h2>
@@ -703,6 +728,17 @@ export default function InvoicesPage() {
                       <span className="px-2.5 py-0.5 rounded-full text-xs font-bold uppercase bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 border border-emerald-300 dark:border-emerald-700 flex items-center space-x-1">
                         <CheckCircle2 className="w-3.5 h-3.5" />
                         <span>PAID</span>
+                      </span>
+                    )}
+                    {viewInvoice.vendorCostPaid ? (
+                      <span className="px-2.5 py-0.5 rounded-full text-xs font-bold uppercase bg-purple-100 dark:bg-purple-950/60 text-purple-700 dark:text-purple-400 border border-purple-300 dark:border-purple-700 flex items-center space-x-1">
+                        <Check className="w-3.5 h-3.5" />
+                        <span>Vendor Paid</span>
+                      </span>
+                    ) : (
+                      <span className="px-2.5 py-0.5 rounded-full text-xs font-bold uppercase bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-400 border border-rose-300 dark:border-rose-700 flex items-center space-x-1">
+                        <AlertCircle className="w-3.5 h-3.5" />
+                        <span>Vendor Unpaid</span>
                       </span>
                     )}
                   </div>
@@ -1019,100 +1055,154 @@ export default function InvoicesPage() {
 
                 {/* Vendor Cost Tracking Panel */}
                 <div className="glass-card p-5 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-4">
-                  <div className="flex items-center space-x-2">
-                    <DollarSign className="w-4 h-4 text-purple-500" />
-                    <h3 className="text-xs font-bold uppercase tracking-wider text-purple-600 dark:text-purple-400">Vendor Cost / Ticket Cost</h3>
-                  </div>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400 -mt-1">
-                    Record the vendor (airline / supplier) cost paid for this invoice and track its payment status.
-                  </p>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    {/* Vendor Selector */}
-                    <div>
-                      <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">Select Vendor</label>
-                      <select
-                        value={vendorCostVendorId}
-                        onChange={(e) => setVendorCostVendorId(e.target.value)}
-                        className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl py-1.5 px-3 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:border-purple-500 cursor-pointer"
-                      >
-                        <option value="">-- Select Vendor --</option>
-                        {vendors.map((v) => (
-                          <option key={v._id} value={v._id}>
-                            {v.vendorName || v.name}
-                          </option>
-                        ))}
-                      </select>
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center space-x-2">
+                      <DollarSign className="w-4 h-4 text-purple-500" />
+                      <h3 className="text-xs font-bold uppercase tracking-wider text-purple-600 dark:text-purple-400">Vendor Cost / Ticket Cost</h3>
                     </div>
-
-                    {/* Amount */}
-                    <div>
-                      <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                        Amount Paid to Vendor ({viewInvoice.currency})
-                      </label>
-                      <input
-                        type="number"
-                        min="0"
-                        step="any"
-                        value={vendorCostAmount || ''}
-                        onChange={(e) => setVendorCostAmount(parseFloat(e.target.value) || 0)}
-                        placeholder="0.00"
-                        className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl py-1.5 px-3 text-xs font-mono text-slate-800 dark:text-slate-100 focus:outline-none focus:border-purple-500"
-                      />
-                    </div>
-
-                    {/* Payment Status */}
-                    <div>
-                      <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">Payment Status</label>
-                      <select
-                        value={vendorCostStatus}
-                        onChange={(e) => setVendorCostStatus(e.target.value as 'PAID' | 'UNPAID')}
-                        className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl py-1.5 px-3 text-xs focus:outline-none focus:border-purple-500 cursor-pointer"
-                      >
-                        <option value="UNPAID">⏳ Unpaid / Pending</option>
-                        <option value="PAID">✅ Paid</option>
-                      </select>
-                    </div>
-
-                    {/* Note */}
-                    <div>
-                      <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">Note (Optional)</label>
-                      <input
-                        type="text"
-                        value={vendorCostNote}
-                        onChange={(e) => setVendorCostNote(e.target.value)}
-                        placeholder="e.g. Paid via bank transfer"
-                        className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl py-1.5 px-3 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:border-purple-500"
-                      />
-                    </div>
+                    {viewInvoice.vendorCostPaid ? (
+                      <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 border border-emerald-300 dark:border-emerald-700 flex items-center space-x-1">
+                        <CheckCircle2 className="w-3 h-3" />
+                        <span>Paid to Vendor</span>
+                      </span>
+                    ) : (
+                      <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-400 border border-rose-300 dark:border-rose-700 flex items-center space-x-1">
+                        <AlertCircle className="w-3 h-3" />
+                        <span>Not Paid to Vendor</span>
+                      </span>
+                    )}
                   </div>
 
-                  {/* Summary row + Save */}
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
-                    <div className="text-xs space-y-0.5">
-                      {vendorCostVendorId && (
-                        <div className="text-slate-500 dark:text-slate-400">
-                          Vendor: <span className="font-semibold text-slate-800 dark:text-slate-200">{vendors.find(v => v._id === vendorCostVendorId)?.vendorName || '-'}</span>
-                        </div>
-                      )}
-                      {vendorCostAmount > 0 && (
-                        <div className="text-slate-500 dark:text-slate-400">
-                          Cost: <span className="font-mono font-bold text-purple-600 dark:text-purple-400">{viewInvoice.currency} {vendorCostAmount.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
-                          <span className={`ml-2 px-2 py-0.5 rounded-full text-[10px] font-bold ${vendorCostStatus === 'PAID' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400' : 'bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-400'}`}>
-                            {vendorCostStatus}
+                  {viewInvoice.vendorCostPaid ? (
+                    /* Locked Read-Only Summary when Vendor Amount is Paid */
+                    <div className="p-4 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/70 space-y-2.5">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-bold text-emerald-800 dark:text-emerald-300 flex items-center space-x-1.5">
+                          <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                          <span>Vendor Payment Completed</span>
+                        </span>
+                        <span className="font-mono font-black text-sm text-emerald-700 dark:text-emerald-300">
+                          {viewInvoice.currency} {Number(viewInvoice.vendorCostAmount || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs pt-1 border-t border-emerald-200/70 dark:border-emerald-800/50">
+                        <div>
+                          <span className="text-slate-500 dark:text-slate-400">Vendor: </span>
+                          <span className="font-semibold text-slate-900 dark:text-slate-100">
+                            {vendors.find((v) => v._id === viewInvoice.vendorCostVendorId)?.vendorName ||
+                             vendors.find((v) => v._id === viewInvoice.vendorCostVendorId)?.name ||
+                             'Vendor'}
                           </span>
                         </div>
-                      )}
+                        <div>
+                          <span className="text-slate-500 dark:text-slate-400">Purchase Bill: </span>
+                          <span className="font-mono font-semibold text-purple-600 dark:text-purple-400">
+                            BILL-{viewInvoice.invoiceNumber}
+                          </span>
+                        </div>
+                        {viewInvoice.vendorCostNote && (
+                          <div className="sm:col-span-2">
+                            <span className="text-slate-500 dark:text-slate-400">Note: </span>
+                            <span className="text-slate-700 dark:text-slate-300">{viewInvoice.vendorCostNote}</span>
+                          </div>
+                        )}
+                      </div>
                     </div>
-                    <button
-                      type="button"
-                      disabled={savingVendorCost}
-                      onClick={handleSaveVendorCost}
-                      className="px-4 py-2 bg-purple-500 hover:bg-purple-600 active:bg-purple-700 disabled:opacity-50 text-white font-semibold text-xs rounded-xl shadow-sm shadow-purple-500/20 transition cursor-pointer whitespace-nowrap"
-                    >
-                      {savingVendorCost ? 'Saving...' : 'Save Vendor Cost'}
-                    </button>
-                  </div>
+                  ) : (
+                    /* Editable Form when Vendor Cost is NOT Paid yet */
+                    <>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 -mt-1">
+                        Record the vendor (airline / supplier) cost paid for this invoice and track its payment status.
+                      </p>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        {/* Vendor Selector */}
+                        <div>
+                          <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">Select Vendor</label>
+                          <select
+                            value={vendorCostVendorId}
+                            onChange={(e) => setVendorCostVendorId(e.target.value)}
+                            className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl py-1.5 px-3 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:border-purple-500 cursor-pointer"
+                          >
+                            <option value="">-- Select Vendor --</option>
+                            {vendors.map((v) => (
+                              <option key={v._id} value={v._id}>
+                                {v.vendorName || v.name}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+
+                        {/* Amount */}
+                        <div>
+                          <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                            Amount Paid to Vendor ({viewInvoice.currency})
+                          </label>
+                          <input
+                            type="number"
+                            min="0"
+                            step="any"
+                            value={vendorCostAmount || ''}
+                            onChange={(e) => setVendorCostAmount(parseFloat(e.target.value) || 0)}
+                            placeholder="0.00"
+                            className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl py-1.5 px-3 text-xs font-mono text-slate-800 dark:text-slate-100 focus:outline-none focus:border-purple-500"
+                          />
+                        </div>
+
+                        {/* Payment Status */}
+                        <div>
+                          <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">Payment Status</label>
+                          <select
+                            value={vendorCostStatus}
+                            onChange={(e) => setVendorCostStatus(e.target.value as 'PAID' | 'UNPAID')}
+                            className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl py-1.5 px-3 text-xs focus:outline-none focus:border-purple-500 cursor-pointer"
+                          >
+                            <option value="UNPAID">⏳ Unpaid / Pending</option>
+                            <option value="PAID">✅ Paid</option>
+                          </select>
+                        </div>
+
+                        {/* Note */}
+                        <div>
+                          <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">Note (Optional)</label>
+                          <input
+                            type="text"
+                            value={vendorCostNote}
+                            onChange={(e) => setVendorCostNote(e.target.value)}
+                            placeholder="e.g. Paid via bank transfer"
+                            className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl py-1.5 px-3 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:border-purple-500"
+                          />
+                        </div>
+                      </div>
+
+                      {/* Summary row + Save */}
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
+                        <div className="text-xs space-y-0.5">
+                          {vendorCostVendorId && (
+                            <div className="text-slate-500 dark:text-slate-400">
+                              Vendor: <span className="font-semibold text-slate-800 dark:text-slate-200">{vendors.find(v => v._id === vendorCostVendorId)?.vendorName || '-'}</span>
+                            </div>
+                          )}
+                          {vendorCostAmount > 0 && (
+                            <div className="text-slate-500 dark:text-slate-400">
+                              Cost: <span className="font-mono font-bold text-purple-600 dark:text-purple-400">{viewInvoice.currency} {vendorCostAmount.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+                              <span className={`ml-2 px-2 py-0.5 rounded-full text-[10px] font-bold ${vendorCostStatus === 'PAID' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400' : 'bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-400'}`}>
+                                {vendorCostStatus}
+                              </span>
+                            </div>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          disabled={savingVendorCost}
+                          onClick={handleSaveVendorCost}
+                          className="px-4 py-2 bg-purple-500 hover:bg-purple-600 active:bg-purple-700 disabled:opacity-50 text-white font-semibold text-xs rounded-xl shadow-sm shadow-purple-500/20 transition cursor-pointer whitespace-nowrap"
+                        >
+                          {savingVendorCost ? 'Saving...' : 'Save Vendor Cost'}
+                        </button>
+                      </div>
+                    </>
+                  )}
                 </div>
               </div>
             </div>
@@ -1196,11 +1286,22 @@ export default function InvoicesPage() {
                         <td className="p-4 text-right font-mono text-emerald-600 dark:text-emerald-400 font-semibold">{inv.currency} {inv.paidAmount.toLocaleString()}</td>
                         <td className="p-4 text-right font-mono font-bold text-amber-600 dark:text-amber-400">{inv.currency} {inv.outstandingAmount.toLocaleString()}</td>
                         <td className="p-4 text-center">
-                          <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold ${
-                            inv.paymentStatus === 'PAID' ? 'bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400' : 'bg-amber-100 dark:bg-amber-500/20 text-amber-700 dark:text-amber-400'
-                          }`}>
-                            {inv.paymentStatus}
-                          </span>
+                          <div className="flex flex-col items-center gap-1">
+                            <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold ${
+                              inv.paymentStatus === 'PAID' ? 'bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400' : 'bg-amber-100 dark:bg-amber-500/20 text-amber-700 dark:text-amber-400'
+                            }`}>
+                              {inv.paymentStatus}
+                            </span>
+                            {inv.vendorCostPaid ? (
+                              <span className="px-2 py-0.5 rounded-full text-[9px] font-bold bg-purple-100 dark:bg-purple-500/20 text-purple-700 dark:text-purple-400">
+                                Vendor Paid
+                              </span>
+                            ) : (
+                              <span className="px-2 py-0.5 rounded-full text-[9px] font-bold bg-rose-100 dark:bg-rose-500/20 text-rose-700 dark:text-rose-400">
+                                Vendor Unpaid
+                              </span>
+                            )}
+                          </div>
                         </td>
                       </tr>
                     ))

@@ -1,7 +1,7 @@
 import { NextRequest } from 'next/server';
 import mongoose from 'mongoose';
 import { connectToDatabase } from '@/lib/db';
-import { Invoice, Company, FinancialYear, Customer, AccountingTransaction } from '@/models';
+import { Invoice, Company, FinancialYear, Customer, AccountingTransaction, Vendor, Bill } from '@/models';
 import { verifyApiAuth, hasCompanyAccess, jsonError, jsonSuccess } from '@/lib/auth';
 import { recordAuditLog } from '@/lib/audit';
 import { getCompanyInvoicePrefix } from '@/lib/countries';
@@ -302,6 +302,10 @@ export async function PUT(req: NextRequest) {
       return jsonError('Forbidden: No access to company', 403);
     }
 
+    if (invoice.vendorCostPaid) {
+      return jsonError('Vendor cost is already marked as paid and locked', 400);
+    }
+
     const updateData: any = {};
     if (vendorCostVendorId !== undefined) updateData.vendorCostVendorId = vendorCostVendorId;
     if (vendorCostAmount !== undefined) updateData.vendorCostAmount = Number(vendorCostAmount) || 0;
@@ -309,6 +313,49 @@ export async function PUT(req: NextRequest) {
     if (vendorCostNote !== undefined) updateData.vendorCostNote = vendorCostNote;
 
     const updated = await Invoice.findByIdAndUpdate(id, { $set: updateData }, { new: true });
+
+    // When marked as PAID with a valid vendor and amount, sync to Purchase Bills
+    const finalPaid = vendorCostPaid !== undefined ? Boolean(vendorCostPaid) : invoice.vendorCostPaid;
+    const finalVendorId = vendorCostVendorId !== undefined ? vendorCostVendorId : invoice.vendorCostVendorId;
+    const finalAmount = vendorCostAmount !== undefined ? (Number(vendorCostAmount) || 0) : (invoice.vendorCostAmount || 0);
+    const finalNote = vendorCostNote !== undefined ? vendorCostNote : (invoice.vendorCostNote || '');
+
+    if (finalPaid && finalVendorId && finalAmount > 0) {
+      const vendorDoc = await Vendor.findById(finalVendorId).lean();
+      const resolvedVendorName = (vendorDoc as any)?.vendorName || (vendorDoc as any)?.displayName || 'Vendor';
+      const billNumber = `BILL-${invoice.invoiceNumber}`;
+
+      await Bill.findOneAndUpdate(
+        { companyId: invoice.companyId, orderNumber: invoice.invoiceNumber },
+        {
+          $set: {
+            billNumber,
+            vendorId: finalVendorId,
+            vendorName: resolvedVendorName,
+            companyId: invoice.companyId,
+            financialYearId: invoice.financialYearId || '',
+            billDate: new Date().toISOString().split('T')[0],
+            orderNumber: invoice.invoiceNumber,
+            currency: invoice.currency || 'SEK',
+            items: [
+              {
+                itemName: `Vendor / Ticket Cost (${invoice.invoiceNumber})`,
+                quantity: 1,
+                unitPrice: finalAmount,
+                total: finalAmount,
+              },
+            ],
+            subtotal: finalAmount,
+            taxAmount: 0,
+            totalAmount: finalAmount,
+            paidAmount: finalAmount,
+            status: 'PAID',
+            notes: finalNote || `Vendor payment for Invoice ${invoice.invoiceNumber}`,
+          },
+        },
+        { upsert: true, new: true }
+      );
+    }
 
     return jsonSuccess({ invoice: updated });
   } catch (error: any) {
