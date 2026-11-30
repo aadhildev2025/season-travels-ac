@@ -50,7 +50,7 @@ export default function NewTicketPage() {
         if (res.success) setCustomers(res.data?.customers || []);
       });
       fetchApi(`/api/vendors?companyId=${selectedCompany._id}`).then((res) => {
-        if (res.success) setVendors(res.data || []);
+        if (res.success) setVendors(res.data?.vendors || (Array.isArray(res.data) ? res.data : []));
       });
     }
   }, [selectedCompany]);
