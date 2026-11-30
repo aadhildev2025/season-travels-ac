@@ -231,9 +231,7 @@ export default function VendorsPage() {
             <table className="w-full text-left text-xs text-slate-700 dark:text-slate-300">
               <thead className="bg-slate-100/80 dark:bg-slate-950/80 text-slate-600 dark:text-slate-400 uppercase text-[10px] tracking-wider border-b border-slate-200 dark:border-slate-800">
                 <tr>
-                  <th className="p-4">Vendor ID</th>
                   <th className="p-4">Vendor Name</th>
-                  <th className="p-4">Display Name</th>
                   <th className="p-4">Email</th>
                   <th className="p-4">Phone</th>
                   <th className="p-4 text-center">Actions</th>
@@ -242,11 +240,11 @@ export default function VendorsPage() {
               <tbody className="divide-y divide-slate-200/60 dark:divide-slate-800/50">
                 {loading ? (
                   <tr>
-                    <td colSpan={6} className="p-8 text-center text-slate-400">Loading vendors...</td>
+                    <td colSpan={4} className="p-8 text-center text-slate-400">Loading vendors...</td>
                   </tr>
                 ) : vendors.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="p-8 text-center text-slate-400 italic">No vendors registered yet.</td>
+                    <td colSpan={4} className="p-8 text-center text-slate-400 italic">No vendors registered yet.</td>
                   </tr>
                 ) : (
                   vendors.map((v) => {
@@ -255,13 +253,7 @@ export default function VendorsPage() {
 
                     return (
                       <tr key={v._id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition">
-                        <td className="p-4 font-mono font-bold text-purple-600 dark:text-purple-400">{v.vendorId}</td>
                         <td className="p-4 font-semibold text-slate-900 dark:text-slate-100">{vName}</td>
-                        <td className="p-4 font-medium text-slate-700 dark:text-slate-300">
-                          <span className="px-2 py-0.5 bg-slate-100 dark:bg-slate-800/80 rounded font-medium text-[11px] text-slate-800 dark:text-slate-200">
-                            {dName}
-                          </span>
-                        </td>
                         <td className="p-4 text-slate-600 dark:text-slate-300">
                           {v.email ? (
                             <a href={`mailto:${v.email}`} className="hover:text-sky-500 hover:underline">
@@ -348,20 +340,6 @@ export default function VendorsPage() {
                     />
                   </div>
 
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                      Display Name *
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      placeholder="Amadeus Scandinavia"
-                      value={displayName}
-                      onChange={(e) => setDisplayName(e.target.value)}
-                      className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:border-sky-500"
-                    />
-                  </div>
-
                   <div className="grid grid-cols-2 gap-3">
                     <div>
                       <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
@@ -438,20 +416,6 @@ export default function VendorsPage() {
                       placeholder="Vendor Legal Name"
                       value={vendorName}
                       onChange={(e) => setVendorName(e.target.value)}
-                      className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:border-sky-500"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                      Display Name *
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      placeholder="Vendor Display Name"
-                      value={displayName}
-                      onChange={(e) => setDisplayName(e.target.value)}
                       className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:border-sky-500"
                     />
                   </div>

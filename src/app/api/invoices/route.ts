@@ -283,3 +283,35 @@ export async function DELETE(req: NextRequest) {
     return jsonError(error.message, 500);
   }
 }
+
+export async function PUT(req: NextRequest) {
+  try {
+    const auth = verifyApiAuth(req);
+    if (!auth) return jsonError('Unauthorized', 401);
+
+    await connectToDatabase();
+    const body = await req.json();
+    const { id, vendorCostVendorId, vendorCostAmount, vendorCostPaid, vendorCostNote } = body;
+
+    if (!id) return jsonError('Invoice id is required', 400);
+
+    const invoice = await Invoice.findById(id);
+    if (!invoice) return jsonError('Invoice not found', 404);
+
+    if (!hasCompanyAccess(auth, invoice.companyId)) {
+      return jsonError('Forbidden: No access to company', 403);
+    }
+
+    const updateData: any = {};
+    if (vendorCostVendorId !== undefined) updateData.vendorCostVendorId = vendorCostVendorId;
+    if (vendorCostAmount !== undefined) updateData.vendorCostAmount = Number(vendorCostAmount) || 0;
+    if (vendorCostPaid !== undefined) updateData.vendorCostPaid = Boolean(vendorCostPaid);
+    if (vendorCostNote !== undefined) updateData.vendorCostNote = vendorCostNote;
+
+    const updated = await Invoice.findByIdAndUpdate(id, { $set: updateData }, { new: true });
+
+    return jsonSuccess({ invoice: updated });
+  } catch (error: any) {
+    return jsonError(error.message, 500);
+  }
+}

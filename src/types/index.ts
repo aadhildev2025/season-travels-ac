@@ -348,6 +348,10 @@ export interface IInvoice {
   baseOutstandingAmount: number;
   vendorCostTotal: number;
   profitTotal: number;
+  vendorCostVendorId?: string;
+  vendorCostAmount?: number;
+  vendorCostPaid?: boolean;
+  vendorCostNote?: string;
   paymentStatus: 'DRAFT' | 'ISSUED' | 'PARTIALLY_PAID' | 'PAID' | 'OVERDUE' | 'CANCELLED';
   notes?: string;
   terms?: string;
