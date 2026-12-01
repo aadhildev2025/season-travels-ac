@@ -395,27 +395,63 @@ function QuotationFormContent() {
     setItems(updated);
   };
 
-  // Item Name Input in Item Row (handles catalog items + IATA code detection)
+  // Apply catalog item fields (uploaded logo, price, description) to an item row
+  const applyCatalogItemToRow = (current: QuotationItemRow, ci: any): QuotationItemRow => {
+    const next = { ...current };
+    next.airlineName = (ci.name || '').toUpperCase();
+    next.airlineCode = ci.airlineCode || '';
+    next.logoUrl = ci.imageUrl || '';
+    next.imageUrl = ci.imageUrl || '';
+
+    if (ci.price && Number(ci.price) > 0) {
+      next.rate = Number(ci.price);
+      const qty = Number(next.quantity) || 1;
+      const disc = Number(next.discount) || 0;
+      next.total = Math.max(0, qty * next.rate - disc);
+    }
+
+    const descParts: string[] = [];
+    if (ci.description && ci.description.trim()) {
+      descParts.push(ci.description.trim());
+    }
+    if (ci.baggage && ci.baggage.trim()) {
+      const cleanBag = ci.baggage.replace(/^BAGGAGE\s*\*\*/i, '').replace(/\*\*$/i, '').trim();
+      if (cleanBag) {
+        descParts.push(cleanBag);
+        next.baggage = cleanBag;
+      }
+    }
+    if (descParts.length > 0) {
+      const newBlock = descParts.join('\n');
+      if (next.description && !next.description.includes(newBlock)) {
+        next.description = `${next.description}\n${newBlock}`.trim();
+      } else if (!next.description) {
+        next.description = newBlock;
+      }
+    }
+    return next;
+  };
+
+  // Item Name Input in Item Row (auto-matches catalog items from Item section)
   const handleItemNameInput = (index: number, val: string) => {
     const upper = val.toUpperCase();
     const updated = [...items];
-    const current = { ...updated[index] };
+    let current = { ...updated[index] };
     const clean = upper.trim();
 
     current.airlineName = upper;
 
-    // Try to detect airline from item name (e.g. "QR ADULT" → QR logo)
-    const detected = detectAirlineFromItemName(clean);
-    if (detected) {
-      current.airlineCode = detected.iata;
-    } else if (clean.length === 2 && /^[A-Z0-9]{2}$/.test(clean)) {
-      const byIata = findAirlineByIata(clean);
-      current.airlineCode = byIata ? byIata.iata : clean;
+    const exactMatch = clean
+      ? catalogItems.find((ci: any) => (ci.name || '').trim().toUpperCase() === clean)
+      : null;
+
+    if (exactMatch) {
+      current = applyCatalogItemToRow(current, exactMatch);
     } else {
       current.airlineCode = '';
+      current.logoUrl = '';
+      current.imageUrl = '';
     }
-    current.logoUrl = '';
-    current.imageUrl = '';
 
     // Show catalog dropdown when typing
     if (clean.length > 0) {
@@ -431,46 +467,7 @@ function QuotationFormContent() {
   // Select a catalog item from the dropdown
   const selectCatalogItem = (index: number, ci: any) => {
     const updated = [...items];
-    const current = { ...updated[index] };
-
-    current.airlineName = (ci.name || '').toUpperCase();
-
-    // Detect airline from catalog item name
-    const detected = detectAirlineFromItemName(ci.name);
-    current.airlineCode = ci.airlineCode || detected?.iata || '';
-    current.logoUrl = ci.imageUrl || '';
-    current.imageUrl = ci.imageUrl || '';
-
-    // Auto-fill price if catalog item has a price
-    if (ci.price && Number(ci.price) > 0) {
-      current.rate = Number(ci.price);
-      const qty = Number(current.quantity) || 1;
-      const disc = Number(current.discount) || 0;
-      current.total = Math.max(0, qty * current.rate - disc);
-    }
-
-    // Auto-fill description & baggage (e.g. 2-11 YEARS, BAGGAGE **7+40KG**)
-    const descParts: string[] = [];
-    if (ci.description) {
-      descParts.push(ci.description);
-    }
-    if (ci.baggage) {
-      const cleanBag = ci.baggage.replace(/^BAGGAGE\s*\*\*/i, '').replace(/\*\*$/i, '').trim();
-      descParts.push(`BAGGAGE **${cleanBag}**`);
-      current.baggage = cleanBag;
-    }
-    if (descParts.length > 0) {
-      const newBlock = descParts.join('\n');
-      if (current.description) {
-        if (!current.description.includes(newBlock)) {
-          current.description = `${current.description}\n${newBlock}`.trim();
-        }
-      } else {
-        current.description = newBlock;
-      }
-    }
-
-    updated[index] = current;
+    updated[index] = applyCatalogItemToRow(updated[index], ci);
     setItems(updated);
     setActiveDropdownIdx(null);
   };
@@ -728,6 +725,7 @@ function QuotationFormContent() {
       items: items.map((it) => ({
         airlineCode: it.airlineCode,
         airlineName: it.airlineName,
+        imageUrl: it.imageUrl || it.logoUrl || '',
         flightNumber: it.flightNumber,
         description: it.description,
         baggage: it.baggage,
