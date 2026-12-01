@@ -45,6 +45,31 @@ export function Sidebar() {
     setOptimisticHref(null);
   }, [pathname]);
 
+  // Background idle prefetch of core routes so sidebar clicks feel instant
+  useEffect(() => {
+    if (!selectedCompany?._id) return;
+    const coreRoutes = [
+      '/vendors',
+      '/purchases/bills',
+      '/sales/quotations',
+      '/sales/invoices',
+      '/items',
+      '/customers',
+    ];
+    let idx = 0;
+    const timer = setInterval(() => {
+      if (idx >= coreRoutes.length) {
+        clearInterval(timer);
+        return;
+      }
+      const route = coreRoutes[idx++];
+      if (route !== pathname) {
+        router.prefetch(route);
+      }
+    }, 350);
+    return () => clearInterval(timer);
+  }, [selectedCompany?._id]);
+
   const activePath = optimisticHref || pathname;
 
   const handleToggleSidebar = () => {

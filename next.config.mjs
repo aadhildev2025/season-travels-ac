@@ -3,6 +3,13 @@ const nextConfig = {
   reactStrictMode: false,
   swcMinify: true,
   poweredByHeader: false,
+  experimental: {
+    optimizePackageImports: ['lucide-react', 'recharts', 'xlsx', 'jspdf', 'jspdf-autotable'],
+  },
+  onDemandEntries: {
+    maxInactiveAge: 60 * 60 * 1000,
+    pagesBufferLength: 30,
+  },
   async headers() {
     return [
       {

@@ -6,10 +6,7 @@ import { Header } from '@/components/layout/Header';
 import { Sidebar } from '@/components/layout/Sidebar';
 import { fetchApi, clearApiCache, getCachedData, hasCachedApiData } from '@/lib/client-api';
 import { IBill, IVendor } from '@/types';
-import { exportToExcel } from '@/lib/excel-export';
-import { generateBillPDF } from '@/lib/pdf-generator';
 import { SEASON_TRAVELS_LOGO_BASE64 } from '@/lib/pdf-assets';
-import { getAirlineLogoUrl } from '@/lib/countries';
 import {
   ShoppingBag,
   Plus,
@@ -223,6 +220,7 @@ function BillsContent() {
 
     setSendingEmail(true);
     try {
+      const { generateBillPDF } = await import('@/lib/pdf-generator');
       const doc = await generateBillPDF(bill, selectedCompany, { download: false });
       const dataUri = doc.output('datauristring');
       const base64 = dataUri.split(',')[1] || '';
@@ -265,7 +263,8 @@ function BillsContent() {
     }
   };
 
-  const handleExport = () => {
+  const handleExport = async () => {
+    const { exportToExcel } = await import('@/lib/excel-export');
     const exportData = bills.map((b) => ({
       'Bill Number': b.billNumber,
       'Vendor': b.vendorName,
@@ -724,7 +723,10 @@ function BillsContent() {
                     <span>{sendingEmail ? 'Sending...' : 'Send to Vendor'}</span>
                   </button>
                   <button
-                    onClick={() => generateBillPDF(viewBill, selectedCompany)}
+                    onClick={async () => {
+                      const { generateBillPDF } = await import('@/lib/pdf-generator');
+                      await generateBillPDF(viewBill, selectedCompany);
+                    }}
                     className="px-3.5 py-1.5 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-semibold flex items-center space-x-1.5 cursor-pointer transition"
                   >
                     <Download className="w-3.5 h-3.5 text-sky-500" />
