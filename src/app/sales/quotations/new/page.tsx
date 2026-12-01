@@ -1088,71 +1088,61 @@ function QuotationFormContent() {
               </div>
             </div>
 
-            <div className="p-4 bg-slate-50/70 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 rounded-2xl divide-y divide-slate-200 dark:divide-slate-800 space-y-4">
-              {items.map((item, idx) => (
-                <div
-                  key={idx}
-                  className={`${idx > 0 ? 'pt-4' : ''} space-y-3 relative`}
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center space-x-2">
-                      <span className="w-5 h-5 rounded-full bg-sky-500 text-white flex items-center justify-center text-[10px]">
-                        {idx + 1}
-                      </span>
-                      <span>Item #{idx + 1}</span>
-                      {item.airlineCode && (
-                        <span className="px-2 py-0.5 rounded-md bg-sky-100 dark:bg-sky-950/80 text-sky-700 dark:text-sky-400 font-mono text-[10px] font-bold">
-                          {item.airlineCode}
-                        </span>
-                      )}
-                    </span>
+            <div className="p-4 bg-slate-50/70 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 rounded-2xl space-y-2.5">
+              {/* Single Column Header Row */}
+              <div className="hidden md:grid md:grid-cols-12 gap-2.5 px-1 text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                <div className="md:col-span-3">Item Name *</div>
+                <div className="md:col-span-3">Flight Segments &amp; Inclusions</div>
+                <div className="md:col-span-1">Qty *</div>
+                <div className="md:col-span-2">Rate ({displayCurrency}) *</div>
+                <div className="md:col-span-1">Disc.</div>
+                <div className="md:col-span-2 text-right">Amount ({displayCurrency})</div>
+              </div>
 
-                    {items.length > 1 && (
-                      <button
-                        type="button"
-                        onClick={() => removeItemRow(idx)}
-                        className="text-slate-400 hover:text-rose-600 p-1 rounded-lg transition cursor-pointer"
-                        title="Remove Item"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    )}
-                  </div>
-
-                  <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
-                    {/* Item Name with Logo Preview + Catalog Dropdown */}
-                    <div className="md:col-span-5 relative">
-                      <label className="block text-[10px] font-semibold text-slate-500 dark:text-slate-400 mb-1">
-                        Item Name *
+              <div className="divide-y divide-slate-200 dark:divide-slate-800 space-y-2.5">
+                {items.map((item, idx) => (
+                  <div
+                    key={idx}
+                    className={`${idx > 0 ? 'pt-2.5' : ''} grid grid-cols-1 md:grid-cols-12 gap-2.5 items-start relative`}
+                  >
+                    {/* Item Name with Row # + Catalog Dropdown */}
+                    <div className="md:col-span-3 relative">
+                      <label className="md:hidden block text-[10px] font-semibold text-slate-500 dark:text-slate-400 mb-1">
+                        Item #{idx + 1} Name *
                       </label>
-                      <div className="relative">
-                        <input
-                          type="text"
-                          required
-                          placeholder="e.g. QR ADULT, EK CHILD, ticket, Visa Service..."
-                          value={item.airlineName}
-                          onChange={(e) => handleItemNameInput(idx, e.target.value)}
-                          onBlur={() => handleItemNameBlur(idx)}
-                          onFocus={() => {
-                            if ((item.airlineName || '').trim()) setActiveDropdownIdx(idx);
-                          }}
-                          className={`w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-2 text-xs text-slate-900 dark:text-slate-100 uppercase focus:outline-none focus:border-sky-500 ${
-                            item.logoUrl ? 'pr-9' : ''
-                          }`}
-                        />
+                      <div className="relative flex items-center gap-1.5">
+                        <span className="w-5 h-5 rounded-full bg-sky-500 text-white flex items-center justify-center text-[10px] font-bold shrink-0">
+                          {idx + 1}
+                        </span>
+                        <div className="relative flex-1 min-w-0">
+                          <input
+                            type="text"
+                            required
+                            placeholder="e.g. QR ADULT, CHILD..."
+                            value={item.airlineName}
+                            onChange={(e) => handleItemNameInput(idx, e.target.value)}
+                            onBlur={() => handleItemNameBlur(idx)}
+                            onFocus={() => {
+                              if ((item.airlineName || '').trim()) setActiveDropdownIdx(idx);
+                            }}
+                            className={`w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-2 text-xs text-slate-900 dark:text-slate-100 uppercase focus:outline-none focus:border-sky-500 ${
+                              item.logoUrl ? 'pr-8' : ''
+                            }`}
+                          />
 
-                        {item.logoUrl && (
-                          <div className="absolute right-2 top-1/2 -translate-y-1/2 w-6 h-6 rounded-md overflow-hidden bg-white border border-slate-200 p-0.5 flex items-center justify-center shadow-xs pointer-events-none">
-                            <img
-                              src={item.logoUrl}
-                              alt="Logo"
-                              className="w-full h-full object-contain"
-                              onError={(e) => {
-                                (e.currentTarget as HTMLImageElement).style.display = 'none';
-                              }}
-                            />
-                          </div>
-                        )}
+                          {item.logoUrl && (
+                            <div className="absolute right-1.5 top-1/2 -translate-y-1/2 w-5 h-5 rounded overflow-hidden bg-white border border-slate-200 p-0.5 flex items-center justify-center pointer-events-none">
+                              <img
+                                src={item.logoUrl}
+                                alt="Logo"
+                                className="w-full h-full object-contain"
+                                onError={(e) => {
+                                  (e.currentTarget as HTMLImageElement).style.display = 'none';
+                                }}
+                              />
+                            </div>
+                          )}
+                        </div>
                       </div>
 
                       {/* Catalog Items Dropdown */}
@@ -1207,10 +1197,24 @@ function QuotationFormContent() {
                       })()}
                     </div>
 
-                    {/* Quantity (Default 1) */}
-                    <div className="md:col-span-2">
-                      <label className="block text-[10px] font-semibold text-slate-500 dark:text-slate-400 mb-1">
-                        Quantity *
+                    {/* Flight Segments & Inclusions (Next Column) */}
+                    <div className="md:col-span-3">
+                      <label className="md:hidden block text-[10px] font-semibold text-slate-500 dark:text-slate-400 mb-1">
+                        Flight Segments &amp; Inclusions
+                      </label>
+                      <textarea
+                        rows={2}
+                        placeholder="Paste segments / baggage..."
+                        value={item.description}
+                        onChange={(e) => handleItemChange(idx, 'description', e.target.value)}
+                        className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-2 text-xs text-slate-800 dark:text-slate-200 font-mono placeholder-slate-400 focus:outline-none focus:border-sky-500 leading-snug resize-y min-h-[38px]"
+                      />
+                    </div>
+
+                    {/* Quantity */}
+                    <div className="md:col-span-1">
+                      <label className="md:hidden block text-[10px] font-semibold text-slate-500 dark:text-slate-400 mb-1">
+                        Qty *
                       </label>
                       <input
                         type="number"
@@ -1222,9 +1226,9 @@ function QuotationFormContent() {
                       />
                     </div>
 
-                    {/* Rate (Manual Entry) */}
+                    {/* Rate */}
                     <div className="md:col-span-2">
-                      <label className="block text-[10px] font-semibold text-slate-500 dark:text-slate-400 mb-1">
+                      <label className="md:hidden block text-[10px] font-semibold text-slate-500 dark:text-slate-400 mb-1">
                         Rate ({displayCurrency}) *
                       </label>
                       <input
@@ -1241,7 +1245,7 @@ function QuotationFormContent() {
 
                     {/* Discount */}
                     <div className="md:col-span-1">
-                      <label className="block text-[10px] font-semibold text-slate-500 dark:text-slate-400 mb-1">
+                      <label className="md:hidden block text-[10px] font-semibold text-slate-500 dark:text-slate-400 mb-1">
                         Discount
                       </label>
                       <input
@@ -1255,32 +1259,25 @@ function QuotationFormContent() {
                       />
                     </div>
 
-                    {/* Item Total (Calculated) */}
-                    <div className="md:col-span-2">
-                      <label className="block text-[10px] font-semibold text-slate-500 dark:text-slate-400 mb-1">
-                        Amount ({displayCurrency})
-                      </label>
-                      <div className="w-full bg-slate-100 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 rounded-xl p-2 text-xs font-mono font-bold text-sky-600 dark:text-sky-400">
+                    {/* Amount + Remove */}
+                    <div className="md:col-span-2 flex items-center gap-1.5">
+                      <div className="flex-1 bg-slate-100 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 rounded-xl p-2 text-xs font-mono font-bold text-sky-600 dark:text-sky-400 text-right">
                         {item.total.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                       </div>
+                      {items.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => removeItemRow(idx)}
+                          className="text-slate-400 hover:text-rose-600 p-1.5 rounded-lg transition cursor-pointer shrink-0"
+                          title="Remove Item"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      )}
                     </div>
                   </div>
-
-                  {/* Flight Segments & Description */}
-                  <div className="space-y-1.5">
-                    <label className="block text-[10px] font-semibold text-slate-500 dark:text-slate-400">
-                      Flight Segments & Inclusions (Paste from website / airline portal)
-                    </label>
-
-                    <textarea
-                      rows={3}
-                      value={item.description}
-                      onChange={(e) => handleItemChange(idx, 'description', e.target.value)}
-                      className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-slate-800 dark:text-slate-200 font-mono placeholder-slate-400 focus:outline-none focus:border-sky-500 leading-relaxed"
-                    />
-                  </div>
-                </div>
-              ))}
+                ))}
+              </div>
             </div>
 
             {/* Financial Summary */}
