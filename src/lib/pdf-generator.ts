@@ -326,8 +326,9 @@ export async function generateInvoicePDF(
   const balDue = Number(invoice.outstandingAmount ?? (invoice.totalAmount - (invoice.paidAmount || 0)));
   doc.text(`${currency}${balDue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, 196, headerRightY + 18, { align: 'right' });
 
-  // Green PAID Badge Stamp if invoice is paid, else Red DRAFT Badge Stamp only if explicitly draft
+  // Green PAID Badge Stamp if invoice is paid, else Red DRAFT Badge Stamp before payment is recorded
   const isPaid = invoice.paymentStatus === 'PAID' || balDue <= 0 || (Number(invoice.paidAmount || 0) >= Number(invoice.totalAmount || 0) && Number(invoice.totalAmount || 0) > 0);
+  const hasNoPayment = Number(invoice.paidAmount || 0) <= 0;
   if (isPaid) {
     const paidBoxX = 96.5;
     const paidBoxY = 15;
@@ -341,8 +342,7 @@ export async function generateInvoicePDF(
     doc.setFontSize(11);
     doc.setTextColor(46, 125, 50);
     doc.text('PAID', paidBoxX + paidBoxW / 2, paidBoxY + 5.3, { align: 'center' });
-  } else if (invoice.paymentStatus === 'DRAFT') {
-    // Only show DRAFT stamp if the invoice status is explicitly DRAFT
+  } else if (hasNoPayment || invoice.paymentStatus === 'DRAFT') {
     const draftBoxX = 95.5;
     const draftBoxY = 15;
     const draftBoxW = 21;
