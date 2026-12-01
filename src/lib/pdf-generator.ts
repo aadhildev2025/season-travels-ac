@@ -915,7 +915,9 @@ export async function generateBillPDF(bill: any, company?: any, options?: { down
           }
         }
 
-        const textX = hasLogo ? data.cell.x + 20 : data.cell.x + 3;
+        const textX = itemLogos.some((l) => Boolean(l && l.startsWith('data:image')))
+          ? data.cell.x + 20
+          : data.cell.x + 3;
         let curY = data.cell.y + 6;
 
         doc.setFont('helvetica', 'bold');

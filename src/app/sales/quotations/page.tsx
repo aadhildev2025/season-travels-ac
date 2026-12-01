@@ -602,7 +602,7 @@ function QuotationsContent() {
                                     </div>
                                   )}
                                   <span className="font-bold text-slate-900 text-xs">
-                                    {it.passengerName || it.airlineName || 'Passenger Itinerary'} {airlineCode ? `(${airlineCode})` : ''}
+                                    {it.airlineName || it.itemName || 'Item'} {airlineCode ? `(${airlineCode})` : ''}
                                   </span>
                                   {it.flightNumber && (
                                     <span className="font-mono text-sky-600 font-bold text-[11px]">

@@ -91,9 +91,12 @@ export default function CustomersPage() {
   const [mailLogs, setMailLogs] = useState<any[]>([]);
 
   // Create Customer Form State
+  const [customerType, setCustomerType] = useState<'INDIVIDUAL' | 'BUSINESS'>('INDIVIDUAL');
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
+  const [displayName, setDisplayName] = useState('');
   const [companyName, setCompanyName] = useState('');
+  const [organizationNumber, setOrganizationNumber] = useState('');
   const [email, setEmail] = useState('');
   const [mobile, setMobile] = useState('');
   const [address, setAddress] = useState('');
@@ -376,18 +379,25 @@ export default function CustomersPage() {
     setError('');
     if (!selectedCompany?._id) return;
 
-    const resolvedDisplayName = [firstName.trim(), lastName.trim()].filter(Boolean).join(' ') || companyName.trim() || 'New Customer';
+    const resolvedDisplayName =
+      displayName.trim() ||
+      (customerType === 'BUSINESS'
+        ? companyName.trim()
+        : [firstName.trim(), lastName.trim()].filter(Boolean).join(' ')) ||
+      'New Customer';
 
     setSaving(true);
     const res = await fetchApi('/api/customers', {
       method: 'POST',
       body: JSON.stringify({
         companyId: selectedCompany._id,
-        firstName,
-        lastName,
+        customerType,
+        firstName: customerType === 'BUSINESS' ? '' : firstName,
+        lastName: customerType === 'BUSINESS' ? '' : lastName,
         displayName: resolvedDisplayName,
         fullName: resolvedDisplayName,
         companyName,
+        organizationNumber,
         email,
         mobile,
         address,
@@ -398,9 +408,12 @@ export default function CustomersPage() {
 
     if (res.success) {
       setCreateModalOpen(false);
+      setCustomerType('INDIVIDUAL');
       setFirstName('');
       setLastName('');
+      setDisplayName('');
       setCompanyName('');
+      setOrganizationNumber('');
       setEmail('');
       setMobile('');
       setAddress('');
@@ -1433,38 +1446,110 @@ export default function CustomersPage() {
                 {error && <div className="p-3 bg-red-500/10 border border-red-500/30 text-red-500 text-xs rounded-xl">{error}</div>}
 
                 <form onSubmit={handleCreate} className="space-y-3">
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">First Name *</label>
-                      <input
-                        type="text"
-                        required
-                        placeholder="Lars"
-                        value={firstName}
-                        onChange={(e) => setFirstName(e.target.value)}
-                        className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-slate-800 dark:text-slate-100"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Last Name</label>
-                      <input
-                        type="text"
-                        placeholder="Svensson"
-                        value={lastName}
-                        onChange={(e) => setLastName(e.target.value)}
-                        className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-slate-800 dark:text-slate-100"
-                      />
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                      Customer Type *
+                    </label>
+                    <div className="flex items-center space-x-4">
+                      <label className="flex items-center space-x-2 text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer">
+                        <input
+                          type="radio"
+                          name="custPageType"
+                          value="INDIVIDUAL"
+                          checked={customerType === 'INDIVIDUAL'}
+                          onChange={() => setCustomerType('INDIVIDUAL')}
+                          className="text-sky-500 focus:ring-sky-500"
+                        />
+                        <span>Individual</span>
+                      </label>
+                      <label className="flex items-center space-x-2 text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer">
+                        <input
+                          type="radio"
+                          name="custPageType"
+                          value="BUSINESS"
+                          checked={customerType === 'BUSINESS'}
+                          onChange={() => setCustomerType('BUSINESS')}
+                          className="text-sky-500 focus:ring-sky-500"
+                        />
+                        <span>Business</span>
+                      </label>
                     </div>
                   </div>
 
+                  {customerType === 'INDIVIDUAL' ? (
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">First Name *</label>
+                        <input
+                          type="text"
+                          required
+                          placeholder="Lars"
+                          value={firstName}
+                          onChange={(e) => {
+                            setFirstName(e.target.value);
+                            if (!displayName || displayName === [firstName, lastName].filter(Boolean).join(' ')) {
+                              setDisplayName([e.target.value, lastName].filter(Boolean).join(' '));
+                            }
+                          }}
+                          className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-slate-800 dark:text-slate-100"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Last Name</label>
+                        <input
+                          type="text"
+                          placeholder="Svensson"
+                          value={lastName}
+                          onChange={(e) => {
+                            setLastName(e.target.value);
+                            if (!displayName || displayName === [firstName, lastName].filter(Boolean).join(' ')) {
+                              setDisplayName([firstName, e.target.value].filter(Boolean).join(' '));
+                            }
+                          }}
+                          className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-slate-800 dark:text-slate-100"
+                        />
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Company Name *</label>
+                        <input
+                          type="text"
+                          required
+                          placeholder="Nordic Travel Group AB"
+                          value={companyName}
+                          onChange={(e) => {
+                            setCompanyName(e.target.value);
+                            if (!displayName || displayName === companyName) {
+                              setDisplayName(e.target.value);
+                            }
+                          }}
+                          className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-slate-800 dark:text-slate-100"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Organization Number</label>
+                        <input
+                          type="text"
+                          placeholder="e.g. 556123-4567"
+                          value={organizationNumber}
+                          onChange={(e) => setOrganizationNumber(e.target.value)}
+                          className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs font-mono text-slate-800 dark:text-slate-100"
+                        />
+                      </div>
+                    </div>
+                  )}
+
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Company Name (Optional)</label>
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Display Name *</label>
                     <input
                       type="text"
-                      placeholder="Nordic Travel Group AB"
-                      value={companyName}
-                      onChange={(e) => setCompanyName(e.target.value)}
-                      className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-slate-800 dark:text-slate-100"
+                      required
+                      placeholder={customerType === 'BUSINESS' ? 'Nordic Travel Group AB' : 'Lars Svensson'}
+                      value={displayName}
+                      onChange={(e) => setDisplayName(e.target.value)}
+                      className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs font-semibold text-slate-800 dark:text-slate-100"
                     />
                   </div>
 

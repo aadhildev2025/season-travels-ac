@@ -99,7 +99,7 @@ function QuotationFormContent() {
   const [quotationNumber, setQuotationNumber] = useState('');
   const [quotationDate, setQuotationDate] = useState(new Date().toISOString().split('T')[0]);
   const [validUntil, setValidUntil] = useState(
-    new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString().split('T')[0]
+    new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().split('T')[0]
   );
   const [expiryHours, setExpiryHours] = useState<number>(24);
   const [quotePaymentStatus, setQuotePaymentStatus] = useState<'PAID' | 'DUE'>('DUE');
@@ -139,6 +139,7 @@ function QuotationFormContent() {
   const [newFirstName, setNewFirstName] = useState('');
   const [newLastName, setNewLastName] = useState('');
   const [newCompanyName, setNewCompanyName] = useState('');
+  const [newOrgNumber, setNewOrgNumber] = useState('');
   const [newDisplayName, setNewDisplayName] = useState('');
   const [newEmail, setNewEmail] = useState('');
   const [newMobile, setNewMobile] = useState('');
@@ -338,9 +339,10 @@ function QuotationFormContent() {
       body: JSON.stringify({
         companyId: selectedCompany._id,
         customerType,
-        firstName: newFirstName.trim(),
-        lastName: newLastName.trim(),
+        firstName: customerType === 'BUSINESS' ? '' : newFirstName.trim(),
+        lastName: customerType === 'BUSINESS' ? '' : newLastName.trim(),
         companyName: newCompanyName.trim(),
+        organizationNumber: newOrgNumber.trim(),
         displayName: newDisplayName.trim(),
         fullName: newDisplayName.trim(),
         email: newEmail.trim(),
@@ -355,9 +357,10 @@ function QuotationFormContent() {
       const added = res.data;
       setCustomers((prev) => [added, ...prev]);
       setCustomerId(added.customerId || added._id);
-      setFirstName(newFirstName.trim());
-      setLastName(newLastName.trim());
+      setFirstName(customerType === 'BUSINESS' ? '' : newFirstName.trim());
+      setLastName(customerType === 'BUSINESS' ? '' : newLastName.trim());
       setCustomerName(added.displayName || added.fullName);
+      setCustomerCompanyName(added.companyName || newCompanyName.trim());
       setCustomerEmail(newEmail.trim());
       setCustomerMobile(newMobile.trim());
       setCustomerModalOpen(false);
@@ -366,6 +369,7 @@ function QuotationFormContent() {
       setNewFirstName('');
       setNewLastName('');
       setNewCompanyName('');
+      setNewOrgNumber('');
       setNewDisplayName('');
       setNewEmail('');
       setNewMobile('');
@@ -862,7 +866,7 @@ function QuotationFormContent() {
                     className="px-4 py-2 bg-sky-500 hover:bg-sky-600 active:bg-sky-700 text-white font-semibold text-xs rounded-xl flex items-center space-x-1.5 shadow-sm shadow-sky-500/20 transition cursor-pointer disabled:opacity-50"
                   >
                     <Send className="w-3.5 h-3.5" />
-                    <span>{isInvoiceMode ? 'Create Invoice' : 'Save & Send'}</span>
+                    <span>{isInvoiceMode ? 'Create Invoice' : 'Save'}</span>
                   </button>
                 </>
               )}
@@ -910,106 +914,14 @@ function QuotationFormContent() {
                     </option>
                   ))}
                 </select>
-              </div>
-
-              {/* 2. Customer Details (Appears on Quote & Invoice PDF) */}
-              <div className="max-w-2xl bg-slate-100/70 dark:bg-slate-950/60 p-3 rounded-xl border border-slate-200 dark:border-slate-800/80 space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-slate-900 dark:text-slate-100 flex items-center space-x-1.5">
-                    <User className="w-3.5 h-3.5 text-sky-500" />
-                    <span>Customer Details (Appears on Quote & Invoice PDF)</span>
-                  </span>
-                  <span className="text-[10px] text-slate-400">
-                    Display Name = First + Last
-                  </span>
-                </div>
-
-                <div className="grid grid-cols-3 gap-2">
-                  {/* First Name */}
-                  <div>
-                    <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-0.5">
-                      First Name *
-                    </label>
-                    <input
-                      type="text"
-                      placeholder="e.g. Astrid"
-                      value={firstName}
-                      onChange={(e) => handleFirstNameChange(e.target.value)}
-                      className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg py-1.5 px-3 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500"
-                    />
+                {customerName && (
+                  <div className="mt-2 inline-flex flex-wrap items-center gap-2 px-3 py-1.5 rounded-lg bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800/70 text-[11px] text-slate-700 dark:text-slate-300">
+                    <span className="font-bold text-slate-900 dark:text-white">{customerName}</span>
+                    {customerCompanyName && <span>({customerCompanyName})</span>}
+                    {customerEmail && <span className="font-mono text-slate-500">• {customerEmail}</span>}
+                    {customerMobile && <span className="font-mono text-slate-500">• {customerMobile}</span>}
                   </div>
-
-                  {/* Last Name */}
-                  <div>
-                    <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-0.5">
-                      Last Name
-                    </label>
-                    <input
-                      type="text"
-                      placeholder="e.g. Lindgren"
-                      value={lastName}
-                      onChange={(e) => handleLastNameChange(e.target.value)}
-                      className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg py-1.5 px-3 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500"
-                    />
-                  </div>
-
-                  {/* Display Name */}
-                  <div>
-                    <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-0.5">
-                      Display Name *
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      placeholder="e.g. Astrid Lindgren"
-                      value={customerName}
-                      onChange={(e) => setCustomerName(e.target.value)}
-                      className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg py-1.5 px-3 text-xs font-semibold text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500"
-                    />
-                  </div>
-
-                  {/* Company Name (Left) */}
-                  <div>
-                    <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-0.5">
-                      Company Name
-                    </label>
-                    <input
-                      type="text"
-                      placeholder="e.g. Nordic Travel AB"
-                      value={customerCompanyName}
-                      onChange={(e) => setCustomerCompanyName(e.target.value)}
-                      className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg py-1.5 px-3 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500"
-                    />
-                  </div>
-
-                  {/* Email (Right) */}
-                  <div>
-                    <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-0.5">
-                      Email Address
-                    </label>
-                    <input
-                      type="email"
-                      placeholder="e.g. client@gmail.com"
-                      value={customerEmail}
-                      onChange={(e) => setCustomerEmail(e.target.value)}
-                      className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg py-1.5 px-3 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500"
-                    />
-                  </div>
-
-                  {/* Phone / Mobile (Right) */}
-                  <div>
-                    <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-0.5">
-                      Phone Number
-                    </label>
-                    <input
-                      type="tel"
-                      placeholder="e.g. +46 70 123 4567"
-                      value={customerMobile}
-                      onChange={(e) => setCustomerMobile(e.target.value)}
-                      className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg py-1.5 px-3 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500"
-                    />
-                  </div>
-                </div>
+                )}
               </div>
 
               {/* 3. Quote / Invoice Number (Auto-generated & Editable) */}
@@ -1052,7 +964,18 @@ function QuotationFormContent() {
                     type="date"
                     required
                     value={quotationDate}
-                    onChange={(e) => setQuotationDate(e.target.value)}
+                    onChange={(e) => {
+                      const nextDate = e.target.value;
+                      setQuotationDate(nextDate);
+                      if (!isInvoiceMode && nextDate) {
+                        const base = new Date(nextDate + 'T00:00:00');
+                        if (!isNaN(base.getTime())) {
+                          const days = Math.max(1, Math.ceil(expiryHours / 24));
+                          base.setDate(base.getDate() + days);
+                          setValidUntil(base.toISOString().split('T')[0]);
+                        }
+                      }
+                    }}
                     className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg py-1.5 px-3 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500"
                   />
                 </div>
@@ -1079,7 +1002,16 @@ function QuotationFormContent() {
                     </label>
                     <select
                       value={expiryHours}
-                      onChange={(e) => setExpiryHours(Number(e.target.value))}
+                      onChange={(e) => {
+                        const hrs = Number(e.target.value);
+                        setExpiryHours(hrs);
+                        const base = new Date((quotationDate || new Date().toISOString().split('T')[0]) + 'T00:00:00');
+                        if (!isNaN(base.getTime())) {
+                          const days = Math.max(1, Math.ceil(hrs / 24));
+                          base.setDate(base.getDate() + days);
+                          setValidUntil(base.toISOString().split('T')[0]);
+                        }
+                      }}
                       className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg py-1.5 px-3 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500 cursor-pointer"
                     >
                       {[6, 12, 24, 48, 72].map((h) => (
@@ -1472,7 +1404,7 @@ function QuotationFormContent() {
                   className="px-6 py-2.5 bg-sky-500 hover:bg-sky-600 active:bg-sky-700 text-white font-semibold text-xs rounded-xl flex items-center space-x-1.5 shadow-md shadow-sky-500/20 transition cursor-pointer disabled:opacity-50"
                 >
                   <Send className="w-4 h-4" />
-                  <span>{saving ? 'Sending...' : isInvoiceMode ? 'Create Invoice' : 'Save & Send'}</span>
+                  <span>{saving ? 'Saving...' : isInvoiceMode ? 'Create Invoice' : 'Save'}</span>
                 </button>
               </>
             )}
@@ -1537,48 +1469,64 @@ function QuotationFormContent() {
                 </div>
               </div>
 
-              {/* Names */}
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    First Name *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="e.g. Astrid"
-                    value={newFirstName}
-                    onChange={(e) => setNewFirstName(e.target.value)}
-                    className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500"
-                  />
-                </div>
+              {/* Names: Individual (First + Last) vs Business (Company Name + Organization Number) */}
+              {customerType === 'INDIVIDUAL' ? (
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                      First Name *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="e.g. Astrid"
+                      value={newFirstName}
+                      onChange={(e) => setNewFirstName(e.target.value)}
+                      className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500"
+                    />
+                  </div>
 
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Last Name
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="e.g. Lindgren"
-                    value={newLastName}
-                    onChange={(e) => setNewLastName(e.target.value)}
-                    className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500"
-                  />
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                      Last Name
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="e.g. Lindgren"
+                      value={newLastName}
+                      onChange={(e) => setNewLastName(e.target.value)}
+                      className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500"
+                    />
+                  </div>
                 </div>
-              </div>
+              ) : (
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                      Company Name *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="e.g. Acme Corp AB"
+                      value={newCompanyName}
+                      onChange={(e) => setNewCompanyName(e.target.value)}
+                      className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500"
+                    />
+                  </div>
 
-              {customerType === 'BUSINESS' && (
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Company Name
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="e.g. Acme Corp AB"
-                    value={newCompanyName}
-                    onChange={(e) => setNewCompanyName(e.target.value)}
-                    className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500"
-                  />
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                      Organization Number
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="e.g. 556123-4567"
+                      value={newOrgNumber}
+                      onChange={(e) => setNewOrgNumber(e.target.value)}
+                      className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs font-mono text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500"
+                    />
+                  </div>
                 </div>
               )}
 

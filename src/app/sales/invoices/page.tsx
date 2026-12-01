@@ -68,6 +68,7 @@ export default function InvoicesPage() {
   const [vendorCostVendorId, setVendorCostVendorId] = useState('');
   const [vendorCostPaymentMethod, setVendorCostPaymentMethod] = useState('BANK_TRANSFER');
   const [vendorCostDate, setVendorCostDate] = useState(() => new Date().toISOString().split('T')[0]);
+  const [vendorBillNumber, setVendorBillNumber] = useState('');
   const [selectedVendorItemIndices, setSelectedVendorItemIndices] = useState<number[]>([]);
   const [itemVendorAmounts, setItemVendorAmounts] = useState<Record<number, number>>({});
   const [savingVendorCost, setSavingVendorCost] = useState(false);
@@ -229,6 +230,22 @@ export default function InvoicesPage() {
     }
   };
 
+  const handleDeletePayment = async (paymentId: string) => {
+    if (!confirm('Delete this payment record? The invoice balance will be restored.')) return;
+    const res = await fetchApi(`/api/payments?id=${paymentId}`, { method: 'DELETE' });
+    if (res.success) {
+      setPayments((prev) => prev.filter((p) => p._id !== paymentId));
+      if (res.data?.invoice) {
+        setViewInvoice((prev: any) => (prev ? { ...prev, ...res.data.invoice } : res.data.invoice));
+        setInvoices((prev) => prev.map((x) => (x._id === res.data.invoice._id ? { ...x, ...res.data.invoice } : x)));
+      }
+      setNotification('✓ Payment deleted and invoice balance updated');
+      setTimeout(() => setNotification(''), 3500);
+    } else {
+      alert(res.error || 'Failed to delete payment');
+    }
+  };
+
   const handleOpenViewInvoice = async (inv: any) => {
     setViewInvoice(inv);
     setViewInvoiceQuote(null);
@@ -236,6 +253,7 @@ export default function InvoicesPage() {
     setVendorCostVendorId(inv.vendorCostVendorId || '');
     setVendorCostPaymentMethod('BANK_TRANSFER');
     setVendorCostDate(inv.vendorCostDate || new Date().toISOString().split('T')[0]);
+    setVendorBillNumber('');
     const alreadyPaidIndices = new Set((inv.vendorCostItems || []).map((x: any) => x.itemIndex));
     const unpaidIndices = (inv.items || [])
       .map((_: any, i: number) => i)
@@ -293,10 +311,12 @@ export default function InvoicesPage() {
         vendorCostDate,
         vendorCostPaid: true,
         vendorCostPaymentMethod,
+        vendorBillNumber: vendorBillNumber.trim(),
         vendorCostItems: vendorCostItemsPayload,
       }),
     });
     if (res.success) {
+      setVendorBillNumber('');
       const updatedInv = res.data?.invoice;
       if (updatedInv) {
         setViewInvoice(updatedInv);
@@ -819,8 +839,8 @@ export default function InvoicesPage() {
           {/* View Mode: Split Master-Detail View when an invoice is clicked, or Full Table View */}
           {viewInvoice ? (
             <div className="flex flex-col lg:flex-row gap-5 items-start">
-              {/* Left Column: All Invoices List (Zoho Master View) */}
-              <div className="w-full lg:w-80 xl:w-96 glass-card rounded-2xl overflow-hidden shrink-0 flex flex-col max-h-[calc(100vh-160px)] sticky top-6 shadow-sm border border-slate-200 dark:border-slate-800">
+              {/* Left Column: Compact All Invoices List */}
+              <div className="w-full lg:w-60 xl:w-64 glass-card rounded-2xl overflow-hidden shrink-0 flex flex-col max-h-[calc(100vh-160px)] sticky top-6 shadow-sm border border-slate-200 dark:border-slate-800">
                 <div className="p-3.5 border-b border-slate-200 dark:border-slate-800 bg-slate-100/70 dark:bg-slate-950/70 flex items-center justify-between">
                   <div className="flex items-center space-x-2">
                     <span className="font-bold text-xs text-slate-900 dark:text-white">All Invoices</span>
@@ -1024,14 +1044,41 @@ export default function InvoicesPage() {
                   const payCount = invPayments.length || (viewInvoice.paidAmount > 0 ? 1 : 0);
 
                   return (
-                    <div className="bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800/60 rounded-2xl p-3.5 flex items-center justify-between text-xs text-sky-900 dark:text-sky-200">
-                      <div className="flex items-center space-x-2 font-bold">
-                        <CheckCircle2 className="w-4 h-4 text-emerald-500" />
-                        <span>Payments Received ({payCount})</span>
+                    <div className="bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800/60 rounded-2xl p-3.5 space-y-2 text-xs text-sky-900 dark:text-sky-200">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center space-x-2 font-bold">
+                          <CheckCircle2 className="w-4 h-4 text-emerald-500" />
+                          <span>Payments Received ({payCount})</span>
+                        </div>
+                        <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                          Total Settled: {viewInvoice.currency} {Number(viewInvoice.paidAmount || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                        </span>
                       </div>
-                      <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
-                        Total Settled: {viewInvoice.currency} {Number(viewInvoice.paidAmount || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                      </span>
+                      {invPayments.length > 0 && (
+                        <div className="divide-y divide-sky-200/70 dark:divide-sky-800/50 pt-1">
+                          {invPayments.map((p: any) => (
+                            <div key={p._id} className="py-1.5 flex items-center justify-between gap-2 text-[11px]">
+                              <div className="flex items-center space-x-2">
+                                <span className="font-mono font-semibold">{p.paymentNumber}</span>
+                                <span className="text-slate-500 dark:text-slate-400">({p.paymentDate} • {p.paymentMethod})</span>
+                              </div>
+                              <div className="flex items-center space-x-2">
+                                <span className="font-mono font-bold text-emerald-700 dark:text-emerald-400">
+                                  {p.currency || viewInvoice.currency} {Number(p.amount || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeletePayment(p._id)}
+                                  className="p-1 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg transition cursor-pointer"
+                                  title="Delete mistaken payment"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   );
                 })()}
@@ -1156,7 +1203,7 @@ export default function InvoicesPage() {
                                         </div>
                                       )}
                                       <span className="font-bold text-slate-900 text-xs">
-                                        {it.passengerName || it.airlineName || 'Passenger Ticket'} {airlineCode ? `(${airlineCode})` : ''}
+                                        {it.airlineName || it.itemName || 'Item'} {airlineCode ? `(${airlineCode})` : ''}
                                       </span>
                                       {it.flightNumber && (
                                         <span className="font-mono text-sky-600 font-bold text-[11px]">
@@ -1425,7 +1472,7 @@ export default function InvoicesPage() {
                         );
                       })()}
 
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                         {/* Vendor Selector */}
                         <div>
                           <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">Select Vendor</label>
@@ -1468,6 +1515,18 @@ export default function InvoicesPage() {
                             <option value="ONLINE">Online</option>
                             <option value="OTHER">Other</option>
                           </select>
+                        </div>
+
+                        {/* Vendor Bill Number */}
+                        <div>
+                          <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">Vendor Bill Number</label>
+                          <input
+                            type="text"
+                            placeholder={`BILL-${viewInvoice.invoiceNumber}`}
+                            value={vendorBillNumber}
+                            onChange={(e) => setVendorBillNumber(e.target.value)}
+                            className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl py-1.5 px-3 text-xs font-mono text-slate-800 dark:text-slate-100 focus:outline-none focus:border-purple-500"
+                          />
                         </div>
                       </div>
 
@@ -1571,11 +1630,10 @@ export default function InvoicesPage() {
               <table className="w-full text-left text-xs text-slate-700 dark:text-slate-300">
                 <thead className="bg-slate-100/80 dark:bg-slate-950/80 text-slate-600 dark:text-slate-400 uppercase text-[10px] tracking-wider border-b border-slate-200 dark:border-slate-800">
                   <tr>
-                    <th className="p-4">Country</th>
+                    <th className="p-4">Date</th>
                     <th className="p-4">Invoice #</th>
                     <th className="p-4">Booking Reference</th>
                     <th className="p-4">Customer</th>
-                    <th className="p-4">Invoice / Due Date</th>
                     <th className="p-4 text-right">Total Amount</th>
                     <th className="p-4 text-right">Paid Amount</th>
                     <th className="p-4 text-right">Outstanding</th>
@@ -1585,11 +1643,11 @@ export default function InvoicesPage() {
                 <tbody className="divide-y divide-slate-200/60 dark:divide-slate-800/50">
                   {loading ? (
                     <tr>
-                      <td colSpan={9} className="p-8 text-center text-slate-400">Loading invoices...</td>
+                      <td colSpan={8} className="p-8 text-center text-slate-400">Loading invoices...</td>
                     </tr>
                   ) : filteredInvoices.length === 0 ? (
                     <tr>
-                      <td colSpan={9} className="p-8 text-center text-slate-400 italic">
+                      <td colSpan={8} className="p-8 text-center text-slate-400 italic">
                         {statusFilter !== 'ALL' ? 'No invoices match the selected filter.' : 'No invoices issued for this company yet.'}
                       </td>
                     </tr>
@@ -1600,13 +1658,23 @@ export default function InvoicesPage() {
                         onClick={() => handleOpenViewInvoice(inv)}
                         className="hover:bg-sky-50/60 dark:hover:bg-slate-800/40 transition cursor-pointer group"
                       >
-                        <td className="p-4">
-                          <div className="flex items-center space-x-2">
-                            <CountryFlag country={inv.companyCountry} code={inv.companyCode} size="sm" />
-                            <span className="font-semibold text-xs text-slate-800 dark:text-slate-200">
-                              {inv.companyCountry || inv.companyName || 'Season Travels'}
-                            </span>
-                          </div>
+                        <td className="p-4 text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                          <div className="font-medium text-slate-800 dark:text-slate-200">{inv.invoiceDate}</div>
+                          {inv.dueDate && (
+                            <div className={`text-[10px] font-mono ${
+                              (() => {
+                                const d = getDayDiff(inv.dueDate, todayStr);
+                                if (inv.outstandingAmount > 0) {
+                                  if (d !== null && d < 0) return 'text-rose-500 font-bold';
+                                  if (d === 0) return 'text-sky-500 font-bold';
+                                  if (d !== null && d <= 30) return 'text-indigo-500 font-semibold';
+                                }
+                                return 'text-slate-400';
+                              })()
+                            }`}>
+                              Due: {inv.dueDate}
+                            </div>
+                          )}
                         </td>
                         <td className="p-4 font-mono font-bold text-sky-600 dark:text-sky-400 whitespace-nowrap">
                           <span className="group-hover:underline">
@@ -1626,24 +1694,6 @@ export default function InvoicesPage() {
                           <div className="font-mono text-[10px] text-slate-400">
                             {inv.customerId}
                           </div>
-                        </td>
-                        <td className="p-4 text-slate-500 dark:text-slate-400">
-                          <div className="font-medium text-slate-800 dark:text-slate-200">{inv.invoiceDate}</div>
-                          {inv.dueDate && (
-                            <div className={`text-[10px] font-mono ${
-                              (() => {
-                                const d = getDayDiff(inv.dueDate, todayStr);
-                                if (inv.outstandingAmount > 0) {
-                                  if (d !== null && d < 0) return 'text-rose-500 font-bold';
-                                  if (d === 0) return 'text-sky-500 font-bold';
-                                  if (d !== null && d <= 30) return 'text-indigo-500 font-semibold';
-                                }
-                                return 'text-slate-400';
-                              })()
-                            }`}>
-                              Due: {inv.dueDate}
-                            </div>
-                          )}
                         </td>
                         <td className="p-4 text-right font-mono font-bold text-slate-900 dark:text-slate-100">{inv.currency} {inv.totalAmount.toLocaleString()}</td>
                         <td className="p-4 text-right font-mono text-emerald-600 dark:text-emerald-400 font-semibold">{inv.currency} {inv.paidAmount.toLocaleString()}</td>

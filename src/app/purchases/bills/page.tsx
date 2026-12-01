@@ -120,6 +120,30 @@ function BillsContent() {
     setCreateModalOpen(true);
   };
 
+  const handleOpenEditBill = (b: IBill) => {
+    setEditingBill(b);
+    setBillNumber(b.billNumber || '');
+    setVendorId(b.vendorId || vendors[0]?._id || '');
+    setBillDate(b.billDate || new Date().toISOString().slice(0, 10));
+    setDueDate(b.dueDate || b.billDate || '');
+    setOrderNumber(b.orderNumber || '');
+    setStatus((b.status as any) || 'OPEN');
+    setNotes(b.notes || '');
+    setItems(
+      Array.isArray(b.items) && b.items.length > 0
+        ? b.items.map((it: any) => ({
+            description: it.description || it.itemName || '',
+            quantity: Number(it.quantity) || 1,
+            unitPrice: Number(it.unitPrice) || 0,
+            total: Number(it.total) || 0,
+          }))
+        : [{ description: '', quantity: 1, unitPrice: 0, total: 0 }]
+    );
+    setError('');
+    setViewBill(null);
+    setCreateModalOpen(true);
+  };
+
   const handleItemChange = (index: number, field: string, val: any) => {
     const updated = [...items];
     const item = { ...updated[index], [field]: val };
@@ -155,6 +179,7 @@ function BillsContent() {
     const vendorName = vendorObj?.vendorName || vendorObj?.displayName || 'Vendor';
 
     const payload = {
+      ...(editingBill?._id ? { _id: editingBill._id } : {}),
       billNumber: billNumber.trim(),
       vendorId,
       vendorName,
@@ -167,20 +192,21 @@ function BillsContent() {
       items,
       subtotal,
       totalAmount: subtotal,
-      paidAmount: status === 'PAID' ? subtotal : 0,
+      paidAmount: status === 'PAID' ? subtotal : (editingBill ? Number(editingBill.paidAmount) || 0 : 0),
       status,
       notes,
     };
 
     const res = await fetchApi('/api/bills', {
-      method: 'POST',
+      method: editingBill?._id ? 'PUT' : 'POST',
       body: JSON.stringify(payload),
     });
 
     if (res.success) {
       clearApiCache();
       setCreateModalOpen(false);
-      setNotification(`✓ Bill ${billNumber} created successfully!`);
+      setEditingBill(null);
+      setNotification(`✓ Bill ${billNumber} ${editingBill?._id ? 'updated' : 'created'} successfully!`);
       setTimeout(() => setNotification(''), 4000);
       loadData();
     } else {
@@ -484,6 +510,13 @@ function BillsContent() {
                             </button>
                           )}
                           <button
+                            onClick={() => handleOpenEditBill(b)}
+                            className="p-1 hover:bg-sky-50 dark:hover:bg-sky-950/30 text-slate-400 hover:text-sky-500 rounded-lg transition cursor-pointer"
+                            title="Edit Bill"
+                          >
+                            <Edit2 className="w-3.5 h-3.5" />
+                          </button>
+                          <button
                             onClick={() => handleDeleteBill(b._id!, b.billNumber)}
                             className="p-1 hover:bg-rose-50 dark:hover:bg-rose-950/30 text-slate-400 hover:text-rose-500 rounded-lg transition"
                             title="Delete Bill"
@@ -508,7 +541,7 @@ function BillsContent() {
             <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
               <h3 className="font-bold text-sm text-slate-900 dark:text-white flex items-center space-x-2">
                 <ShoppingBag className="w-4 h-4 text-sky-500" />
-                <span>Create Vendor Bill</span>
+                <span>{editingBill ? 'Edit Vendor Bill' : 'Create Vendor Bill'}</span>
               </h3>
               <button onClick={() => setCreateModalOpen(false)} className="text-slate-400 hover:text-slate-600">
                 <X className="w-5 h-5" />
@@ -670,7 +703,7 @@ function BillsContent() {
                   disabled={saving}
                   className="px-5 py-2 bg-sky-500 hover:bg-sky-600 text-white rounded-xl text-xs font-semibold transition disabled:opacity-50"
                 >
-                  {saving ? 'Saving...' : 'Save Bill'}
+                  {saving ? 'Saving...' : editingBill ? 'Update Bill' : 'Save Bill'}
                 </button>
               </div>
             </form>
@@ -714,6 +747,13 @@ function BillsContent() {
                       Mark as Paid
                     </button>
                   )}
+                  <button
+                    onClick={() => handleOpenEditBill(viewBill)}
+                    className="px-3.5 py-1.5 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-semibold flex items-center space-x-1.5 cursor-pointer transition"
+                  >
+                    <Edit2 className="w-3.5 h-3.5 text-sky-500" />
+                    <span>Edit</span>
+                  </button>
                   <button
                     onClick={() => handleSendBillEmail(viewBill)}
                     disabled={sendingEmail}
@@ -827,51 +867,58 @@ function BillsContent() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-200">
-                      {(viewBill.items || []).map((it: any, idx: number) => {
-                        const qty = Number(it.quantity || 1);
-                        const total = Number(it.total || 0);
-                        const rate = Number(it.unitPrice ?? (qty > 0 ? total / qty : total));
-                        const rawDesc = it.itemName && it.description && !String(it.description).startsWith(it.itemName)
-                          ? `${it.itemName}\n${it.description}`
-                          : (it.description || it.itemName || 'Item');
-                        const [firstLine, ...restLines] = String(rawDesc).split('\n');
-                        const logoSrc = it.imageUrl || it.logoUrl || '';
+                      {(() => {
+                        const anyHasLogo = (viewBill.items || []).some((x: any) => Boolean(x.imageUrl || x.logoUrl));
+                        return (viewBill.items || []).map((it: any, idx: number) => {
+                          const qty = Number(it.quantity || 1);
+                          const total = Number(it.total || 0);
+                          const rate = Number(it.unitPrice ?? (qty > 0 ? total / qty : total));
+                          const rawDesc = it.itemName && it.description && !String(it.description).startsWith(it.itemName)
+                            ? `${it.itemName}\n${it.description}`
+                            : (it.description || it.itemName || 'Item');
+                          const [firstLine, ...restLines] = String(rawDesc).split('\n');
+                          const logoSrc = it.imageUrl || it.logoUrl || '';
 
-                        return (
-                          <tr key={idx}>
-                            <td className="py-4 px-3 text-center text-slate-600 align-top">{idx + 1}</td>
-                            <td className="py-4 px-3 text-slate-800 align-top">
-                              <div className="flex items-start space-x-3">
-                                {logoSrc && (
-                                  <img
-                                    src={logoSrc}
-                                    alt={firstLine}
-                                    className="w-10 h-10 object-contain shrink-0 mt-0.5"
-                                    onError={(e) => { (e.target as HTMLElement).style.display = 'none'; }}
-                                  />
-                                )}
-                                <div>
-                                  <div className="font-semibold text-slate-900">{firstLine}</div>
-                                  {restLines.length > 0 && (
-                                    <div className="text-[11px] text-slate-500 whitespace-pre-line mt-0.5 leading-relaxed">
-                                      {restLines.join('\n')}
+                          return (
+                            <tr key={idx}>
+                              <td className="py-4 px-3 text-center text-slate-600 align-top">{idx + 1}</td>
+                              <td className="py-4 px-3 text-slate-800 align-top">
+                                <div className="flex items-start space-x-3">
+                                  {anyHasLogo && (
+                                    <div className="w-10 h-10 shrink-0 mt-0.5 flex items-center justify-center">
+                                      {logoSrc ? (
+                                        <img
+                                          src={logoSrc}
+                                          alt={firstLine}
+                                          className="w-10 h-10 object-contain"
+                                          onError={(e) => { (e.target as HTMLElement).style.display = 'none'; }}
+                                        />
+                                      ) : null}
                                     </div>
                                   )}
+                                  <div>
+                                    <div className="font-semibold text-slate-900">{firstLine}</div>
+                                    {restLines.length > 0 && (
+                                      <div className="text-[11px] text-slate-500 whitespace-pre-line mt-0.5 leading-relaxed">
+                                        {restLines.join('\n')}
+                                      </div>
+                                    )}
+                                  </div>
                                 </div>
-                              </div>
-                            </td>
-                            <td className="py-4 px-3 text-right font-mono text-slate-700 align-top">
-                              {qty.toFixed(2)}
-                            </td>
-                            <td className="py-4 px-3 text-right font-mono text-slate-700 align-top">
-                              {rate.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                            </td>
-                            <td className="py-4 px-3 text-right font-mono font-semibold text-slate-900 align-top">
-                              {total.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                            </td>
-                          </tr>
-                        );
-                      })}
+                              </td>
+                              <td className="py-4 px-3 text-right font-mono text-slate-700 align-top">
+                                {qty.toFixed(2)}
+                              </td>
+                              <td className="py-4 px-3 text-right font-mono text-slate-700 align-top">
+                                {rate.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                              </td>
+                              <td className="py-4 px-3 text-right font-mono font-semibold text-slate-900 align-top">
+                                {total.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                              </td>
+                            </tr>
+                          );
+                        });
+                      })()}
                     </tbody>
                   </table>
                 </div>

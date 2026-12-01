@@ -387,6 +387,7 @@ export async function PUT(req: NextRequest) {
       vendorCostPaymentMethod,
       vendorCostDate,
       vendorCostItems,
+      vendorBillNumber,
     } = body;
 
     if (!id) return jsonError('Invoice id is required', 400);
@@ -470,7 +471,7 @@ export async function PUT(req: NextRequest) {
 
     if (finalVendorId && batchAmount > 0) {
       const suffix = incomingItems.length > 0 && existingVendorItems.length > 0 ? `-${existingVendorItems.length + 1}` : '';
-      const billNumber = `BILL-${invoice.invoiceNumber}${suffix}`;
+      const billNumber = (vendorBillNumber || '').trim() || `BILL-${invoice.invoiceNumber}${suffix}`;
       const orderRef = suffix ? `${invoice.invoiceNumber}${suffix}` : invoice.invoiceNumber;
 
       const catalogDocs = await Item.find({ companyId: invoice.companyId }).lean();

@@ -142,6 +142,7 @@ const CustomerSchema = new Schema<ICustomer>({
   displayName: { type: String },
   fullName: { type: String, required: true },
   companyName: { type: String },
+  organizationNumber: { type: String, default: '' },
   email: { type: String, default: '' },
   mobile: { type: String, default: '' },
   altPhone: { type: String },

@@ -142,6 +142,7 @@ export interface ICustomer {
   displayName?: string;
   fullName: string;
   companyName?: string;
+  organizationNumber?: string;
   email?: string;
   mobile?: string;
   altPhone?: string;

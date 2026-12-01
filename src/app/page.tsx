@@ -6,7 +6,6 @@ import { useApp } from '@/context/AppContext';
 import { Header } from '@/components/layout/Header';
 import { Sidebar } from '@/components/layout/Sidebar';
 import { CountryFlag } from '@/components/ui/CountryFlag';
-import { AllCountryInvoicesSection } from '@/components/invoices/AllCountryInvoicesSection';
 import { fetchApi, getCachedData, hasCachedApiData } from '@/lib/client-api';
 import {
   DollarSign,
@@ -209,15 +208,7 @@ export default function DashboardPage() {
           </div>
 
           {/* Secondary KPIs */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            <div className="p-4 bg-white dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 rounded-2xl flex items-center space-x-3 shadow-sm">
-              <Ticket className="w-8 h-8 text-sky-600 dark:text-sky-400 p-1.5 bg-sky-50 dark:bg-sky-500/10 rounded-xl" />
-              <div>
-                <div className="text-lg font-bold text-slate-900 dark:text-slate-100">{metrics?.ticketsSold || 0}</div>
-                <div className="text-xs text-slate-500 dark:text-slate-400">Tickets Sold</div>
-              </div>
-            </div>
-
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className="p-4 bg-white dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 rounded-2xl flex items-center space-x-3 shadow-sm">
               <FileText className="w-8 h-8 text-indigo-600 dark:text-indigo-400 p-1.5 bg-indigo-50 dark:bg-indigo-500/10 rounded-xl" />
               <div>
@@ -242,9 +233,6 @@ export default function DashboardPage() {
               </div>
             </div>
           </div>
-
-          {/* Dedicated All-Country Invoices Section (Visible to Logged-in User) */}
-          <AllCountryInvoicesSection />
 
           {/* Financial Performance Chart & Recent Invoices */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">

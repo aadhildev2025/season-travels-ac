@@ -87,7 +87,6 @@ export function Sidebar() {
       '/customers': `/api/customers?companyId=${compId}&search=`,
       '/sales/quotations': `/api/quotations?companyId=${compId}${fyParam}`,
       '/sales/invoices': `/api/invoices?companyId=${compId}${fyParam}`,
-      '/ticketing/tickets': `/api/tickets?companyId=${compId}${fyParam}`,
     };
     const apiUrl = apiMap[href];
     if (apiUrl && !hasCachedApiData(apiUrl)) {
@@ -95,12 +94,13 @@ export function Sidebar() {
     }
   };
 
-  const toggleGroup = (label: string, items?: { label: string; href: string }[]) => {
+  const toggleGroup = (label: string, isCurrentlyOpen: boolean, items?: { label: string; href: string }[]) => {
     setOpenGroups((prev) => {
-      const isCurrentlyOpen = prev[label] !== undefined ? prev[label] : false;
-      // Single-accordion: close all others when opening a new one
+      // Single-accordion: close all others when opening a new one, or explicitly close if open
       const updated: Record<string, boolean> = {};
-      if (!isCurrentlyOpen) {
+      if (isCurrentlyOpen) {
+        updated[label] = false;
+      } else {
         updated[label] = true;
         items?.forEach((it) => prefetchRoute(it.href));
       }
@@ -116,14 +116,6 @@ export function Sidebar() {
 
   const navGroups: NavGroup[] = [
     {
-      label: 'Air Ticketing',
-      icon: Plane,
-      items: [
-        { label: 'All Tickets', href: '/ticketing/tickets' },
-        { label: 'New Ticket', href: '/ticketing/new' },
-      ],
-    },
-    {
       label: 'Sales',
       icon: Receipt,
       items: [
@@ -132,6 +124,14 @@ export function Sidebar() {
         { label: 'Payments', href: '/sales/payments' },
         { label: 'Credit Notes', href: '/sales/credit-notes' },
         { label: 'Refund Notes', href: '/sales/refund-notes' },
+      ],
+    },
+    {
+      label: 'Purchases',
+      icon: ShoppingBag,
+      items: [
+        { label: 'Vendors', href: '/vendors' },
+        { label: 'Bills', href: '/purchases/bills' },
       ],
     },
     {
@@ -147,14 +147,6 @@ export function Sidebar() {
       items: [
         { label: 'Customer Directory', href: '/customers' },
         { label: 'Account Statements', href: '/customers/statement' },
-      ],
-    },
-    {
-      label: 'Purchases',
-      icon: ShoppingBag,
-      items: [
-        { label: 'Vendors', href: '/vendors' },
-        { label: 'Bills', href: '/purchases/bills' },
       ],
     },
     {
@@ -256,7 +248,7 @@ export function Sidebar() {
             <div key={group.label} className="pt-1">
               <button
                 type="button"
-                onClick={() => toggleGroup(group.label, group.items)}
+                onClick={() => toggleGroup(group.label, isOpen, group.items)}
                 className={`w-full flex items-center justify-between px-3.5 py-2 rounded-xl text-xs font-semibold uppercase tracking-wider transition ${
                   isGroupActive
                     ? 'text-sky-400 bg-slate-900/60'
