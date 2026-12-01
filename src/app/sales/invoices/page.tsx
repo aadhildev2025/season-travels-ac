@@ -646,7 +646,7 @@ export default function InvoicesPage() {
 
             <div className="flex items-center space-x-2.5 self-start">
               <button
-                onClick={handleOpenCreateInvoice}
+                onClick={() => router.push('/sales/quotations/new?mode=invoice')}
                 className="px-3.5 py-2 bg-sky-500 hover:bg-sky-600 text-white text-xs font-semibold rounded-xl flex items-center space-x-1.5 transition shadow-sm shadow-sky-500/20 cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />

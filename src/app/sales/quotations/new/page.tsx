@@ -76,6 +76,7 @@ function QuotationFormContent() {
   const searchParams = useSearchParams();
   const editId = searchParams.get('id') || searchParams.get('edit') || null;
   const isEditing = Boolean(editId);
+  const isInvoiceMode = searchParams.get('mode') === 'invoice' && !isEditing;
   const { selectedCompany, selectedFY, user } = useApp();
 
   const [customers, setCustomers] = useState<any[]>([]);
@@ -169,13 +170,22 @@ function QuotationFormContent() {
       }
     });
 
-    // 4. If NOT editing, fetch next quotation number
+    // 4. If NOT editing, fetch next quotation or invoice number
     if (!editId) {
-      fetchApi(`/api/quotations?companyId=${selectedCompany._id}&action=next-number`).then((res) => {
-        if (res.success && res.data?.quotationNumber) {
-          setQuotationNumber(res.data.quotationNumber);
-        }
-      });
+      if (isInvoiceMode) {
+        fetchApi(`/api/invoices?companyId=${selectedCompany._id}&action=next-number`).then((res) => {
+          if (res.success && res.data?.invoiceNumber) {
+            setQuotationNumber(res.data.invoiceNumber);
+          }
+        });
+        setValidUntil(new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString().split('T')[0]);
+      } else {
+        fetchApi(`/api/quotations?companyId=${selectedCompany._id}&action=next-number`).then((res) => {
+          if (res.success && res.data?.quotationNumber) {
+            setQuotationNumber(res.data.quotationNumber);
+          }
+        });
+      }
     }
 
     // 4. If EDITING, fetch existing quotation
@@ -613,11 +623,75 @@ function QuotationFormContent() {
     }
 
     if (!quotationNumber.trim()) {
-      setError('Quotation Number is required.');
+      setError(isInvoiceMode ? 'Invoice Number is required.' : 'Quotation Number is required.');
       return;
     }
 
     setSaving(true);
+
+    if (isInvoiceMode) {
+      const invoicePayload = {
+        companyId: selectedCompany._id,
+        financialYearId: selectedFY._id,
+        invoiceNumber: quotationNumber.trim(),
+        customerId: customerId || `WALKIN-${Date.now()}`,
+        customerName: finalCustomerName,
+        customerEmail: customerEmail.trim(),
+        customerMobile: customerMobile.trim(),
+        bookingReference: referenceNumber.trim(),
+        pnr: referenceNumber.trim(),
+        salesperson: salesperson.trim(),
+        subject: subject.trim(),
+        invoiceDate: quotationDate,
+        dueDate: validUntil,
+        quotePaymentStatus,
+        paymentStatus: status === 'DRAFT' ? 'DRAFT' : (quotePaymentStatus === 'PAID' ? 'PAID' : 'ISSUED'),
+        currency: currency || selectedCompany.defaultCurrency || 'SEK',
+        exchangeRate: 1,
+        items: items.map((it) => ({
+          airlineCode: it.airlineCode,
+          airlineName: it.airlineName,
+          imageUrl: it.imageUrl || it.logoUrl || '',
+          flightNumber: it.flightNumber,
+          description: it.description,
+          baggage: it.baggage,
+          inclusions: it.inclusions,
+          quantity: Number(it.quantity) || 1,
+          rate: Number(it.rate) || 0,
+          unitPrice: Number(it.rate) || 0,
+          discount: Number(it.discount) || 0,
+          total: Number(it.total) || 0,
+          vendorCost: Number(it.vendorCost) || 0,
+          passengerName: finalCustomerName || 'Passenger',
+          route: (() => {
+            const firstLine = it.description ? it.description.split('\n')[0].trim() : '';
+            const isValidRoute = firstLine && !firstLine.toLowerCase().includes('baggage') && !firstLine.toLowerCase().includes('online check');
+            return isValidRoute ? firstLine.slice(0, 60) : (it.airlineName ? `${it.airlineName} Flight` : 'Flight Option');
+          })(),
+        })),
+        subtotal,
+        discountAmount: totalDiscount,
+        totalAmount,
+        notes,
+        terms,
+      };
+
+      const invRes = await fetchApi('/api/invoices', {
+        method: 'POST',
+        body: JSON.stringify(invoicePayload),
+      });
+
+      if (invRes.success) {
+        setTopNotification(`✓ Invoice ${invRes.data?.invoiceNumber || quotationNumber} created successfully`);
+        setTimeout(() => {
+          router.push('/sales/invoices');
+        }, 700);
+      } else {
+        setError(invRes.error || 'Failed to create invoice.');
+        setSaving(false);
+      }
+      return;
+    }
 
     const isAlreadyInvoiced =
       existingStatus === 'INVOICED' ||
@@ -721,11 +795,11 @@ function QuotationFormContent() {
           {/* Breadcrumb & Navigation */}
           <div className="flex items-center justify-between">
             <Link
-              href="/sales/quotations"
+              href={isInvoiceMode ? '/sales/invoices' : '/sales/quotations'}
               className="flex items-center space-x-2 text-xs font-semibold text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition"
             >
               <ArrowLeft className="w-4 h-4" />
-              <span>Back to Quotations</span>
+              <span>{isInvoiceMode ? 'Back to Invoices' : 'Back to Quotations'}</span>
             </Link>
 
             <div className="flex items-center space-x-2">
@@ -740,12 +814,20 @@ function QuotationFormContent() {
             <div>
               <h1 className="text-xl font-bold text-slate-900 dark:text-white flex items-center space-x-2">
                 <FileText className="w-5 h-5 text-sky-600 dark:text-sky-400" />
-                <span>{isEditing ? `Edit Quotation: ${quotationNumber}` : 'Create New Price Quotation'}</span>
+                <span>
+                  {isEditing
+                    ? `Edit Quotation: ${quotationNumber}`
+                    : isInvoiceMode
+                    ? 'Create New Invoice'
+                    : 'Create New Price Quotation'}
+                </span>
               </h1>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                 {isEditing
                   ? 'Update quotation and customer details. Changes reflect on quotation & invoice PDF.'
-                  : 'Generate professional air ticket quotes with auto-detected airline logos and baggage inclusions'}
+                  : isInvoiceMode
+                  ? 'Create a direct invoice without a quotation — invoice number continues sequentially.'
+                  : 'Generate professional air ticket quotes with item details and baggage inclusions'}
               </p>
             </div>
 
@@ -780,7 +862,7 @@ function QuotationFormContent() {
                     className="px-4 py-2 bg-sky-500 hover:bg-sky-600 active:bg-sky-700 text-white font-semibold text-xs rounded-xl flex items-center space-x-1.5 shadow-sm shadow-sky-500/20 transition cursor-pointer disabled:opacity-50"
                   >
                     <Send className="w-3.5 h-3.5" />
-                    <span>Save & Send</span>
+                    <span>{isInvoiceMode ? 'Create Invoice' : 'Save & Send'}</span>
                   </button>
                 </>
               )}
@@ -930,17 +1012,17 @@ function QuotationFormContent() {
                 </div>
               </div>
 
-              {/* 3. Quote Number (Auto-generated & Editable) */}
+              {/* 3. Quote / Invoice Number (Auto-generated & Editable) */}
               <div>
                 <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-0.5">
-                  Quote Number *
+                  {isInvoiceMode ? 'Invoice Number *' : 'Quote Number *'}
                 </label>
                 <input
                   type="text"
                   required
                   value={quotationNumber}
                   onChange={(e) => setQuotationNumber(e.target.value)}
-                  placeholder="e.g. QT-1001"
+                  placeholder={isInvoiceMode ? 'e.g. SVE-1001' : 'e.g. QT-1001'}
                   className="w-full max-w-xs bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg py-1.5 px-3 text-xs font-mono font-bold text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500"
                 />
               </div>
@@ -959,12 +1041,12 @@ function QuotationFormContent() {
                 />
               </div>
 
-              {/* 5 & 6. Quote Date + Expiry Date on one row + Expiry Hours */}
+              {/* 5 & 6. Quote/Invoice Date + Expiry/Due Date on one row */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 max-w-2xl">
-                {/* Quote Date */}
+                {/* Date */}
                 <div>
                   <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-0.5">
-                    Quote Date *
+                    {isInvoiceMode ? 'Invoice Date *' : 'Quote Date *'}
                   </label>
                   <input
                     type="date"
@@ -975,10 +1057,10 @@ function QuotationFormContent() {
                   />
                 </div>
 
-                {/* Expiry Date */}
+                {/* Expiry / Due Date */}
                 <div>
                   <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-0.5">
-                    Expiry Date (Valid Until) *
+                    {isInvoiceMode ? 'Due Date *' : 'Expiry Date (Valid Until) *'}
                   </label>
                   <input
                     type="date"
@@ -989,21 +1071,23 @@ function QuotationFormContent() {
                   />
                 </div>
 
-                {/* Quote Expiry Hours */}
-                <div>
-                  <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-0.5">
-                    Quote Expiry
-                  </label>
-                  <select
-                    value={expiryHours}
-                    onChange={(e) => setExpiryHours(Number(e.target.value))}
-                    className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg py-1.5 px-3 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500 cursor-pointer"
-                  >
-                    {[6, 12, 24, 48, 72].map((h) => (
-                      <option key={h} value={h}>{h} Hours</option>
-                    ))}
-                  </select>
-                </div>
+                {/* Quote Expiry Hours (only in quote mode) */}
+                {!isInvoiceMode && (
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-0.5">
+                      Quote Expiry
+                    </label>
+                    <select
+                      value={expiryHours}
+                      onChange={(e) => setExpiryHours(Number(e.target.value))}
+                      className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg py-1.5 px-3 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500 cursor-pointer"
+                    >
+                      {[6, 12, 24, 48, 72].map((h) => (
+                        <option key={h} value={h}>{h} Hours</option>
+                      ))}
+                    </select>
+                  </div>
+                )}
               </div>
 
               {/* 7. Salesperson (Users of system) */}
@@ -1353,7 +1437,7 @@ function QuotationFormContent() {
           {/* Bottom Action Footer */}
           <div className="flex items-center justify-end space-x-3 pt-4 border-t border-slate-200 dark:border-slate-800">
             <Link
-              href="/sales/quotations"
+              href={isInvoiceMode ? '/sales/invoices' : '/sales/quotations'}
               className="px-4 py-2.5 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-semibold text-xs rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition"
             >
               Cancel
@@ -1388,7 +1472,7 @@ function QuotationFormContent() {
                   className="px-6 py-2.5 bg-sky-500 hover:bg-sky-600 active:bg-sky-700 text-white font-semibold text-xs rounded-xl flex items-center space-x-1.5 shadow-md shadow-sky-500/20 transition cursor-pointer disabled:opacity-50"
                 >
                   <Send className="w-4 h-4" />
-                  <span>{saving ? 'Sending...' : 'Save & Send'}</span>
+                  <span>{saving ? 'Sending...' : isInvoiceMode ? 'Create Invoice' : 'Save & Send'}</span>
                 </button>
               </>
             )}

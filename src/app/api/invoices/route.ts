@@ -17,9 +17,38 @@ export async function GET(req: NextRequest) {
     const financialYearId = searchParams.get('financialYearId');
     const search = searchParams.get('search') || '';
     const country = searchParams.get('country') || '';
+    const action = searchParams.get('action') || '';
     const allCompanies = searchParams.get('allCompanies') === 'true' || companyId === 'ALL' || !companyId;
 
     await connectToDatabase();
+
+    if (action === 'next-number' && companyId && companyId !== 'ALL') {
+      if (!hasCompanyAccess(auth, companyId)) {
+        return jsonError('Forbidden: No access to requested company', 403);
+      }
+      const company = await Company.findById(companyId).lean();
+      if (!company) return jsonError('Company not found', 404);
+      const prefix = getCompanyInvoicePrefix(company);
+      const existingInvoices = await Invoice.find({ companyId }, { invoiceNumber: 1 }).lean();
+      let maxNum = ((company as any).startingNumbers?.invoice || 1000) - 1;
+      existingInvoices.forEach((inv: any) => {
+        if (inv.invoiceNumber) {
+          const match = inv.invoiceNumber.match(/(\d+)$/);
+          if (match) {
+            const num = parseInt(match[1], 10);
+            if (!isNaN(num) && num > maxNum) maxNum = num;
+          }
+        }
+      });
+      let nextNum = maxNum + 1;
+      const formattedNum = nextNum < 1000 ? String(nextNum).padStart(4, '0') : String(nextNum);
+      let invoiceNumber = `${prefix}-${formattedNum}`;
+      while (await Invoice.exists({ companyId, invoiceNumber })) {
+        nextNum++;
+        invoiceNumber = `${prefix}-${nextNum < 1000 ? String(nextNum).padStart(4, '0') : nextNum}`;
+      }
+      return jsonSuccess({ invoiceNumber });
+    }
 
     const query: any = {};
 
@@ -125,6 +154,7 @@ export async function POST(req: NextRequest) {
     const {
       companyId,
       financialYearId,
+      invoiceNumber: requestedInvoiceNumber,
       customerId,
       customerName,
       customerEmail,
@@ -142,6 +172,8 @@ export async function POST(req: NextRequest) {
       taxAmount = 0,
       discountAmount = 0,
       totalAmount,
+      quotePaymentStatus,
+      paymentStatus: requestedPaymentStatus,
       notes,
       terms,
     } = body;
@@ -188,12 +220,19 @@ export async function POST(req: NextRequest) {
         }
       }
     });
-    let nextNum = maxNum + 1;
-    const formattedNum = nextNum < 1000 ? String(nextNum).padStart(4, '0') : String(nextNum);
-    let invoiceNumber = `${prefix}-${formattedNum}`;
-    while (await Invoice.exists({ companyId, invoiceNumber })) {
-      nextNum++;
-      invoiceNumber = `${prefix}-${nextNum < 1000 ? String(nextNum).padStart(4, '0') : nextNum}`;
+    let invoiceNumber = (requestedInvoiceNumber || '').trim();
+    if (invoiceNumber) {
+      if (await Invoice.exists({ companyId, invoiceNumber })) {
+        return jsonError(`Invoice number "${invoiceNumber}" already exists.`, 400);
+      }
+    } else {
+      let nextNum = maxNum + 1;
+      const formattedNum = nextNum < 1000 ? String(nextNum).padStart(4, '0') : String(nextNum);
+      invoiceNumber = `${prefix}-${formattedNum}`;
+      while (await Invoice.exists({ companyId, invoiceNumber })) {
+        nextNum++;
+        invoiceNumber = `${prefix}-${nextNum < 1000 ? String(nextNum).padStart(4, '0') : nextNum}`;
+      }
     }
 
     const numRate = Number(exchangeRate) || 1;
@@ -214,6 +253,9 @@ export async function POST(req: NextRequest) {
         profit: itemProfit,
       };
     });
+
+    const isMarkedPaid = quotePaymentStatus === 'PAID' || requestedPaymentStatus === 'PAID';
+    const isMarkedDraft = requestedPaymentStatus === 'DRAFT';
 
     const invoice = await Invoice.create({
       invoiceNumber,
@@ -237,14 +279,15 @@ export async function POST(req: NextRequest) {
       taxAmount: Number(taxAmount) || 0,
       discountAmount: Number(discountAmount) || 0,
       totalAmount: numTotal,
-      paidAmount: 0,
-      outstandingAmount: numTotal,
+      paidAmount: isMarkedPaid ? numTotal : 0,
+      outstandingAmount: isMarkedPaid ? 0 : numTotal,
       baseTotalAmount: numTotal * numRate,
-      basePaidAmount: 0,
-      baseOutstandingAmount: numTotal * numRate,
+      basePaidAmount: isMarkedPaid ? numTotal * numRate : 0,
+      baseOutstandingAmount: isMarkedPaid ? 0 : numTotal * numRate,
       vendorCostTotal,
       profitTotal,
-      paymentStatus: 'ISSUED',
+      quotePaymentStatus: quotePaymentStatus === 'PAID' ? 'PAID' : 'DUE',
+      paymentStatus: isMarkedPaid ? 'PAID' : isMarkedDraft ? 'DRAFT' : 'ISSUED',
       notes: notes || '',
       terms: terms || company.termsAndConditions || '',
       createdBy: auth.userId,
