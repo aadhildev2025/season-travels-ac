@@ -975,6 +975,25 @@ export default function InvoicesPage() {
                       <span>PDF / Print</span>
                     </button>
 
+                    <label
+                      className="relative p-1.5 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 rounded-xl transition cursor-pointer"
+                      title="Upload Attachment (JPG, PNG, PDF)"
+                    >
+                      <Paperclip className="w-3.5 h-3.5 text-sky-500" />
+                      {Array.isArray(viewInvoice.attachments) && viewInvoice.attachments.length > 0 && (
+                        <span className="absolute -top-1.5 -right-1.5 min-w-[16px] h-4 px-1 rounded-full bg-sky-500 text-white text-[9px] font-bold flex items-center justify-center">
+                          {viewInvoice.attachments.length}
+                        </span>
+                      )}
+                      <input
+                        type="file"
+                        accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf"
+                        onChange={handleUploadInvoiceAttachment}
+                        disabled={uploadingAttachment}
+                        className="hidden"
+                      />
+                    </label>
+
                     <button
                       type="button"
                       onClick={() => {
