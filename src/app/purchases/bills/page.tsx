@@ -665,10 +665,10 @@ function BillsContent() {
         const isBillPaid = viewBill.status === 'PAID' || balanceDue <= 0;
 
         return (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-xs overflow-y-auto">
-            <div className="w-full max-w-3xl my-6 space-y-3">
+          <div className="fixed inset-0 z-50 flex items-start justify-center p-4 pt-6 bg-slate-950/75 backdrop-blur-xs">
+            <div className="w-full max-w-3xl max-h-[calc(100vh-3rem)] flex flex-col gap-3">
               {/* Top Action Bar */}
-              <div className="bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 shadow-xl">
+              <div className="shrink-0 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 shadow-xl">
                 <div className="flex items-center space-x-2.5">
                   <h3 className="font-black text-lg font-mono text-slate-900 dark:text-white">
                     {viewBill.billNumber}
@@ -718,7 +718,7 @@ function BillsContent() {
               </div>
 
               {/* Printable Bill Document */}
-              <div className="relative overflow-hidden bg-white text-slate-900 rounded-2xl border border-slate-200 shadow-2xl p-8 sm:p-10 space-y-6">
+              <div className="relative overflow-y-auto flex-1 bg-white text-slate-900 rounded-2xl border border-slate-200 shadow-2xl p-8 sm:p-10 space-y-6">
                 {/* Middle Top PAID Stamp (Matching Paid Invoice) */}
                 {isBillPaid && (
                   <div className="flex justify-center -mt-2 mb-1">
