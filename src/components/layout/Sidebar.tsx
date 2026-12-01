@@ -45,28 +45,21 @@ export function Sidebar() {
     setOptimisticHref(null);
   }, [pathname]);
 
-  // Background idle prefetch of core routes so sidebar clicks feel instant
+  // Background idle prefetch of all sidebar routes so clicks feel instant
   useEffect(() => {
     if (!selectedCompany?._id) return;
-    const coreRoutes = [
-      '/vendors',
-      '/purchases/bills',
-      '/sales/quotations',
-      '/sales/invoices',
-      '/items',
-      '/customers',
-    ];
+    const allRoutes = navGroups.flatMap((g) => g.items.map((i) => i.href));
     let idx = 0;
     const timer = setInterval(() => {
-      if (idx >= coreRoutes.length) {
+      if (idx >= allRoutes.length) {
         clearInterval(timer);
         return;
       }
-      const route = coreRoutes[idx++];
+      const route = allRoutes[idx++];
       if (route !== pathname) {
         router.prefetch(route);
       }
-    }, 350);
+    }, 200);
     return () => clearInterval(timer);
   }, [selectedCompany?._id]);
 

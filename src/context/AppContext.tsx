@@ -2,7 +2,7 @@
 
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { ICompany, IFinancialYear, IUser } from '@/types';
-import { fetchApi } from '@/lib/client-api';
+import { fetchApi, getCachedData, prefetchApi } from '@/lib/client-api';
 
 interface AppContextType {
   user: IUser | null;
@@ -138,6 +138,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           }
         }
         setSelectedFYState(openFY);
+
+        // Pre-warm financial years for all other companies in background for instant country switching
+        sortedCompanies.forEach((c: ICompany) => {
+          if (c._id && c._id !== matched._id) {
+            prefetchApi(`/api/financial-years?companyId=${c._id}`);
+          }
+        });
       }
     } else {
       setUser(null);
@@ -160,21 +167,31 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   };
 
   const setSelectedCompany = async (company: ICompany) => {
+    const cachedFYs = company._id ? getCachedData<IFinancialYear[]>(`/api/financial-years?companyId=${company._id}`) : null;
+    if (Array.isArray(cachedFYs) && cachedFYs.length > 0) {
+      const openFY = cachedFYs.find((f) => f.status === 'OPEN') || cachedFYs[0] || null;
+      setFinancialYears(cachedFYs);
+      setSelectedFYState(openFY);
+      if (openFY) localStorage.setItem('cached_selected_fy', JSON.stringify(openFY));
+      localStorage.setItem('cached_fy_list', JSON.stringify(cachedFYs));
+    }
+
     setSelectedCompanyState(company);
     if (company._id) {
       localStorage.setItem('selectedCompanyId', company._id);
       localStorage.setItem('cached_selected_company', JSON.stringify(company));
       const fyRes = await fetchApi(`/api/financial-years?companyId=${company._id}`);
-      let openFY: IFinancialYear | null = null;
       if (fyRes.success && fyRes.data) {
-        setFinancialYears(fyRes.data);
+        const openFY = fyRes.data.find((f: IFinancialYear) => f.status === 'OPEN') || fyRes.data[0] || null;
+        if (!cachedFYs || cachedFYs.length === 0 || openFY?._id !== selectedFY?._id) {
+          setFinancialYears(fyRes.data);
+          setSelectedFYState(openFY);
+        }
         localStorage.setItem('cached_fy_list', JSON.stringify(fyRes.data));
-        openFY = fyRes.data.find((f: IFinancialYear) => f.status === 'OPEN') || fyRes.data[0] || null;
         if (openFY) {
           localStorage.setItem('cached_selected_fy', JSON.stringify(openFY));
         }
       }
-      setSelectedFYState(openFY);
     }
   };
 

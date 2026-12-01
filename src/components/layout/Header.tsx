@@ -2,10 +2,11 @@
 
 import React, { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { useApp } from '@/context/AppContext';
 import { CountryFlag } from '@/components/ui/CountryFlag';
 import { Calendar, Search, LogOut, Sun, Moon, ChevronDown, Check, UserCog } from 'lucide-react';
-import { fetchApi } from '@/lib/client-api';
+import { fetchApi, prefetchApi } from '@/lib/client-api';
 
 export function Header() {
   const {
@@ -23,6 +24,7 @@ export function Header() {
     logout,
   } = useApp();
 
+  const pathname = usePathname();
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState<any[] | null>(null);
   const [isSearching, setIsSearching] = useState(false);
@@ -56,6 +58,23 @@ export function Header() {
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
+
+  const prefetchCompanyData = (compId?: string) => {
+    if (!compId || compId === selectedCompany?._id) return;
+    prefetchApi(`/api/financial-years?companyId=${compId}`);
+    const routeApiMap: Record<string, string> = {
+      '/': `/api/reports?type=overview&companyId=${compId}`,
+      '/vendors': `/api/vendors?companyId=${compId}&search=`,
+      '/purchases/bills': `/api/bills?companyId=${compId}`,
+      '/items': `/api/items?companyId=${compId}`,
+      '/customers': `/api/customers?companyId=${compId}&search=`,
+      '/sales/quotations': `/api/quotations?companyId=${compId}`,
+      '/sales/invoices': `/api/invoices?companyId=${compId}`,
+      '/ticketing/tickets': `/api/tickets?companyId=${compId}`,
+    };
+    const url = routeApiMap[pathname];
+    if (url) prefetchApi(url);
+  };
 
   const handleSelectCompany = (comp: any) => {
     setSelectedCompany(comp);
@@ -193,9 +212,14 @@ export function Header() {
         <div ref={companyRef} className="relative">
           <button
             type="button"
+            onMouseEnter={() => companies.forEach((c) => prefetchCompanyData(c._id))}
             onClick={() => {
-              setCompanyDropdownOpen(!companyDropdownOpen);
+              const nextOpen = !companyDropdownOpen;
+              setCompanyDropdownOpen(nextOpen);
               setFyDropdownOpen(false);
+              if (nextOpen) {
+                companies.forEach((c) => prefetchCompanyData(c._id));
+              }
             }}
             className="flex items-center space-x-2.5 bg-slate-100 hover:bg-slate-200/70 dark:bg-slate-950/80 dark:hover:bg-slate-900 border border-slate-200 dark:border-slate-800 px-3 py-1.5 rounded-xl shadow-sm transition text-left cursor-pointer"
           >
@@ -237,6 +261,7 @@ export function Header() {
                       <button
                         key={comp._id}
                         type="button"
+                        onMouseEnter={() => prefetchCompanyData(comp._id)}
                         onClick={() => handleSelectCompany(comp)}
                         className={`w-full flex items-center justify-between p-2.5 rounded-xl text-left transition ${
                           isSelected

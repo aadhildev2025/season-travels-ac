@@ -122,7 +122,14 @@ export async function fetchApi<T = any>(
   // Check cache for GET requests
   const now = Date.now();
   if (method === 'GET') {
-    const cached = apiCache.get(url);
+    let cached = apiCache.get(url);
+    if (!cached) {
+      const storageEntry = getStorageCache(url);
+      if (storageEntry && storageEntry.data) {
+        cached = storageEntry;
+        apiCache.set(url, storageEntry);
+      }
+    }
     if (cached) {
       // If within fresh window, return cached immediately (0ms)
       if (now - cached.timestamp < FRESH_CACHE_TTL_MS) {
