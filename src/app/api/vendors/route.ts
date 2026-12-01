@@ -58,7 +58,7 @@ export async function POST(req: NextRequest) {
     if (!auth) return jsonError('Unauthorized', 401);
 
     const body = await req.json();
-    const { companyId, vendorName, name, displayName, email, phone } = body;
+    const { companyId, vendorName, name, displayName, email, phone, organizationNumber } = body;
 
     const actualVendorName = (vendorName || name || '').trim();
     if (!companyId || !actualVendorName) {
@@ -101,6 +101,7 @@ export async function POST(req: NextRequest) {
       companyId,
       vendorName: actualVendorName,
       vendorCode: actualVendorName.slice(0, 4).toUpperCase().replace(/[^A-Z0-9]/g, 'X'),
+      organizationNumber: (organizationNumber || '').trim(),
       displayName: actualDisplayName,
       contactPerson: actualDisplayName,
       email: (email || '').trim(),
@@ -133,7 +134,7 @@ export async function PUT(req: NextRequest) {
     if (!auth) return jsonError('Unauthorized', 401);
 
     const body = await req.json();
-    const { _id, id, vendorName, name, displayName, email, phone } = body;
+    const { _id, id, vendorName, name, displayName, email, phone, organizationNumber } = body;
     const targetId = _id || id;
 
     if (!targetId) return jsonError('Vendor ID is required', 400);
@@ -156,6 +157,7 @@ export async function PUT(req: NextRequest) {
     }
     if (email !== undefined) updatePayload.email = email.trim();
     if (phone !== undefined) updatePayload.phone = phone.trim();
+    if (organizationNumber !== undefined) updatePayload.organizationNumber = organizationNumber.trim();
 
     const updated = await Vendor.findByIdAndUpdate(targetId, updatePayload, { new: true });
 

@@ -41,6 +41,7 @@ export default function VendorsPage() {
   const [displayName, setDisplayName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
+  const [organizationNumber, setOrganizationNumber] = useState('');
   const [saving, setSaving] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [error, setError] = useState('');
@@ -74,6 +75,7 @@ export default function VendorsPage() {
     setDisplayName('');
     setEmail('');
     setPhone('');
+    setOrganizationNumber('');
     setError('');
     setCreateModalOpen(true);
   };
@@ -84,6 +86,7 @@ export default function VendorsPage() {
     setDisplayName(v.displayName || v.vendorName || v.name || '');
     setEmail(v.email || '');
     setPhone(v.phone || '');
+    setOrganizationNumber(v.organizationNumber || '');
     setError('');
     setEditModalOpen(true);
   };
@@ -115,6 +118,7 @@ export default function VendorsPage() {
         displayName: (displayName.trim() || vendorName.trim()),
         email: email.trim(),
         phone: phone.trim(),
+        organizationNumber: organizationNumber.trim(),
       }),
     });
 
@@ -124,6 +128,7 @@ export default function VendorsPage() {
       setDisplayName('');
       setEmail('');
       setPhone('');
+      setOrganizationNumber('');
       showNotification('Vendor registered successfully');
       loadVendors();
     } else {
@@ -151,6 +156,7 @@ export default function VendorsPage() {
         displayName: (displayName.trim() || vendorName.trim()),
         email: email.trim(),
         phone: phone.trim(),
+        organizationNumber: organizationNumber.trim(),
       }),
     });
 
@@ -232,6 +238,7 @@ export default function VendorsPage() {
               <thead className="bg-slate-100/80 dark:bg-slate-950/80 text-slate-600 dark:text-slate-400 uppercase text-[10px] tracking-wider border-b border-slate-200 dark:border-slate-800">
                 <tr>
                   <th className="p-4">Vendor Name</th>
+                  <th className="p-4">Org. Number</th>
                   <th className="p-4">Email</th>
                   <th className="p-4">Phone</th>
                   <th className="p-4 text-center">Actions</th>
@@ -240,11 +247,11 @@ export default function VendorsPage() {
               <tbody className="divide-y divide-slate-200/60 dark:divide-slate-800/50">
                 {loading ? (
                   <tr>
-                    <td colSpan={4} className="p-8 text-center text-slate-400">Loading vendors...</td>
+                    <td colSpan={5} className="p-8 text-center text-slate-400">Loading vendors...</td>
                   </tr>
                 ) : vendors.length === 0 ? (
                   <tr>
-                    <td colSpan={4} className="p-8 text-center text-slate-400 italic">No vendors registered yet.</td>
+                    <td colSpan={5} className="p-8 text-center text-slate-400 italic">No vendors registered yet.</td>
                   </tr>
                 ) : (
                   vendors.map((v) => {
@@ -254,6 +261,9 @@ export default function VendorsPage() {
                     return (
                       <tr key={v._id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition">
                         <td className="p-4 font-semibold text-slate-900 dark:text-slate-100">{vName}</td>
+                        <td className="p-4 font-mono text-slate-600 dark:text-slate-300">
+                          {v.organizationNumber || <span className="text-slate-400 italic">-</span>}
+                        </td>
                         <td className="p-4 text-slate-600 dark:text-slate-300">
                           {v.email ? (
                             <a href={`mailto:${v.email}`} className="hover:text-sky-500 hover:underline">
@@ -326,19 +336,32 @@ export default function VendorsPage() {
                 )}
 
                 <form onSubmit={handleCreate} className="space-y-3.5">
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                      Vendor Name *
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      placeholder="Amadeus Scandinavia / Emirates Direct"
-                      value={vendorName}
-                      onChange={(e) => handleVendorNameChange(e.target.value)}
-                      className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:border-sky-500"
-                    />
-                  </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                        Vendor Name *
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        placeholder="Amadeus Scandinavia / Emirates Direct"
+                        value={vendorName}
+                        onChange={(e) => handleVendorNameChange(e.target.value)}
+                        className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:border-sky-500"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                        Organization Number (Optional)
+                      </label>
+                      <input
+                        type="text"
+                        placeholder="e.g. 556123-4567"
+                        value={organizationNumber}
+                        onChange={(e) => setOrganizationNumber(e.target.value)}
+                        className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs font-mono text-slate-800 dark:text-slate-100 focus:outline-none focus:border-sky-500"
+                      />
+                    </div>
 
                   <div className="grid grid-cols-2 gap-3">
                     <div>
@@ -417,6 +440,19 @@ export default function VendorsPage() {
                       value={vendorName}
                       onChange={(e) => setVendorName(e.target.value)}
                       className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:border-sky-500"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                      Organization Number (Optional)
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="e.g. 556123-4567"
+                      value={organizationNumber}
+                      onChange={(e) => setOrganizationNumber(e.target.value)}
+                      className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs font-mono text-slate-800 dark:text-slate-100 focus:outline-none focus:border-sky-500"
                     />
                   </div>
 

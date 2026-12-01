@@ -126,6 +126,13 @@ export async function POST(req: NextRequest) {
       companyId,
       financialYearId,
       customerId,
+      customerName,
+      customerEmail,
+      customerMobile,
+      bookingReference,
+      pnr,
+      subject,
+      salesperson,
       invoiceDate,
       dueDate,
       currency,
@@ -139,7 +146,7 @@ export async function POST(req: NextRequest) {
       terms,
     } = body;
 
-    if (!companyId || !financialYearId || !customerId || !totalAmount) {
+    if (!companyId || !customerId || !totalAmount) {
       return jsonError('Missing required invoice fields', 400);
     }
 
@@ -149,7 +156,14 @@ export async function POST(req: NextRequest) {
 
     await connectToDatabase();
 
-    const fy = await FinancialYear.findById(financialYearId);
+    let resolvedFyId = financialYearId;
+    if (!resolvedFyId) {
+      const openFy = await FinancialYear.findOne({ companyId, status: 'OPEN' }).lean() || await FinancialYear.findOne({ companyId }).lean();
+      if (!openFy) return jsonError('Financial Year not found for company', 404);
+      resolvedFyId = (openFy as any)._id.toString();
+    }
+
+    const fy = await FinancialYear.findById(resolvedFyId);
     if (!fy) return jsonError('Financial Year not found', 404);
 
     if (fy.status === 'CLOSED' && !['SUPER_ADMIN', 'COMPANY_ADMIN', 'ACCOUNTANT'].includes(auth.role)) {
@@ -204,8 +218,15 @@ export async function POST(req: NextRequest) {
     const invoice = await Invoice.create({
       invoiceNumber,
       companyId,
-      financialYearId,
+      financialYearId: resolvedFyId,
       customerId,
+      customerName: customerName || '',
+      customerEmail: customerEmail || '',
+      customerMobile: customerMobile || '',
+      bookingReference: (bookingReference || pnr || '').trim(),
+      pnr: (pnr || bookingReference || '').trim(),
+      subject: subject || '',
+      salesperson: salesperson || auth.email || '',
       invoiceDate: invoiceDate || new Date().toISOString().split('T')[0],
       dueDate: dueDate || new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
       currency,
@@ -233,7 +254,7 @@ export async function POST(req: NextRequest) {
     await AccountingTransaction.create({
       transactionNumber: `TX-${Date.now()}`,
       companyId,
-      financialYearId,
+      financialYearId: resolvedFyId,
       transactionDate: invoice.invoiceDate,
       sourceModule: 'INVOICE',
       sourceId: invoice._id.toString(),
@@ -315,6 +336,7 @@ export async function PUT(req: NextRequest) {
     const body = await req.json();
     const {
       id,
+      attachments,
       vendorCostVendorId,
       vendorCostAmount,
       vendorCostPaid,
@@ -331,6 +353,16 @@ export async function PUT(req: NextRequest) {
 
     if (!hasCompanyAccess(auth, invoice.companyId)) {
       return jsonError('Forbidden: No access to company', 403);
+    }
+
+    // Handle attachment updates independently of vendor cost lock
+    if (attachments !== undefined) {
+      const updatedWithAtt = await Invoice.findByIdAndUpdate(
+        id,
+        { $set: { attachments: Array.isArray(attachments) ? attachments : [] } },
+        { new: true }
+      );
+      return jsonSuccess({ invoice: updatedWithAtt });
     }
 
     const existingVendorItems: any[] = Array.isArray((invoice as any).vendorCostItems)

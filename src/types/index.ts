@@ -161,6 +161,7 @@ export interface IVendor {
   companyId: string;
   vendorName: string;
   vendorCode?: string;
+  organizationNumber?: string;
   displayName?: string;
   contactPerson?: string;
   email?: string;
@@ -265,6 +266,7 @@ export interface IQuotation {
   referenceNumber?: string;
   bookingReference?: string;
   pnr?: string;
+  attachments?: { name: string; mimeType: string; dataUrl: string; uploadedAt?: string }[];
   customerName?: string;
   salesperson?: string;
   subject?: string;
@@ -333,6 +335,7 @@ export interface IInvoice {
   salesperson?: string;
   bookingReference?: string;
   pnr?: string;
+  attachments?: { name: string; mimeType: string; dataUrl: string; uploadedAt?: string }[];
   invoiceDate: string;
   dueDate: string;
   currency: string;

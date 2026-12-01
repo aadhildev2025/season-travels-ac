@@ -161,6 +161,7 @@ const VendorSchema = new Schema<IVendor>({
   companyId: { type: String, required: true, index: true },
   vendorName: { type: String, required: true },
   vendorCode: { type: String, default: '' },
+  organizationNumber: { type: String, default: '' },
   displayName: { type: String, default: '' },
   contactPerson: { type: String, default: '' },
   email: { type: String, default: '' },
@@ -373,6 +374,17 @@ const InvoiceSchema = new Schema<IInvoice>({
   },
   quotePaymentStatus: { type: String, enum: ['PAID', 'DUE'], default: 'DUE' },
   paymentStatus: { type: String, enum: ['DRAFT', 'ISSUED', 'PARTIALLY_PAID', 'PAID', 'OVERDUE', 'CANCELLED'], default: 'ISSUED' },
+  attachments: {
+    type: [
+      {
+        name: { type: String, required: true },
+        mimeType: { type: String, required: true },
+        dataUrl: { type: String, required: true },
+        uploadedAt: { type: String, default: '' },
+      },
+    ],
+    default: [],
+  },
   notes: { type: String },
   terms: { type: String },
   createdBy: { type: String, required: true },

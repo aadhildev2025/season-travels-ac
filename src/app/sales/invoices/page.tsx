@@ -72,6 +72,163 @@ export default function InvoicesPage() {
   const [itemVendorAmounts, setItemVendorAmounts] = useState<Record<number, number>>({});
   const [savingVendorCost, setSavingVendorCost] = useState(false);
 
+  // Direct Create Invoice (without quote) state
+  const [createInvoiceOpen, setCreateInvoiceOpen] = useState(false);
+  const [newInvCustomerId, setNewInvCustomerId] = useState('');
+  const [newInvDate, setNewInvDate] = useState(() => new Date().toISOString().split('T')[0]);
+  const [newInvDueDate, setNewInvDueDate] = useState(() => new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString().split('T')[0]);
+  const [newInvBookingRef, setNewInvBookingRef] = useState('');
+  const [newInvSubject, setNewInvSubject] = useState('');
+  const [newInvCurrency, setNewInvCurrency] = useState('SEK');
+  const [newInvItems, setNewInvItems] = useState<{ airlineName: string; description: string; quantity: number; unitPrice: number }[]>([
+    { airlineName: '', description: '', quantity: 1, unitPrice: 0 },
+  ]);
+  const [creatingInvoice, setCreatingInvoice] = useState(false);
+  const [uploadingAttachment, setUploadingAttachment] = useState(false);
+
+  const handleOpenCreateInvoice = () => {
+    setNewInvCustomerId(customers[0]?.customerId || '');
+    setNewInvDate(new Date().toISOString().split('T')[0]);
+    setNewInvDueDate(new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString().split('T')[0]);
+    setNewInvBookingRef('');
+    setNewInvSubject('');
+    setNewInvCurrency(selectedCompany?.defaultCurrency || 'SEK');
+    setNewInvItems([{ airlineName: '', description: '', quantity: 1, unitPrice: 0 }]);
+    setError('');
+    setCreateInvoiceOpen(true);
+  };
+
+  const handleCreateDirectInvoice = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedCompany?._id) return;
+    if (!newInvCustomerId) {
+      setError('Please select a customer.');
+      return;
+    }
+    const custObj = customers.find((c) => c.customerId === newInvCustomerId || c._id === newInvCustomerId);
+    const validItems = newInvItems
+      .filter((it) => it.airlineName.trim() || it.description.trim())
+      .map((it) => {
+        const qty = Math.max(1, Number(it.quantity) || 1);
+        const rate = Number(it.unitPrice) || 0;
+        const total = qty * rate;
+        return {
+          airlineName: it.airlineName.trim() || 'Item',
+          passengerName: custObj?.displayName || custObj?.fullName || 'Passenger',
+          route: it.description.trim().split('\n')[0] || it.airlineName.trim() || 'Booking',
+          description: it.description.trim(),
+          quantity: qty,
+          unitPrice: rate,
+          rate,
+          discount: 0,
+          tax: 0,
+          total,
+          vendorCost: 0,
+          profit: total,
+        };
+      });
+    const totalAmount = validItems.reduce((s, it) => s + it.total, 0);
+    if (validItems.length === 0 || totalAmount <= 0) {
+      setError('Please add at least one item with an amount greater than 0.');
+      return;
+    }
+
+    setCreatingInvoice(true);
+    setError('');
+    const res = await fetchApi('/api/invoices', {
+      method: 'POST',
+      body: JSON.stringify({
+        companyId: selectedCompany._id,
+        financialYearId: selectedFY?._id,
+        customerId: newInvCustomerId,
+        customerName: custObj?.displayName || custObj?.fullName || '',
+        customerEmail: custObj?.email || '',
+        customerMobile: custObj?.mobile || '',
+        bookingReference: newInvBookingRef.trim(),
+        pnr: newInvBookingRef.trim(),
+        subject: newInvSubject.trim(),
+        invoiceDate: newInvDate,
+        dueDate: newInvDueDate,
+        currency: newInvCurrency,
+        items: validItems,
+        subtotal: totalAmount,
+        totalAmount,
+      }),
+    });
+
+    if (res.success) {
+      setCreateInvoiceOpen(false);
+      setNotification(`✓ Invoice ${res.data?.invoiceNumber || ''} created`);
+      setTimeout(() => setNotification(''), 4000);
+      loadInvoices();
+    } else {
+      setError(res.error || 'Failed to create invoice');
+    }
+    setCreatingInvoice(false);
+  };
+
+  const handleUploadInvoiceAttachment = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !viewInvoice?._id) return;
+
+    const allowed = ['image/jpeg', 'image/jpg', 'image/png', 'application/pdf'];
+    if (!allowed.includes(file.type)) {
+      alert('Only JPG, PNG, and PDF files are allowed.');
+      return;
+    }
+    if (file.size > 4 * 1024 * 1024) {
+      alert('Attachment size must be under 4MB.');
+      return;
+    }
+
+    setUploadingAttachment(true);
+    const reader = new FileReader();
+    reader.onload = async () => {
+      const dataUrl = typeof reader.result === 'string' ? reader.result : '';
+      if (!dataUrl) {
+        setUploadingAttachment(false);
+        return;
+      }
+      const nextAttachments = [
+        ...(Array.isArray(viewInvoice.attachments) ? viewInvoice.attachments : []),
+        {
+          name: file.name,
+          mimeType: file.type,
+          dataUrl,
+          uploadedAt: new Date().toISOString().split('T')[0],
+        },
+      ];
+      const res = await fetchApi('/api/invoices', {
+        method: 'PUT',
+        body: JSON.stringify({ id: viewInvoice._id, attachments: nextAttachments }),
+      });
+      if (res.success && res.data?.invoice) {
+        setViewInvoice(res.data.invoice);
+        setInvoices((prev) => prev.map((x) => (x._id === res.data.invoice._id ? res.data.invoice : x)));
+        setNotification('✓ Attachment uploaded');
+        setTimeout(() => setNotification(''), 3000);
+      } else {
+        alert(res.error || 'Failed to upload attachment');
+      }
+      setUploadingAttachment(false);
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleRemoveInvoiceAttachment = async (idx: number) => {
+    if (!viewInvoice?._id) return;
+    const nextAttachments = (viewInvoice.attachments || []).filter((_: any, i: number) => i !== idx);
+    const res = await fetchApi('/api/invoices', {
+      method: 'PUT',
+      body: JSON.stringify({ id: viewInvoice._id, attachments: nextAttachments }),
+    });
+    if (res.success && res.data?.invoice) {
+      setViewInvoice(res.data.invoice);
+      setInvoices((prev) => prev.map((x) => (x._id === res.data.invoice._id ? res.data.invoice : x)));
+    }
+  };
+
   const handleOpenViewInvoice = async (inv: any) => {
     setViewInvoice(inv);
     setViewInvoiceQuote(null);
@@ -487,13 +644,22 @@ export default function InvoicesPage() {
               </p>
             </div>
 
-            <button
-              onClick={handleExportExcel}
-              className="px-3.5 py-2 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold rounded-xl border border-slate-200 dark:border-slate-700 flex items-center space-x-2 transition shadow-sm self-start"
-            >
-              <Download className="w-3.5 h-3.5" />
-              <span>Export Excel</span>
-            </button>
+            <div className="flex items-center space-x-2.5 self-start">
+              <button
+                onClick={handleOpenCreateInvoice}
+                className="px-3.5 py-2 bg-sky-500 hover:bg-sky-600 text-white text-xs font-semibold rounded-xl flex items-center space-x-1.5 transition shadow-sm shadow-sky-500/20 cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>New Invoice</span>
+              </button>
+              <button
+                onClick={handleExportExcel}
+                className="px-3.5 py-2 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold rounded-xl border border-slate-200 dark:border-slate-700 flex items-center space-x-2 transition shadow-sm cursor-pointer"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>Export Excel</span>
+              </button>
+            </div>
           </div>
 
           {/* 5 Invoice KPI Summary Cards */}
@@ -1315,6 +1481,69 @@ export default function InvoicesPage() {
                     </>
                   )}
                 </div>
+
+                {/* Invoice Attachments Panel (JPG, PNG, PDF) */}
+                <div className="glass-card p-5 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center space-x-2">
+                      <Paperclip className="w-4 h-4 text-sky-500" />
+                      <h3 className="text-xs font-bold uppercase tracking-wider text-sky-600 dark:text-sky-400">
+                        Attachments (JPG, PNG, PDF)
+                      </h3>
+                    </div>
+                    <label className="px-3 py-1.5 bg-sky-50 dark:bg-sky-950/60 hover:bg-sky-100 text-sky-600 dark:text-sky-400 text-xs font-semibold rounded-xl border border-sky-200 dark:border-sky-800 flex items-center space-x-1.5 cursor-pointer transition">
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>{uploadingAttachment ? 'Uploading...' : 'Upload Attachment'}</span>
+                      <input
+                        type="file"
+                        accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf"
+                        onChange={handleUploadInvoiceAttachment}
+                        disabled={uploadingAttachment}
+                        className="hidden"
+                      />
+                    </label>
+                  </div>
+
+                  {Array.isArray(viewInvoice.attachments) && viewInvoice.attachments.length > 0 ? (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      {viewInvoice.attachments.map((att: any, i: number) => (
+                        <div
+                          key={i}
+                          className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs"
+                        >
+                          <div className="flex items-center space-x-2 min-w-0">
+                            <FileText className="w-4 h-4 text-sky-500 shrink-0" />
+                            <span className="truncate font-medium text-slate-800 dark:text-slate-200">
+                              {att.name}
+                            </span>
+                          </div>
+                          <div className="flex items-center space-x-1.5 shrink-0">
+                            <a
+                              href={att.dataUrl}
+                              download={att.name}
+                              className="p-1.5 text-sky-600 hover:bg-sky-50 dark:hover:bg-sky-950/40 rounded-lg transition"
+                              title="Download attachment"
+                            >
+                              <Download className="w-3.5 h-3.5" />
+                            </a>
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveInvoiceAttachment(i)}
+                              className="p-1.5 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg transition cursor-pointer"
+                              title="Remove attachment"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-xs text-slate-400 italic">
+                      No attachments uploaded yet. Supported formats: JPG, PNG, PDF.
+                    </p>
+                  )}
+                </div>
               </div>
             </div>
           ) : (
@@ -1325,6 +1554,7 @@ export default function InvoicesPage() {
                   <tr>
                     <th className="p-4">Country</th>
                     <th className="p-4">Invoice #</th>
+                    <th className="p-4">Booking Reference</th>
                     <th className="p-4">Customer</th>
                     <th className="p-4">Invoice / Due Date</th>
                     <th className="p-4 text-right">Total Amount</th>
@@ -1336,11 +1566,11 @@ export default function InvoicesPage() {
                 <tbody className="divide-y divide-slate-200/60 dark:divide-slate-800/50">
                   {loading ? (
                     <tr>
-                      <td colSpan={8} className="p-8 text-center text-slate-400">Loading invoices...</td>
+                      <td colSpan={9} className="p-8 text-center text-slate-400">Loading invoices...</td>
                     </tr>
                   ) : filteredInvoices.length === 0 ? (
                     <tr>
-                      <td colSpan={8} className="p-8 text-center text-slate-400 italic">
+                      <td colSpan={9} className="p-8 text-center text-slate-400 italic">
                         {statusFilter !== 'ALL' ? 'No invoices match the selected filter.' : 'No invoices issued for this company yet.'}
                       </td>
                     </tr>
@@ -1363,6 +1593,9 @@ export default function InvoicesPage() {
                           <span className="group-hover:underline">
                             {inv.invoiceNumber}
                           </span>
+                        </td>
+                        <td className="p-4 font-mono font-semibold text-slate-700 dark:text-slate-300 whitespace-nowrap">
+                          {extractPNR(inv)}
                         </td>
                         <td className="p-4">
                           <div className="font-semibold text-xs text-slate-800 dark:text-slate-200">
@@ -1410,6 +1643,174 @@ export default function InvoicesPage() {
                   )}
                 </tbody>
               </table>
+            </div>
+          )}
+
+          {/* Create Direct Invoice Modal (Without Quote) */}
+          {createInvoiceOpen && (
+            <div className="fixed inset-0 bg-slate-950/70 backdrop-blur flex items-center justify-center p-4 z-50">
+              <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 w-full max-w-2xl max-h-[90vh] overflow-y-auto space-y-4 shadow-2xl">
+                <div className="flex justify-between items-center">
+                  <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center space-x-2">
+                    <Receipt className="w-4 h-4 text-sky-500" />
+                    <span>New Invoice (Auto-numbered after previous)</span>
+                  </h3>
+                  <button onClick={() => setCreateInvoiceOpen(false)} className="text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer">
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
+
+                {error && <div className="p-3 bg-red-500/10 border border-red-500/30 text-red-500 text-xs rounded-xl">{error}</div>}
+
+                <form onSubmit={handleCreateDirectInvoice} className="space-y-3.5">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Customer *</label>
+                      <select
+                        required
+                        value={newInvCustomerId}
+                        onChange={(e) => setNewInvCustomerId(e.target.value)}
+                        className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2 text-xs text-slate-800 dark:text-slate-100"
+                      >
+                        <option value="">-- Select Customer --</option>
+                        {customers.map((c) => (
+                          <option key={c._id || c.customerId} value={c.customerId}>
+                            {c.displayName || c.fullName} ({c.customerId})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Booking Reference / PNR</label>
+                      <input
+                        type="text"
+                        placeholder="e.g. YMFMSY"
+                        value={newInvBookingRef}
+                        onChange={(e) => setNewInvBookingRef(e.target.value.toUpperCase())}
+                        className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2 text-xs font-mono uppercase text-slate-800 dark:text-slate-100"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Invoice Date *</label>
+                      <input
+                        type="date"
+                        required
+                        value={newInvDate}
+                        onChange={(e) => setNewInvDate(e.target.value)}
+                        className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2 text-xs text-slate-800 dark:text-slate-100"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Due Date *</label>
+                      <input
+                        type="date"
+                        required
+                        value={newInvDueDate}
+                        onChange={(e) => setNewInvDueDate(e.target.value)}
+                        className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2 text-xs text-slate-800 dark:text-slate-100"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Currency *</label>
+                      <select
+                        value={newInvCurrency}
+                        onChange={(e) => setNewInvCurrency(e.target.value)}
+                        className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2 text-xs font-mono font-bold text-sky-600 dark:text-sky-400"
+                      >
+                        {['SEK', 'EUR', 'USD', 'GBP', 'DKK', 'NOK', 'AED', 'LKR'].map((c) => (
+                          <option key={c} value={c}>{c}</option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Subject</label>
+                    <input
+                      type="text"
+                      placeholder="e.g. Flight Ticket ARN - CMB"
+                      value={newInvSubject}
+                      onChange={(e) => setNewInvSubject(e.target.value)}
+                      className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2 text-xs text-slate-800 dark:text-slate-100"
+                    />
+                  </div>
+
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between">
+                      <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Items *</label>
+                      <button
+                        type="button"
+                        onClick={() => setNewInvItems((prev) => [...prev, { airlineName: '', description: '', quantity: 1, unitPrice: 0 }])}
+                        className="text-xs font-semibold text-sky-600 hover:underline flex items-center space-x-1 cursor-pointer"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>Add Item</span>
+                      </button>
+                    </div>
+                    {newInvItems.map((it, idx) => (
+                      <div key={idx} className="grid grid-cols-12 gap-2 items-start bg-slate-50 dark:bg-slate-950 p-2.5 rounded-xl border border-slate-200 dark:border-slate-800">
+                        <input
+                          type="text"
+                          placeholder="Item Name"
+                          value={it.airlineName}
+                          onChange={(e) => setNewInvItems((prev) => prev.map((x, i) => i === idx ? { ...x, airlineName: e.target.value.toUpperCase() } : x))}
+                          className="col-span-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-1.5 text-xs uppercase"
+                        />
+                        <input
+                          type="text"
+                          placeholder="Details / Route"
+                          value={it.description}
+                          onChange={(e) => setNewInvItems((prev) => prev.map((x, i) => i === idx ? { ...x, description: e.target.value } : x))}
+                          className="col-span-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-1.5 text-xs"
+                        />
+                        <input
+                          type="number"
+                          min="1"
+                          value={it.quantity}
+                          onChange={(e) => setNewInvItems((prev) => prev.map((x, i) => i === idx ? { ...x, quantity: Math.max(1, parseInt(e.target.value) || 1) } : x))}
+                          className="col-span-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-1.5 text-xs text-right font-mono"
+                        />
+                        <input
+                          type="number"
+                          min="0"
+                          step="any"
+                          placeholder="Rate"
+                          value={it.unitPrice || ''}
+                          onChange={(e) => setNewInvItems((prev) => prev.map((x, i) => i === idx ? { ...x, unitPrice: parseFloat(e.target.value) || 0 } : x))}
+                          className="col-span-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-1.5 text-xs text-right font-mono"
+                        />
+                        <div className="col-span-1 flex justify-end pt-1">
+                          {newInvItems.length > 1 && (
+                            <button
+                              type="button"
+                              onClick={() => setNewInvItems((prev) => prev.filter((_, i) => i !== idx))}
+                              className="text-rose-500 hover:text-rose-600 cursor-pointer"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="flex items-center justify-between pt-2 border-t border-slate-200 dark:border-slate-800">
+                    <span className="text-xs font-bold font-mono text-slate-900 dark:text-white">
+                      Total: {newInvCurrency} {newInvItems.reduce((s, it) => s + (Number(it.quantity) || 1) * (Number(it.unitPrice) || 0), 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                    </span>
+                    <button
+                      type="submit"
+                      disabled={creatingInvoice}
+                      className="px-5 py-2 bg-sky-500 hover:bg-sky-600 text-white font-semibold text-xs rounded-xl shadow-sm shadow-sky-500/20 transition cursor-pointer disabled:opacity-50"
+                    >
+                      {creatingInvoice ? 'Creating...' : 'Create Invoice'}
+                    </button>
+                  </div>
+                </form>
+              </div>
             </div>
           )}
 

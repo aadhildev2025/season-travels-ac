@@ -91,6 +91,7 @@ function QuotationFormContent() {
   const [customerName, setCustomerName] = useState('');
   const [customerEmail, setCustomerEmail] = useState('');
   const [customerMobile, setCustomerMobile] = useState('');
+  const [customerCompanyName, setCustomerCompanyName] = useState('');
 
   // Quotation Meta State
   const [referenceNumber, setReferenceNumber] = useState('');
@@ -287,12 +288,14 @@ function QuotationFormContent() {
       setCustomerName(displayName);
       setCustomerEmail(selected.email || '');
       setCustomerMobile(selected.mobile || '');
+      setCustomerCompanyName(selected.companyName || '');
     } else {
       setFirstName('');
       setLastName('');
       setCustomerName('');
       setCustomerEmail('');
       setCustomerMobile('');
+      setCustomerCompanyName('');
     }
   };
 
@@ -883,7 +886,21 @@ function QuotationFormContent() {
                     />
                   </div>
 
-                  {/* Email */}
+                  {/* Company Name (Left) */}
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-0.5">
+                      Company Name
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="e.g. Nordic Travel AB"
+                      value={customerCompanyName}
+                      onChange={(e) => setCustomerCompanyName(e.target.value)}
+                      className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg py-1.5 px-3 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500"
+                    />
+                  </div>
+
+                  {/* Email (Right) */}
                   <div>
                     <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-0.5">
                       Email Address
@@ -897,7 +914,7 @@ function QuotationFormContent() {
                     />
                   </div>
 
-                  {/* Phone / Mobile */}
+                  {/* Phone / Mobile (Right) */}
                   <div>
                     <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-0.5">
                       Phone Number
@@ -1014,21 +1031,7 @@ function QuotationFormContent() {
                 </select>
               </div>
 
-              {/* 8. Subject */}
-              <div>
-                <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-0.5">
-                  Subject
-                </label>
-                <input
-                  type="text"
-                  value={subject}
-                  onChange={(e) => setSubject(e.target.value)}
-                  placeholder="e.g. Flight Booking Inquiry ARN to CMB"
-                  className="w-full max-w-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg py-1.5 px-3 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500"
-                />
-              </div>
-
-              {/* 9. Payment Currency & Status */}
+              {/* 8. Payment Currency & Status (Up) */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-2xl">
                 <div>
                   <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-0.5">
@@ -1061,6 +1064,20 @@ function QuotationFormContent() {
                   </select>
                 </div>
               </div>
+
+              {/* 9. Subject (Down) */}
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-0.5">
+                  Subject
+                </label>
+                <input
+                  type="text"
+                  value={subject}
+                  onChange={(e) => setSubject(e.target.value)}
+                  placeholder="e.g. Flight Booking Inquiry ARN to CMB"
+                  className="w-full max-w-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg py-1.5 px-3 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500"
+                />
+              </div>
             </div>
           </div>
 
@@ -1073,19 +1090,8 @@ function QuotationFormContent() {
                   <span>Quotation Flight Items & Options</span>
                 </h2>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                  Enter Airline code to auto-load official logo. Copy/paste flight segments and append baggage & check-in inclusions.
+                  Copy/paste flight segments and append baggage &amp; check-in inclusions.
                 </p>
-              </div>
-
-              <div className="flex items-center space-x-2.5">
-                <button
-                  type="button"
-                  onClick={addItemRow}
-                  className="px-3 py-1.5 bg-sky-50 dark:bg-sky-950/60 hover:bg-sky-100 text-sky-600 dark:text-sky-400 font-semibold text-xs rounded-xl flex items-center space-x-1.5 transition cursor-pointer"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>Add Item Option</span>
-                </button>
               </div>
             </div>
 
@@ -1272,10 +1278,20 @@ function QuotationFormContent() {
               </table>
             </div>
 
-            {/* Financial Summary */}
+            {/* Financial Summary & Add Item Button (Bottom Left) */}
             <div className="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-t border-slate-200 dark:border-slate-800">
-              <div className="text-xs text-slate-500 dark:text-slate-400">
-                <span>{items.length} flight option(s) in quotation</span>
+              <div className="flex items-center space-x-3">
+                <button
+                  type="button"
+                  onClick={addItemRow}
+                  className="px-3 py-1.5 bg-sky-50 dark:bg-sky-950/60 hover:bg-sky-100 text-sky-600 dark:text-sky-400 font-semibold text-xs rounded-xl flex items-center space-x-1.5 transition cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Add Item Option</span>
+                </button>
+                <span className="text-xs text-slate-500 dark:text-slate-400">
+                  {items.length} flight option(s) in quotation
+                </span>
               </div>
 
               <div className="flex items-center space-x-6 text-xs">
