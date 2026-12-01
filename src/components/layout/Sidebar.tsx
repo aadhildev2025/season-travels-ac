@@ -95,13 +95,13 @@ export function Sidebar() {
   };
 
   const toggleGroup = (label: string, isCurrentlyOpen: boolean, items?: { label: string; href: string }[]) => {
-    setOpenGroups((prev) => {
-      // Single-accordion: close all others when opening a new one, or explicitly close if open
+    setOpenGroups(() => {
+      // Single-accordion: explicitly set every group so active groups stay closed when switching
       const updated: Record<string, boolean> = {};
-      if (isCurrentlyOpen) {
-        updated[label] = false;
-      } else {
-        updated[label] = true;
+      navGroups.forEach((g) => {
+        updated[g.label] = g.label === label ? !isCurrentlyOpen : false;
+      });
+      if (!isCurrentlyOpen) {
         items?.forEach((it) => prefetchRoute(it.href));
       }
       cachedOpenGroups = updated;
