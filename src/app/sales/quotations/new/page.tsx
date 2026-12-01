@@ -31,6 +31,7 @@ import {
   User,
   Tag,
   Luggage,
+  Image as ImageIcon,
 } from 'lucide-react';
 
 const BAGGAGE_OPTIONS = [
@@ -1088,196 +1089,187 @@ function QuotationFormContent() {
               </div>
             </div>
 
-            <div className="p-4 bg-slate-50/70 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 rounded-2xl space-y-2.5">
-              {/* Single Column Header Row */}
-              <div className="hidden md:grid md:grid-cols-12 gap-2.5 px-1 text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                <div className="md:col-span-3">Item Name *</div>
-                <div className="md:col-span-3">Flight Segments &amp; Inclusions</div>
-                <div className="md:col-span-1">Qty *</div>
-                <div className="md:col-span-2">Rate ({displayCurrency}) *</div>
-                <div className="md:col-span-1">Disc.</div>
-                <div className="md:col-span-2 text-right">Amount ({displayCurrency})</div>
-              </div>
-
-              <div className="divide-y divide-slate-200 dark:divide-slate-800 space-y-2.5">
-                {items.map((item, idx) => (
-                  <div
-                    key={idx}
-                    className={`${idx > 0 ? 'pt-2.5' : ''} grid grid-cols-1 md:grid-cols-12 gap-2.5 items-start relative`}
-                  >
-                    {/* Item Name with Row # + Catalog Dropdown */}
-                    <div className="md:col-span-3 relative">
-                      <label className="md:hidden block text-[10px] font-semibold text-slate-500 dark:text-slate-400 mb-1">
-                        Item #{idx + 1} Name *
-                      </label>
-                      <div className="relative flex items-center gap-1.5">
-                        <span className="w-5 h-5 rounded-full bg-sky-500 text-white flex items-center justify-center text-[10px] font-bold shrink-0">
-                          {idx + 1}
-                        </span>
-                        <div className="relative flex-1 min-w-0">
-                          <input
-                            type="text"
-                            required
-                            placeholder="e.g. QR ADULT, CHILD..."
-                            value={item.airlineName}
-                            onChange={(e) => handleItemNameInput(idx, e.target.value)}
-                            onBlur={() => handleItemNameBlur(idx)}
-                            onFocus={() => {
-                              if ((item.airlineName || '').trim()) setActiveDropdownIdx(idx);
-                            }}
-                            className={`w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-2 text-xs text-slate-900 dark:text-slate-100 uppercase focus:outline-none focus:border-sky-500 ${
-                              item.logoUrl ? 'pr-8' : ''
-                            }`}
-                          />
-
-                          {item.logoUrl && (
-                            <div className="absolute right-1.5 top-1/2 -translate-y-1/2 w-5 h-5 rounded overflow-hidden bg-white border border-slate-200 p-0.5 flex items-center justify-center pointer-events-none">
+            <div className="border border-slate-200 dark:border-slate-800 rounded-xl overflow-visible bg-white dark:bg-slate-950">
+              <table className="w-full text-xs border-collapse">
+                <thead>
+                  <tr className="bg-slate-50 dark:bg-slate-900/80 border-b border-slate-200 dark:border-slate-800 text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    <th className="py-2.5 px-3 text-left border-r border-slate-200 dark:border-slate-800 w-[46%]">
+                      Item Details
+                    </th>
+                    <th className="py-2.5 px-3 text-right border-r border-slate-200 dark:border-slate-800 w-[12%]">
+                      Quantity
+                    </th>
+                    <th className="py-2.5 px-3 text-right border-r border-slate-200 dark:border-slate-800 w-[15%]">
+                      Rate ({displayCurrency})
+                    </th>
+                    <th className="py-2.5 px-3 text-right border-r border-slate-200 dark:border-slate-800 w-[12%]">
+                      Discount
+                    </th>
+                    <th className="py-2.5 px-3 text-right w-[15%]">
+                      Amount
+                    </th>
+                    {items.length > 1 && <th className="py-2.5 px-2 w-8" />}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+                  {items.map((item, idx) => (
+                    <tr key={idx} className="align-top group">
+                      {/* ITEM DETAILS */}
+                      <td className="p-2.5 border-r border-slate-200 dark:border-slate-800 relative">
+                        <div className="flex items-start gap-2.5">
+                          {/* Item Logo Thumbnail or Placeholder */}
+                          <div className="w-9 h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 flex items-center justify-center shrink-0 overflow-hidden mt-0.5">
+                            {item.logoUrl ? (
                               <img
                                 src={item.logoUrl}
                                 alt="Logo"
-                                className="w-full h-full object-contain"
+                                className="w-full h-full object-contain p-0.5"
                                 onError={(e) => {
                                   (e.currentTarget as HTMLImageElement).style.display = 'none';
                                 }}
                               />
-                            </div>
-                          )}
-                        </div>
-                      </div>
-
-                      {/* Catalog Items Dropdown */}
-                      {activeDropdownIdx === idx && (item.airlineName || '').trim() && (() => {
-                        const filtered = getFilteredCatalogItems(item.airlineName);
-                        if (filtered.length === 0) return null;
-                        return (
-                          <div className="absolute z-50 left-0 right-0 top-full mt-1 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl shadow-xl max-h-56 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-700/60">
-                            {filtered.map((ci: any) => {
-                              const ciLogo = ci.imageUrl || '';
-                              return (
-                                <button
-                                  key={ci._id}
-                                  type="button"
-                                  onMouseDown={(e) => { e.preventDefault(); selectCatalogItem(idx, ci); }}
-                                  className="w-full flex items-start gap-2.5 px-3 py-2.5 hover:bg-sky-50 dark:hover:bg-sky-900/30 transition text-left cursor-pointer"
-                                >
-                                  {ciLogo ? (
-                                    <div className="w-6 h-6 rounded-md overflow-hidden bg-white border border-slate-200 p-0.5 flex-shrink-0 flex items-center justify-center mt-0.5">
-                                      <img src={ciLogo} alt="" className="w-full h-full object-contain" onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }} />
-                                    </div>
-                                  ) : (
-                                    <div className="w-6 h-6 rounded-md bg-slate-100 dark:bg-slate-700 flex-shrink-0 flex items-center justify-center mt-0.5">
-                                      <Tag className="w-3 h-3 text-slate-400" />
-                                    </div>
-                                  )}
-                                  <div className="flex-1 min-w-0">
-                                    <div className="text-xs font-bold text-slate-800 dark:text-slate-100 uppercase tracking-wide">
-                                      {ci.name}
-                                    </div>
-                                    {ci.description && (
-                                      <div className="text-[11px] text-slate-500 dark:text-slate-400 font-medium leading-tight mt-0.5">
-                                        {ci.description}
-                                      </div>
-                                    )}
-                                    {ci.baggage && (
-                                      <div className="text-[11px] font-bold text-sky-600 dark:text-sky-400 font-mono leading-tight mt-0.5">
-                                        BAGGAGE **{ci.baggage.replace(/^BAGGAGE\s*\*\*/i, '').replace(/\*\*$/i, '').trim()}**
-                                      </div>
-                                    )}
-                                  </div>
-                                  {ci.price > 0 && (
-                                    <span className="ml-auto text-[10px] font-mono text-sky-600 dark:text-sky-400 whitespace-nowrap self-center">
-                                      {Number(ci.price).toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                                    </span>
-                                  )}
-                                </button>
-                              );
-                            })}
+                            ) : (
+                              <ImageIcon className="w-4 h-4 text-slate-300 dark:text-slate-600" />
+                            )}
                           </div>
-                        );
-                      })()}
-                    </div>
 
-                    {/* Flight Segments & Inclusions (Next Column) */}
-                    <div className="md:col-span-3">
-                      <label className="md:hidden block text-[10px] font-semibold text-slate-500 dark:text-slate-400 mb-1">
-                        Flight Segments &amp; Inclusions
-                      </label>
-                      <textarea
-                        rows={2}
-                        placeholder="Paste segments / baggage..."
-                        value={item.description}
-                        onChange={(e) => handleItemChange(idx, 'description', e.target.value)}
-                        className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-2 text-xs text-slate-800 dark:text-slate-200 font-mono placeholder-slate-400 focus:outline-none focus:border-sky-500 leading-snug resize-y min-h-[38px]"
-                      />
-                    </div>
+                          <div className="flex-1 min-w-0 space-y-1.5">
+                            <input
+                              type="text"
+                              required
+                              placeholder="Type or click to select an item."
+                              value={item.airlineName}
+                              onChange={(e) => handleItemNameInput(idx, e.target.value)}
+                              onBlur={() => handleItemNameBlur(idx)}
+                              onFocus={() => setActiveDropdownIdx(idx)}
+                              onClick={() => setActiveDropdownIdx(idx)}
+                              className="w-full bg-transparent text-xs font-semibold text-slate-900 dark:text-slate-100 placeholder-slate-400 uppercase focus:outline-none py-1"
+                            />
+                            <textarea
+                              rows={2}
+                              placeholder="Flight segments, dates, baggage & inclusions..."
+                              value={item.description}
+                              onChange={(e) => handleItemChange(idx, 'description', e.target.value)}
+                              className="w-full bg-slate-50/70 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800 rounded-lg px-2 py-1.5 text-[11px] text-slate-700 dark:text-slate-300 font-mono placeholder-slate-400 focus:outline-none focus:border-sky-500 leading-snug resize-y min-h-[40px]"
+                            />
+                          </div>
+                        </div>
 
-                    {/* Quantity */}
-                    <div className="md:col-span-1">
-                      <label className="md:hidden block text-[10px] font-semibold text-slate-500 dark:text-slate-400 mb-1">
-                        Qty *
-                      </label>
-                      <input
-                        type="number"
-                        min="1"
-                        required
-                        value={item.quantity}
-                        onChange={(e) => handleItemChange(idx, 'quantity', Math.max(1, parseInt(e.target.value) || 1))}
-                        className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-2 text-xs text-slate-900 dark:text-slate-100 font-mono focus:outline-none focus:border-sky-500"
-                      />
-                    </div>
+                        {/* Catalog Items Dropdown */}
+                        {activeDropdownIdx === idx && (() => {
+                          const filtered = (item.airlineName || '').trim()
+                            ? getFilteredCatalogItems(item.airlineName)
+                            : catalogItems.slice(0, 12);
+                          if (filtered.length === 0) return null;
+                          return (
+                            <div className="absolute z-50 left-2 right-2 top-12 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl shadow-xl max-h-56 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-700/60">
+                              {filtered.map((ci: any) => {
+                                const ciLogo = ci.imageUrl || '';
+                                return (
+                                  <button
+                                    key={ci._id}
+                                    type="button"
+                                    onMouseDown={(e) => { e.preventDefault(); selectCatalogItem(idx, ci); }}
+                                    className="w-full flex items-start gap-2.5 px-3 py-2.5 hover:bg-sky-50 dark:hover:bg-sky-900/30 transition text-left cursor-pointer"
+                                  >
+                                    {ciLogo ? (
+                                      <div className="w-6 h-6 rounded-md overflow-hidden bg-white border border-slate-200 p-0.5 flex-shrink-0 flex items-center justify-center mt-0.5">
+                                        <img src={ciLogo} alt="" className="w-full h-full object-contain" onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }} />
+                                      </div>
+                                    ) : (
+                                      <div className="w-6 h-6 rounded-md bg-slate-100 dark:bg-slate-700 flex-shrink-0 flex items-center justify-center mt-0.5">
+                                        <Tag className="w-3 h-3 text-slate-400" />
+                                      </div>
+                                    )}
+                                    <div className="flex-1 min-w-0">
+                                      <div className="text-xs font-bold text-slate-800 dark:text-slate-100 uppercase tracking-wide">
+                                        {ci.name}
+                                      </div>
+                                      {ci.description && (
+                                        <div className="text-[11px] text-slate-500 dark:text-slate-400 font-medium leading-tight mt-0.5">
+                                          {ci.description}
+                                        </div>
+                                      )}
+                                      {ci.baggage && (
+                                        <div className="text-[11px] font-bold text-sky-600 dark:text-sky-400 font-mono leading-tight mt-0.5">
+                                          BAGGAGE **{ci.baggage.replace(/^BAGGAGE\s*\*\*/i, '').replace(/\*\*$/i, '').trim()}**
+                                        </div>
+                                      )}
+                                    </div>
+                                    {ci.price > 0 && (
+                                      <span className="ml-auto text-[10px] font-mono text-sky-600 dark:text-sky-400 whitespace-nowrap self-center">
+                                        {Number(ci.price).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                                      </span>
+                                    )}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          );
+                        })()}
+                      </td>
 
-                    {/* Rate */}
-                    <div className="md:col-span-2">
-                      <label className="md:hidden block text-[10px] font-semibold text-slate-500 dark:text-slate-400 mb-1">
-                        Rate ({displayCurrency}) *
-                      </label>
-                      <input
-                        type="number"
-                        min="0"
-                        step="any"
-                        required
-                        placeholder="0.00"
-                        value={item.rate || ''}
-                        onChange={(e) => handleItemChange(idx, 'rate', parseFloat(e.target.value) || 0)}
-                        className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-2 text-xs text-slate-900 dark:text-slate-100 font-mono focus:outline-none focus:border-sky-500"
-                      />
-                    </div>
+                      {/* QUANTITY */}
+                      <td className="p-2.5 border-r border-slate-200 dark:border-slate-800">
+                        <input
+                          type="number"
+                          min="1"
+                          required
+                          value={item.quantity}
+                          onChange={(e) => handleItemChange(idx, 'quantity', Math.max(1, parseInt(e.target.value) || 1))}
+                          className="w-full bg-transparent text-right text-xs text-slate-900 dark:text-slate-100 font-mono focus:outline-none py-1"
+                        />
+                      </td>
 
-                    {/* Discount */}
-                    <div className="md:col-span-1">
-                      <label className="md:hidden block text-[10px] font-semibold text-slate-500 dark:text-slate-400 mb-1">
-                        Discount
-                      </label>
-                      <input
-                        type="number"
-                        min="0"
-                        step="any"
-                        placeholder="0"
-                        value={item.discount || ''}
-                        onChange={(e) => handleItemChange(idx, 'discount', parseFloat(e.target.value) || 0)}
-                        className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-2 text-xs text-slate-900 dark:text-slate-100 font-mono focus:outline-none focus:border-sky-500"
-                      />
-                    </div>
+                      {/* RATE */}
+                      <td className="p-2.5 border-r border-slate-200 dark:border-slate-800">
+                        <input
+                          type="number"
+                          min="0"
+                          step="any"
+                          required
+                          placeholder="0.00"
+                          value={item.rate || ''}
+                          onChange={(e) => handleItemChange(idx, 'rate', parseFloat(e.target.value) || 0)}
+                          className="w-full bg-transparent text-right text-xs text-slate-900 dark:text-slate-100 font-mono focus:outline-none py-1"
+                        />
+                      </td>
 
-                    {/* Amount + Remove */}
-                    <div className="md:col-span-2 flex items-center gap-1.5">
-                      <div className="flex-1 bg-slate-100 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 rounded-xl p-2 text-xs font-mono font-bold text-sky-600 dark:text-sky-400 text-right">
+                      {/* DISCOUNT */}
+                      <td className="p-2.5 border-r border-slate-200 dark:border-slate-800">
+                        <input
+                          type="number"
+                          min="0"
+                          step="any"
+                          placeholder="0"
+                          value={item.discount || ''}
+                          onChange={(e) => handleItemChange(idx, 'discount', parseFloat(e.target.value) || 0)}
+                          className="w-full bg-transparent text-right text-xs text-slate-900 dark:text-slate-100 font-mono focus:outline-none py-1"
+                        />
+                      </td>
+
+                      {/* AMOUNT */}
+                      <td className="p-2.5 text-right font-mono font-bold text-slate-900 dark:text-slate-100 py-3.5">
                         {item.total.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                      </div>
+                      </td>
+
+                      {/* REMOVE */}
                       {items.length > 1 && (
-                        <button
-                          type="button"
-                          onClick={() => removeItemRow(idx)}
-                          className="text-slate-400 hover:text-rose-600 p-1.5 rounded-lg transition cursor-pointer shrink-0"
-                          title="Remove Item"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
+                        <td className="p-2 text-center">
+                          <button
+                            type="button"
+                            onClick={() => removeItemRow(idx)}
+                            className="text-slate-400 hover:text-rose-600 p-1 rounded-lg transition cursor-pointer mt-1"
+                            title="Remove Item"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </td>
                       )}
-                    </div>
-                  </div>
-                ))}
-              </div>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
 
             {/* Financial Summary */}
