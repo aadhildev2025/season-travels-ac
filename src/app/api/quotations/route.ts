@@ -1,7 +1,7 @@
 import { NextRequest } from 'next/server';
 import mongoose from 'mongoose';
 import { connectToDatabase } from '@/lib/db';
-import { Quotation, Company, FinancialYear, Customer, Invoice } from '@/models';
+import { Quotation, Company, FinancialYear, Customer, Invoice, Item } from '@/models';
 import { verifyApiAuth, hasCompanyAccess, jsonError, jsonSuccess } from '@/lib/auth';
 import { recordAuditLog } from '@/lib/audit';
 
@@ -82,8 +82,33 @@ export async function GET(req: NextRequest) {
       ];
     }
 
-    const quotations = await Quotation.find(query).sort({ createdAt: -1 }).lean();
-    return jsonSuccess(quotations);
+    const [quotations, catalogDocs] = await Promise.all([
+      Quotation.find(query).sort({ createdAt: -1 }).lean(),
+      Item.find({ companyId }).select('name imageUrl').lean(),
+    ]);
+
+    const catalogLogoMap = new Map<string, string>();
+    catalogDocs.forEach((ci: any) => {
+      if (ci.name && ci.imageUrl) {
+        catalogLogoMap.set(ci.name.trim().toUpperCase(), ci.imageUrl);
+      }
+    });
+
+    const enrichedQuotations = quotations.map((q: any) => ({
+      ...q,
+      items: Array.isArray(q.items)
+        ? q.items.map((it: any) => {
+            const key = (it.airlineName || it.itemName || '').trim().toUpperCase();
+            const catalogLogo = key ? catalogLogoMap.get(key) : '';
+            return {
+              ...it,
+              imageUrl: catalogLogo || it.imageUrl || it.logoUrl || '',
+            };
+          })
+        : [],
+    }));
+
+    return jsonSuccess(enrichedQuotations);
   } catch (error: any) {
     return jsonError(error.message, 500);
   }

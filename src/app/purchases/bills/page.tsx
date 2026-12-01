@@ -806,19 +806,7 @@ function BillsContent() {
                           ? `${it.itemName}\n${it.description}`
                           : (it.description || it.itemName || 'Item');
                         const [firstLine, ...restLines] = String(rawDesc).split('\n');
-                        const upperName = (it.airlineName || it.itemName || firstLine || '').trim().toUpperCase();
-                        const isNonAirline =
-                          !it.airlineCode &&
-                          !it.flightNumber &&
-                          (upperName === 'CHILD' ||
-                            upperName === 'INFANT' ||
-                            upperName.startsWith('CHILD ') ||
-                            upperName.startsWith('INFANT ') ||
-                            upperName.includes('VISA') ||
-                            upperName.includes('INSURANCE') ||
-                            upperName.includes('HOTEL'));
-                        const inferredCode = it.airlineCode || (it.flightNumber ? it.flightNumber.slice(0, 2) : '') || (!isNonAirline && /^[A-Z0-9]{2}\s/.test(upperName) ? upperName.slice(0, 2) : '');
-                        const logoSrc = isNonAirline ? '' : (it.imageUrl || (inferredCode ? getAirlineLogoUrl(inferredCode) : ''));
+                        const logoSrc = it.imageUrl || it.logoUrl || '';
 
                         return (
                           <tr key={idx}>

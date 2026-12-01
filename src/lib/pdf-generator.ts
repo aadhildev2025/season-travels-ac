@@ -66,55 +66,25 @@ export function extractPNR(primaryDoc: any, fallbackDoc?: any): string {
 
 export const FLIGHT_REGEX = /^\s*(?:(\d+)\s+)?([A-Z0-9]{2})\s*(\d{1,4})\s+([0-9]{1,2}[A-Z]{3})\s+([A-Z]{3}\s*[-/]?\s*[A-Z]{3})\s+([0-9]{2}:?[0-9]{2})\s+([0-9]{2}:?[0-9]{2}(?:\+\d)?)/i;
 
+function getPdfImageFormat(dataUrl: string): 'PNG' | 'JPEG' | 'WEBP' {
+  const lower = (dataUrl || '').toLowerCase();
+  if (lower.includes('image/jpeg') || lower.includes('image/jpg')) return 'JPEG';
+  if (lower.includes('image/webp')) return 'WEBP';
+  return 'PNG';
+}
+
 export async function resolveAirlineLogo(item: any): Promise<string | null> {
-  const customLogo = item.imageUrl || item.logoUrl;
-  const rawName = (item.airlineName || '').trim().toUpperCase();
-  const isSpecialNonAirline =
-    !item.airlineCode &&
-    !item.flightNumber &&
-    (rawName === 'CHILD' || rawName === 'INFANT' || rawName.startsWith('CHILD ') || rawName.startsWith('INFANT ') || rawName.includes('VISA') || rawName.includes('INSURANCE') || rawName.includes('HOTEL'));
+  const customLogo = (item?.imageUrl || item?.logoUrl || '').trim();
+  if (!customLogo) return null;
 
-  if (isSpecialNonAirline && !(customLogo && customLogo.startsWith('data:image'))) {
-    return null;
-  }
-
-  // Prioritize the user-uploaded logo from the Item section
-  if (customLogo && customLogo.startsWith('data:image')) {
+  if (customLogo.startsWith('data:image')) {
     return customLogo;
   }
 
-  const code = (
-    item.airlineCode ||
-    (item.flightNumber ? item.flightNumber.slice(0, 2) : '') ||
-    (item.description ? item.description.match(/\b([A-Z0-9]{2})\s*\d{3,4}\b/)?.[1] : '') ||
-    ''
-  ).toUpperCase();
-
-  if (!code && !(item.airlineName && item.airlineName.toLowerCase().includes('turkish'))) {
-    return null;
-  }
-
-  // 1. Check pre-cached presets
-  if (code && AIRLINE_LOGOS_PRESET[code]) {
-    return AIRLINE_LOGOS_PRESET[code];
-  }
-
-  // 2. Turkish Airlines
-  if (code === 'TK' || (item.airlineName && item.airlineName.toLowerCase().includes('turkish'))) {
-    return TURKISH_AIRLINES_LOGO_BASE64;
-  }
-
-  // 3. If already base64 data url
-  if (item.logoUrl && item.logoUrl.startsWith('data:image')) {
-    return item.logoUrl;
-  }
-
-  // 4. Try fetching from pics.avs.io or URL
-  const url = item.logoUrl || (code ? `https://pics.avs.io/200/200/${code}.png` : null);
-  if (url) {
+  if (customLogo.startsWith('http://') || customLogo.startsWith('https://') || customLogo.startsWith('/')) {
     try {
       if (typeof window !== 'undefined') {
-        const res = await fetch(url);
+        const res = await fetch(customLogo);
         if (res.ok) {
           const blob = await res.blob();
           return new Promise((resolve) => {
@@ -125,8 +95,7 @@ export async function resolveAirlineLogo(item: any): Promise<string | null> {
           });
         }
       } else {
-        // Server-side Node.js
-        const res = await fetch(url);
+        const res = await fetch(customLogo);
         if (res.ok) {
           const arrayBuffer = await res.arrayBuffer();
           const base64 = Buffer.from(arrayBuffer).toString('base64');
@@ -519,7 +488,7 @@ export async function generateInvoicePDF(
         // Draw Airline Logo only if resolved (skip for CHILD / INFANT / non-airline items)
         if (logo && logo.startsWith('data:image')) {
           try {
-            doc.addImage(logo, 'PNG', logoX, logoY, logoSize, logoSize);
+            doc.addImage(logo, getPdfImageFormat(logo), logoX, logoY, logoSize, logoSize);
           } catch {
             doc.setFillColor(200, 16, 46);
             doc.circle(logoX + 7.5, logoY + 7.5, 7.5, 'F');
@@ -885,7 +854,7 @@ export async function generateBillPDF(bill: any, company?: any, options?: { down
 
         if (hasLogo && logo) {
           try {
-            doc.addImage(logo, 'PNG', data.cell.x + 2.5, data.cell.y + 3.5, 15, 15);
+            doc.addImage(logo, getPdfImageFormat(logo), data.cell.x + 2.5, data.cell.y + 3.5, 15, 15);
           } catch {
             // ignore image render error
           }
@@ -1283,7 +1252,7 @@ export async function generateQuotationPDF(quotation: any, company: any, custome
         // Draw Airline Logo only if resolved (skip for CHILD / INFANT / non-airline items)
         if (logo && logo.startsWith('data:image')) {
           try {
-            doc.addImage(logo, 'PNG', logoX, logoY, logoSize, logoSize);
+            doc.addImage(logo, getPdfImageFormat(logo), logoX, logoY, logoSize, logoSize);
           } catch {
             doc.setFillColor(200, 16, 46);
             doc.circle(logoX + 7.5, logoY + 7.5, 7.5, 'F');

@@ -960,11 +960,11 @@ export default function InvoicesPage() {
                                 <tr key={i} className="hover:bg-slate-50/50">
                                   <td className="p-3.5 space-y-1.5">
                                     <div className="flex items-center space-x-2.5">
-                                      {airlineCode && (
+                                      {(it.imageUrl || it.logoUrl) && (
                                         <div className="w-6 h-6 rounded bg-white border border-slate-200 p-0.5 flex items-center justify-center shrink-0">
                                           <img
-                                            src={getAirlineLogoUrl(airlineCode)}
-                                            alt={airlineCode}
+                                            src={it.imageUrl || it.logoUrl}
+                                            alt={it.airlineName || 'Logo'}
                                             className="w-full h-full object-contain"
                                             onError={(e) => { (e.target as HTMLElement).style.display = 'none'; }}
                                           />

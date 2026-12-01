@@ -79,6 +79,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
       airlineName: item.airlineName,
       flightNumber: item.flightNumber,
       airlineCode: item.airlineCode,
+      imageUrl: (item as any).imageUrl || (item as any).logoUrl || '',
       passengerName: item.passengerName || 'Passenger',
       route: item.route || item.description || 'Flight Booking',
       description: item.description,

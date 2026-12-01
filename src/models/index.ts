@@ -238,6 +238,7 @@ TicketSchema.index({ companyId: 1, financialYearId: 1, issueDate: 1 });
 const QuotationItemSchema = new Schema({
   airlineCode: { type: String },
   airlineName: { type: String },
+  imageUrl: { type: String, default: '' },
   flightNumber: { type: String },
   departureAirport: { type: String },
   arrivalAirport: { type: String },
@@ -317,6 +318,7 @@ const InvoiceItemSchema = new Schema({
   baggage: { type: String },
   inclusions: { type: String },
   airlineCode: { type: String },
+  imageUrl: { type: String, default: '' },
   rate: { type: Number },
 }, { _id: false });
 

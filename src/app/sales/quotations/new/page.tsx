@@ -58,6 +58,7 @@ interface QuotationItemRow {
   airlineCode: string;
   airlineName: string;
   logoUrl?: string;
+  imageUrl?: string;
   flightNumber: string;
   description: string;
   baggage: string;
@@ -389,22 +390,14 @@ function QuotationFormContent() {
     const detected = detectAirlineFromItemName(clean);
     if (detected) {
       current.airlineCode = detected.iata;
-      current.logoUrl = detected.logoUrl;
     } else if (clean.length === 2 && /^[A-Z0-9]{2}$/.test(clean)) {
-      // Fallback: 2-char IATA code typed
       const byIata = findAirlineByIata(clean);
-      if (byIata) {
-        current.airlineCode = byIata.iata;
-        current.logoUrl = byIata.logoUrl;
-      } else {
-        current.airlineCode = clean;
-        current.logoUrl = getAirlineLogoUrl(clean);
-      }
-    } else if (!detected) {
-      // No airline detected — clear airline-specific fields
+      current.airlineCode = byIata ? byIata.iata : clean;
+    } else {
       current.airlineCode = '';
-      current.logoUrl = '';
     }
+    current.logoUrl = '';
+    current.imageUrl = '';
 
     // Show catalog dropdown when typing
     if (clean.length > 0) {
@@ -426,8 +419,9 @@ function QuotationFormContent() {
 
     // Detect airline from catalog item name
     const detected = detectAirlineFromItemName(ci.name);
-    current.airlineCode = detected?.iata || ci.airlineCode || '';
-    current.logoUrl = ci.imageUrl || detected?.logoUrl || '';
+    current.airlineCode = ci.airlineCode || detected?.iata || '';
+    current.logoUrl = ci.imageUrl || '';
+    current.imageUrl = ci.imageUrl || '';
 
     // Auto-fill price if catalog item has a price
     if (ci.price && Number(ci.price) > 0) {
@@ -1168,8 +1162,7 @@ function QuotationFormContent() {
                         return (
                           <div className="absolute z-50 left-0 right-0 top-full mt-1 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl shadow-xl max-h-56 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-700/60">
                             {filtered.map((ci: any) => {
-                              const ciAirline = detectAirlineFromItemName(ci.name);
-                              const ciLogo = ci.imageUrl || ciAirline?.logoUrl || '';
+                              const ciLogo = ci.imageUrl || '';
                               return (
                                 <button
                                   key={ci._id}
