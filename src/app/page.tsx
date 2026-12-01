@@ -25,6 +25,11 @@ import {
   ResponsiveContainer,
   LineChart,
   Line,
+  BarChart,
+  Bar,
+  PieChart,
+  Pie,
+  Cell,
   XAxis,
   YAxis,
   Tooltip,
@@ -49,6 +54,9 @@ export default function DashboardPage() {
     }
     return null;
   });
+  const [iePeriod, setIePeriod] = useState<'THIS_FY' | 'PREV_FY' | 'LAST_12' | 'LAST_6'>('THIS_FY');
+  const [ieBasis, setIeBasis] = useState<'ACCRUAL' | 'CASH'>('ACCRUAL');
+  const [expPeriod, setExpPeriod] = useState<'THIS_FY' | 'THIS_Q' | 'THIS_M' | 'PREV_FY' | 'PREV_Q' | 'PREV_M' | 'LAST_6' | 'LAST_12'>('THIS_FY');
   const [loading, setLoading] = useState<boolean>(() => {
     if (typeof window !== 'undefined' && selectedCompany?._id) {
       const fyId = selectedFY?._id ? `&financialYearId=${selectedFY._id}` : '';
@@ -339,6 +347,320 @@ export default function DashboardPage() {
               </div>
             </div>
           </div>
+
+          {/* Zoho-Style Scroll-Down Analytics: Income & Expense + Top Expenses */}
+          {(() => {
+            const analytics = metrics?.analytics || {
+              accrualIncome: [],
+              cashIncome: [],
+              accrualExpenses: [],
+              cashExpenses: [],
+            };
+
+            const now = new Date();
+            const curYear = now.getFullYear();
+            const curMonth = now.getMonth();
+
+            const getDateBounds = (period: string): { start: string; end: string; months: { key: string; label: string }[] } => {
+              const pad = (n: number) => String(n).padStart(2, '0');
+              const buildYearMonths = (yr: number) =>
+                Array.from({ length: 12 }, (_, m) => ({
+                  key: `${yr}-${pad(m + 1)}`,
+                  label: `${new Date(yr, m, 1).toLocaleString('default', { month: 'short' })} ${yr}`,
+                }));
+
+              if (period === 'THIS_FY') {
+                const yr = selectedFY?.startDate ? Number(String(selectedFY.startDate).slice(0, 4)) || curYear : curYear;
+                return { start: `${yr}-01-01`, end: `${yr}-12-31`, months: buildYearMonths(yr) };
+              }
+              if (period === 'PREV_FY') {
+                const yr = (selectedFY?.startDate ? Number(String(selectedFY.startDate).slice(0, 4)) || curYear : curYear) - 1;
+                return { start: `${yr}-01-01`, end: `${yr}-12-31`, months: buildYearMonths(yr) };
+              }
+              if (period === 'LAST_12' || period === 'LAST_6') {
+                const count = period === 'LAST_6' ? 6 : 12;
+                const months: { key: string; label: string }[] = [];
+                for (let i = count - 1; i >= 0; i--) {
+                  const d = new Date(curYear, curMonth - i, 1);
+                  months.push({
+                    key: `${d.getFullYear()}-${pad(d.getMonth() + 1)}`,
+                    label: `${d.toLocaleString('default', { month: 'short' })} ${d.getFullYear()}`,
+                  });
+                }
+                return {
+                  start: `${months[0].key}-01`,
+                  end: `${months[months.length - 1].key}-31`,
+                  months,
+                };
+              }
+              if (period === 'THIS_M') {
+                const ym = `${curYear}-${pad(curMonth + 1)}`;
+                return { start: `${ym}-01`, end: `${ym}-31`, months: [] };
+              }
+              if (period === 'PREV_M') {
+                const d = new Date(curYear, curMonth - 1, 1);
+                const ym = `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
+                return { start: `${ym}-01`, end: `${ym}-31`, months: [] };
+              }
+              if (period === 'THIS_Q') {
+                const qStart = Math.floor(curMonth / 3) * 3;
+                return {
+                  start: `${curYear}-${pad(qStart + 1)}-01`,
+                  end: `${curYear}-${pad(qStart + 3)}-31`,
+                  months: [],
+                };
+              }
+              // PREV_Q
+              const prevQDate = new Date(curYear, Math.floor(curMonth / 3) * 3 - 3, 1);
+              const pqYear = prevQDate.getFullYear();
+              const pqStart = prevQDate.getMonth();
+              return {
+                start: `${pqYear}-${pad(pqStart + 1)}-01`,
+                end: `${pqYear}-${pad(pqStart + 3)}-31`,
+                months: [],
+              };
+            };
+
+            // 1. Income & Expense data
+            const ieBounds = getDateBounds(iePeriod);
+            const rawIncome = ieBasis === 'ACCRUAL' ? analytics.accrualIncome : analytics.cashIncome;
+            const rawExp = ieBasis === 'ACCRUAL' ? analytics.accrualExpenses : analytics.cashExpenses;
+
+            const ieMonthly = ieBounds.months.map((m) => {
+              const inc = (rawIncome || [])
+                .filter((x: any) => String(x.date || '').startsWith(m.key))
+                .reduce((s: number, x: any) => s + (Number(x.amount) || 0), 0);
+              const exp = (rawExp || [])
+                .filter((x: any) => String(x.date || '').startsWith(m.key))
+                .reduce((s: number, x: any) => s + (Number(x.amount) || 0), 0);
+              return { month: m.label, income: inc, expense: exp };
+            });
+
+            const ieTotalIncome = ieMonthly.reduce((s, r) => s + r.income, 0);
+            const ieTotalExpense = ieMonthly.reduce((s, r) => s + r.expense, 0);
+
+            // 2. Top Expenses data
+            const expBounds = getDateBounds(expPeriod);
+            const filteredExpenses = (analytics.accrualExpenses || []).filter(
+              (x: any) => (!x.date || (x.date >= expBounds.start && x.date <= expBounds.end)) && Number(x.amount) > 0
+            );
+            const catTotals = new Map<string, number>();
+            filteredExpenses.forEach((x: any) => {
+              const cat = (x.category || 'Others').trim();
+              catTotals.set(cat, (catTotals.get(cat) || 0) + (Number(x.amount) || 0));
+            });
+            const sortedCats = Array.from(catTotals.entries())
+              .map(([name, value]) => ({ name, value }))
+              .sort((a, b) => b.value - a.value);
+
+            const topFive = sortedCats.slice(0, 5);
+            const othersSum = sortedCats.slice(5).reduce((s, c) => s + c.value, 0);
+            const donutData = othersSum > 0 ? [...topFive, { name: 'Others', value: othersSum }] : topFive;
+            const allExpensesTotal = donutData.reduce((s, c) => s + c.value, 0);
+            const DONUT_COLORS = ['#10b981', '#f97316', '#0284c7', '#eab308', '#8b5cf6', '#06b6d4'];
+
+            return (
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                {/* Left Card: Income and Expense */}
+                <div className="glass-card p-6 rounded-2xl space-y-4">
+                  <div className="flex items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
+                    <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+                      Income and Expense
+                    </h2>
+                    <select
+                      value={iePeriod}
+                      onChange={(e) => setIePeriod(e.target.value as any)}
+                      className="text-xs font-medium text-slate-600 dark:text-slate-300 bg-transparent border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1 focus:outline-none cursor-pointer"
+                    >
+                      <option value="THIS_FY">This Fiscal Year</option>
+                      <option value="PREV_FY">Previous Fiscal Year</option>
+                      <option value="LAST_12">Last 12 Months</option>
+                      <option value="LAST_6">Last 6 Months</option>
+                    </select>
+                  </div>
+
+                  {/* Summary Totals + Accrual/Cash Toggle */}
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex items-center gap-6">
+                      <div>
+                        <div className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+                          <span className="w-2.5 h-2.5 rounded-xs bg-emerald-500 inline-block" />
+                          <span>Total Income</span>
+                        </div>
+                        <div className="text-sm font-extrabold text-slate-900 dark:text-white font-mono mt-0.5">
+                          {currency}{ieTotalIncome.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                        </div>
+                      </div>
+                      <div>
+                        <div className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+                          <span className="w-2.5 h-2.5 rounded-xs bg-rose-500 inline-block" />
+                          <span>Total Expenses</span>
+                        </div>
+                        <div className="text-sm font-extrabold text-slate-900 dark:text-white font-mono mt-0.5">
+                          {currency}{ieTotalExpense.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="inline-flex rounded-lg border border-slate-200 dark:border-slate-700 overflow-hidden text-[11px] font-semibold">
+                      <button
+                        type="button"
+                        onClick={() => setIeBasis('ACCRUAL')}
+                        className={`px-3 py-1 transition cursor-pointer ${
+                          ieBasis === 'ACCRUAL'
+                            ? 'bg-slate-200 dark:bg-slate-700 text-slate-900 dark:text-white'
+                            : 'bg-white dark:bg-slate-900 text-slate-500 dark:text-slate-400 hover:bg-slate-50'
+                        }`}
+                      >
+                        Accrual
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setIeBasis('CASH')}
+                        className={`px-3 py-1 transition cursor-pointer ${
+                          ieBasis === 'CASH'
+                            ? 'bg-slate-200 dark:bg-slate-700 text-slate-900 dark:text-white'
+                            : 'bg-white dark:bg-slate-900 text-slate-500 dark:text-slate-400 hover:bg-slate-50'
+                        }`}
+                      >
+                        Cash
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Grouped Bar Chart */}
+                  <div className="h-64">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <BarChart data={ieMonthly} margin={{ top: 8, right: 8, left: 0, bottom: 0 }} barGap={3}>
+                        <CartesianGrid strokeDasharray="3 3" stroke={theme === 'dark' ? '#1e293b' : '#f1f5f9'} vertical={false} />
+                        <XAxis
+                          dataKey="month"
+                          stroke={theme === 'dark' ? '#64748b' : '#94a3b8'}
+                          fontSize={10}
+                          tickLine={false}
+                          axisLine={false}
+                        />
+                        <YAxis
+                          stroke={theme === 'dark' ? '#64748b' : '#94a3b8'}
+                          fontSize={10}
+                          tickLine={false}
+                          axisLine={false}
+                          width={48}
+                          tickFormatter={(v) => (v >= 1000 ? `${Math.round(v / 1000)} K` : `${v}`)}
+                        />
+                        <Tooltip
+                          contentStyle={{
+                            backgroundColor: theme === 'dark' ? '#0f172a' : '#ffffff',
+                            borderColor: theme === 'dark' ? '#334155' : '#e2e8f0',
+                            color: theme === 'dark' ? '#ffffff' : '#0f172a',
+                            borderRadius: '10px',
+                            fontSize: '12px',
+                            boxShadow: '0 8px 20px rgba(0,0,0,0.08)',
+                          }}
+                          formatter={(value: number, name: string) => [
+                            `${currency}${Number(value || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+                            name === 'income' ? 'Income' : 'Expenses',
+                          ]}
+                        />
+                        <Bar dataKey="income" fill="#10b981" radius={[3, 3, 0, 0]} maxBarSize={14} />
+                        <Bar dataKey="expense" fill="#ef4444" radius={[3, 3, 0, 0]} maxBarSize={14} />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
+
+                  <p className="text-[11px] text-slate-400">
+                    * Income and expense values displayed are exclusive of taxes.
+                  </p>
+                </div>
+
+                {/* Right Card: Top Expenses */}
+                <div className="glass-card p-6 rounded-2xl space-y-4">
+                  <div className="flex items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
+                    <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+                      Top Expenses
+                    </h2>
+                    <select
+                      value={expPeriod}
+                      onChange={(e) => setExpPeriod(e.target.value as any)}
+                      className="text-xs font-medium text-slate-600 dark:text-slate-300 bg-transparent border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1 focus:outline-none cursor-pointer"
+                    >
+                      <option value="THIS_FY">This Fiscal Year</option>
+                      <option value="THIS_Q">This Quarter</option>
+                      <option value="THIS_M">This Month</option>
+                      <option value="PREV_FY">Previous Fiscal Year</option>
+                      <option value="PREV_Q">Previous Quarter</option>
+                      <option value="PREV_M">Previous Month</option>
+                      <option value="LAST_6">Last 6 Months</option>
+                      <option value="LAST_12">Last 12 Months</option>
+                    </select>
+                  </div>
+
+                  {donutData.length === 0 ? (
+                    <div className="h-64 flex items-center justify-center text-xs text-slate-400 italic">
+                      No expenses recorded for this period.
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center py-2">
+                      {/* Donut Chart with Centered Total */}
+                      <div className="relative h-56 flex items-center justify-center">
+                        <ResponsiveContainer width="100%" height="100%">
+                          <PieChart>
+                            <Pie
+                              data={donutData}
+                              dataKey="value"
+                              nameKey="name"
+                              cx="50%"
+                              cy="50%"
+                              innerRadius={58}
+                              outerRadius={84}
+                              paddingAngle={2}
+                            >
+                              {donutData.map((_, idx) => (
+                                <Cell key={idx} fill={DONUT_COLORS[idx % DONUT_COLORS.length]} />
+                              ))}
+                            </Pie>
+                            <Tooltip
+                              formatter={(value: number) =>
+                                `${currency}${Number(value || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                              }
+                            />
+                          </PieChart>
+                        </ResponsiveContainer>
+                        <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none text-center px-4">
+                          <span className="text-[10px] text-slate-500 dark:text-slate-400 font-medium">
+                            All Expenses
+                          </span>
+                          <span className="text-xs font-extrabold text-slate-900 dark:text-white font-mono mt-0.5">
+                            {currency}{allExpensesTotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                          </span>
+                        </div>
+                      </div>
+
+                      {/* Right Legend List */}
+                      <div className="space-y-3">
+                        {donutData.map((item, idx) => (
+                          <div key={item.name} className="flex items-center justify-between gap-2 text-xs">
+                            <div className="flex items-center gap-2 min-w-0">
+                              <span
+                                className="w-2.5 h-2.5 rounded-xs shrink-0"
+                                style={{ backgroundColor: DONUT_COLORS[idx % DONUT_COLORS.length] }}
+                              />
+                              <span className="truncate text-slate-700 dark:text-slate-300 font-medium">
+                                {item.name}
+                              </span>
+                            </div>
+                            <span className="font-mono font-semibold text-slate-900 dark:text-slate-100 shrink-0">
+                              {currency}{item.value.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            );
+          })()}
         </main>
       </div>
     </div>

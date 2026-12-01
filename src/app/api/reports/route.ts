@@ -11,7 +11,8 @@ import {
   Customer,
   Vendor,
   Company,
-  User
+  User,
+  Bill
 } from '@/models';
 import { verifyApiAuth, hasCompanyAccess, jsonError, jsonSuccess } from '@/lib/auth';
 
@@ -55,6 +56,7 @@ export async function GET(req: NextRequest) {
         refundNotes,
         tickets,
         expenses,
+        bills,
         quotations,
         customersCount,
         vendorsCount
@@ -62,11 +64,12 @@ export async function GET(req: NextRequest) {
         Invoice.find({ ...baseFilter, paymentStatus: { $ne: 'CANCELLED' } })
           .select('invoiceNumber invoiceDate totalAmount vendorCostTotal profitTotal outstandingAmount paidAmount currency paymentStatus')
           .lean(),
-        Payment.find({ ...baseFilter }).select('amount entityType currency').lean(),
+        Payment.find({ ...baseFilter }).select('amount entityType currency paymentDate').lean(),
         CreditNote.find({ ...baseFilter, status: { $ne: 'CANCELLED' } }).select('amount').lean(),
         RefundNote.find({ ...baseFilter, status: { $ne: 'CANCELLED' } }).select('amount').lean(),
         Ticket.find({ ...baseFilter, status: { $ne: 'CANCELLED' } }).select('vendorCost').lean(),
-        Expense.find({ ...baseFilter }).select('amount').lean(),
+        Expense.find({ ...baseFilter }).select('amount category expenseDate').lean(),
+        Bill.find({ companyId, status: { $ne: 'VOID' } }).select('totalAmount paidAmount billDate vendorName status').lean(),
         Quotation.find({ ...baseFilter }).select('status').lean(),
         Customer.countDocuments({ companyId }),
         Vendor.countDocuments({ companyId }),
@@ -115,6 +118,39 @@ export async function GET(req: NextRequest) {
         monthlyChartData.push({ month: label, revenue: monthRevenue, profit: monthProfit });
       }
 
+      const analytics = {
+        accrualIncome: invoices.map((inv: any) => ({ date: inv.invoiceDate || '', amount: Number(inv.totalAmount) || 0 })),
+        cashIncome: payments
+          .filter((p: any) => p.entityType === 'CUSTOMER')
+          .map((p: any) => ({ date: p.paymentDate || '', amount: Number(p.amount) || 0 })),
+        accrualExpenses: [
+          ...expenses.map((e: any) => ({
+            date: e.expenseDate || '',
+            amount: Number(e.amount) || 0,
+            category: e.category || 'General Expense',
+          })),
+          ...bills.map((b: any) => ({
+            date: b.billDate || '',
+            amount: Number(b.totalAmount) || 0,
+            category: (b.vendorName || 'Vendor Bill').toUpperCase(),
+          })),
+        ],
+        cashExpenses: [
+          ...expenses.map((e: any) => ({
+            date: e.expenseDate || '',
+            amount: Number(e.amount) || 0,
+            category: e.category || 'General Expense',
+          })),
+          ...bills
+            .filter((b: any) => b.status === 'PAID' || Number(b.paidAmount) > 0)
+            .map((b: any) => ({
+              date: b.billDate || '',
+              amount: b.status === 'PAID' ? Number(b.totalAmount) || 0 : Number(b.paidAmount) || 0,
+              category: (b.vendorName || 'Vendor Bill').toUpperCase(),
+            })),
+        ],
+      };
+
       return jsonSuccess({
         currency: baseCurrency,
         todaySales,
@@ -136,6 +172,7 @@ export async function GET(req: NextRequest) {
         recentQuotations,
         recentPayments,
         monthlyChartData,
+        analytics,
       });
     }
 
