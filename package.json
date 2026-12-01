@@ -7,6 +7,7 @@
     "dev:next": "next dev",
     "mongo": "npx tsx src/scripts/local-mongo.ts",
     "build": "next build",
+    "build:onecom": "node scripts/build-onecom.mjs",
     "start": "next start",
     "lint": "next lint",
     "seed": "npx tsx src/scripts/seed.ts",

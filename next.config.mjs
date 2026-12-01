@@ -1,5 +1,12 @@
+const isStaticExport = process.env.STATIC_EXPORT === 'true';
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  ...(isStaticExport ? {
+    output: 'export',
+    trailingSlash: true,
+    images: { unoptimized: true },
+  } : {}),
   reactStrictMode: false,
   swcMinify: true,
   poweredByHeader: false,
