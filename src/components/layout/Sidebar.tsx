@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useApp } from '@/context/AppContext';
 import { startNavigationProgress } from '@/components/ui/TopProgressBar';
+import { fetchApi, hasCachedApiData } from '@/lib/client-api';
 import {
   LayoutDashboard,
   Plane,
@@ -34,7 +35,7 @@ let cachedOpenGroups: Record<string, boolean> = {};
 export function Sidebar() {
   const pathname = usePathname();
   const router = useRouter();
-  const { sidebarCollapsed = false, toggleSidebar } = useApp() || {};
+  const { sidebarCollapsed = false, toggleSidebar, selectedCompany, selectedFY } = useApp() || {};
 
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(cachedOpenGroups);
   const [optimisticHref, setOptimisticHref] = useState<string | null>(null);
@@ -56,13 +57,34 @@ export function Sidebar() {
     }
   };
 
-  const toggleGroup = (label: string) => {
+  const prefetchRoute = (href: string) => {
+    router.prefetch(href);
+    const compId = selectedCompany?._id;
+    if (!compId) return;
+    const fyParam = selectedFY?._id ? `&financialYearId=${selectedFY._id}` : '';
+    const apiMap: Record<string, string> = {
+      '/vendors': `/api/vendors?companyId=${compId}&search=`,
+      '/purchases/bills': `/api/bills?companyId=${compId}`,
+      '/items': `/api/items?companyId=${compId}`,
+      '/customers': `/api/customers?companyId=${compId}&search=`,
+      '/sales/quotations': `/api/quotations?companyId=${compId}${fyParam}`,
+      '/sales/invoices': `/api/invoices?companyId=${compId}${fyParam}`,
+      '/ticketing/tickets': `/api/tickets?companyId=${compId}${fyParam}`,
+    };
+    const apiUrl = apiMap[href];
+    if (apiUrl && !hasCachedApiData(apiUrl)) {
+      void fetchApi(apiUrl);
+    }
+  };
+
+  const toggleGroup = (label: string, items?: { label: string; href: string }[]) => {
     setOpenGroups((prev) => {
       const isCurrentlyOpen = prev[label] !== undefined ? prev[label] : false;
       // Single-accordion: close all others when opening a new one
       const updated: Record<string, boolean> = {};
       if (!isCurrentlyOpen) {
         updated[label] = true;
+        items?.forEach((it) => prefetchRoute(it.href));
       }
       cachedOpenGroups = updated;
       return updated;
@@ -216,7 +238,7 @@ export function Sidebar() {
             <div key={group.label} className="pt-1">
               <button
                 type="button"
-                onClick={() => toggleGroup(group.label)}
+                onClick={() => toggleGroup(group.label, group.items)}
                 className={`w-full flex items-center justify-between px-3.5 py-2 rounded-xl text-xs font-semibold uppercase tracking-wider transition ${
                   isGroupActive
                     ? 'text-sky-400 bg-slate-900/60'
@@ -250,6 +272,8 @@ export function Sidebar() {
                           key={item.href}
                           href={item.href}
                           prefetch={true}
+                          onMouseEnter={() => prefetchRoute(item.href)}
+                          onFocus={() => prefetchRoute(item.href)}
                           onPointerDown={() => handleNavigate(item.href)}
                           onClick={() => handleNavigate(item.href)}
                           className={`flex items-center justify-between px-3 py-1.5 rounded-lg text-xs font-medium transition-colors duration-75 active:scale-[0.98] ${

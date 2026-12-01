@@ -45,10 +45,32 @@ export async function GET(req: NextRequest) {
     );
 
     if (orderNumsToFetch.length > 0) {
-      const [linkedInvoices, catalogDocs] = await Promise.all([
-        Invoice.find({ invoiceNumber: { $in: orderNumsToFetch } }).lean(),
-        Item.find(companyId && companyId !== 'ALL' ? { companyId } : {}).lean(),
-      ]);
+      const linkedInvoices = await Invoice.find({ invoiceNumber: { $in: orderNumsToFetch } })
+        .select('invoiceNumber items vendorCostItems customerName invoiceDate')
+        .lean();
+
+      const neededNames = new Set<string>();
+      linkedInvoices.forEach((inv: any) => {
+        (inv.items || []).forEach((ii: any) => {
+          const n = (ii.airlineName || ii.itemName || '').trim();
+          if (n) neededNames.add(n);
+        });
+      });
+      bills.forEach((b: any) => {
+        (b.items || []).forEach((it: any) => {
+          const n = (it.itemName || String(it.description || '').split('\n')[0] || '').trim();
+          if (n) neededNames.add(n);
+        });
+      });
+
+      const catalogDocs = neededNames.size > 0
+        ? await Item.find({
+            ...(companyId && companyId !== 'ALL' ? { companyId } : {}),
+            name: { $in: Array.from(neededNames) },
+          })
+            .select('name imageUrl airlineCode baggage')
+            .lean()
+        : [];
 
       const invoiceMap = new Map<string, any>();
       linkedInvoices.forEach((inv: any) => {

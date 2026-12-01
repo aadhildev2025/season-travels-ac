@@ -4,7 +4,7 @@ import React, { useEffect, useState, useMemo, Suspense } from 'react';
 import { useApp } from '@/context/AppContext';
 import { Header } from '@/components/layout/Header';
 import { Sidebar } from '@/components/layout/Sidebar';
-import { fetchApi, clearApiCache } from '@/lib/client-api';
+import { fetchApi, clearApiCache, getCachedData, hasCachedApiData } from '@/lib/client-api';
 import { IBill, IVendor } from '@/types';
 import { exportToExcel } from '@/lib/excel-export';
 import { generateBillPDF } from '@/lib/pdf-generator';
@@ -36,9 +36,27 @@ function BillsContent() {
   const { selectedCompany, selectedFY } = useApp();
   const currency = selectedCompany?.defaultCurrency || 'SEK';
 
-  const [bills, setBills] = useState<IBill[]>([]);
-  const [vendors, setVendors] = useState<IVendor[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [bills, setBills] = useState<IBill[]>(() => {
+    if (typeof window !== 'undefined' && selectedCompany?._id) {
+      const cached = getCachedData(`/api/bills?companyId=${selectedCompany._id}`);
+      return Array.isArray(cached) ? cached : [];
+    }
+    return [];
+  });
+  const [vendors, setVendors] = useState<IVendor[]>(() => {
+    if (typeof window !== 'undefined' && selectedCompany?._id) {
+      const cached = getCachedData(`/api/vendors?companyId=${selectedCompany._id}`) ||
+                     getCachedData(`/api/vendors?companyId=${selectedCompany._id}&search=`);
+      return Array.isArray(cached) ? cached : (cached?.vendors || []);
+    }
+    return [];
+  });
+  const [loading, setLoading] = useState<boolean>(() => {
+    if (typeof window !== 'undefined' && selectedCompany?._id) {
+      return !hasCachedApiData(`/api/bills?companyId=${selectedCompany._id}`);
+    }
+    return true;
+  });
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'OPEN' | 'PAID' | 'DRAFT'>('ALL');
 
@@ -64,10 +82,13 @@ function BillsContent() {
   ]);
 
   const loadData = async () => {
-    setLoading(true);
     const compId = selectedCompany?._id || 'ALL';
+    const billsUrl = `/api/bills?companyId=${compId}`;
+    if (!hasCachedApiData(billsUrl)) {
+      setLoading(true);
+    }
     const [billsRes, vendorsRes] = await Promise.all([
-      fetchApi<IBill[]>(`/api/bills?companyId=${compId}`),
+      fetchApi<IBill[]>(billsUrl),
       fetchApi<{ vendors: IVendor[] } | IVendor[]>(`/api/vendors?companyId=${compId}`),
     ]);
 
