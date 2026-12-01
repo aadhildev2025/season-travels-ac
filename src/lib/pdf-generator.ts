@@ -716,10 +716,76 @@ export async function generateBillPDF(bill: any, company?: any, options?: { down
     )
   );
 
+  const pdfSettings = company?.pdfSettings || {};
+  const useLetterhead = Boolean(pdfSettings.letterheadUrl && (pdfSettings.useLetterhead !== false));
+  const contentTopMargin = Number(pdfSettings.contentTopMargin) || 58;
+
+  if (useLetterhead && pdfSettings.letterheadUrl) {
+    try {
+      const isPng = pdfSettings.letterheadUrl.startsWith('data:image/png') || pdfSettings.letterheadUrl.toLowerCase().endsWith('.png');
+      doc.addImage(pdfSettings.letterheadUrl, isPng ? 'PNG' : 'JPEG', 0, 0, 210, 297);
+    } catch (e) {
+      console.error('Failed to draw custom A4 letterhead background:', e);
+    }
+  } else {
+    let logoWidth = 56;
+    if (pdfSettings.logoWidth) {
+      const w = Number(pdfSettings.logoWidth);
+      if (w > 0) logoWidth = w <= 45 ? (w / 100) * 210 : w;
+    }
+    const logoHeight = Number(pdfSettings.logoHeight) || (logoWidth * (9.1 / 56));
+
+    let logoX = 14;
+    if (typeof pdfSettings.logoX === 'number' && !isNaN(pdfSettings.logoX)) {
+      const rawX = pdfSettings.logoX;
+      if (rawX <= 3.8) logoX = 14;
+      else if (rawX <= 100 && rawX > 14) logoX = (rawX / 100) * 210;
+      else logoX = rawX;
+    }
+
+    let logoY = 12;
+    if (typeof pdfSettings.logoY === 'number' && !isNaN(pdfSettings.logoY)) {
+      const rawY = pdfSettings.logoY;
+      if (rawY <= 3.0) logoY = 12;
+      else if (rawY <= 100 && rawY > 12) logoY = (rawY / 100) * 297;
+      else logoY = rawY;
+    }
+
+    if (pdfSettings.logoAlignment === 'center') logoX = (210 - logoWidth) / 2;
+    else if (pdfSettings.logoAlignment === 'right') logoX = 196 - logoWidth;
+
+    const logoSrc = pdfSettings.customLogoUrl || SEASON_TRAVELS_LOGO_BASE64;
+    if (logoSrc) {
+      try {
+        doc.addImage(logoSrc, getPdfImageFormat(logoSrc), logoX, logoY, logoWidth, logoHeight);
+      } catch {
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(16);
+        doc.setTextColor(220, 38, 38);
+        doc.text((company?.name || 'SEASON TRAVELS').toUpperCase(), logoX, logoY + 8);
+      }
+    }
+
+    // --- Left: Company Details under logo ---
+    let leftY = 26;
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(9.5);
+    doc.setTextColor(15, 23, 42);
+    doc.text((company?.name || 'Season Travels').toUpperCase(), 14, leftY);
+    leftY += 4.5;
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.8);
+    doc.setTextColor(90, 90, 90);
+    if (company?.address) { doc.text(company.address, 14, leftY); leftY += 4; }
+    if (company?.country) { doc.text(company.country, 14, leftY); leftY += 4; }
+    if (company?.phone) { doc.text(company.phone, 14, leftY); leftY += 4; }
+    if (company?.email) { doc.text(company.email, 14, leftY); leftY += 4; }
+  }
+
   // Top-Middle Green PAID Box Stamp (matching Paid Invoice)
   if (isPaid) {
     const paidBoxX = 96.5;
-    const paidBoxY = 15;
+    const paidBoxY = useLetterhead ? Math.max(12, contentTopMargin - 30) : 15;
     const paidBoxW = 19;
     const paidBoxH = 7.5;
     doc.setDrawColor(46, 125, 50);
@@ -731,45 +797,33 @@ export async function generateBillPDF(bill: any, company?: any, options?: { down
     doc.text('PAID', paidBoxX + paidBoxW / 2, paidBoxY + 5.3, { align: 'center' });
   }
 
-  // --- Left: Company Details ---
-  let leftY = 25;
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(11);
-  doc.setTextColor(15, 23, 42);
-  doc.text((company?.name || 'Season Travels').toUpperCase(), 14, leftY);
-  leftY += 5.5;
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8);
-  doc.setTextColor(90, 90, 90);
-  if (company?.address) { doc.text(company.address, 14, leftY); leftY += 4.5; }
-  if (company?.country) { doc.text(company.country, 14, leftY); leftY += 4.5; }
-  if (company?.phone) { doc.text(company.phone, 14, leftY); leftY += 4.5; }
-  if (company?.email) { doc.text(company.email, 14, leftY); leftY += 4.5; }
-
   // --- Right: Bill Title + Number + Balance ---
+  const rightHeaderTop = useLetterhead ? Math.max(18, contentTopMargin - 24) : 26;
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(22);
   doc.setTextColor(15, 23, 42);
-  doc.text('Bill', 196, 30, { align: 'right' });
+  doc.text('Bill', 196, rightHeaderTop, { align: 'right' });
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(9);
-  doc.text(`Bill# ${bill.billNumber || '-'}`, 196, 37, { align: 'right' });
+  doc.text(`Bill# ${bill.billNumber || '-'}`, 196, rightHeaderTop + 7, { align: 'right' });
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8);
   doc.setTextColor(90, 90, 90);
-  doc.text('Balance Due', 196, 46, { align: 'right' });
+  doc.text('Balance Due', 196, rightHeaderTop + 15, { align: 'right' });
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(12);
   doc.setTextColor(15, 23, 42);
-  doc.text(`${currency}${balanceDue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, 196, 53, { align: 'right' });
+  doc.text(`${currency}${balanceDue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, 196, rightHeaderTop + 21, { align: 'right' });
+
+  const sectionStartY = useLetterhead ? Math.max(contentTopMargin + 4, rightHeaderTop + 28) : 56;
 
   // Divider line
   doc.setDrawColor(210, 210, 210);
   doc.setLineWidth(0.3);
-  doc.line(14, 60, 196, 60);
+  doc.line(14, sectionStartY, 196, sectionStartY);
 
   // --- Bill From + Meta ---
-  let metaY = 68;
+  let metaY = sectionStartY + 7;
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8);
   doc.setTextColor(130, 130, 130);
@@ -786,7 +840,7 @@ export async function generateBillPDF(bill: any, company?: any, options?: { down
     { label: 'DueDate :', val: bill.dueDate || bill.billDate || '-' },
     { label: 'Terms :', val: 'Due On Receipt' },
   ];
-  let datesY = 68;
+  let datesY = sectionStartY + 7;
   metaDates.forEach((m) => {
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(8);
@@ -797,10 +851,11 @@ export async function generateBillPDF(bill: any, company?: any, options?: { down
     datesY += 5;
   });
 
+  const tableStartY = sectionStartY + 26;
   // Divider
   doc.setDrawColor(210, 210, 210);
   doc.setLineWidth(0.3);
-  doc.line(14, 82, 196, 82);
+  doc.line(14, tableStartY - 3, 196, tableStartY - 3);
 
   // --- Items Table ---
   const parsedRows = billItems.map((it: any) => {
@@ -827,7 +882,7 @@ export async function generateBillPDF(bill: any, company?: any, options?: { down
   });
 
   autoTable(doc, {
-    startY: 86,
+    startY: tableStartY,
     head: [['#', 'Item & Description', 'Qty', 'Rate', 'Amount']],
     body: tableData,
     theme: 'plain',
@@ -911,6 +966,26 @@ export async function generateBillPDF(bill: any, company?: any, options?: { down
     doc.setFontSize(8);
     doc.setTextColor(100, 100, 100);
     doc.text(`Notes: ${bill.notes}`, 14, totY + 6);
+  }
+
+  // Branded Footer Strip when not using custom A4 letterhead
+  if (!useLetterhead) {
+    doc.setDrawColor(210, 210, 210);
+    doc.setLineWidth(0.35);
+    doc.line(14, 270, 196, 270);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7);
+    doc.setTextColor(110, 110, 110);
+    doc.text('1', 196, 274.5, { align: 'right' });
+    try {
+      doc.addImage(SEASON_TRAVELS_FOOTER_BASE64, 'PNG', 14, 276, 182, 11.14);
+    } catch {
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(7.5);
+      doc.setTextColor(30, 41, 59);
+      doc.text('6759-456111611 Handelsbanken BG 5200-1310', 105, 280, { align: 'center' });
+      doc.text('WWW.SEASONTRAVELS.COM', 105, 284, { align: 'center' });
+    }
   }
 
   if (options?.download !== false) {

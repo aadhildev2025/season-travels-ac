@@ -1344,7 +1344,7 @@ export default function CompaniesPage() {
                     </div>
 
                     <p className="text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed">
-                      Upload your edited A4 image (JPG or PNG) where your <strong>Header and Footer are already included</strong>. Only the inner invoice/quote text will be printed on top. Upload multiple versions and select which one to use.
+                      Upload your edited A4 image (JPG or PNG) where your <strong>Header and Footer are already included</strong>. Only the inner invoice/quote/bill text will be printed on top. Upload multiple versions and select which one to use.
                     </p>
 
                     {/* Upload Button */}

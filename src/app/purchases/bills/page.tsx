@@ -8,6 +8,7 @@ import { fetchApi, clearApiCache } from '@/lib/client-api';
 import { IBill, IVendor } from '@/types';
 import { exportToExcel } from '@/lib/excel-export';
 import { generateBillPDF } from '@/lib/pdf-generator';
+import { SEASON_TRAVELS_LOGO_BASE64 } from '@/lib/pdf-assets';
 import { getAirlineLogoUrl } from '@/lib/countries';
 import {
   ShoppingBag,
@@ -731,6 +732,11 @@ function BillsContent() {
                 {/* Header Row: Company Details (left) & Bill Title (right) */}
                 <div className="flex justify-between items-start gap-6">
                   <div className="text-xs text-slate-600 space-y-0.5 pl-4">
+                    <img
+                      src={selectedCompany?.pdfSettings?.customLogoUrl || SEASON_TRAVELS_LOGO_BASE64}
+                      alt={selectedCompany?.name || 'Season Travels'}
+                      className="h-7 w-auto object-contain mb-2"
+                    />
                     <div className="font-bold text-sm text-slate-900 uppercase">
                       {selectedCompany?.name || 'Season Travels'}
                     </div>
