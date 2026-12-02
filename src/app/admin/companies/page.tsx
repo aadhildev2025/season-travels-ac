@@ -103,8 +103,34 @@ export default function CompaniesPage() {
   const [logoWidth, setLogoWidth] = useState(26.67); // % of canvas width
   const [isDraggingLogo, setIsDraggingLogo] = useState(false);
   const [dragStart, setDragStart] = useState<{mx:number;my:number;lx:number;ly:number} | null>(null);
+  const [blockOffsets, setBlockOffsets] = useState<Record<string, { x: number; y: number }>>({});
+  const [draggingBlock, setDraggingBlock] = useState<{ id: string; mx: number; my: number; bx: number; by: number } | null>(null);
   const [pdfPreviewMode, setPdfPreviewMode] = useState<'invoice' | 'quotation'>('invoice');
   const pdfCanvasRef = React.useRef<HTMLDivElement>(null);
+
+  const startBlockDrag = (id: string, e: React.MouseEvent) => {
+    const tag = (e.target as HTMLElement)?.tagName?.toLowerCase();
+    if (tag === 'input' || tag === 'textarea' || tag === 'select' || tag === 'button') return;
+    e.preventDefault();
+    e.stopPropagation();
+    const cur = blockOffsets[id] || { x: 0, y: 0 };
+    setDraggingBlock({ id, mx: e.clientX, my: e.clientY, bx: cur.x, by: cur.y });
+  };
+
+  const getBlockProps = (id: string, label: string) => {
+    const off = blockOffsets[id] || { x: 0, y: 0 };
+    const isActive = draggingBlock?.id === id;
+    return {
+      onMouseDown: (e: React.MouseEvent) => startBlockDrag(id, e),
+      style: { transform: `translate(${off.x}px, ${off.y}px)` },
+      className: `group relative rounded-lg transition-shadow cursor-move border ${
+        isActive
+          ? 'border-sky-500 ring-2 ring-sky-500/20 bg-sky-50/20 z-30'
+          : 'border-transparent hover:border-dashed hover:border-sky-400/70'
+      }`,
+      'data-drag-label': label,
+    };
+  };
 
   // Auto-switch to profile or users tab if URL contains ?tab=...
   useEffect(() => {
@@ -524,6 +550,7 @@ export default function CompaniesPage() {
       setPdfLetterheadGallery(gallery);
       setPdfLetterheadUrl(ps.letterheadUrl || '');
       setPdfUseLetterhead(!!ps.useLetterhead);
+      setBlockOffsets(ps.blockOffsets && typeof ps.blockOffsets === 'object' ? ps.blockOffsets : {});
     }
   }, [selectedCompany]);
 
@@ -625,6 +652,7 @@ export default function CompaniesPage() {
           useLetterhead: pdfUseLetterhead,
           contentTopMargin: pdfContentTopMargin,
           contentBottomMargin: pdfContentBottomMargin,
+          blockOffsets,
         },
       }),
     });
@@ -1789,6 +1817,22 @@ export default function CompaniesPage() {
                 {/* RIGHT COLUMN: Interactive WYSIWYG A4 Canvas (7 cols) */}
                 <div className="lg:col-span-7">
                   <div className="bg-slate-200/70 dark:bg-slate-900/80 rounded-3xl p-4 sm:p-6 border border-slate-300 dark:border-slate-800 shadow-inner overflow-x-auto">
+                    <div className="flex items-center justify-between mb-3 max-w-[720px] mx-auto px-1">
+                      <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                        Drag any section to reposition • Click text to edit directly
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setBlockOffsets({});
+                          setLogoX(6.67);
+                          setLogoY(4.04);
+                        }}
+                        className="px-2.5 py-1 text-[11px] font-semibold bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition cursor-pointer"
+                      >
+                        Reset Positions
+                      </button>
+                    </div>
                     {/* A4 Sheet Container */}
                     <div
                       ref={pdfCanvasRef}
@@ -1799,6 +1843,15 @@ export default function CompaniesPage() {
                         minHeight: '1020px',
                       }}
                       onMouseMove={(e) => {
+                        if (draggingBlock) {
+                          const dx = e.clientX - draggingBlock.mx;
+                          const dy = e.clientY - draggingBlock.my;
+                          setBlockOffsets((prev) => ({
+                            ...prev,
+                            [draggingBlock.id]: { x: draggingBlock.bx + dx, y: draggingBlock.by + dy },
+                          }));
+                          return;
+                        }
                         if (!isDraggingLogo || !dragStart || !pdfCanvasRef.current || pdfUseLetterhead) return;
                         const rect = pdfCanvasRef.current.getBoundingClientRect();
                         const dx = ((e.clientX - dragStart.mx) / rect.width) * 100;
@@ -1809,10 +1862,12 @@ export default function CompaniesPage() {
                       onMouseUp={() => {
                         setIsDraggingLogo(false);
                         setDragStart(null);
+                        setDraggingBlock(null);
                       }}
                       onMouseLeave={() => {
                         setIsDraggingLogo(false);
                         setDragStart(null);
+                        setDraggingBlock(null);
                       }}
                     >
                       {/* 🌟 Background A4 Letterhead Image (Covering the whole page) */}
@@ -1892,16 +1947,38 @@ export default function CompaniesPage() {
                         {/* Header Row: Company Address (Left) & Order/Balance Due (Right) */}
                         <div className="flex justify-between items-start border-b border-slate-200 pb-5 gap-6">
                           {/* Company Details (Only shown if NOT using custom letterhead) */}
-                          <div className="text-slate-600 space-y-1 max-w-[55%]">
+                          <div {...getBlockProps('companyHeader', 'Company Header')} className={`${getBlockProps('companyHeader', 'Company Header').className} text-slate-600 space-y-1 max-w-[55%] p-1.5 -m-1.5`}>
+                            <span className="hidden group-hover:inline-flex items-center absolute -top-5 left-0 bg-sky-600 text-white text-[9px] font-bold px-1.5 py-0.5 rounded shadow whitespace-nowrap">✥ Drag Company Info</span>
                             {!pdfUseLetterhead ? (
                               <>
-                                <div className="font-bold text-slate-900 text-sm">Season Travels</div>
-                                <div>{selectedCompany?.address || 'Sweden, Denmark, Italy, UAE and Sri Lanka'}</div>
+                                <input
+                                  type="text"
+                                  value={name}
+                                  onChange={(e) => setName(e.target.value)}
+                                  className="font-bold text-slate-900 text-sm bg-transparent border-b border-transparent hover:border-slate-300 focus:border-sky-500 focus:outline-none w-full"
+                                />
+                                <input
+                                  type="text"
+                                  value={address}
+                                  onChange={(e) => setAddress(e.target.value)}
+                                  placeholder="Company Address"
+                                  className="text-slate-600 text-xs bg-transparent border-b border-transparent hover:border-slate-300 focus:border-sky-500 focus:outline-none w-full"
+                                />
                                 <div>Njalsgade 21F, 2 Copenhagen S 2300</div>
-                                <div className="font-mono text-slate-500">{selectedCompany?.email || 'eu@seasontravels.com'}</div>
-                                <div className="font-mono text-slate-500">
-                                  {selectedCompany?.phone || '+46 737887845'} {(selectedCompany as any)?.altPhone || '+39 0599127871'}
-                                </div>
+                                <input
+                                  type="text"
+                                  value={email}
+                                  onChange={(e) => setEmail(e.target.value)}
+                                  placeholder="Email"
+                                  className="font-mono text-slate-500 text-xs bg-transparent border-b border-transparent hover:border-slate-300 focus:border-sky-500 focus:outline-none w-full"
+                                />
+                                <input
+                                  type="text"
+                                  value={phone}
+                                  onChange={(e) => setPhone(e.target.value)}
+                                  placeholder="Phone"
+                                  className="font-mono text-slate-500 text-xs bg-transparent border-b border-transparent hover:border-slate-300 focus:border-sky-500 focus:outline-none w-full"
+                                />
                               </>
                             ) : (
                               <div className="text-[11px] text-slate-400 font-mono italic">
@@ -1911,11 +1988,20 @@ export default function CompaniesPage() {
                           </div>
 
                           {/* Order / Quote Number & Balance Due */}
-                          <div className="text-right space-y-1">
-                            <div className="font-mono font-bold text-slate-900 text-sm">
-                              {pdfPreviewMode === 'invoice'
-                                ? `${pdfInvoiceTitle || 'ORDER NO :'} SVE02191`
-                                : `${pdfQuotationTitle || 'QUOTATION NO :'} SVE-QT-0042`}
+                          <div {...getBlockProps('docTitle', 'Title & Balance')} className={`${getBlockProps('docTitle', 'Title & Balance').className} text-right space-y-1 p-1.5 -m-1.5`}>
+                            <span className="hidden group-hover:inline-flex items-center absolute -top-5 right-0 bg-sky-600 text-white text-[9px] font-bold px-1.5 py-0.5 rounded shadow whitespace-nowrap">✥ Drag Title</span>
+                            <div className="flex items-center justify-end space-x-1 font-mono font-bold text-slate-900 text-sm">
+                              <input
+                                type="text"
+                                value={pdfPreviewMode === 'invoice' ? pdfInvoiceTitle : pdfQuotationTitle}
+                                onChange={(e) =>
+                                  pdfPreviewMode === 'invoice'
+                                    ? setPdfInvoiceTitle(e.target.value)
+                                    : setPdfQuotationTitle(e.target.value)
+                                }
+                                className="text-right font-mono font-bold text-slate-900 text-sm bg-transparent border-b border-transparent hover:border-slate-300 focus:border-sky-500 focus:outline-none w-44"
+                              />
+                              <span>{pdfPreviewMode === 'invoice' ? 'SVE02191' : 'SVE-QT-0042'}</span>
                             </div>
                             <div className="text-[11px] font-bold text-slate-500 pt-1">Balance Due</div>
                             <div className="text-base font-black font-mono" style={{ color: pdfPrimaryColor }}>
@@ -1927,7 +2013,8 @@ export default function CompaniesPage() {
                         {/* Bill To & Meta Section (Matches Image 3) */}
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 border-b border-slate-200 pb-5">
                           {/* Left: Customer Info */}
-                          <div className="space-y-1">
+                          <div {...getBlockProps('customerInfo', 'Customer Info')} className={`${getBlockProps('customerInfo', 'Customer Info').className} space-y-1 p-1.5 -m-1.5`}>
+                            <span className="hidden group-hover:inline-flex items-center absolute -top-5 left-0 bg-sky-600 text-white text-[9px] font-bold px-1.5 py-0.5 rounded shadow whitespace-nowrap">✥ Drag Customer Info</span>
                             <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
                               {pdfPreviewMode === 'invoice' ? 'Bill To' : 'Quotation For'}
                             </div>
@@ -1948,7 +2035,8 @@ export default function CompaniesPage() {
                           </div>
 
                           {/* Right: Meta (DATE, BOOKING RF [PNR], SALES PERSON) */}
-                          <div className="space-y-2 text-right font-mono">
+                          <div {...getBlockProps('metaInfo', 'Meta Details')} className={`${getBlockProps('metaInfo', 'Meta Details').className} space-y-2 text-right font-mono p-1.5 -m-1.5`}>
+                            <span className="hidden group-hover:inline-flex items-center absolute -top-5 right-0 bg-sky-600 text-white text-[9px] font-bold px-1.5 py-0.5 rounded shadow whitespace-nowrap">✥ Drag Meta</span>
                             <div className="flex justify-between sm:justify-end sm:space-x-4">
                               <span className="text-slate-500">DATE :</span>
                               <span className="font-bold text-slate-900">2026-11-28</span>
@@ -1973,7 +2061,8 @@ export default function CompaniesPage() {
                         </div>
 
                         {/* Flight Items Table */}
-                        <div className="space-y-2">
+                        <div {...getBlockProps('itemsTable', 'Items Table')} className={`${getBlockProps('itemsTable', 'Items Table').className} space-y-2 p-1.5 -m-1.5`}>
+                          <span className="hidden group-hover:inline-flex items-center absolute -top-5 left-0 bg-sky-600 text-white text-[9px] font-bold px-1.5 py-0.5 rounded shadow whitespace-nowrap">✥ Drag Items Table</span>
                           <table className="w-full text-left border-collapse text-xs">
                             <thead>
                               <tr className="border-b border-slate-300 text-[10px] font-bold text-slate-500 uppercase tracking-wider">
@@ -2012,7 +2101,8 @@ export default function CompaniesPage() {
                         </div>
 
                         {/* Summary & Totals */}
-                        <div className="border-t border-slate-200 pt-4 flex flex-col sm:flex-row justify-between items-start gap-4">
+                        <div {...getBlockProps('summaryBlock', 'Summary & Totals')} className={`${getBlockProps('summaryBlock', 'Summary & Totals').className} border-t border-slate-200 pt-4 flex flex-col sm:flex-row justify-between items-start gap-4 p-1.5 -m-1.5`}>
+                          <span className="hidden group-hover:inline-flex items-center absolute -top-5 left-0 bg-sky-600 text-white text-[9px] font-bold px-1.5 py-0.5 rounded shadow whitespace-nowrap">✥ Drag Summary</span>
                           <div className="text-xs text-slate-500 space-y-1">
                             <span className="font-semibold text-slate-700 block">Payment Notes:</span>
                             <div>Please reference booking reference <strong>YMFMSY</strong> with your payment.</div>
@@ -2047,37 +2137,81 @@ export default function CompaniesPage() {
 
                         {/* Bank Details Section */}
                         {pdfShowBankDetails && (
-                          <div className="border-t border-slate-200 pt-3 text-xs space-y-1">
+                          <div {...getBlockProps('bankDetails', 'Bank Details')} className={`${getBlockProps('bankDetails', 'Bank Details').className} border-t border-slate-200 pt-3 text-xs space-y-1 p-1.5 -m-1.5`}>
+                            <span className="hidden group-hover:inline-flex items-center absolute -top-5 left-0 bg-sky-600 text-white text-[9px] font-bold px-1.5 py-0.5 rounded shadow whitespace-nowrap">✥ Drag Bank Details</span>
                             <span className="font-bold text-slate-900 block text-[11px] uppercase tracking-wider">
                               Bank Account &amp; Payment Details
                             </span>
                             <div className="text-slate-600 grid grid-cols-2 gap-2 font-mono text-[11px]">
-                              <div>Bank: {selectedCompany?.bankDetails?.bankName || 'SEB / Handelsbanken'}</div>
-                              <div>Account: {selectedCompany?.bankDetails?.accountNumber || '5421-9876543'}</div>
-                              <div>IBAN: {selectedCompany?.bankDetails?.swiftCode || 'SE12 5000 0000 0542 1987 6543'}</div>
+                              <div className="flex items-center space-x-1">
+                                <span>Bank:</span>
+                                <input
+                                  type="text"
+                                  value={bankName}
+                                  onChange={(e) => setBankName(e.target.value)}
+                                  placeholder="SEB / Handelsbanken"
+                                  className="bg-transparent border-b border-transparent hover:border-slate-300 focus:border-sky-500 focus:outline-none flex-1 min-w-0"
+                                />
+                              </div>
+                              <div className="flex items-center space-x-1">
+                                <span>Account:</span>
+                                <input
+                                  type="text"
+                                  value={accountNumber}
+                                  onChange={(e) => setAccountNumber(e.target.value)}
+                                  placeholder="5421-9876543"
+                                  className="bg-transparent border-b border-transparent hover:border-slate-300 focus:border-sky-500 focus:outline-none flex-1 min-w-0"
+                                />
+                              </div>
+                              <div className="flex items-center space-x-1">
+                                <span>IBAN:</span>
+                                <input
+                                  type="text"
+                                  value={swiftCode}
+                                  onChange={(e) => setSwiftCode(e.target.value)}
+                                  placeholder="SE12 5000 0000 0542 1987 6543"
+                                  className="bg-transparent border-b border-transparent hover:border-slate-300 focus:border-sky-500 focus:outline-none flex-1 min-w-0"
+                                />
+                              </div>
                               <div>BIC/SWIFT: ESSESESS</div>
                             </div>
                           </div>
                         )}
 
                         {/* Terms & Conditions Section */}
-                        <div className="border-t border-slate-200 pt-3 text-xs space-y-1.5">
+                        <div {...getBlockProps('termsBlock', 'Terms & Conditions')} className={`${getBlockProps('termsBlock', 'Terms & Conditions').className} border-t border-slate-200 pt-3 text-xs space-y-1.5 p-1.5 -m-1.5`}>
+                          <span className="hidden group-hover:inline-flex items-center absolute -top-5 left-0 bg-sky-600 text-white text-[9px] font-bold px-1.5 py-0.5 rounded shadow whitespace-nowrap">✥ Drag Terms</span>
                           <span className="font-bold text-slate-900 block text-[11px] uppercase tracking-wider">
                             Terms &amp; Conditions
                           </span>
-                          <div className="text-[11px] text-slate-500 font-mono whitespace-pre-line leading-relaxed">
-                            {pdfPreviewMode === 'invoice'
-                              ? pdfInvoiceTerms ||
-                                '* Payment due within 14 days of invoice date.\n* All flight tickets are non-refundable unless specified.\n* Penalties apply for date changes and cancellations.'
-                              : pdfQuotationTerms ||
-                                '* Price quoted is subject to seat availability.\n* Valid until specified expiry date.\n* Fares may change prior to ticketing.'}
-                          </div>
+                          <textarea
+                            rows={3}
+                            value={pdfPreviewMode === 'invoice' ? pdfInvoiceTerms : pdfQuotationTerms}
+                            onChange={(e) =>
+                              pdfPreviewMode === 'invoice'
+                                ? setPdfInvoiceTerms(e.target.value)
+                                : setPdfQuotationTerms(e.target.value)
+                            }
+                            placeholder={
+                              pdfPreviewMode === 'invoice'
+                                ? '* Payment due within 14 days of invoice date.\n* All flight tickets are non-refundable unless specified.'
+                                : '* Price quoted is subject to seat availability.\n* Valid until specified expiry date.'
+                            }
+                            className="w-full text-[11px] text-slate-500 font-mono leading-relaxed bg-transparent border border-transparent hover:border-slate-300 focus:border-sky-500 rounded p-1 focus:outline-none resize-y"
+                          />
                         </div>
 
                         {/* Footer Notes (Only shown if NOT using custom letterhead footer) */}
                         {!pdfUseLetterhead ? (
-                          <div className="border-t border-slate-100 pt-3 text-center text-slate-400 text-[11px]">
-                            {pdfFooterNotes || 'Thank you for choosing Season Travels!'}
+                          <div {...getBlockProps('footerBlock', 'Footer')} className={`${getBlockProps('footerBlock', 'Footer').className} border-t border-slate-100 pt-3 text-center text-slate-400 text-[11px] p-1.5 -m-1.5`}>
+                            <span className="hidden group-hover:inline-flex items-center absolute -top-5 left-1/2 -translate-x-1/2 bg-sky-600 text-white text-[9px] font-bold px-1.5 py-0.5 rounded shadow whitespace-nowrap">✥ Drag Footer</span>
+                            <input
+                              type="text"
+                              value={pdfFooterNotes}
+                              onChange={(e) => setPdfFooterNotes(e.target.value)}
+                              placeholder="Thank you for choosing Season Travels!"
+                              className="w-full text-center text-slate-400 text-[11px] bg-transparent border-b border-transparent hover:border-slate-300 focus:border-sky-500 focus:outline-none"
+                            />
                           </div>
                         ) : (
                           <div className="border-t border-slate-100/40 pt-2 text-center text-slate-400/60 text-[10px] italic">
