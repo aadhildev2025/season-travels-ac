@@ -444,7 +444,11 @@ export async function generateInvoicePDF(
       font: 'helvetica',
       fontStyle: 'normal',
       fontSize: 8.5,
-      cellPadding: { top: 3.5, bottom: 3.5, left: 3, right: 3 },
+      cellPadding: { top: 2.5, bottom: 2.5, left: 3, right: 3 },
+      minCellHeight: 8,
+    },
+    bodyStyles: {
+      minCellHeight: 20,
     },
     styles: {
       font: 'helvetica',
@@ -454,7 +458,6 @@ export async function generateInvoicePDF(
       cellPadding: { top: 4.5, bottom: 4.5, left: 3, right: 3 },
       overflow: 'linebreak',
       valign: 'top',
-      minCellHeight: 20,
     },
     columnStyles: {
       0: { cellWidth: 9, halign: 'center' },
@@ -1291,7 +1294,11 @@ export async function generateQuotationPDF(quotation: any, company: any, custome
       font: 'helvetica',
       fontStyle: 'normal',
       fontSize: 8.5,
-      cellPadding: { top: 3.5, bottom: 3.5, left: 3, right: 3 },
+      cellPadding: { top: 2.5, bottom: 2.5, left: 3, right: 3 },
+      minCellHeight: 8,
+    },
+    bodyStyles: {
+      minCellHeight: 20,
     },
     styles: {
       font: 'helvetica',
@@ -1301,7 +1308,6 @@ export async function generateQuotationPDF(quotation: any, company: any, custome
       cellPadding: { top: 4.5, bottom: 4.5, left: 3, right: 3 },
       overflow: 'linebreak',
       valign: 'top',
-      minCellHeight: 20,
     },
     columnStyles: {
       0: { cellWidth: 9, halign: 'center' },
