@@ -460,11 +460,11 @@ export async function generateInvoicePDF(
       valign: 'top',
     },
     columnStyles: {
-      0: { cellWidth: 8, halign: 'center' },
+      0: { cellWidth: 6, halign: 'center' },
       1: {
-        cellWidth: 117,
+        cellWidth: 119,
         halign: 'left',
-        cellPadding: { top: 4.5, bottom: 4.5, left: 17, right: 3 },
+        cellPadding: { top: 4.5, bottom: 4.5, left: 15, right: 3 },
       },
       2: { cellWidth: 16, halign: 'right' },
       3: { cellWidth: 21, halign: 'right' },
@@ -479,11 +479,11 @@ export async function generateInvoicePDF(
       if (data.column.index === 1 && data.section === 'body') {
         const itemInfo = processedItems[data.row.index];
         const logo = itemLogos[data.row.index];
-        const logoBoxSize = 14;
-        const logoX = data.cell.x + 0.5;
+        const logoBoxSize = 13;
+        const logoX = data.cell.x - 0.5;
         const logoY = data.cell.y + 3.8;
 
-        // Draw Airline Logo proportionally within a 14x14mm box
+        // Draw Airline Logo proportionally, left-aligned close to the # column
         if (logo && logo.startsWith('data:image')) {
           try {
             const props = doc.getImageProperties(logo);
@@ -495,16 +495,15 @@ export async function generateInvoicePDF(
             } else if (ratio < 1) {
               drawW = logoBoxSize * ratio;
             }
-            const offsetX = logoX + (logoBoxSize - drawW) / 2;
             const offsetY = logoY + (logoBoxSize - drawH) / 2;
-            doc.addImage(logo, getPdfImageFormat(logo), offsetX, offsetY, drawW, drawH);
+            doc.addImage(logo, getPdfImageFormat(logo), logoX, offsetY, drawW, drawH);
           } catch {
             doc.setFillColor(200, 16, 46);
-            doc.circle(logoX + 7, logoY + 7, 7, 'F');
+            doc.circle(logoX + 6.5, logoY + 6.5, 6.5, 'F');
           }
         }
 
-        const textX = data.cell.x + 17;
+        const textX = data.cell.x + 14.5;
         let curY = data.cell.y + 6.0;
 
         // 1. Draw Title Line
@@ -908,8 +907,8 @@ export async function generateBillPDF(bill: any, company?: any, options?: { down
     },
     styles: { fontSize: 9.5, cellPadding: { top: 4, bottom: 4, left: 3, right: 3 }, textColor: [25, 25, 25], valign: 'top' },
     columnStyles: {
-      0: { cellWidth: 8, halign: 'center' },
-      1: { cellWidth: 114, halign: 'left', cellPadding: { top: 4, bottom: 4, left: 17, right: 3 } },
+      0: { cellWidth: 6, halign: 'center' },
+      1: { cellWidth: 116, halign: 'left', cellPadding: { top: 4, bottom: 4, left: 15, right: 3 } },
       2: { cellWidth: 16, halign: 'right' },
       3: { cellWidth: 22, halign: 'right' },
       4: { cellWidth: 22, halign: 'right' },
@@ -925,8 +924,8 @@ export async function generateBillPDF(bill: any, company?: any, options?: { down
         const rowInfo = parsedRows[data.row.index];
         const logo = itemLogos[data.row.index];
         const hasLogo = Boolean(logo && logo.startsWith('data:image'));
-        const logoBoxSize = 14;
-        const logoX = data.cell.x + 0.5;
+        const logoBoxSize = 13;
+        const logoX = data.cell.x - 0.5;
         const logoY = data.cell.y + 3.5;
 
         if (hasLogo && logo) {
@@ -940,16 +939,15 @@ export async function generateBillPDF(bill: any, company?: any, options?: { down
             } else if (ratio < 1) {
               drawW = logoBoxSize * ratio;
             }
-            const offsetX = logoX + (logoBoxSize - drawW) / 2;
             const offsetY = logoY + (logoBoxSize - drawH) / 2;
-            doc.addImage(logo, getPdfImageFormat(logo), offsetX, offsetY, drawW, drawH);
+            doc.addImage(logo, getPdfImageFormat(logo), logoX, offsetY, drawW, drawH);
           } catch {
             // ignore image render error
           }
         }
 
         const textX = itemLogos.some((l) => Boolean(l && l.startsWith('data:image')))
-          ? data.cell.x + 17
+          ? data.cell.x + 14.5
           : data.cell.x + 3;
         let curY = data.cell.y + 6;
 
@@ -1324,11 +1322,11 @@ export async function generateQuotationPDF(quotation: any, company: any, custome
       valign: 'top',
     },
     columnStyles: {
-      0: { cellWidth: 8, halign: 'center' },
+      0: { cellWidth: 6, halign: 'center' },
       1: {
-        cellWidth: 117,
+        cellWidth: 119,
         halign: 'left',
-        cellPadding: { top: 4.5, bottom: 4.5, left: 17, right: 3 },
+        cellPadding: { top: 4.5, bottom: 4.5, left: 15, right: 3 },
       },
       2: { cellWidth: 16, halign: 'right' },
       3: { cellWidth: 21, halign: 'right' },
@@ -1344,11 +1342,11 @@ export async function generateQuotationPDF(quotation: any, company: any, custome
       if (data.column.index === 1 && data.section === 'body') {
         const itemInfo = processedItems[data.row.index];
         const logo = itemLogos[data.row.index];
-        const logoBoxSize = 14; // 14mm x 14mm proportional bounding box
-        const logoX = data.cell.x + 0.5;
+        const logoBoxSize = 13; // 13mm x 13mm proportional bounding box
+        const logoX = data.cell.x - 0.5;
         const logoY = data.cell.y + 3.8;
 
-        // Draw Airline Logo proportionally within a 14x14mm box
+        // Draw Airline Logo proportionally, left-aligned close to the # column
         if (logo && logo.startsWith('data:image')) {
           try {
             const props = doc.getImageProperties(logo);
@@ -1360,16 +1358,15 @@ export async function generateQuotationPDF(quotation: any, company: any, custome
             } else if (ratio < 1) {
               drawW = logoBoxSize * ratio;
             }
-            const offsetX = logoX + (logoBoxSize - drawW) / 2;
             const offsetY = logoY + (logoBoxSize - drawH) / 2;
-            doc.addImage(logo, getPdfImageFormat(logo), offsetX, offsetY, drawW, drawH);
+            doc.addImage(logo, getPdfImageFormat(logo), logoX, offsetY, drawW, drawH);
           } catch {
             doc.setFillColor(200, 16, 46);
-            doc.circle(logoX + 7, logoY + 7, 7, 'F');
+            doc.circle(logoX + 6.5, logoY + 6.5, 6.5, 'F');
           }
         }
 
-        const textX = data.cell.x + 17; // 17mm left margin provides clear space after logo and aligns items without logos
+        const textX = data.cell.x + 14.5;
         let curY = data.cell.y + 6.0;
 
         // 1. Draw Title Line: e.g. "TK ADULT" or "QR ADULT"
