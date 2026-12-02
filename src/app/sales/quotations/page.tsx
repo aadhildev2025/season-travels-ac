@@ -303,7 +303,7 @@ function QuotationsContent() {
           {selectedQuote ? (
             <div className="flex flex-col lg:flex-row gap-5 items-start">
               {/* Left Column: All Quotations List (Zoho Master View) */}
-              <div className="w-full lg:w-80 xl:w-96 glass-card rounded-2xl overflow-hidden shrink-0 flex flex-col max-h-[calc(100vh-160px)] sticky top-6 shadow-sm border border-slate-200 dark:border-slate-800">
+              <div className="w-full lg:w-60 xl:w-64 glass-card rounded-2xl overflow-hidden shrink-0 flex flex-col max-h-[calc(100vh-160px)] sticky top-6 shadow-sm border border-slate-200 dark:border-slate-800">
                 <div className="p-3.5 border-b border-slate-200 dark:border-slate-800 bg-slate-100/70 dark:bg-slate-950/70 flex items-center justify-between">
                   <div className="flex items-center space-x-2">
                     <span className="font-bold text-xs text-slate-900 dark:text-white">All Quotations</span>
@@ -550,23 +550,15 @@ function QuotationsContent() {
                         </div>
 
                         {/* Right: Date, Valid Until, Sales Person */}
-                        <div className="space-y-2.5 text-right font-mono">
-                          <div className="flex justify-between sm:justify-end sm:space-x-4">
-                            <span className="text-slate-500">DATE :</span>
-                            <span className="font-bold text-slate-900">{selectedQuote.quotationDate}</span>
-                          </div>
-                          <div className="flex justify-between sm:justify-end sm:space-x-4">
-                            <span className="text-slate-500">VALID UNTIL :</span>
-                            <span className="font-bold text-slate-900">{selectedQuote.validUntil}</span>
-                          </div>
-                          <div className="flex justify-between sm:justify-end sm:space-x-4">
-                            <span className="text-slate-500">BOOKING RF. :</span>
-                            <span className="font-bold text-slate-900">{bookingRef}</span>
-                          </div>
-                          <div className="flex justify-between sm:justify-end sm:space-x-4">
-                            <span className="text-slate-500">SALES PERSON :</span>
-                            <span className="font-bold text-slate-900">{salesPerson}</span>
-                          </div>
+                        <div className="grid grid-cols-[auto_auto] gap-x-4 gap-y-2 text-xs font-mono justify-start sm:justify-end">
+                          <span className="text-slate-500 text-right">DATE :</span>
+                          <span className="font-bold text-slate-900 text-left">{selectedQuote.quotationDate}</span>
+                          <span className="text-slate-500 text-right">VALID UNTIL :</span>
+                          <span className="font-bold text-slate-900 text-left">{selectedQuote.validUntil}</span>
+                          <span className="text-slate-500 text-right">BOOKING RF. :</span>
+                          <span className="font-bold text-slate-900 text-left">{bookingRef}</span>
+                          <span className="text-slate-500 text-right">SALES PERSON :</span>
+                          <span className="font-bold text-slate-900 text-left">{salesPerson}</span>
                         </div>
                       </div>
                     );
@@ -584,55 +576,65 @@ function QuotationsContent() {
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100">
-                        {(selectedQuote.items || []).map((it: any, i: number) => {
-                          const airlineCode = it.airlineCode || (it.flightNumber ? it.flightNumber.slice(0, 2) : '');
+                        {(() => {
+                          const anyHasLogo = (selectedQuote.items || []).some((x: any) => Boolean(x.imageUrl || x.logoUrl));
+                          return (selectedQuote.items || []).map((it: any, i: number) => {
+                            const airlineCode = it.airlineCode || (it.flightNumber ? it.flightNumber.slice(0, 2) : '');
+                            const logoSrc = it.imageUrl || it.logoUrl;
 
-                          return (
-                            <tr key={i} className="hover:bg-slate-50/50">
-                              <td className="p-3.5 space-y-1.5">
-                                <div className="flex items-center space-x-2.5">
-                                  {(it.imageUrl || it.logoUrl) && (
-                                    <div className="w-6 h-6 rounded bg-white border border-slate-200 p-0.5 flex items-center justify-center shrink-0">
-                                      <img
-                                        src={it.imageUrl || it.logoUrl}
-                                        alt={it.airlineName || 'Logo'}
-                                        className="w-full h-full object-contain"
-                                        onError={(e) => { (e.target as HTMLElement).style.display = 'none'; }}
-                                      />
+                            return (
+                              <tr key={i} className="hover:bg-slate-50/50">
+                                <td className="p-3.5 space-y-1.5">
+                                  <div className="flex items-start space-x-3">
+                                    {anyHasLogo && (
+                                      <div className="w-10 h-7 flex items-center justify-center shrink-0">
+                                        {logoSrc ? (
+                                          <img
+                                            src={logoSrc}
+                                            alt={it.airlineName || 'Logo'}
+                                            className="max-w-full max-h-full object-contain"
+                                            onError={(e) => { (e.target as HTMLElement).style.display = 'none'; }}
+                                          />
+                                        ) : null}
+                                      </div>
+                                    )}
+                                    <div className="flex-1 min-w-0 space-y-1.5">
+                                      <div className="flex items-center space-x-2">
+                                        <span className="font-bold text-slate-900 text-xs">
+                                          {it.airlineName || it.itemName || 'Item'} {airlineCode ? `(${airlineCode})` : ''}
+                                        </span>
+                                        {it.flightNumber && (
+                                          <span className="font-mono text-sky-600 font-bold text-[11px]">
+                                            {it.flightNumber}
+                                          </span>
+                                        )}
+                                      </div>
+
+                                      {it.description && (
+                                        <div className="bg-slate-50 p-2 rounded-lg font-mono text-[11px] text-slate-700 whitespace-pre-line leading-relaxed">
+                                          {it.description}
+                                        </div>
+                                      )}
+
+                                      {it.baggage && (
+                                        <div className="text-[11px] text-slate-600 font-medium">
+                                          Baggage: <strong>{it.baggage}</strong>
+                                        </div>
+                                      )}
                                     </div>
-                                  )}
-                                  <span className="font-bold text-slate-900 text-xs">
-                                    {it.airlineName || it.itemName || 'Item'} {airlineCode ? `(${airlineCode})` : ''}
-                                  </span>
-                                  {it.flightNumber && (
-                                    <span className="font-mono text-sky-600 font-bold text-[11px]">
-                                      {it.flightNumber}
-                                    </span>
-                                  )}
-                                </div>
-
-                                {it.description && (
-                                  <div className="bg-slate-50 p-2 rounded-lg font-mono text-[11px] text-slate-700 whitespace-pre-line leading-relaxed">
-                                    {it.description}
                                   </div>
-                                )}
-
-                                {it.baggage && (
-                                  <div className="text-[11px] text-slate-600 font-medium">
-                                    Baggage: <strong>{it.baggage}</strong>
-                                  </div>
-                                )}
-                              </td>
-                              <td className="p-3.5 text-right font-mono text-slate-700">{it.quantity || 1}</td>
-                              <td className="p-3.5 text-right font-mono text-slate-700">
-                                {Number(it.rate || it.baseFare || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                              </td>
-                              <td className="p-3.5 text-right font-mono font-bold text-slate-900">
-                                {Number(it.total || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                              </td>
-                            </tr>
-                          );
-                        })}
+                                </td>
+                                <td className="p-3.5 text-right font-mono text-slate-700">{it.quantity || 1}</td>
+                                <td className="p-3.5 text-right font-mono text-slate-700">
+                                  {Number(it.rate || it.baseFare || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                                </td>
+                                <td className="p-3.5 text-right font-mono font-bold text-slate-900">
+                                  {Number(it.total || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                                </td>
+                              </tr>
+                            );
+                          });
+                        })()}
                       </tbody>
                     </table>
                   </div>

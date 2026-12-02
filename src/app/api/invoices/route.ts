@@ -22,6 +22,16 @@ export async function GET(req: NextRequest) {
 
     await connectToDatabase();
 
+    const invoiceIdParam = searchParams.get('id');
+    if (invoiceIdParam) {
+      const inv = await Invoice.findById(invoiceIdParam).lean();
+      if (!inv) return jsonError('Invoice not found', 404);
+      if (!hasCompanyAccess(auth, (inv as any).companyId)) {
+        return jsonError('Forbidden: No access to requested company', 403);
+      }
+      return jsonSuccess(inv);
+    }
+
     if (action === 'next-number' && companyId && companyId !== 'ALL') {
       if (!hasCompanyAccess(auth, companyId)) {
         return jsonError('Forbidden: No access to requested company', 403);
@@ -338,6 +348,7 @@ export async function DELETE(req: NextRequest) {
     if (!id) return jsonError('Invoice ID is required', 400);
 
     await connectToDatabase();
+
     let existing = null;
     if (mongoose.Types.ObjectId.isValid(id)) {
       existing = await Invoice.findById(id);
@@ -397,6 +408,50 @@ export async function PUT(req: NextRequest) {
 
     if (!hasCompanyAccess(auth, invoice.companyId)) {
       return jsonError('Forbidden: No access to company', 403);
+    }
+
+    // Handle general invoice edits (from Edit Invoice builder)
+    if (body.editInvoice) {
+      const nextTotal = body.totalAmount !== undefined ? Number(body.totalAmount) : Number(invoice.totalAmount || 0);
+      const paidAmt = Number(invoice.paidAmount || 0);
+      const nextOutstanding = Math.max(0, nextTotal - paidAmt);
+      const nextPaymentStatus =
+        nextOutstanding <= 0
+          ? 'PAID'
+          : paidAmt > 0
+          ? 'PARTIALLY_PAID'
+          : body.paymentStatus || invoice.paymentStatus || 'ISSUED';
+
+      const updatedInvoice = await Invoice.findByIdAndUpdate(
+        id,
+        {
+          $set: {
+            ...(body.invoiceNumber ? { invoiceNumber: body.invoiceNumber } : {}),
+            ...(body.customerId ? { customerId: body.customerId } : {}),
+            ...(body.customerName !== undefined ? { customerName: body.customerName } : {}),
+            ...(body.customerEmail !== undefined ? { customerEmail: body.customerEmail } : {}),
+            ...(body.customerMobile !== undefined ? { customerMobile: body.customerMobile } : {}),
+            ...(body.bookingReference !== undefined ? { bookingReference: body.bookingReference } : {}),
+            ...(body.pnr !== undefined ? { pnr: body.pnr } : {}),
+            ...(body.salesperson !== undefined ? { salesperson: body.salesperson } : {}),
+            ...(body.subject !== undefined ? { subject: body.subject } : {}),
+            ...(body.invoiceDate ? { invoiceDate: body.invoiceDate } : {}),
+            ...(body.dueDate ? { dueDate: body.dueDate } : {}),
+            ...(body.currency ? { currency: body.currency } : {}),
+            ...(body.quotePaymentStatus ? { quotePaymentStatus: body.quotePaymentStatus } : {}),
+            ...(Array.isArray(body.items) ? { items: body.items } : {}),
+            ...(body.subtotal !== undefined ? { subtotal: Number(body.subtotal) } : {}),
+            ...(body.discountAmount !== undefined ? { discountAmount: Number(body.discountAmount) } : {}),
+            totalAmount: nextTotal,
+            outstandingAmount: nextOutstanding,
+            paymentStatus: nextPaymentStatus,
+            ...(body.notes !== undefined ? { notes: body.notes } : {}),
+            ...(body.terms !== undefined ? { terms: body.terms } : {}),
+          },
+        },
+        { new: true }
+      );
+      return jsonSuccess(updatedInvoice);
     }
 
     // Handle attachment updates independently of vendor cost lock

@@ -482,21 +482,32 @@ export async function generateInvoicePDF(
       if (data.column.index === 1 && data.section === 'body') {
         const itemInfo = processedItems[data.row.index];
         const logo = itemLogos[data.row.index];
-        const logoSize = 15;
+        const logoBoxSize = 15;
         const logoX = data.cell.x + 2.5;
         const logoY = data.cell.y + 3.8;
 
-        // Draw Airline Logo only if resolved (skip for CHILD / INFANT / non-airline items)
+        // Draw Airline Logo proportionally within a 15x15mm box
         if (logo && logo.startsWith('data:image')) {
           try {
-            doc.addImage(logo, getPdfImageFormat(logo), logoX, logoY, logoSize, logoSize);
+            const props = doc.getImageProperties(logo);
+            const ratio = props.width && props.height ? props.width / props.height : 1;
+            let drawW = logoBoxSize;
+            let drawH = logoBoxSize;
+            if (ratio > 1) {
+              drawH = logoBoxSize / ratio;
+            } else if (ratio < 1) {
+              drawW = logoBoxSize * ratio;
+            }
+            const offsetX = logoX + (logoBoxSize - drawW) / 2;
+            const offsetY = logoY + (logoBoxSize - drawH) / 2;
+            doc.addImage(logo, getPdfImageFormat(logo), offsetX, offsetY, drawW, drawH);
           } catch {
             doc.setFillColor(200, 16, 46);
             doc.circle(logoX + 7.5, logoY + 7.5, 7.5, 'F');
           }
         }
 
-        const textX = logo && logo.startsWith('data:image') ? data.cell.x + 20 : data.cell.x + 4;
+        const textX = data.cell.x + 20;
         let curY = data.cell.y + 6.0;
 
         // 1. Draw Title Line
@@ -1323,21 +1334,32 @@ export async function generateQuotationPDF(quotation: any, company: any, custome
       if (data.column.index === 1 && data.section === 'body') {
         const itemInfo = processedItems[data.row.index];
         const logo = itemLogos[data.row.index];
-        const logoSize = 15; // 15mm x 15mm proportional dimensions matching reference
+        const logoBoxSize = 15; // 15mm x 15mm proportional bounding box matching reference
         const logoX = data.cell.x + 2.5;
         const logoY = data.cell.y + 3.8;
 
-        // Draw Airline Logo only if resolved (skip for CHILD / INFANT / non-airline items)
+        // Draw Airline Logo proportionally within a 15x15mm box
         if (logo && logo.startsWith('data:image')) {
           try {
-            doc.addImage(logo, getPdfImageFormat(logo), logoX, logoY, logoSize, logoSize);
+            const props = doc.getImageProperties(logo);
+            const ratio = props.width && props.height ? props.width / props.height : 1;
+            let drawW = logoBoxSize;
+            let drawH = logoBoxSize;
+            if (ratio > 1) {
+              drawH = logoBoxSize / ratio;
+            } else if (ratio < 1) {
+              drawW = logoBoxSize * ratio;
+            }
+            const offsetX = logoX + (logoBoxSize - drawW) / 2;
+            const offsetY = logoY + (logoBoxSize - drawH) / 2;
+            doc.addImage(logo, getPdfImageFormat(logo), offsetX, offsetY, drawW, drawH);
           } catch {
             doc.setFillColor(200, 16, 46);
             doc.circle(logoX + 7.5, logoY + 7.5, 7.5, 'F');
           }
         }
 
-        const textX = logo && logo.startsWith('data:image') ? data.cell.x + 20 : data.cell.x + 4; // 20mm left margin provides 2.5mm clear space after logo
+        const textX = data.cell.x + 20; // 20mm left margin provides 2.5mm clear space after logo and aligns items without logos
         let curY = data.cell.y + 6.0;
 
         // 1. Draw Title Line: e.g. "TK ADULT" or "QR ADULT"

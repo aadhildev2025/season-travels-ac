@@ -75,9 +75,12 @@ function QuotationFormContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const editId = searchParams.get('id') || searchParams.get('edit') || null;
-  const isEditing = Boolean(editId);
-  const isInvoiceMode = searchParams.get('mode') === 'invoice' && !isEditing;
+  const invoiceEditId = searchParams.get('invoiceId') || null;
+  const isEditingInvoice = Boolean(invoiceEditId);
+  const isEditing = Boolean(editId) || isEditingInvoice;
+  const isInvoiceMode = searchParams.get('mode') === 'invoice' || isEditingInvoice;
   const { selectedCompany, selectedFY, user } = useApp();
+  const descRefs = useRef<Record<number, HTMLTextAreaElement | null>>({});
 
   const [customers, setCustomers] = useState<any[]>([]);
   const [usersList, setUsersList] = useState<any[]>([]);
@@ -172,7 +175,7 @@ function QuotationFormContent() {
     });
 
     // 4. If NOT editing, fetch next quotation or invoice number
-    if (!editId) {
+    if (!editId && !invoiceEditId) {
       if (isInvoiceMode) {
         fetchApi(`/api/invoices?companyId=${selectedCompany._id}&action=next-number`).then((res) => {
           if (res.success && res.data?.invoiceNumber) {
@@ -187,6 +190,57 @@ function QuotationFormContent() {
           }
         });
       }
+    }
+
+    // 4b. If EDITING INVOICE, fetch existing invoice
+    if (invoiceEditId) {
+      fetchApi(`/api/invoices?companyId=${selectedCompany._id}&id=${invoiceEditId}`).then((res) => {
+        if (res.success && res.data) {
+          const inv = res.data;
+          setQuotationNumber(inv.invoiceNumber || '');
+          setReferenceNumber(inv.bookingReference || inv.pnr || '');
+          setQuotationDate(inv.invoiceDate || '');
+          setValidUntil(inv.dueDate || '');
+          setQuotePaymentStatus(inv.quotePaymentStatus === 'PAID' || inv.paymentStatus === 'PAID' ? 'PAID' : 'DUE');
+          setSalesperson(inv.salesperson || '');
+          setSubject(inv.subject || '');
+          setNotes(inv.notes || '');
+          setTerms(inv.terms || '');
+          if (inv.currency) {
+            setCurrency(inv.currency);
+          }
+          setCustomerId(inv.customerId || '');
+          setCustomerName(inv.customerName || '');
+          setCustomerEmail(inv.customerEmail || '');
+          setCustomerMobile(inv.customerMobile || '');
+
+          if (inv.customerName) {
+            const parts = inv.customerName.trim().split(/\s+/);
+            setFirstName(parts[0] || '');
+            setLastName(parts.slice(1).join(' ') || '');
+          }
+
+          if (inv.items && inv.items.length > 0) {
+            setItems(
+              inv.items.map((it: any) => ({
+                airlineCode: it.airlineCode || '',
+                airlineName: it.airlineName || '',
+                logoUrl: it.imageUrl || it.logoUrl || '',
+                imageUrl: it.imageUrl || it.logoUrl || '',
+                flightNumber: it.flightNumber || '',
+                description: it.description || it.route || '',
+                baggage: it.baggage || '',
+                inclusions: it.inclusions || '',
+                quantity: it.quantity || 1,
+                rate: it.rate || it.unitPrice || 0,
+                discount: it.discount || 0,
+                total: it.total || 0,
+                vendorCost: it.vendorCost || 0,
+              }))
+            );
+          }
+        }
+      });
     }
 
     // 4. If EDITING, fetch existing quotation
@@ -248,7 +302,7 @@ function QuotationFormContent() {
     }
 
     // Set default currency from company
-    if (selectedCompany?.defaultCurrency && !editId) {
+    if (selectedCompany?.defaultCurrency && !editId && !invoiceEditId) {
       setCurrency(selectedCompany.defaultCurrency);
     }
 
@@ -265,7 +319,7 @@ function QuotationFormContent() {
     }
 
     setLoadingInitial(false);
-  }, [selectedCompany, user, editId]);
+  }, [selectedCompany, user, editId, invoiceEditId]);
 
   // When first name changes: auto-derive Display Name (first + last name)
   const handleFirstNameChange = (val: string) => {
@@ -424,12 +478,24 @@ function QuotationFormContent() {
     if (descParts.length > 0) {
       const newBlock = descParts.join('\n');
       if (next.description && !next.description.includes(newBlock)) {
-        next.description = `${next.description}\n${newBlock}`.trim();
+        next.description = `${next.description}\n${newBlock}`;
       } else if (!next.description) {
-        next.description = newBlock;
+        // Leave blank lines at the top so the user can type flight details above the catalog description
+        next.description = `\n\n${newBlock}`;
       }
     }
     return next;
+  };
+
+  const focusDescriptionTop = (index: number) => {
+    requestAnimationFrame(() => {
+      const el = descRefs.current[index];
+      if (el) {
+        el.focus();
+        el.setSelectionRange(0, 0);
+        el.scrollTop = 0;
+      }
+    });
   };
 
   // Item Name Input in Item Row (auto-matches catalog items from Item section)
@@ -470,6 +536,7 @@ function QuotationFormContent() {
     updated[index] = applyCatalogItemToRow(updated[index], ci);
     setItems(updated);
     setActiveDropdownIdx(null);
+    focusDescriptionTop(index);
   };
 
   const handleItemNameBlur = (index: number) => {
@@ -678,17 +745,25 @@ function QuotationFormContent() {
       };
 
       const invRes = await fetchApi('/api/invoices', {
-        method: 'POST',
-        body: JSON.stringify(invoicePayload),
+        method: isEditingInvoice ? 'PUT' : 'POST',
+        body: JSON.stringify(
+          isEditingInvoice
+            ? { id: invoiceEditId, editInvoice: true, ...invoicePayload }
+            : invoicePayload
+        ),
       });
 
       if (invRes.success) {
-        setTopNotification(`✓ Invoice ${invRes.data?.invoiceNumber || quotationNumber} created successfully`);
+        setTopNotification(
+          isEditingInvoice
+            ? `✓ Invoice ${invRes.data?.invoiceNumber || quotationNumber} updated successfully`
+            : `✓ Invoice ${invRes.data?.invoiceNumber || quotationNumber} created successfully`
+        );
         setTimeout(() => {
           router.push('/sales/invoices');
         }, 700);
       } else {
-        setError(invRes.error || 'Failed to create invoice.');
+        setError(invRes.error || (isEditingInvoice ? 'Failed to update invoice.' : 'Failed to create invoice.'));
         setSaving(false);
       }
       return;
@@ -817,7 +892,9 @@ function QuotationFormContent() {
               <h1 className="text-xl font-bold text-slate-900 dark:text-white flex items-center space-x-2">
                 <FileText className="w-5 h-5 text-sky-600 dark:text-sky-400" />
                 <span>
-                  {isEditing
+                  {isEditingInvoice
+                    ? `Edit Invoice: ${quotationNumber}`
+                    : isEditing
                     ? `Edit Quotation: ${quotationNumber}`
                     : isInvoiceMode
                     ? 'Create New Invoice'
@@ -825,7 +902,9 @@ function QuotationFormContent() {
                 </span>
               </h1>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                {isEditing
+                {isEditingInvoice
+                  ? 'Update invoice and customer details. Changes reflect on the invoice & PDF.'
+                  : isEditing
                   ? 'Update quotation and customer details. Changes reflect on quotation & invoice PDF.'
                   : isInvoiceMode
                   ? 'Create a direct invoice without a quotation — invoice number continues sequentially.'
@@ -843,7 +922,7 @@ function QuotationFormContent() {
                   className="px-5 py-2 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-bold text-xs rounded-xl flex items-center space-x-1.5 shadow-sm transition cursor-pointer disabled:opacity-50"
                 >
                   <Save className="w-3.5 h-3.5" />
-                  <span>{saving ? 'Updating...' : 'Update Quotation'}</span>
+                  <span>{saving ? 'Updating...' : isEditingInvoice ? 'Update Invoice' : 'Update Quotation'}</span>
                 </button>
               ) : (
                 <>
@@ -1166,11 +1245,12 @@ function QuotationFormContent() {
                               className="w-full bg-transparent text-xs font-semibold text-slate-900 dark:text-slate-100 placeholder-slate-400 uppercase focus:outline-none py-1"
                             />
                             <textarea
-                              rows={2}
+                              ref={(el) => { descRefs.current[idx] = el; }}
+                              rows={4}
                               placeholder="Flight segments, dates, baggage & inclusions..."
                               value={item.description}
                               onChange={(e) => handleItemChange(idx, 'description', e.target.value)}
-                              className="w-full bg-slate-50/70 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800 rounded-lg px-2 py-1.5 text-[11px] text-slate-700 dark:text-slate-300 font-mono placeholder-slate-400 focus:outline-none focus:border-sky-500 leading-snug resize-y min-h-[40px]"
+                              className="w-full bg-slate-50/70 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800 rounded-lg px-2 py-1.5 text-[11px] text-slate-700 dark:text-slate-300 font-mono placeholder-slate-400 focus:outline-none focus:border-sky-500 leading-snug resize-y min-h-[72px]"
                             />
                           </div>
                         </div>
@@ -1381,7 +1461,7 @@ function QuotationFormContent() {
                 className="px-6 py-2.5 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-bold text-xs rounded-xl flex items-center space-x-1.5 shadow-md transition cursor-pointer disabled:opacity-50"
               >
                 <Save className="w-4 h-4" />
-                <span>{saving ? 'Updating...' : 'Update Quotation'}</span>
+                <span>{saving ? 'Updating...' : isEditingInvoice ? 'Update Invoice' : 'Update Quotation'}</span>
               </button>
             ) : (
               <>

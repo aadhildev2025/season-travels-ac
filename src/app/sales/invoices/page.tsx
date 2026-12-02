@@ -940,16 +940,14 @@ export default function InvoicesPage() {
 
                   {/* Actions Right Buttons */}
                   <div className="flex items-center gap-1.5 shrink-0">
-                    {viewInvoice.quotationId && (
-                      <button
-                        type="button"
-                        onClick={() => router.push(`/sales/quotations/new?id=${viewInvoice.quotationId}`)}
-                        className="px-2.5 py-1 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold text-[11px] rounded-xl flex items-center space-x-1 transition cursor-pointer whitespace-nowrap"
-                      >
-                        <Edit3 className="w-3 h-3 text-sky-500" />
-                        <span>Edit Quote</span>
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      onClick={() => router.push(`/sales/quotations/new?mode=invoice&invoiceId=${viewInvoice._id}`)}
+                      className="px-2.5 py-1 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold text-[11px] rounded-xl flex items-center space-x-1 transition cursor-pointer whitespace-nowrap"
+                    >
+                      <Edit3 className="w-3 h-3 text-sky-500" />
+                      <span>Edit Invoice</span>
+                    </button>
 
                     {viewInvoice.outstandingAmount > 0 && (
                       <button
@@ -1147,19 +1145,13 @@ export default function InvoicesPage() {
                         </div>
 
                         {/* Right: Date, Booking Ref, Sales Person */}
-                        <div className="space-y-2.5 text-right font-mono">
-                          <div className="flex justify-between sm:justify-end sm:space-x-4">
-                            <span className="text-slate-500">DATE :</span>
-                            <span className="font-bold text-slate-900">{viewInvoice.invoiceDate}</span>
-                          </div>
-                          <div className="flex justify-between sm:justify-end sm:space-x-4">
-                            <span className="text-slate-500">BOOKING RF. :</span>
-                            <span className="font-bold text-slate-900">{bookingRef}</span>
-                          </div>
-                          <div className="flex justify-between sm:justify-end sm:space-x-4">
-                            <span className="text-slate-500">SALES PERSON :</span>
-                            <span className="font-bold text-slate-900">{salesPerson}</span>
-                          </div>
+                        <div className="grid grid-cols-[auto_auto] gap-x-4 gap-y-2 text-xs font-mono justify-start sm:justify-end">
+                          <span className="text-slate-500 text-right">DATE :</span>
+                          <span className="font-bold text-slate-900 text-left">{viewInvoice.invoiceDate}</span>
+                          <span className="text-slate-500 text-right">BOOKING RF. :</span>
+                          <span className="font-bold text-slate-900 text-left">{bookingRef}</span>
+                          <span className="text-slate-500 text-right">SALES PERSON :</span>
+                          <span className="font-bold text-slate-900 text-left">{salesPerson}</span>
                         </div>
                       </div>
                     );
@@ -1185,45 +1177,54 @@ export default function InvoicesPage() {
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-slate-100">
-                            {items.map((it: any, i: number) => {
-                              const airlineCode = it.airlineCode || (it.flightNumber ? it.flightNumber.slice(0, 2) : '');
+                            {(() => {
+                              const anyHasLogo = items.some((x: any) => Boolean(x.imageUrl || x.logoUrl));
+                              return items.map((it: any, i: number) => {
+                                const airlineCode = it.airlineCode || (it.flightNumber ? it.flightNumber.slice(0, 2) : '');
+                                const logoSrc = it.imageUrl || it.logoUrl;
 
-                              return (
-                                <tr key={i} className="hover:bg-slate-50/50">
-                                  <td className="p-3.5 space-y-1.5">
-                                    <div className="flex items-center space-x-2.5">
-                                      {(it.imageUrl || it.logoUrl) && (
-                                        <div className="w-6 h-6 rounded bg-white border border-slate-200 p-0.5 flex items-center justify-center shrink-0">
-                                          <img
-                                            src={it.imageUrl || it.logoUrl}
-                                            alt={it.airlineName || 'Logo'}
-                                            className="w-full h-full object-contain"
-                                            onError={(e) => { (e.target as HTMLElement).style.display = 'none'; }}
-                                          />
+                                return (
+                                  <tr key={i} className="hover:bg-slate-50/50">
+                                    <td className="p-3.5 space-y-1.5">
+                                      <div className="flex items-start space-x-3">
+                                        {anyHasLogo && (
+                                          <div className="w-10 h-7 flex items-center justify-center shrink-0">
+                                            {logoSrc ? (
+                                              <img
+                                                src={logoSrc}
+                                                alt={it.airlineName || 'Logo'}
+                                                className="max-w-full max-h-full object-contain"
+                                                onError={(e) => { (e.target as HTMLElement).style.display = 'none'; }}
+                                              />
+                                            ) : null}
+                                          </div>
+                                        )}
+                                        <div className="flex-1 min-w-0 space-y-1.5">
+                                          <div className="flex items-center space-x-2">
+                                            <span className="font-bold text-slate-900 text-xs">
+                                              {it.airlineName || it.itemName || 'Item'} {airlineCode ? `(${airlineCode})` : ''}
+                                            </span>
+                                            {it.flightNumber && (
+                                              <span className="font-mono text-sky-600 font-bold text-[11px]">
+                                                {it.flightNumber}
+                                              </span>
+                                            )}
+                                          </div>
+
+                                          {it.description && (
+                                            <div className="bg-slate-50 p-2 rounded-lg font-mono text-[11px] text-slate-700 whitespace-pre-line leading-relaxed">
+                                              {it.description}
+                                            </div>
+                                          )}
+
+                                          {it.baggage && (
+                                            <div className="text-[11px] text-slate-600 font-medium">
+                                              Baggage: <strong>{it.baggage}</strong>
+                                            </div>
+                                          )}
                                         </div>
-                                      )}
-                                      <span className="font-bold text-slate-900 text-xs">
-                                        {it.airlineName || it.itemName || 'Item'} {airlineCode ? `(${airlineCode})` : ''}
-                                      </span>
-                                      {it.flightNumber && (
-                                        <span className="font-mono text-sky-600 font-bold text-[11px]">
-                                          {it.flightNumber}
-                                        </span>
-                                      )}
-                                    </div>
-
-                                    {it.description && (
-                                      <div className="bg-slate-50 p-2 rounded-lg font-mono text-[11px] text-slate-700 whitespace-pre-line leading-relaxed">
-                                        {it.description}
                                       </div>
-                                    )}
-
-                                    {it.baggage && (
-                                      <div className="text-[11px] text-slate-600 font-medium">
-                                        Baggage: <strong>{it.baggage}</strong>
-                                      </div>
-                                    )}
-                                  </td>
+                                    </td>
                                   <td className="p-3.5 text-right font-mono text-slate-700">{it.quantity || 1}</td>
                                   <td className="p-3.5 text-right font-mono text-slate-700">
                                     {Number(it.rate || it.unitPrice || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
@@ -1233,7 +1234,8 @@ export default function InvoicesPage() {
                                   </td>
                                 </tr>
                               );
-                            })}
+                            });
+                            })()}
                           </tbody>
                         </table>
                       </div>
