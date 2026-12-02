@@ -1056,7 +1056,7 @@ function QuotationFormContent() {
                       if (!isInvoiceMode && nextDate) {
                         const base = new Date(`${nextDate}T00:00:00Z`);
                         if (!isNaN(base.getTime())) {
-                          const days = Math.max(1, Math.ceil(expiryHours / 24));
+                          const days = Math.floor(expiryHours / 24);
                           base.setUTCDate(base.getUTCDate() + days);
                           setValidUntil(base.toISOString().split('T')[0]);
                         }
@@ -1094,7 +1094,7 @@ function QuotationFormContent() {
                         const baseDateStr = quotationDate || new Date().toISOString().split('T')[0];
                         const base = new Date(`${baseDateStr}T00:00:00Z`);
                         if (!isNaN(base.getTime())) {
-                          const days = Math.max(1, Math.ceil(hrs / 24));
+                          const days = Math.floor(hrs / 24);
                           base.setUTCDate(base.getUTCDate() + days);
                           setValidUntil(base.toISOString().split('T')[0]);
                         }
