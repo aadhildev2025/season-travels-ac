@@ -311,8 +311,17 @@ function QuotationFormContent() {
       setSalesperson(user.name);
     }
 
-    // Set default terms
-    if (selectedCompany?.termsAndConditions && !terms) {
+    // Set default terms (prefer user's last saved Terms & Conditions until changed)
+    if (!editId && !invoiceEditId && typeof window !== 'undefined') {
+      const savedTerms = localStorage.getItem(`st_saved_terms_${selectedCompany?._id || 'default'}`);
+      if (savedTerms !== null && savedTerms !== '') {
+        setTerms(savedTerms);
+      } else if (selectedCompany?.termsAndConditions && !terms) {
+        setTerms(selectedCompany.termsAndConditions);
+      } else if (!terms) {
+        setTerms('Payment due within 14 days. Prices subject to airline availability.');
+      }
+    } else if (selectedCompany?.termsAndConditions && !terms) {
       setTerms(selectedCompany.termsAndConditions);
     } else if (!terms) {
       setTerms('Payment due within 14 days. Prices subject to airline availability.');
@@ -1045,10 +1054,10 @@ function QuotationFormContent() {
                       const nextDate = e.target.value;
                       setQuotationDate(nextDate);
                       if (!isInvoiceMode && nextDate) {
-                        const base = new Date(nextDate + 'T00:00:00');
+                        const base = new Date(`${nextDate}T00:00:00Z`);
                         if (!isNaN(base.getTime())) {
                           const days = Math.max(1, Math.ceil(expiryHours / 24));
-                          base.setDate(base.getDate() + days);
+                          base.setUTCDate(base.getUTCDate() + days);
                           setValidUntil(base.toISOString().split('T')[0]);
                         }
                       }
@@ -1082,10 +1091,11 @@ function QuotationFormContent() {
                       onChange={(e) => {
                         const hrs = Number(e.target.value);
                         setExpiryHours(hrs);
-                        const base = new Date((quotationDate || new Date().toISOString().split('T')[0]) + 'T00:00:00');
+                        const baseDateStr = quotationDate || new Date().toISOString().split('T')[0];
+                        const base = new Date(`${baseDateStr}T00:00:00Z`);
                         if (!isNaN(base.getTime())) {
                           const days = Math.max(1, Math.ceil(hrs / 24));
-                          base.setDate(base.getDate() + days);
+                          base.setUTCDate(base.getUTCDate() + days);
                           setValidUntil(base.toISOString().split('T')[0]);
                         }
                       }}
@@ -1464,7 +1474,13 @@ function QuotationFormContent() {
               <textarea
                 rows={2}
                 value={terms}
-                onChange={(e) => setTerms(e.target.value)}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setTerms(val);
+                  if (typeof window !== 'undefined') {
+                    localStorage.setItem(`st_saved_terms_${selectedCompany?._id || 'default'}`, val);
+                  }
+                }}
                 placeholder="Payment due within 14 days. Prices subject to airline availability."
                 className="w-full max-w-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg py-1.5 px-3 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500"
               />
