@@ -19,7 +19,7 @@ import {
   FileText,
   TrendingUp,
 } from 'lucide-react';
-import { fetchApi } from '@/lib/client-api';
+import { fetchApi, withBasePath } from '@/lib/client-api';
 
 interface CarouselSlide {
   id: string;
@@ -271,13 +271,13 @@ export default function LoginPage() {
               <div className="mb-4 inline-block">
                 {/* Light Theme Logo */}
                 <img
-                  src="/images/logo.png"
+                  src={withBasePath('/images/logo.png')}
                   alt="Season Travels"
                   className="dark:hidden h-11 w-auto max-w-[240px] object-contain object-left"
                 />
                 {/* Dark Theme Logo */}
                 <img
-                  src="/images/logo-dark.png"
+                  src={withBasePath('/images/logo-dark.png')}
                   alt="Season Travels"
                   className="hidden dark:block h-11 w-auto max-w-[240px] object-contain object-left"
                 />

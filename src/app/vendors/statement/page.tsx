@@ -5,7 +5,7 @@ import { useSearchParams } from 'next/navigation';
 import { useApp } from '@/context/AppContext';
 import { Header } from '@/components/layout/Header';
 import { Sidebar } from '@/components/layout/Sidebar';
-import { fetchApi, getCachedData } from '@/lib/client-api';
+import { fetchApi, getCachedData, withBasePath } from '@/lib/client-api';
 import { generateStatementPDF } from '@/lib/pdf-generator';
 import { exportToExcel } from '@/lib/excel-export';
 import { Building, Download, Filter } from 'lucide-react';
@@ -178,7 +178,7 @@ function VendorStatementContent() {
                 <div className="flex items-center space-x-4">
                   <div className="p-2.5 bg-white dark:bg-white/95 rounded-xl shadow-sm inline-flex items-center justify-center">
                     <img
-                      src="/images/logo_red_white.png"
+                      src={withBasePath('/images/logo_red_white.png')}
                       alt="Season Travels"
                       className="h-12 sm:h-14 w-auto object-contain"
                     />

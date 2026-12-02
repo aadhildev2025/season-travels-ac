@@ -7,7 +7,7 @@ import { useApp } from '@/context/AppContext';
 import { Header } from '@/components/layout/Header';
 import { Sidebar } from '@/components/layout/Sidebar';
 import { CountryFlag } from '@/components/ui/CountryFlag';
-import { fetchApi, getCachedData, hasCachedApiData } from '@/lib/client-api';
+import { fetchApi, getCachedData, hasCachedApiData, withBasePath } from '@/lib/client-api';
 import { generateQuotationPDF, extractPNR } from '@/lib/pdf-generator';
 import { getAirlineLogoUrl, getCompanyInvoicePrefix } from '@/lib/countries';
 import {
@@ -198,7 +198,7 @@ function QuotationsContent() {
 
   const handleShareQuotation = (q: any) => {
     if (typeof window !== 'undefined') {
-      const shareUrl = `${window.location.origin}/sales/quotations?id=${q._id}`;
+      const shareUrl = `${window.location.origin}${withBasePath(`/sales/quotations?id=${q._id}`)}`;
       navigator.clipboard.writeText(shareUrl);
       setTopNotification(`✓ Link to Quotation ${q.quotationNumber} copied to clipboard!`);
       setTimeout(() => setTopNotification(null), 3500);

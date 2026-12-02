@@ -6,7 +6,7 @@ import { useApp } from '@/context/AppContext';
 import { Header } from '@/components/layout/Header';
 import { Sidebar } from '@/components/layout/Sidebar';
 import { CountryFlag } from '@/components/ui/CountryFlag';
-import { fetchApi, getCachedApiData, getCachedData, hasCachedApiData } from '@/lib/client-api';
+import { fetchApi, getCachedApiData, getCachedData, hasCachedApiData, withBasePath } from '@/lib/client-api';
 import { generateInvoicePDF, extractPNR } from '@/lib/pdf-generator';
 import { exportToExcel } from '@/lib/excel-export';
 import { getAirlineLogoUrl } from '@/lib/countries';
@@ -446,7 +446,7 @@ export default function InvoicesPage() {
 
   const handleShareInvoice = (inv: any) => {
     if (typeof window !== 'undefined') {
-      const shareUrl = `${window.location.origin}/sales/invoices?id=${inv._id}`;
+      const shareUrl = `${window.location.origin}${withBasePath(`/sales/invoices?id=${inv._id}`)}`;
       navigator.clipboard.writeText(shareUrl);
       setNotification(`✓ Link to Invoice ${inv.invoiceNumber} copied to clipboard!`);
       setTimeout(() => setNotification(''), 4000);

@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { useApp } from '@/context/AppContext';
 import { Header } from '@/components/layout/Header';
 import { Sidebar } from '@/components/layout/Sidebar';
-import { fetchApi, getCachedData, hasCachedApiData } from '@/lib/client-api';
+import { fetchApi, getCachedData, hasCachedApiData, withBasePath } from '@/lib/client-api';
 import { exportToExcel } from '@/lib/excel-export';
 import { generatePnLStatementPDF, generateReportPDF } from '@/lib/pdf-generator';
 import { BarChart3, Download, RefreshCw, FileSpreadsheet } from 'lucide-react';
@@ -197,7 +197,7 @@ export default function ReportsPage() {
                   <div className="border-b border-slate-200 dark:border-slate-800 pb-5 text-center flex flex-col items-center">
                     <div className="mb-1 inline-flex items-center justify-center">
                       <img
-                        src="/images/logo_red_white.png"
+                        src={withBasePath('/images/logo_red_white.png')}
                         alt="Season Travels"
                         className="w-full max-w-[280px] sm:max-w-[360px] md:max-w-[390px] h-auto object-contain dark:bg-white/95 dark:p-2 dark:rounded-xl"
                       />

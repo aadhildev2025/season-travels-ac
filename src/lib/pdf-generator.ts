@@ -1,5 +1,6 @@
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
+import { withBasePath } from './client-api';
 import {
   SEASON_TRAVELS_LOGO_BASE64,
   SEASON_TRAVELS_FOOTER_BASE64,
@@ -1548,7 +1549,7 @@ async function getLogoDataUrl(): Promise<string | null> {
         return canvas.toDataURL('image/png');
       }
     }
-    const res = await fetch('/images/logo_red_white.png');
+    const res = await fetch(withBasePath('/images/logo_red_white.png'));
     const blob = await res.blob();
     return new Promise((resolve) => {
       const reader = new FileReader();

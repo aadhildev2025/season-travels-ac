@@ -2,7 +2,7 @@
 
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { ICompany, IFinancialYear, IUser } from '@/types';
-import { fetchApi, getCachedData, prefetchApi } from '@/lib/client-api';
+import { fetchApi, getCachedData, prefetchApi, withBasePath } from '@/lib/client-api';
 
 interface AppContextType {
   user: IUser | null;
@@ -211,7 +211,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     localStorage.removeItem('cached_fy_list');
     localStorage.removeItem('cached_selected_fy');
     setUser(null);
-    window.location.href = '/login';
+    window.location.href = withBasePath('/login');
   };
 
   useEffect(() => {

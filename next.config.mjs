@@ -1,7 +1,9 @@
 const isStaticExport = process.env.STATIC_EXPORT === 'true';
+const basePath = (process.env.NEXT_PUBLIC_BASE_PATH || '').replace(/\/$/, '');
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  ...(basePath ? { basePath } : {}),
   ...(isStaticExport ? {
     output: 'export',
     trailingSlash: true,

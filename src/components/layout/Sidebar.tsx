@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useApp } from '@/context/AppContext';
 import { startNavigationProgress } from '@/components/ui/TopProgressBar';
-import { fetchApi, hasCachedApiData } from '@/lib/client-api';
+import { fetchApi, hasCachedApiData, withBasePath } from '@/lib/client-api';
 import {
   LayoutDashboard,
   Plane,
@@ -201,7 +201,7 @@ export function Sidebar() {
         >
           {/* Logo - Always consistent dark background brand logo with white text */}
           <img
-            src="/images/logo-dark.png"
+            src={withBasePath('/images/logo-dark.png')}
             alt="Season Travels"
             className="w-full max-w-[205px] h-auto max-h-10 object-contain mx-auto"
           />

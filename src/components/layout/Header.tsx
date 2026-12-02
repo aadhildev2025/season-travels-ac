@@ -6,7 +6,7 @@ import { usePathname } from 'next/navigation';
 import { useApp } from '@/context/AppContext';
 import { CountryFlag } from '@/components/ui/CountryFlag';
 import { Calendar, Search, LogOut, Sun, Moon, ChevronDown, Check, UserCog } from 'lucide-react';
-import { fetchApi, prefetchApi } from '@/lib/client-api';
+import { fetchApi, prefetchApi, withBasePath } from '@/lib/client-api';
 
 export function Header() {
   const {
@@ -143,13 +143,13 @@ export function Header() {
           >
             {/* Light Theme Logo */}
             <img
-              src="/images/logo.png"
+              src={withBasePath('/images/logo.png')}
               alt="Season Travels"
               className="dark:hidden h-8 sm:h-9 w-auto max-w-[175px] object-contain"
             />
             {/* Dark Theme Logo */}
             <img
-              src="/images/logo-dark.png"
+              src={withBasePath('/images/logo-dark.png')}
               alt="Season Travels"
               className="hidden dark:block h-8 sm:h-9 w-auto max-w-[175px] object-contain"
             />

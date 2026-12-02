@@ -3,6 +3,13 @@ interface CacheEntry {
   timestamp: number;
 }
 
+export const BASE_PATH = (process.env.NEXT_PUBLIC_BASE_PATH || '').replace(/\/$/, '');
+
+export function withBasePath(p: string): string {
+  const normalized = p.startsWith('/') ? p : `/${p}`;
+  return `${BASE_PATH}${normalized}`;
+}
+
 const STORAGE_PREFIX = 'st_cache_';
 const apiCache = new Map<string, CacheEntry>();
 const inFlightRequests = new Map<string, Promise<any>>();
