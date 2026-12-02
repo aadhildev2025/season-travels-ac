@@ -109,7 +109,8 @@ export function buildBillItemsFromInvoice(
     return incomingItems.map((it: any) => {
       const invItem = invoice?.items?.[it.itemIndex];
       const amount = Number(it.amount) || 0;
-      return formatSingleBillItem(invItem, amount, it.itemName, invoice, lookupCatalog(invItem, it.itemName), vendorDescription);
+      const itemDesc = (it.description || '').trim() || vendorDescription;
+      return formatSingleBillItem(invItem, amount, it.itemName, invoice, lookupCatalog(invItem, it.itemName), itemDesc);
     });
   }
 

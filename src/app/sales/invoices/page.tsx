@@ -69,7 +69,7 @@ export default function InvoicesPage() {
   const [vendorCostPaymentMethod, setVendorCostPaymentMethod] = useState('BANK_TRANSFER');
   const [vendorCostDate, setVendorCostDate] = useState(() => new Date().toISOString().split('T')[0]);
   const [vendorBillNumber, setVendorBillNumber] = useState('');
-  const [vendorDescription, setVendorDescription] = useState('');
+  const [itemVendorDescriptions, setItemVendorDescriptions] = useState<Record<number, string>>({});
   const [selectedVendorItemIndices, setSelectedVendorItemIndices] = useState<number[]>([]);
   const [itemVendorAmounts, setItemVendorAmounts] = useState<Record<number, number>>({});
   const [savingVendorCost, setSavingVendorCost] = useState(false);
@@ -293,6 +293,7 @@ export default function InvoicesPage() {
         itemIndex: idx,
         itemName: it?.airlineName || it?.route || `Item #${idx + 1}`,
         amount: Number(itemVendorAmounts[idx]) || 0,
+        description: (itemVendorDescriptions[idx] || '').trim(),
       };
     });
 
@@ -313,13 +314,12 @@ export default function InvoicesPage() {
         vendorCostPaid: true,
         vendorCostPaymentMethod,
         vendorBillNumber: vendorBillNumber.trim(),
-        vendorDescription: vendorDescription.trim(),
         vendorCostItems: vendorCostItemsPayload,
       }),
     });
     if (res.success) {
       setVendorBillNumber('');
-      setVendorDescription('');
+      setItemVendorDescriptions({});
       const updatedInv = res.data?.invoice;
       if (updatedInv) {
         setViewInvoice(updatedInv);
@@ -841,9 +841,9 @@ export default function InvoicesPage() {
 
           {/* View Mode: Split Master-Detail View when an invoice is clicked, or Full Table View */}
           {viewInvoice ? (
-            <div className="flex flex-col lg:flex-row gap-5 items-start">
+            <div className="flex flex-col lg:flex-row gap-5 items-stretch lg:h-[calc(100vh-140px)]">
               {/* Left Column: Compact All Invoices List */}
-              <div className="w-full lg:w-60 xl:w-64 glass-card rounded-2xl overflow-hidden shrink-0 flex flex-col max-h-[calc(100vh-160px)] sticky top-6 shadow-sm border border-slate-200 dark:border-slate-800">
+              <div className="w-full lg:w-60 xl:w-64 glass-card rounded-2xl overflow-hidden shrink-0 flex flex-col max-h-[380px] lg:max-h-none lg:h-full shadow-sm border border-slate-200 dark:border-slate-800">
                 <div className="p-3.5 border-b border-slate-200 dark:border-slate-800 bg-slate-100/70 dark:bg-slate-950/70 flex items-center justify-between">
                   <div className="flex items-center space-x-2">
                     <span className="font-bold text-xs text-slate-900 dark:text-white">All Invoices</span>
@@ -922,9 +922,9 @@ export default function InvoicesPage() {
               </div>
 
               {/* Right Column: Zoho-Style Invoice Preview & Actions Panel */}
-              <div className="flex-1 min-w-0 space-y-4">
-                {/* Top Action Bar (Single-Line Compact Alignment) */}
-                <div className="bg-white dark:bg-slate-950 px-3.5 py-2.5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex items-center justify-between gap-2 overflow-x-auto">
+              <div className="flex-1 min-w-0 flex flex-col gap-4 lg:h-full">
+                {/* Top Action Bar (Fixed at Top) */}
+                <div className="shrink-0 bg-white dark:bg-slate-950 px-3.5 py-2.5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex items-center justify-between gap-2 overflow-x-auto">
                   <div className="flex items-center gap-1.5 shrink-0">
                     <h2 className="text-base font-black font-mono text-slate-900 dark:text-white whitespace-nowrap">
                       {viewInvoice.invoiceNumber}
@@ -1037,6 +1037,9 @@ export default function InvoicesPage() {
                     </button>
                   </div>
                 </div>
+
+                {/* Independent Scrollable Document & Summary Area */}
+                <div className="flex-1 overflow-y-auto space-y-4 pr-1">
 
                 {/* Payments Received Banner (as in reference image) */}
                 {(() => {
@@ -1434,14 +1437,21 @@ export default function InvoicesPage() {
                                         }}
                                         className="rounded border-slate-300 text-purple-600 focus:ring-purple-500"
                                       />
-                                      <div className="truncate">
-                                        <span className="font-bold text-slate-800 dark:text-slate-100">
-                                          {it.airlineName || it.route || `Item #${idx + 1}`}
-                                        </span>
-                                        {it.description && (
-                                          <span className="ml-2 text-[10px] text-slate-400">
-                                            {it.description.split('\n')[0]}
+                                      <div className="flex-1 min-w-0 flex items-center gap-3">
+                                        <div className="truncate shrink-0 max-w-[180px]">
+                                          <span className="font-bold text-slate-800 dark:text-slate-100">
+                                            {it.airlineName || it.route || `Item #${idx + 1}`}
                                           </span>
+                                        </div>
+                                        {!alreadyPaid && (
+                                          <input
+                                            type="text"
+                                            disabled={!checked}
+                                            value={itemVendorDescriptions[idx] || ''}
+                                            onChange={(e) => setItemVendorDescriptions((prev) => ({ ...prev, [idx]: e.target.value }))}
+                                            placeholder="Description for Bill PDF..."
+                                            className="flex-1 min-w-[140px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg py-1 px-2.5 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:border-purple-500 disabled:opacity-50"
+                                          />
                                         )}
                                       </div>
                                     </label>
@@ -1535,20 +1545,6 @@ export default function InvoicesPage() {
                         </div>
                       </div>
 
-                      {/* Vendor Description (appears in Bill & Bill PDF) */}
-                      <div>
-                        <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                          Vendor Description <span className="text-slate-400 font-normal">(shown on Bill PDF)</span>
-                        </label>
-                        <textarea
-                          rows={2}
-                          placeholder="Enter flight/vendor description for the purchase bill..."
-                          value={vendorDescription}
-                          onChange={(e) => setVendorDescription(e.target.value)}
-                          className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl py-1.5 px-3 text-xs font-mono text-slate-800 dark:text-slate-100 focus:outline-none focus:border-purple-500 resize-y"
-                        />
-                      </div>
-
                       {/* Summary row + Save */}
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
                         <div className="text-xs space-y-0.5">
@@ -1640,6 +1636,7 @@ export default function InvoicesPage() {
                       No attachments uploaded yet. Supported formats: JPG, PNG, PDF.
                     </p>
                   )}
+                </div>
                 </div>
               </div>
             </div>
