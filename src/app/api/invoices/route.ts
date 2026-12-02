@@ -399,6 +399,7 @@ export async function PUT(req: NextRequest) {
       vendorCostDate,
       vendorCostItems,
       vendorBillNumber,
+      vendorDescription,
     } = body;
 
     if (!id) return jsonError('Invoice id is required', 400);
@@ -535,7 +536,7 @@ export async function PUT(req: NextRequest) {
         if (ci.name) catalogMap.set(ci.name.trim().toUpperCase(), ci);
       });
 
-      const billItems = buildBillItemsFromInvoice(invoice, incomingItems, batchAmount, catalogMap);
+      const billItems = buildBillItemsFromInvoice(invoice, incomingItems, batchAmount, catalogMap, vendorDescription);
 
       await Bill.findOneAndUpdate(
         { companyId: invoice.companyId, orderNumber: orderRef },

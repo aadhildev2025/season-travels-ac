@@ -604,8 +604,8 @@ function BillsContent() {
                       <div className="text-right space-y-2">
                         <div>
                           <div className="text-3xl font-light text-slate-900 tracking-tight">Bill</div>
-                          <div className="text-xs font-bold text-slate-800 mt-0.5">
-                            Bill# {viewBill.billNumber}
+                          <div className="text-xs font-bold text-slate-800 mt-0.5 font-mono">
+                            Order# {viewBill.orderNumber || '-'}
                           </div>
                         </div>
                         <div className="pt-1">
@@ -627,8 +627,8 @@ function BillsContent() {
                       </div>
 
                       <div className="grid grid-cols-[auto_auto] gap-x-4 gap-y-1.5 text-xs font-mono justify-start sm:justify-end">
-                        <span className="text-slate-500 text-right">Order Number :</span>
-                        <span className="font-semibold text-slate-800 text-left">{viewBill.orderNumber || '-'}</span>
+                        <span className="text-slate-500 text-right">Bill# :</span>
+                        <span className="font-semibold text-slate-800 text-left">{viewBill.billNumber || '-'}</span>
                         <span className="text-slate-500 text-right">Bill Date :</span>
                         <span className="font-semibold text-slate-800 text-left">{viewBill.billDate}</span>
                         <span className="text-slate-500 text-right">Due Date :</span>
@@ -754,10 +754,10 @@ function BillsContent() {
             <table className="w-full text-left text-xs text-slate-700 dark:text-slate-300">
               <thead className="bg-slate-100/80 dark:bg-slate-950/80 text-slate-600 dark:text-slate-400 uppercase text-[10px] tracking-wider border-b border-slate-200 dark:border-slate-800">
                 <tr>
-                  <th className="p-4">Bill #</th>
-                  <th className="p-4">Vendor</th>
                   <th className="p-4">Date / Due Date</th>
                   <th className="p-4">Order Ref</th>
+                  <th className="p-4">Vendor</th>
+                  <th className="p-4">Bill #</th>
                   <th className="p-4 text-right">Total Amount</th>
                   <th className="p-4 text-center">Status</th>
                   <th className="p-4 text-center">Actions</th>
@@ -782,8 +782,12 @@ function BillsContent() {
                       onClick={() => setViewBill(b)}
                       className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition cursor-pointer"
                     >
-                      <td className="p-4 font-mono font-bold text-sky-600 dark:text-sky-400">
-                        {b.billNumber}
+                      <td className="p-4 text-slate-500 font-mono">
+                        <div>{b.billDate}</div>
+                        {b.dueDate && <div className="text-[10px] text-slate-400">Due: {b.dueDate}</div>}
+                      </td>
+                      <td className="p-4 font-mono text-slate-500">
+                        {b.orderNumber || '-'}
                       </td>
                       <td className="p-4">
                         <div className="font-semibold text-slate-900 dark:text-slate-100 flex items-center space-x-1.5">
@@ -791,12 +795,8 @@ function BillsContent() {
                           <span>{b.vendorName || 'Vendor'}</span>
                         </div>
                       </td>
-                      <td className="p-4 text-slate-500">
-                        <div>{b.billDate}</div>
-                        {b.dueDate && <div className="text-[10px] text-slate-400">Due: {b.dueDate}</div>}
-                      </td>
-                      <td className="p-4 font-mono text-slate-500">
-                        {b.orderNumber || '-'}
+                      <td className="p-4 font-mono font-bold text-sky-600 dark:text-sky-400">
+                        {b.billNumber}
                       </td>
                       <td className="p-4 text-right font-mono font-bold text-slate-900 dark:text-slate-100">
                         {b.currency} {Number(b.totalAmount || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}

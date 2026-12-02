@@ -11,9 +11,27 @@ export function formatSingleBillItem(
   amount: number,
   fallbackName?: string,
   invoice?: any,
-  catalogItem?: any
+  catalogItem?: any,
+  vendorDescription?: string
 ) {
   const itemName = (invItem?.airlineName || invItem?.itemName || fallbackName || 'Item').trim();
+  const customDesc = (vendorDescription || '').trim();
+  if (customDesc) {
+    const qty = Math.max(1, Number(invItem?.quantity) || 1);
+    const total = Number(amount) || 0;
+    const unitPrice = qty > 0 ? total / qty : total;
+    return {
+      itemName,
+      airlineName: invItem?.airlineName || itemName,
+      airlineCode: invItem?.airlineCode || catalogItem?.airlineCode || '',
+      flightNumber: invItem?.flightNumber || '',
+      imageUrl: invItem?.imageUrl || catalogItem?.imageUrl || '',
+      description: `${itemName}\n${customDesc}`,
+      quantity: qty,
+      unitPrice,
+      total,
+    };
+  }
   const detailLines: string[] = [];
 
   // 1. Date (departureDate -> date line in description -> invoiceDate)
@@ -78,7 +96,8 @@ export function buildBillItemsFromInvoice(
   invoice: any,
   incomingItems: any[] = [],
   batchAmount = 0,
-  catalogMap?: Map<string, any>
+  catalogMap?: Map<string, any>,
+  vendorDescription?: string
 ) {
   const lookupCatalog = (invItem: any, fallback?: string) => {
     if (!catalogMap) return undefined;
@@ -90,7 +109,7 @@ export function buildBillItemsFromInvoice(
     return incomingItems.map((it: any) => {
       const invItem = invoice?.items?.[it.itemIndex];
       const amount = Number(it.amount) || 0;
-      return formatSingleBillItem(invItem, amount, it.itemName, invoice, lookupCatalog(invItem, it.itemName));
+      return formatSingleBillItem(invItem, amount, it.itemName, invoice, lookupCatalog(invItem, it.itemName), vendorDescription);
     });
   }
 
@@ -108,10 +127,11 @@ export function buildBillItemsFromInvoice(
           amount = idx === 0 ? batchAmount : 0;
         }
       }
-      return formatSingleBillItem(invItem, amount, undefined, invoice, lookupCatalog(invItem));
+      return formatSingleBillItem(invItem, amount, undefined, invoice, lookupCatalog(invItem), vendorDescription);
     });
   }
 
+  const customDesc = (vendorDescription || '').trim();
   return [
     {
       itemName: `Vendor / Ticket Cost (${invoice?.invoiceNumber || ''})`,
@@ -119,7 +139,9 @@ export function buildBillItemsFromInvoice(
       airlineCode: '',
       flightNumber: '',
       imageUrl: '',
-      description: `Vendor / Ticket Cost (${invoice?.invoiceNumber || ''})`,
+      description: customDesc
+        ? `Vendor / Ticket Cost (${invoice?.invoiceNumber || ''})\n${customDesc}`
+        : `Vendor / Ticket Cost (${invoice?.invoiceNumber || ''})`,
       quantity: 1,
       unitPrice: batchAmount,
       total: batchAmount,

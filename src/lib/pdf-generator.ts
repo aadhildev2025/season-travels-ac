@@ -460,11 +460,11 @@ export async function generateInvoicePDF(
       valign: 'top',
     },
     columnStyles: {
-      0: { cellWidth: 9, halign: 'center' },
+      0: { cellWidth: 8, halign: 'center' },
       1: {
-        cellWidth: 116,
+        cellWidth: 117,
         halign: 'left',
-        cellPadding: { top: 4.5, bottom: 4.5, left: 21, right: 3 },
+        cellPadding: { top: 4.5, bottom: 4.5, left: 17, right: 3 },
       },
       2: { cellWidth: 16, halign: 'right' },
       3: { cellWidth: 21, halign: 'right' },
@@ -479,11 +479,11 @@ export async function generateInvoicePDF(
       if (data.column.index === 1 && data.section === 'body') {
         const itemInfo = processedItems[data.row.index];
         const logo = itemLogos[data.row.index];
-        const logoBoxSize = 15;
-        const logoX = data.cell.x + 2.5;
+        const logoBoxSize = 14;
+        const logoX = data.cell.x + 0.5;
         const logoY = data.cell.y + 3.8;
 
-        // Draw Airline Logo proportionally within a 15x15mm box
+        // Draw Airline Logo proportionally within a 14x14mm box
         if (logo && logo.startsWith('data:image')) {
           try {
             const props = doc.getImageProperties(logo);
@@ -500,11 +500,11 @@ export async function generateInvoicePDF(
             doc.addImage(logo, getPdfImageFormat(logo), offsetX, offsetY, drawW, drawH);
           } catch {
             doc.setFillColor(200, 16, 46);
-            doc.circle(logoX + 7.5, logoY + 7.5, 7.5, 'F');
+            doc.circle(logoX + 7, logoY + 7, 7, 'F');
           }
         }
 
-        const textX = data.cell.x + 20;
+        const textX = data.cell.x + 17;
         let curY = data.cell.y + 6.0;
 
         // 1. Draw Title Line
@@ -814,7 +814,7 @@ export async function generateBillPDF(bill: any, company?: any, options?: { down
   doc.text('Bill', 196, rightHeaderTop, { align: 'right' });
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(9);
-  doc.text(`Bill# ${bill.billNumber || '-'}`, 196, rightHeaderTop + 7, { align: 'right' });
+  doc.text(`Order# ${bill.orderNumber || '-'}`, 196, rightHeaderTop + 7, { align: 'right' });
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8);
   doc.setTextColor(90, 90, 90);
@@ -844,7 +844,7 @@ export async function generateBillPDF(bill: any, company?: any, options?: { down
   doc.text((bill.vendorName || 'Vendor').toUpperCase(), 14, metaY);
 
   const metaDates = [
-    { label: 'Order Number :', val: bill.orderNumber || '-' },
+    { label: 'Bill# :', val: bill.billNumber || '-' },
     { label: 'Bill Date :', val: bill.billDate || '-' },
     { label: 'DueDate :', val: bill.dueDate || bill.billDate || '-' },
     { label: 'Terms :', val: 'Due On Receipt' },
@@ -895,11 +895,21 @@ export async function generateBillPDF(bill: any, company?: any, options?: { down
     head: [['#', 'Item & Description', 'Qty', 'Rate', 'Amount']],
     body: tableData,
     theme: 'plain',
-    headStyles: { fillColor: [61, 61, 61], textColor: [255, 255, 255], fontSize: 8.5, fontStyle: 'bold', cellPadding: 3 },
-    styles: { fontSize: 8.2, cellPadding: { top: 4, bottom: 4, left: 3, right: 3 }, textColor: [25, 25, 25], minCellHeight: 20, valign: 'top' },
+    headStyles: {
+      fillColor: [61, 61, 61],
+      textColor: [255, 255, 255],
+      fontSize: 8.5,
+      fontStyle: 'bold',
+      cellPadding: { top: 2.5, bottom: 2.5, left: 3, right: 3 },
+      minCellHeight: 8,
+    },
+    bodyStyles: {
+      minCellHeight: 20,
+    },
+    styles: { fontSize: 9.5, cellPadding: { top: 4, bottom: 4, left: 3, right: 3 }, textColor: [25, 25, 25], valign: 'top' },
     columnStyles: {
-      0: { cellWidth: 10, halign: 'center' },
-      1: { cellWidth: 112, halign: 'left', cellPadding: { top: 4, bottom: 4, left: 21, right: 3 } },
+      0: { cellWidth: 8, halign: 'center' },
+      1: { cellWidth: 114, halign: 'left', cellPadding: { top: 4, bottom: 4, left: 17, right: 3 } },
       2: { cellWidth: 16, halign: 'right' },
       3: { cellWidth: 22, halign: 'right' },
       4: { cellWidth: 22, halign: 'right' },
@@ -915,33 +925,47 @@ export async function generateBillPDF(bill: any, company?: any, options?: { down
         const rowInfo = parsedRows[data.row.index];
         const logo = itemLogos[data.row.index];
         const hasLogo = Boolean(logo && logo.startsWith('data:image'));
+        const logoBoxSize = 14;
+        const logoX = data.cell.x + 0.5;
+        const logoY = data.cell.y + 3.5;
 
         if (hasLogo && logo) {
           try {
-            doc.addImage(logo, getPdfImageFormat(logo), data.cell.x + 2.5, data.cell.y + 3.5, 15, 15);
+            const props = doc.getImageProperties(logo);
+            const ratio = props.width && props.height ? props.width / props.height : 1;
+            let drawW = logoBoxSize;
+            let drawH = logoBoxSize;
+            if (ratio > 1) {
+              drawH = logoBoxSize / ratio;
+            } else if (ratio < 1) {
+              drawW = logoBoxSize * ratio;
+            }
+            const offsetX = logoX + (logoBoxSize - drawW) / 2;
+            const offsetY = logoY + (logoBoxSize - drawH) / 2;
+            doc.addImage(logo, getPdfImageFormat(logo), offsetX, offsetY, drawW, drawH);
           } catch {
             // ignore image render error
           }
         }
 
         const textX = itemLogos.some((l) => Boolean(l && l.startsWith('data:image')))
-          ? data.cell.x + 20
+          ? data.cell.x + 17
           : data.cell.x + 3;
         let curY = data.cell.y + 6;
 
         doc.setFont('helvetica', 'bold');
-        doc.setFontSize(8.5);
+        doc.setFontSize(10.5);
         doc.setTextColor(20, 20, 20);
         doc.text(rowInfo.title, textX, curY);
-        curY += 4.5;
+        curY += 5.0;
 
         if (rowInfo.details.length > 0) {
           doc.setFont('helvetica', 'normal');
-          doc.setFontSize(7.8);
+          doc.setFontSize(9.5);
           doc.setTextColor(60, 60, 60);
           rowInfo.details.forEach((line: string) => {
             doc.text(line, textX, curY);
-            curY += 3.8;
+            curY += 4.5;
           });
         }
       }
@@ -1013,16 +1037,6 @@ export async function generateQuotationPDF(quotation: any, company: any, custome
   const itemLogos: (string | null)[] = await Promise.all(
     (quotation.items || []).map((item: any) => resolveAirlineLogo(item))
   );
-
-  // 1. Watermark DRAFT across the center of the page
-  try {
-    doc.saveGraphicsState();
-    doc.setTextColor(242, 243, 248);
-    doc.setFontSize(65);
-    doc.setFont('helvetica', 'bold');
-    doc.text('DRAFT', 105, 145, { align: 'center', angle: 45 });
-    doc.restoreGraphicsState();
-  } catch {}
 
   // 2. Header: Season Travels Logo & Company Subheader OR Full A4 Letterhead
   const quotePdfSettings = company?.pdfSettings || {};
@@ -1310,11 +1324,11 @@ export async function generateQuotationPDF(quotation: any, company: any, custome
       valign: 'top',
     },
     columnStyles: {
-      0: { cellWidth: 9, halign: 'center' },
+      0: { cellWidth: 8, halign: 'center' },
       1: {
-        cellWidth: 116,
+        cellWidth: 117,
         halign: 'left',
-        cellPadding: { top: 4.5, bottom: 4.5, left: 21, right: 3 },
+        cellPadding: { top: 4.5, bottom: 4.5, left: 17, right: 3 },
       },
       2: { cellWidth: 16, halign: 'right' },
       3: { cellWidth: 21, halign: 'right' },
@@ -1330,11 +1344,11 @@ export async function generateQuotationPDF(quotation: any, company: any, custome
       if (data.column.index === 1 && data.section === 'body') {
         const itemInfo = processedItems[data.row.index];
         const logo = itemLogos[data.row.index];
-        const logoBoxSize = 15; // 15mm x 15mm proportional bounding box matching reference
-        const logoX = data.cell.x + 2.5;
+        const logoBoxSize = 14; // 14mm x 14mm proportional bounding box
+        const logoX = data.cell.x + 0.5;
         const logoY = data.cell.y + 3.8;
 
-        // Draw Airline Logo proportionally within a 15x15mm box
+        // Draw Airline Logo proportionally within a 14x14mm box
         if (logo && logo.startsWith('data:image')) {
           try {
             const props = doc.getImageProperties(logo);
@@ -1351,11 +1365,11 @@ export async function generateQuotationPDF(quotation: any, company: any, custome
             doc.addImage(logo, getPdfImageFormat(logo), offsetX, offsetY, drawW, drawH);
           } catch {
             doc.setFillColor(200, 16, 46);
-            doc.circle(logoX + 7.5, logoY + 7.5, 7.5, 'F');
+            doc.circle(logoX + 7, logoY + 7, 7, 'F');
           }
         }
 
-        const textX = data.cell.x + 20; // 20mm left margin provides 2.5mm clear space after logo and aligns items without logos
+        const textX = data.cell.x + 17; // 17mm left margin provides clear space after logo and aligns items without logos
         let curY = data.cell.y + 6.0;
 
         // 1. Draw Title Line: e.g. "TK ADULT" or "QR ADULT"

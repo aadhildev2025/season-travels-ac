@@ -238,6 +238,42 @@ export async function DELETE(req: NextRequest) {
     const deleted = await Bill.findByIdAndDelete(id);
     if (!deleted) return jsonError('Bill not found', 404);
 
+    // Revert vendor paid status on linked invoice when its bill is deleted
+    if (deleted.orderNumber) {
+      const baseInvNum = String(deleted.orderNumber).replace(/-\d+$/, '');
+      const linkedInv = await Invoice.findOne({
+        companyId: deleted.companyId,
+        invoiceNumber: { $in: [deleted.orderNumber, baseInvNum] },
+      });
+      if (linkedInv) {
+        const existingItems: any[] = Array.isArray((linkedInv as any).vendorCostItems)
+          ? (linkedInv as any).vendorCostItems
+          : [];
+        const deletedItemNames = new Set(
+          (Array.isArray(deleted.items) ? deleted.items : []).map((it: any) =>
+            String(it.itemName || '').trim().toUpperCase()
+          )
+        );
+        const remainingVendorItems = existingItems.filter((vi: any) => {
+          const sameVendor = String(vi.vendorId || '') === String(deleted.vendorId || '');
+          const sameDate = String(vi.date || '') === String(deleted.billDate || '');
+          const sameItem = deletedItemNames.size === 0 || deletedItemNames.has(String(vi.itemName || '').trim().toUpperCase());
+          return !(sameVendor && sameDate && sameItem);
+        });
+        const nextTotalCost = remainingVendorItems.reduce((sum: number, vi: any) => sum + (Number(vi.amount) || 0), 0);
+        const totalInvItems = Array.isArray(linkedInv.items) ? linkedInv.items.length : 0;
+        const nextPaid = remainingVendorItems.length > 0 && totalInvItems > 0 && remainingVendorItems.length >= totalInvItems;
+
+        await Invoice.findByIdAndUpdate(linkedInv._id, {
+          $set: {
+            vendorCostItems: remainingVendorItems,
+            vendorCostAmount: nextTotalCost,
+            vendorCostPaid: nextPaid,
+          },
+        });
+      }
+    }
+
     return jsonSuccess({ message: 'Bill deleted successfully' });
   } catch (error: any) {
     return jsonError(error.message, 500);

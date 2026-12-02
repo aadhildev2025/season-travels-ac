@@ -69,6 +69,7 @@ export default function InvoicesPage() {
   const [vendorCostPaymentMethod, setVendorCostPaymentMethod] = useState('BANK_TRANSFER');
   const [vendorCostDate, setVendorCostDate] = useState(() => new Date().toISOString().split('T')[0]);
   const [vendorBillNumber, setVendorBillNumber] = useState('');
+  const [vendorDescription, setVendorDescription] = useState('');
   const [selectedVendorItemIndices, setSelectedVendorItemIndices] = useState<number[]>([]);
   const [itemVendorAmounts, setItemVendorAmounts] = useState<Record<number, number>>({});
   const [savingVendorCost, setSavingVendorCost] = useState(false);
@@ -312,11 +313,13 @@ export default function InvoicesPage() {
         vendorCostPaid: true,
         vendorCostPaymentMethod,
         vendorBillNumber: vendorBillNumber.trim(),
+        vendorDescription: vendorDescription.trim(),
         vendorCostItems: vendorCostItemsPayload,
       }),
     });
     if (res.success) {
       setVendorBillNumber('');
+      setVendorDescription('');
       const updatedInv = res.data?.invoice;
       if (updatedInv) {
         setViewInvoice(updatedInv);
@@ -1530,6 +1533,20 @@ export default function InvoicesPage() {
                             className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl py-1.5 px-3 text-xs font-mono text-slate-800 dark:text-slate-100 focus:outline-none focus:border-purple-500"
                           />
                         </div>
+                      </div>
+
+                      {/* Vendor Description (appears in Bill & Bill PDF) */}
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                          Vendor Description <span className="text-slate-400 font-normal">(shown on Bill PDF)</span>
+                        </label>
+                        <textarea
+                          rows={2}
+                          placeholder="Enter flight/vendor description for the purchase bill..."
+                          value={vendorDescription}
+                          onChange={(e) => setVendorDescription(e.target.value)}
+                          className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl py-1.5 px-3 text-xs font-mono text-slate-800 dark:text-slate-100 focus:outline-none focus:border-purple-500 resize-y"
+                        />
                       </div>
 
                       {/* Summary row + Save */}
