@@ -119,14 +119,8 @@ export function formatFlightItems(rawItems: any[]) {
       ''
     ).toUpperCase();
 
-    let pType = (item.passengerName || 'ADULT').toUpperCase().trim();
-    if (pType.includes('/') || pType.length > 15) {
-      pType = 'ADULT';
-    }
-    const rawItemName = (item.airlineName || '').toUpperCase().trim();
-    const title = airlineCode
-      ? `${airlineCode} ${pType}`
-      : rawItemName || (item.route || pType).toUpperCase().trim();
+    const rawItemName = (item.airlineName || item.itemName || '').toUpperCase().trim();
+    const title = rawItemName || (airlineCode ? `${airlineCode} ADULT` : (item.route || 'ITEM').toUpperCase().trim());
 
     const descLines: string[] = [];
     if (item.description) {
@@ -455,7 +449,7 @@ export async function generateInvoicePDF(
     styles: {
       font: 'helvetica',
       fontStyle: 'normal',
-      fontSize: 8.2,
+      fontSize: 9.5,
       textColor: [30, 30, 30],
       cellPadding: { top: 4.5, bottom: 4.5, left: 3, right: 3 },
       overflow: 'linebreak',
@@ -512,14 +506,14 @@ export async function generateInvoicePDF(
 
         // 1. Draw Title Line
         doc.setFont('helvetica', 'bold');
-        doc.setFontSize(8.5);
+        doc.setFontSize(10.5);
         doc.setTextColor(20, 20, 20);
         doc.text(itemInfo.title, textX, curY);
-        curY += 4.5;
+        curY += 5.0;
 
         // 2. Draw Flight Segments with strict tabular column alignment
         doc.setFont('helvetica', 'normal');
-        doc.setFontSize(8.0);
+        doc.setFontSize(9.5);
         doc.setTextColor(30, 30, 30);
 
         itemInfo.flightLines.forEach((fl: string, fIdx: number) => {
@@ -534,25 +528,25 @@ export async function generateInvoicePDF(
 
             doc.text(segNum, textX + 0, curY);
             doc.text(flightCode, textX + 5, curY);
-            doc.text(dateStr, textX + 22, curY);
-            doc.text(routeStr, textX + 36, curY);
-            doc.text(depStr, textX + 52, curY);
-            doc.text(arrStr, textX + 65, curY);
+            doc.text(dateStr, textX + 24, curY);
+            doc.text(routeStr, textX + 40, curY);
+            doc.text(depStr, textX + 58, curY);
+            doc.text(arrStr, textX + 72, curY);
           } else {
             doc.text(fl, textX, curY);
           }
-          curY += 3.8;
+          curY += 4.5;
         });
 
         // 3. Draw Baggage & Inclusions
         if (itemInfo.bagAndIncLines.length > 0) {
-          curY += 1.8;
+          curY += 2.0;
           doc.setFont('helvetica', 'normal');
-          doc.setFontSize(7.8);
+          doc.setFontSize(9.2);
           doc.setTextColor(45, 45, 45);
           itemInfo.bagAndIncLines.forEach((bl: string) => {
             doc.text(bl, textX, curY);
-            curY += 3.6;
+            curY += 4.3;
           });
         }
       }
@@ -1181,7 +1175,6 @@ export async function generateQuotationPDF(quotation: any, company: any, custome
   const quotePnr = extractPNR(quotation);
 
   const metaLabels = [
-    { label: 'CUSTOMER ID :', val: customer?.customerId || quotation.customerId || '-' },
     { label: 'ESTIMATE DATE :', val: quotation.quotationDate || new Date().toISOString().slice(0, 10) },
     { label: 'EXPIRE DATE :', val: quotation.validUntil || quotation.quotationDate || new Date().toISOString().slice(0, 10) },
     { label: 'BOOKING RF. :', val: quotePnr },
@@ -1212,11 +1205,8 @@ export async function generateQuotationPDF(quotation: any, company: any, custome
       'TK'
     ).toUpperCase();
 
-    let pType = (item.passengerName || 'ADULT').toUpperCase().trim();
-    if (pType.includes('/') || pType.length > 15) {
-      pType = 'ADULT';
-    }
-    const title = `${airlineCode} ${pType}`;
+    const rawItemName = (item.airlineName || item.itemName || '').toUpperCase().trim();
+    const title = rawItemName || (airlineCode ? `${airlineCode} ADULT` : (item.route || 'ITEM').toUpperCase().trim());
 
     // 2. Flight description segments
     const descLines: string[] = [];
@@ -1306,7 +1296,7 @@ export async function generateQuotationPDF(quotation: any, company: any, custome
     styles: {
       font: 'helvetica',
       fontStyle: 'normal',
-      fontSize: 8.2,
+      fontSize: 9.5,
       textColor: [30, 30, 30],
       cellPadding: { top: 4.5, bottom: 4.5, left: 3, right: 3 },
       overflow: 'linebreak',
@@ -1364,14 +1354,14 @@ export async function generateQuotationPDF(quotation: any, company: any, custome
 
         // 1. Draw Title Line: e.g. "TK ADULT" or "QR ADULT"
         doc.setFont('helvetica', 'bold');
-        doc.setFontSize(8.5);
+        doc.setFontSize(10.5);
         doc.setTextColor(20, 20, 20);
         doc.text(itemInfo.title, textX, curY);
-        curY += 4.5;
+        curY += 5.0;
 
         // 2. Draw Flight Segments with strict tabular column alignment
         doc.setFont('helvetica', 'normal');
-        doc.setFontSize(8.0);
+        doc.setFontSize(9.5);
         doc.setTextColor(30, 30, 30);
 
         itemInfo.flightLines.forEach((fl: string, fIdx: number) => {
@@ -1387,26 +1377,26 @@ export async function generateQuotationPDF(quotation: any, company: any, custome
             // Perfectly aligned fixed X offsets for each column
             doc.text(segNum, textX + 0, curY);
             doc.text(flightCode, textX + 5, curY);
-            doc.text(dateStr, textX + 22, curY);
-            doc.text(routeStr, textX + 36, curY);
-            doc.text(depStr, textX + 52, curY);
-            doc.text(arrStr, textX + 65, curY);
+            doc.text(dateStr, textX + 24, curY);
+            doc.text(routeStr, textX + 40, curY);
+            doc.text(depStr, textX + 58, curY);
+            doc.text(arrStr, textX + 72, curY);
           } else {
             // General or non-standard description line
             doc.text(fl, textX, curY);
           }
-          curY += 3.8;
+          curY += 4.5;
         });
 
         // 3. Draw Baggage & Inclusions
         if (itemInfo.bagAndIncLines.length > 0) {
-          curY += 1.8;
+          curY += 2.0;
           doc.setFont('helvetica', 'normal');
-          doc.setFontSize(7.8);
+          doc.setFontSize(9.2);
           doc.setTextColor(45, 45, 45);
           itemInfo.bagAndIncLines.forEach((bl: string) => {
             doc.text(bl, textX, curY);
-            curY += 3.6;
+            curY += 4.3;
           });
         }
       }
