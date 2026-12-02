@@ -948,15 +948,15 @@ function BillsContent() {
                   </button>
                 </div>
 
-                <div className="space-y-2">
+                <div className="space-y-2.5">
                   {items.map((it, idx) => (
-                    <div key={idx} className="flex items-center space-x-2">
-                      <input
-                        type="text"
+                    <div key={idx} className="flex items-start space-x-2">
+                      <textarea
+                        rows={3}
                         placeholder="Item description..."
                         value={it.description}
                         onChange={(e) => handleItemChange(idx, 'description', e.target.value)}
-                        className="flex-3 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs"
+                        className="flex-1 min-w-0 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs leading-relaxed resize-y min-h-[72px]"
                       />
                       <input
                         type="number"
@@ -974,13 +974,13 @@ function BillsContent() {
                         onChange={(e) => handleItemChange(idx, 'unitPrice', e.target.value)}
                         className="w-28 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs font-mono"
                       />
-                      <div className="w-24 text-right font-mono font-bold text-xs">
+                      <div className="w-24 text-right font-mono font-bold text-xs pt-2">
                         {currency} {it.total.toLocaleString(undefined, { minimumFractionDigits: 2 })}
                       </div>
                       <button
                         type="button"
                         onClick={() => removeItemRow(idx)}
-                        className="p-1.5 text-slate-400 hover:text-rose-500"
+                        className="p-2 text-slate-400 hover:text-rose-500"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
