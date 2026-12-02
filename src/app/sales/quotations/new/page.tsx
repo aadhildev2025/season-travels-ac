@@ -1383,6 +1383,33 @@ function QuotationFormContent() {
                   <Plus className="w-3.5 h-3.5" />
                   <span>Add Item Option</span>
                 </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setItems([
+                      {
+                        airlineCode: '',
+                        airlineName: '',
+                        logoUrl: '',
+                        imageUrl: '',
+                        flightNumber: '',
+                        description: '',
+                        baggage: '',
+                        inclusions: '',
+                        quantity: 1,
+                        rate: 0,
+                        discount: 0,
+                        total: 0,
+                        vendorCost: 0,
+                      },
+                    ]);
+                    setActiveDropdownIdx(null);
+                  }}
+                  className="px-3 py-1.5 bg-rose-50 dark:bg-rose-950/50 hover:bg-rose-100 text-rose-600 dark:text-rose-400 font-semibold text-xs rounded-xl flex items-center space-x-1.5 transition cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>Clear</span>
+                </button>
                 <span className="text-xs text-slate-500 dark:text-slate-400">
                   {items.length} flight option(s) in quotation
                 </span>
