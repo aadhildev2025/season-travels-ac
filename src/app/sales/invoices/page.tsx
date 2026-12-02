@@ -1437,20 +1437,20 @@ export default function InvoicesPage() {
                                         }}
                                         className="rounded border-slate-300 text-purple-600 focus:ring-purple-500"
                                       />
-                                      <div className="flex-1 min-w-0 flex items-center gap-3">
-                                        <div className="truncate shrink-0 max-w-[180px]">
+                                      <div className="flex-1 min-w-0 flex items-start gap-3">
+                                        <div className="truncate shrink-0 w-28 sm:w-32 pt-1">
                                           <span className="font-bold text-slate-800 dark:text-slate-100">
                                             {it.airlineName || it.route || `Item #${idx + 1}`}
                                           </span>
                                         </div>
                                         {!alreadyPaid && (
-                                          <input
-                                            type="text"
+                                          <textarea
+                                            rows={2}
                                             disabled={!checked}
                                             value={itemVendorDescriptions[idx] || ''}
                                             onChange={(e) => setItemVendorDescriptions((prev) => ({ ...prev, [idx]: e.target.value }))}
                                             placeholder="Description for Bill PDF..."
-                                            className="flex-1 min-w-[140px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg py-1 px-2.5 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:border-purple-500 disabled:opacity-50"
+                                            className="flex-1 min-w-[140px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg py-1.5 px-2.5 text-xs font-mono text-slate-800 dark:text-slate-100 focus:outline-none focus:border-purple-500 disabled:opacity-50 leading-snug resize-y min-h-[44px]"
                                           />
                                         )}
                                       </div>
