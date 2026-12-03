@@ -1556,6 +1556,30 @@ function QuotationFormContent() {
                     {displayCurrency} {totalAmount.toLocaleString(undefined, { minimumFractionDigits: 2 })}
                   </span>
                 </div>
+
+                {!isInvoiceMode && (
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={hideTotalOnPdf}
+                    onClick={() => setHideTotalOnPdf((prev) => !prev)}
+                    className="inline-flex items-center space-x-2 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer select-none transition"
+                    title="Toggle to hide total on Quotation PDF"
+                  >
+                    <span
+                      className={`relative inline-flex h-4 w-7 shrink-0 items-center rounded-full transition-colors ${
+                        hideTotalOnPdf ? 'bg-sky-500' : 'bg-slate-300 dark:bg-slate-700'
+                      }`}
+                    >
+                      <span
+                        className={`inline-block h-3 w-3 transform rounded-full bg-white transition-transform ${
+                          hideTotalOnPdf ? 'translate-x-3.5' : 'translate-x-0.5'
+                        }`}
+                      />
+                    </span>
+                    <span>Hide Total in PDF</span>
+                  </button>
+                )}
               </div>
             </div>
           </div>
@@ -1603,18 +1627,6 @@ function QuotationFormContent() {
             >
               Cancel
             </Link>
-
-            {!isInvoiceMode && (
-              <label className="inline-flex items-center space-x-2 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer select-none">
-                <input
-                  type="checkbox"
-                  checked={hideTotalOnPdf}
-                  onChange={(e) => setHideTotalOnPdf(e.target.checked)}
-                  className="rounded border-slate-300 text-sky-600 focus:ring-sky-500"
-                />
-                <span>Hide Grand Total on PDF</span>
-              </label>
-            )}
 
             {isEditing ? (
               <button
