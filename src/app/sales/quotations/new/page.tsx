@@ -1533,30 +1533,7 @@ function QuotationFormContent() {
                 </span>
               </div>
 
-              <div className="flex items-center space-x-6 text-xs">
-                <div>
-                  <span className="text-slate-500 dark:text-slate-400">Subtotal: </span>
-                  <span className="font-mono font-semibold text-slate-800 dark:text-slate-200">
-                    {displayCurrency} {subtotal.toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                  </span>
-                </div>
-
-                {totalDiscount > 0 && (
-                  <div>
-                    <span className="text-rose-500">Discount: </span>
-                    <span className="font-mono font-semibold text-rose-600 dark:text-rose-400">
-                      -{displayCurrency} {totalDiscount.toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                    </span>
-                  </div>
-                )}
-
-                <div className="text-sm font-bold text-slate-900 dark:text-white flex items-center space-x-1.5 bg-sky-50 dark:bg-sky-950/60 px-3 py-1.5 rounded-xl border border-sky-200 dark:border-sky-800/80">
-                  <span>Grand Total:</span>
-                  <span className="text-sky-600 dark:text-sky-400 font-mono">
-                    {displayCurrency} {totalAmount.toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                  </span>
-                </div>
-
+              <div className="flex flex-wrap items-center gap-4 text-xs">
                 {!isInvoiceMode && (
                   <button
                     type="button"
@@ -1580,6 +1557,29 @@ function QuotationFormContent() {
                     <span>Hide Total in PDF</span>
                   </button>
                 )}
+
+                <div>
+                  <span className="text-slate-500 dark:text-slate-400">Subtotal: </span>
+                  <span className="font-mono font-semibold text-slate-800 dark:text-slate-200">
+                    {displayCurrency} {subtotal.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                  </span>
+                </div>
+
+                {totalDiscount > 0 && (
+                  <div>
+                    <span className="text-rose-500">Discount: </span>
+                    <span className="font-mono font-semibold text-rose-600 dark:text-rose-400">
+                      -{displayCurrency} {totalDiscount.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                    </span>
+                  </div>
+                )}
+
+                <div className="text-sm font-bold text-slate-900 dark:text-white flex items-center space-x-1.5 bg-sky-50 dark:bg-sky-950/60 px-3 py-1.5 rounded-xl border border-sky-200 dark:border-sky-800/80">
+                  <span>Grand Total:</span>
+                  <span className="text-sky-600 dark:text-sky-400 font-mono">
+                    {displayCurrency} {totalAmount.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                  </span>
+                </div>
               </div>
             </div>
           </div>
