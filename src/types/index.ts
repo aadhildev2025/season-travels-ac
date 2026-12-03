@@ -279,7 +279,8 @@ export interface IQuotation {
   quotationDate: string;
   validUntil: string;
   expiryHours?: number;
-  quotePaymentStatus?: 'PAID' | 'DUE';
+  quotePaymentStatus?: string;
+  hideTotalOnPdf?: boolean;
   currency: string;
   exchangeRate: number;
   baseCurrency: string;
@@ -368,8 +369,8 @@ export interface IInvoice {
     date: string;
     note?: string;
   }[];
-  quotePaymentStatus?: 'PAID' | 'DUE';
-  paymentStatus: 'DRAFT' | 'ISSUED' | 'PARTIALLY_PAID' | 'PAID' | 'OVERDUE' | 'CANCELLED';
+  quotePaymentStatus?: string;
+  paymentStatus: string;
   notes?: string;
   terms?: string;
   createdBy: string;

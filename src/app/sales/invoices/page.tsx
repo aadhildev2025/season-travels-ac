@@ -9,6 +9,7 @@ import { CountryFlag } from '@/components/ui/CountryFlag';
 import { fetchApi, getCachedApiData, getCachedData, hasCachedApiData, withBasePath } from '@/lib/client-api';
 import { generateInvoicePDF, extractPNR } from '@/lib/pdf-generator';
 import { exportToExcel } from '@/lib/excel-export';
+import { createZipBlob, triggerBlobDownload } from '@/lib/zip-export';
 import { getAirlineLogoUrl } from '@/lib/countries';
 import {
   Receipt,
@@ -52,7 +53,7 @@ export default function InvoicesPage() {
   const [paymentModalOpen, setPaymentModalOpen] = useState(false);
   const [selectedInvoice, setSelectedInvoice] = useState<any>(null);
   const [paymentAmount, setPaymentAmount] = useState<number>(0);
-  const [paymentMethod, setPaymentMethod] = useState<'CASH' | 'BANK_TRANSFER' | 'CARD' | 'ONLINE' | 'OTHER'>('BANK_TRANSFER');
+  const [paymentMethod, setPaymentMethod] = useState<string>('SWISH');
   const [referenceNumber, setReferenceNumber] = useState('');
   const [recording, setRecording] = useState(false);
   const [error, setError] = useState('');
@@ -66,13 +67,18 @@ export default function InvoicesPage() {
 
   // Vendor cost tracking state (per invoice detail view)
   const [vendorCostVendorId, setVendorCostVendorId] = useState('');
-  const [vendorCostPaymentMethod, setVendorCostPaymentMethod] = useState('BANK_TRANSFER');
+  const [vendorCostPaymentMethod, setVendorCostPaymentMethod] = useState('TRUSTLY_PAYMENT');
   const [vendorCostDate, setVendorCostDate] = useState(() => new Date().toISOString().split('T')[0]);
   const [vendorBillNumber, setVendorBillNumber] = useState('');
+  const [vendorCostDraft, setVendorCostDraft] = useState(false);
   const [itemVendorDescriptions, setItemVendorDescriptions] = useState<Record<number, string>>({});
   const [selectedVendorItemIndices, setSelectedVendorItemIndices] = useState<number[]>([]);
   const [itemVendorAmounts, setItemVendorAmounts] = useState<Record<number, number>>({});
   const [savingVendorCost, setSavingVendorCost] = useState(false);
+
+  // Bulk select & export state
+  const [selectedInvoiceIds, setSelectedInvoiceIds] = useState<string[]>([]);
+  const [bulkDownloading, setBulkDownloading] = useState(false);
 
   // Direct Create Invoice (without quote) state
   const [createInvoiceOpen, setCreateInvoiceOpen] = useState(false);
@@ -311,7 +317,8 @@ export default function InvoicesPage() {
         vendorCostVendorId,
         vendorCostAmount: totalBatchAmount,
         vendorCostDate,
-        vendorCostPaid: true,
+        vendorCostPaid: !vendorCostDraft,
+        vendorCostDraft,
         vendorCostPaymentMethod,
         vendorBillNumber: vendorBillNumber.trim(),
         vendorCostItems: vendorCostItemsPayload,
@@ -319,6 +326,7 @@ export default function InvoicesPage() {
     });
     if (res.success) {
       setVendorBillNumber('');
+      setVendorCostDraft(false);
       setItemVendorDescriptions({});
       const updatedInv = res.data?.invoice;
       if (updatedInv) {
@@ -518,6 +526,93 @@ export default function InvoicesPage() {
     }
   };
 
+  const handleBulkDownloadCombinedPDF = async () => {
+    const selected = filteredInvoices.filter((inv) => selectedInvoiceIds.includes(inv._id));
+    if (selected.length === 0) return;
+    setBulkDownloading(true);
+    try {
+      const { default: jsPDF } = await import('jspdf');
+      let combinedDoc: any = null;
+      for (const inv of selected) {
+        const cust = customers.find((c) => c.customerId === inv.customerId || c._id === inv.customerId);
+        const invPayments = payments.filter((p: any) => p.invoiceId === inv._id);
+        const doc = await generateInvoicePDF(
+          inv,
+          selectedCompany,
+          cust || {
+            displayName: inv.customerName || inv.customerId,
+            fullName: inv.customerName || inv.customerId,
+            email: inv.customerEmail,
+            mobile: inv.customerMobile,
+          },
+          undefined,
+          invPayments,
+          combinedDoc ? { existingDoc: combinedDoc } : undefined
+        );
+        if (!combinedDoc) combinedDoc = doc;
+
+        // Append image attachments (JPG/PNG) onto extra pages inside the combined PDF
+        const atts: any[] = Array.isArray(inv.attachments) ? inv.attachments : [];
+        for (const att of atts) {
+          if (att?.dataUrl && /^data:image\/(png|jpe?g)/i.test(att.dataUrl)) {
+            combinedDoc.addPage();
+            const fmt = att.dataUrl.includes('png') ? 'PNG' : 'JPEG';
+            try {
+              combinedDoc.addImage(att.dataUrl, fmt, 10, 10, 190, 270, undefined, 'FAST');
+            } catch {}
+          }
+        }
+      }
+      if (combinedDoc) {
+        combinedDoc.save(`Invoices-Combined-${new Date().toISOString().split('T')[0]}.pdf`);
+      }
+    } finally {
+      setBulkDownloading(false);
+    }
+  };
+
+  const handleBulkDownloadZip = async () => {
+    const selected = filteredInvoices.filter((inv) => selectedInvoiceIds.includes(inv._id));
+    if (selected.length === 0) return;
+    setBulkDownloading(true);
+    try {
+      const entries: { name: string; data: Uint8Array }[] = [];
+      for (const inv of selected) {
+        const cust = customers.find((c) => c.customerId === inv.customerId || c._id === inv.customerId);
+        const invPayments = payments.filter((p: any) => p.invoiceId === inv._id);
+        const doc = await generateInvoicePDF(
+          inv,
+          selectedCompany,
+          cust || {
+            displayName: inv.customerName || inv.customerId,
+            fullName: inv.customerName || inv.customerId,
+            email: inv.customerEmail,
+            mobile: inv.customerMobile,
+          },
+          undefined,
+          invPayments
+        );
+        const pdfBytes = new Uint8Array(doc.output('arraybuffer'));
+        entries.push({ name: `${inv.invoiceNumber || inv._id}.pdf`, data: pdfBytes });
+
+        const atts: any[] = Array.isArray(inv.attachments) ? inv.attachments : [];
+        atts.forEach((att, idx) => {
+          if (att?.dataUrl && att.dataUrl.includes(',')) {
+            const b64 = att.dataUrl.split(',')[1];
+            const binStr = atob(b64);
+            const bytes = new Uint8Array(binStr.length);
+            for (let j = 0; j < binStr.length; j++) bytes[j] = binStr.charCodeAt(j);
+            entries.push({ name: `${inv.invoiceNumber}-attachment-${idx + 1}-${att.name || 'file'}`, data: bytes });
+          }
+        });
+      }
+      const zipBlob = createZipBlob(entries);
+      triggerBlobDownload(zipBlob, `Invoices-${new Date().toISOString().split('T')[0]}.zip`);
+    } finally {
+      setBulkDownloading(false);
+    }
+  };
+
   const handleExportExcel = () => {
     const data = invoices.map(i => ({
       'Invoice Number': i.invoiceNumber,
@@ -667,7 +762,29 @@ export default function InvoicesPage() {
               </p>
             </div>
 
-            <div className="flex items-center space-x-2.5 self-start">
+            <div className="flex flex-wrap items-center gap-2 self-start">
+              {!viewInvoice && selectedInvoiceIds.length > 0 && (
+                <>
+                  <button
+                    type="button"
+                    disabled={bulkDownloading}
+                    onClick={handleBulkDownloadCombinedPDF}
+                    className="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-xs font-semibold rounded-xl flex items-center space-x-1.5 transition shadow-sm cursor-pointer"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>{bulkDownloading ? 'Preparing...' : `Download 1 PDF (${selectedInvoiceIds.length})`}</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={bulkDownloading}
+                    onClick={handleBulkDownloadZip}
+                    className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-semibold rounded-xl flex items-center space-x-1.5 transition shadow-sm cursor-pointer"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>{bulkDownloading ? 'Preparing...' : `Download ZIP (${selectedInvoiceIds.length})`}</span>
+                  </button>
+                </>
+              )}
               <button
                 onClick={() => router.push('/sales/quotations/new?mode=invoice')}
                 className="px-3.5 py-2 bg-sky-500 hover:bg-sky-600 text-white text-xs font-semibold rounded-xl flex items-center space-x-1.5 transition shadow-sm shadow-sky-500/20 cursor-pointer"
@@ -685,7 +802,8 @@ export default function InvoicesPage() {
             </div>
           </div>
 
-          {/* 5 Invoice KPI Summary Cards */}
+          {/* 5 Invoice KPI Summary Cards (hidden when an invoice detail view is open) */}
+          {!viewInvoice && (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
             {/* 1. Total Outstanding Receivables */}
             <div
@@ -783,6 +901,7 @@ export default function InvoicesPage() {
               </div>
             </div>
           </div>
+          )}
 
           {/* Country Filter Selector */}
           <div className="flex flex-wrap items-center gap-2">
@@ -1524,11 +1643,10 @@ export default function InvoicesPage() {
                             onChange={(e) => setVendorCostPaymentMethod(e.target.value)}
                             className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl py-1.5 px-3 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:border-purple-500 cursor-pointer"
                           >
-                            <option value="BANK_TRANSFER">Bank Transfer</option>
-                            <option value="CARD">Card</option>
-                            <option value="CASH">Cash</option>
-                            <option value="ONLINE">Online</option>
-                            <option value="OTHER">Other</option>
+                            <option value="TRUSTLY_PAYMENT">Trustly Payment</option>
+                            <option value="BANKGIRO">Bankgiro</option>
+                            <option value="CARD_PAYMENT">Card Payment</option>
+                            <option value="IBAN_TRANSFER">IBAN Transfer</option>
                           </select>
                         </div>
 
@@ -1562,14 +1680,25 @@ export default function InvoicesPage() {
                             ) : null;
                           })()}
                         </div>
-                        <button
-                          type="button"
-                          disabled={savingVendorCost}
-                          onClick={handleSaveVendorCost}
-                          className="px-4 py-2 bg-purple-500 hover:bg-purple-600 active:bg-purple-700 disabled:opacity-50 text-white font-semibold text-xs rounded-xl shadow-sm shadow-purple-500/20 transition cursor-pointer whitespace-nowrap"
-                        >
-                          {savingVendorCost ? 'Saving...' : 'Save Vendor Cost'}
-                        </button>
+                        <div className="flex items-center space-x-3">
+                          <label className="inline-flex items-center space-x-2 text-xs text-slate-600 dark:text-slate-300 cursor-pointer select-none">
+                            <input
+                              type="checkbox"
+                              checked={vendorCostDraft}
+                              onChange={(e) => setVendorCostDraft(e.target.checked)}
+                              className="rounded border-slate-300 text-amber-500 focus:ring-amber-500"
+                            />
+                            <span className="font-semibold">Save as Draft (in Bills)</span>
+                          </label>
+                          <button
+                            type="button"
+                            disabled={savingVendorCost}
+                            onClick={handleSaveVendorCost}
+                            className="px-4 py-2 bg-purple-500 hover:bg-purple-600 active:bg-purple-700 disabled:opacity-50 text-white font-semibold text-xs rounded-xl shadow-sm shadow-purple-500/20 transition cursor-pointer whitespace-nowrap"
+                          >
+                            {savingVendorCost ? 'Saving...' : vendorCostDraft ? 'Save Bill as Draft' : 'Save Vendor Cost'}
+                          </button>
+                        </div>
                       </div>
                     </>
                   )}
@@ -1646,6 +1775,21 @@ export default function InvoicesPage() {
               <table className="w-full text-left text-xs text-slate-700 dark:text-slate-300">
                 <thead className="bg-slate-100/80 dark:bg-slate-950/80 text-slate-600 dark:text-slate-400 uppercase text-[10px] tracking-wider border-b border-slate-200 dark:border-slate-800">
                   <tr>
+                    <th className="p-4 w-10" onClick={(e) => e.stopPropagation()}>
+                      <input
+                        type="checkbox"
+                        checked={filteredInvoices.length > 0 && filteredInvoices.every((inv) => selectedInvoiceIds.includes(inv._id))}
+                        onChange={(e) => {
+                          if (e.target.checked) {
+                            setSelectedInvoiceIds(filteredInvoices.map((inv) => inv._id));
+                          } else {
+                            setSelectedInvoiceIds([]);
+                          }
+                        }}
+                        className="rounded border-slate-300 text-sky-600 focus:ring-sky-500 cursor-pointer"
+                        title="Select All Invoices"
+                      />
+                    </th>
                     <th className="p-4">Date</th>
                     <th className="p-4">Invoice #</th>
                     <th className="p-4">Booking Reference</th>
@@ -1659,11 +1803,11 @@ export default function InvoicesPage() {
                 <tbody className="divide-y divide-slate-200/60 dark:divide-slate-800/50">
                   {loading ? (
                     <tr>
-                      <td colSpan={8} className="p-8 text-center text-slate-400">Loading invoices...</td>
+                      <td colSpan={9} className="p-8 text-center text-slate-400">Loading invoices...</td>
                     </tr>
                   ) : filteredInvoices.length === 0 ? (
                     <tr>
-                      <td colSpan={8} className="p-8 text-center text-slate-400 italic">
+                      <td colSpan={9} className="p-8 text-center text-slate-400 italic">
                         {statusFilter !== 'ALL' ? 'No invoices match the selected filter.' : 'No invoices issued for this company yet.'}
                       </td>
                     </tr>
@@ -1674,6 +1818,20 @@ export default function InvoicesPage() {
                         onClick={() => handleOpenViewInvoice(inv)}
                         className="hover:bg-sky-50/60 dark:hover:bg-slate-800/40 transition cursor-pointer group"
                       >
+                        <td className="p-4 w-10" onClick={(e) => e.stopPropagation()}>
+                          <input
+                            type="checkbox"
+                            checked={selectedInvoiceIds.includes(inv._id)}
+                            onChange={(e) => {
+                              if (e.target.checked) {
+                                setSelectedInvoiceIds((prev) => [...prev, inv._id]);
+                              } else {
+                                setSelectedInvoiceIds((prev) => prev.filter((id) => id !== inv._id));
+                              }
+                            }}
+                            className="rounded border-slate-300 text-sky-600 focus:ring-sky-500 cursor-pointer"
+                          />
+                        </td>
                         <td className="p-4 text-slate-500 dark:text-slate-400 whitespace-nowrap">
                           <div className="font-medium text-slate-800 dark:text-slate-200">{inv.invoiceDate}</div>
                           {inv.dueDate && (
@@ -1937,10 +2095,12 @@ export default function InvoicesPage() {
                       onChange={(e: any) => setPaymentMethod(e.target.value)}
                       className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-slate-800 dark:text-slate-100"
                     >
+                      <option value="SWISH">Swish</option>
+                      <option value="BANKGIRO">Bankgiro</option>
                       <option value="BANK_TRANSFER">Bank Transfer</option>
-                      <option value="CASH">Cash</option>
-                      <option value="CARD">Credit / Debit Card</option>
-                      <option value="ONLINE">Online Payment</option>
+                      <option value="PAYMENT_LINK_NEXI">Payment Link - Nexi</option>
+                      <option value="PAYMENT_LINK_RV">Payment Link - RV</option>
+                      <option value="IBAN_TRANSFER">IBAN-Transfer</option>
                       <option value="OTHER">Other</option>
                     </select>
                   </div>

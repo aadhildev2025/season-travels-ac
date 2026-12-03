@@ -105,7 +105,10 @@ function QuotationFormContent() {
     new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().split('T')[0]
   );
   const [expiryHours, setExpiryHours] = useState<number>(24);
-  const [quotePaymentStatus, setQuotePaymentStatus] = useState<'PAID' | 'DUE'>('DUE');
+  const [quotePaymentStatus, setQuotePaymentStatus] = useState<string>('DUE');
+  const [hideTotalOnPdf, setHideTotalOnPdf] = useState<boolean>(false);
+  const [customerSearch, setCustomerSearch] = useState<string>('');
+  const [customerDropdownOpen, setCustomerDropdownOpen] = useState<boolean>(false);
   const [existingStatus, setExistingStatus] = useState<string>('');
   const [convertedInvoiceId, setConvertedInvoiceId] = useState<string>('');
   const [currency, setCurrency] = useState('SEK');
@@ -201,7 +204,7 @@ function QuotationFormContent() {
           setReferenceNumber(inv.bookingReference || inv.pnr || '');
           setQuotationDate(inv.invoiceDate || '');
           setValidUntil(inv.dueDate || '');
-          setQuotePaymentStatus(inv.quotePaymentStatus === 'PAID' || inv.paymentStatus === 'PAID' ? 'PAID' : 'DUE');
+          setQuotePaymentStatus(inv.quotePaymentStatus || inv.paymentStatus || 'DUE');
           setSalesperson(inv.salesperson || '');
           setSubject(inv.subject || '');
           setNotes(inv.notes || '');
@@ -253,7 +256,8 @@ function QuotationFormContent() {
           setQuotationDate(q.quotationDate || '');
           setValidUntil(q.validUntil || '');
           setExpiryHours(Number(q.expiryHours) || 24);
-          setQuotePaymentStatus(q.quotePaymentStatus === 'PAID' ? 'PAID' : 'DUE');
+          setQuotePaymentStatus(q.quotePaymentStatus || 'DUE');
+          setHideTotalOnPdf(Boolean(q.hideTotalOnPdf));
           setExistingStatus(q.status || '');
           setConvertedInvoiceId(q.convertedInvoiceId || '');
           setSalesperson(q.salesperson || '');
@@ -722,7 +726,7 @@ function QuotationFormContent() {
         invoiceDate: quotationDate,
         dueDate: validUntil,
         quotePaymentStatus,
-        paymentStatus: status === 'DRAFT' ? 'DRAFT' : (quotePaymentStatus === 'PAID' ? 'PAID' : 'ISSUED'),
+        paymentStatus: status === 'DRAFT' ? 'DRAFT' : quotePaymentStatus,
         currency: currency || selectedCompany.defaultCurrency || 'SEK',
         exchangeRate: 1,
         items: items.map((it) => ({
@@ -804,6 +808,7 @@ function QuotationFormContent() {
       validUntil,
       expiryHours,
       quotePaymentStatus,
+      hideTotalOnPdf,
       currency: currency || selectedCompany.defaultCurrency || 'SEK',
       exchangeRate: 1,
       items: items.map((it) => ({
@@ -923,7 +928,19 @@ function QuotationFormContent() {
 
             {/* Top Quick Actions */}
             <div className="flex items-center space-x-2.5">
-              {isEditing ? (
+              {!isInvoiceMode && (
+              <label className="inline-flex items-center space-x-2 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={hideTotalOnPdf}
+                  onChange={(e) => setHideTotalOnPdf(e.target.checked)}
+                  className="rounded border-slate-300 text-sky-600 focus:ring-sky-500"
+                />
+                <span>Hide Grand Total on PDF</span>
+              </label>
+            )}
+
+            {isEditing ? (
                 <button
                   type="button"
                   disabled={saving}
@@ -973,33 +990,120 @@ function QuotationFormContent() {
             </h2>
 
             <div className="space-y-3">
-              {/* 1. Customer Selection with Quick-Add */}
-              <div>
-                <div className="flex items-center justify-between mb-0.5 max-w-md">
+              {/* 1. Searchable Customer Selection with Quick-Add */}
+              <div className="relative max-w-md">
+                <div className="flex items-center justify-between mb-0.5">
                   <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300">
-                    Select Customer Profile
+                    Search Existing Customer
                   </label>
                   <button
                     type="button"
-                    onClick={() => setCustomerModalOpen(true)}
+                    onClick={() => {
+                      if (customerSearch.trim() && !newFirstName) {
+                        const parts = customerSearch.trim().split(/\s+/);
+                        setNewFirstName(parts[0] || '');
+                        setNewLastName(parts.slice(1).join(' ') || '');
+                      }
+                      setCustomerModalOpen(true);
+                    }}
                     className="text-[11px] font-semibold text-sky-600 dark:text-sky-400 hover:text-sky-700 flex items-center space-x-1 cursor-pointer"
                   >
                     <Plus className="w-3 h-3" />
                     <span>New Customer</span>
                   </button>
                 </div>
-                <select
-                  value={customerId}
-                  onChange={(e) => handleCustomerSelect(e.target.value)}
-                  className="w-full max-w-md bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg py-1.5 px-3 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500 cursor-pointer"
-                >
-                  <option value="">-- Choose Existing Customer --</option>
-                  {customers.map((c) => (
-                    <option key={c._id || c.customerId} value={c.customerId || c._id}>
-                      {c.displayName || c.fullName} {c.companyName ? `(${c.companyName})` : ''} - {c.email || c.mobile}
-                    </option>
-                  ))}
-                </select>
+                <input
+                  type="text"
+                  value={customerDropdownOpen ? customerSearch : (customerName ? `${customerName}${customerCompanyName ? ` (${customerCompanyName})` : ''}` : customerSearch)}
+                  onFocus={() => {
+                    setCustomerDropdownOpen(true);
+                    setCustomerSearch('');
+                  }}
+                  onBlur={() => setTimeout(() => setCustomerDropdownOpen(false), 180)}
+                  onChange={(e) => {
+                    setCustomerSearch(e.target.value);
+                    setCustomerDropdownOpen(true);
+                  }}
+                  placeholder="Type customer name, company, email or phone..."
+                  className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg py-1.5 px-3 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500"
+                />
+                {customerDropdownOpen && (() => {
+                  const q = customerSearch.trim().toLowerCase();
+                  const matched = customers.filter((c) => {
+                    if (!q) return true;
+                    return (
+                      (c.displayName || '').toLowerCase().includes(q) ||
+                      (c.fullName || '').toLowerCase().includes(q) ||
+                      (c.companyName || '').toLowerCase().includes(q) ||
+                      (c.email || '').toLowerCase().includes(q) ||
+                      (c.mobile || '').toLowerCase().includes(q) ||
+                      (c.customerId || '').toLowerCase().includes(q)
+                    );
+                  });
+                  return (
+                    <div className="absolute z-50 left-0 right-0 mt-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-xl max-h-60 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
+                      {matched.length === 0 ? (
+                        <div className="p-3 text-center space-y-2">
+                          <div className="text-xs text-slate-500">No matching customer found</div>
+                          <button
+                            type="button"
+                            onMouseDown={(e) => {
+                              e.preventDefault();
+                              if (customerSearch.trim()) {
+                                const parts = customerSearch.trim().split(/\s+/);
+                                setNewFirstName(parts[0] || '');
+                                setNewLastName(parts.slice(1).join(' ') || '');
+                              }
+                              setCustomerDropdownOpen(false);
+                              setCustomerModalOpen(true);
+                            }}
+                            className="px-3 py-1.5 bg-sky-500 hover:bg-sky-600 text-white text-xs font-semibold rounded-lg inline-flex items-center space-x-1 cursor-pointer"
+                          >
+                            <Plus className="w-3.5 h-3.5" />
+                            <span>Add "{customerSearch.trim() || 'New Customer'}"</span>
+                          </button>
+                        </div>
+                      ) : (
+                        <>
+                          {matched.slice(0, 25).map((c) => (
+                            <button
+                              key={c._id || c.customerId}
+                              type="button"
+                              onMouseDown={(e) => {
+                                e.preventDefault();
+                                handleCustomerSelect(c.customerId || c._id);
+                                setCustomerSearch('');
+                                setCustomerDropdownOpen(false);
+                              }}
+                              className="w-full text-left px-3 py-2 hover:bg-sky-50 dark:hover:bg-sky-950/40 transition flex items-center justify-between gap-2 cursor-pointer"
+                            >
+                              <div className="min-w-0">
+                                <div className="font-semibold text-xs text-slate-900 dark:text-white truncate">
+                                  {c.displayName || c.fullName} {c.companyName ? `(${c.companyName})` : ''}
+                                </div>
+                                <div className="text-[10px] text-slate-500 font-mono truncate">
+                                  {c.email || c.mobile || c.customerId}
+                                </div>
+                              </div>
+                            </button>
+                          ))}
+                          <button
+                            type="button"
+                            onMouseDown={(e) => {
+                              e.preventDefault();
+                              setCustomerDropdownOpen(false);
+                              setCustomerModalOpen(true);
+                            }}
+                            className="w-full text-left px-3 py-2 text-xs font-semibold text-sky-600 dark:text-sky-400 hover:bg-sky-50 dark:hover:bg-sky-950/30 flex items-center space-x-1.5 cursor-pointer"
+                          >
+                            <Plus className="w-3.5 h-3.5" />
+                            <span>Add New Customer</span>
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  );
+                })()}
                 {customerName && (
                   <div className="mt-2 inline-flex flex-wrap items-center gap-2 px-3 py-1.5 rounded-lg bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800/70 text-[11px] text-slate-700 dark:text-slate-300">
                     <span className="font-bold text-slate-900 dark:text-white">{customerName}</span>
@@ -1155,14 +1259,18 @@ function QuotationFormContent() {
 
                 <div>
                   <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-0.5">
-                    Status (Paid / Due)
+                    Status
                   </label>
                   <select
                     value={quotePaymentStatus}
-                    onChange={(e) => setQuotePaymentStatus(e.target.value as 'PAID' | 'DUE')}
+                    onChange={(e) => setQuotePaymentStatus(e.target.value)}
                     className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg py-1.5 px-3 text-xs font-semibold text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500 cursor-pointer"
                   >
                     <option value="DUE">Due</option>
+                    <option value="HOLD">Hold</option>
+                    <option value="PARTLY_PAID">Partly Paid</option>
+                    <option value="REFUND_PROCESS">Refund process</option>
+                    <option value="OPEN_TICKET">Open ticket</option>
                     <option value="PAID">Paid</option>
                   </select>
                 </div>
@@ -1495,6 +1603,18 @@ function QuotationFormContent() {
             >
               Cancel
             </Link>
+
+            {!isInvoiceMode && (
+              <label className="inline-flex items-center space-x-2 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={hideTotalOnPdf}
+                  onChange={(e) => setHideTotalOnPdf(e.target.checked)}
+                  className="rounded border-slate-300 text-sky-600 focus:ring-sky-500"
+                />
+                <span>Hide Grand Total on PDF</span>
+              </label>
+            )}
 
             {isEditing ? (
               <button

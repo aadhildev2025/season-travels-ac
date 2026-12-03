@@ -186,9 +186,13 @@ export async function generateInvoicePDF(
   company: any,
   customer: any,
   quotation?: any,
-  payments?: any[]
+  payments?: any[],
+  options?: { existingDoc?: jsPDF }
 ) {
-  const doc = new jsPDF();
+  const doc = options?.existingDoc ? options.existingDoc : new jsPDF();
+  if (options?.existingDoc) {
+    doc.addPage();
+  }
   const currency = invoice.currency || quotation?.currency || company?.defaultCurrency || 'SEK';
 
   // Choose the most informative item list
@@ -706,8 +710,11 @@ export async function generateInvoicePDF(
   return doc;
 }
 
-export async function generateBillPDF(bill: any, company?: any, options?: { download?: boolean }) {
-  const doc = new jsPDF();
+export async function generateBillPDF(bill: any, company?: any, options?: { download?: boolean; existingDoc?: jsPDF }) {
+  const doc = options?.existingDoc ? options.existingDoc : new jsPDF();
+  if (options?.existingDoc) {
+    doc.addPage();
+  }
   const currency = bill.currency || company?.defaultCurrency || 'SEK';
   const billTotal = Number(bill.totalAmount) || 0;
   const billPaid = bill.status === 'PAID' ? billTotal : (Number(bill.paidAmount) || 0);
@@ -1429,44 +1436,47 @@ export async function generateQuotationPDF(quotation: any, company: any, custome
 
   const finalY = (doc as any).lastAutoTable.finalY + 3;
 
-  // 6. Subtotal & Total Block
-  // Sub Total
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8.5);
-  doc.setTextColor(60, 60, 60);
-  doc.text('Sub Total', 155, finalY + 5, { align: 'right' });
-  doc.setFontSize(7);
-  doc.setTextColor(120, 120, 120);
-  doc.text('(Tax Inclusive)', 155, finalY + 8.5, { align: 'right' });
+  // 6. Subtotal & Total Block (hidden if hideTotalOnPdf is enabled)
+  let totalBoxY = finalY;
+  if (!quotation.hideTotalOnPdf) {
+    // Sub Total
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8.5);
+    doc.setTextColor(60, 60, 60);
+    doc.text('Sub Total', 155, finalY + 5, { align: 'right' });
+    doc.setFontSize(7);
+    doc.setTextColor(120, 120, 120);
+    doc.text('(Tax Inclusive)', 155, finalY + 8.5, { align: 'right' });
 
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8.5);
-  doc.setTextColor(15, 23, 42);
-  const subtotal = quotation.subtotal || quotation.totalAmount || 0;
-  doc.text(
-    Number(subtotal).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
-    196,
-    finalY + 5,
-    { align: 'right' }
-  );
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8.5);
+    doc.setTextColor(15, 23, 42);
+    const subtotal = quotation.subtotal || quotation.totalAmount || 0;
+    doc.text(
+      Number(subtotal).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+      196,
+      finalY + 5,
+      { align: 'right' }
+    );
 
-  // Total Box with light gray fill
-  const totalBoxY = finalY + 12;
-  doc.setFillColor(245, 245, 245);
-  doc.rect(105, totalBoxY, 91, 8.5, 'F');
+    // Total Box with light gray fill
+    totalBoxY = finalY + 12;
+    doc.setFillColor(245, 245, 245);
+    doc.rect(105, totalBoxY, 91, 8.5, 'F');
 
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(9.5);
-  doc.setTextColor(15, 23, 42);
-  doc.text('Total', 155, totalBoxY + 5.8, { align: 'right' });
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(9.5);
+    doc.setTextColor(15, 23, 42);
+    doc.text('Total', 155, totalBoxY + 5.8, { align: 'right' });
 
-  const totalAmount = quotation.totalAmount || 0;
-  doc.text(
-    `${currency}${Number(totalAmount).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
-    194,
-    totalBoxY + 5.8,
-    { align: 'right' }
-  );
+    const totalAmount = quotation.totalAmount || 0;
+    doc.text(
+      `${currency}${Number(totalAmount).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+      194,
+      totalBoxY + 5.8,
+      { align: 'right' }
+    );
+  }
 
   // 7. Terms & Conditions
   const termsY = Math.max(totalBoxY + 16, 226);

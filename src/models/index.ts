@@ -279,7 +279,8 @@ const QuotationSchema = new Schema<IQuotation>({
   quotationDate: { type: String, required: true, index: true },
   validUntil: { type: String, required: true },
   expiryHours: { type: Number, default: 24 },
-  quotePaymentStatus: { type: String, enum: ['PAID', 'DUE'], default: 'DUE' },
+  quotePaymentStatus: { type: String, default: 'DUE' },
+  hideTotalOnPdf: { type: Boolean, default: false },
   currency: { type: String, required: true },
   exchangeRate: { type: Number, required: true, default: 1 },
   baseCurrency: { type: String, required: true },
@@ -373,8 +374,8 @@ const InvoiceSchema = new Schema<IInvoice>({
     ],
     default: [],
   },
-  quotePaymentStatus: { type: String, enum: ['PAID', 'DUE'], default: 'DUE' },
-  paymentStatus: { type: String, enum: ['DRAFT', 'ISSUED', 'PARTIALLY_PAID', 'PAID', 'OVERDUE', 'CANCELLED'], default: 'ISSUED' },
+  quotePaymentStatus: { type: String, default: 'DUE' },
+  paymentStatus: { type: String, default: 'ISSUED' },
   attachments: {
     type: [
       {
@@ -408,7 +409,7 @@ const PaymentSchema = new Schema<IPayment>({
   exchangeRate: { type: Number, required: true, default: 1 },
   baseCurrency: { type: String, required: true },
   baseAmount: { type: Number, required: true },
-  paymentMethod: { type: String, enum: ['CASH', 'BANK_TRANSFER', 'CARD', 'ONLINE', 'OTHER'], default: 'BANK_TRANSFER' },
+  paymentMethod: { type: String, default: 'BANK_TRANSFER' },
   bankAccount: { type: String },
   referenceNumber: { type: String },
   notes: { type: String },
@@ -480,7 +481,7 @@ const ExpenseSchema = new Schema<IExpense>({
   exchangeRate: { type: Number, required: true, default: 1 },
   baseCurrency: { type: String, required: true },
   baseAmount: { type: Number, required: true },
-  paymentMethod: { type: String, enum: ['CASH', 'BANK_TRANSFER', 'CARD', 'ONLINE', 'OTHER'], default: 'BANK_TRANSFER' },
+  paymentMethod: { type: String, default: 'BANK_TRANSFER' },
   referenceNumber: { type: String },
   attachmentUrl: { type: String },
   createdBy: { type: String, required: true },

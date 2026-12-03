@@ -7,6 +7,7 @@ import { Sidebar } from '@/components/layout/Sidebar';
 import { fetchApi, clearApiCache, getCachedData, hasCachedApiData } from '@/lib/client-api';
 import { IBill, IVendor } from '@/types';
 import { SEASON_TRAVELS_LOGO_BASE64 } from '@/lib/pdf-assets';
+import { createZipBlob, triggerBlobDownload } from '@/lib/zip-export';
 import {
   ShoppingBag,
   Plus,
@@ -65,6 +66,50 @@ function BillsContent() {
   const [sendingEmail, setSendingEmail] = useState(false);
   const [error, setError] = useState('');
   const [notification, setNotification] = useState('');
+  const [selectedBillIds, setSelectedBillIds] = useState<string[]>([]);
+  const [bulkDownloading, setBulkDownloading] = useState(false);
+
+  const handleBulkDownloadCombinedPDF = async () => {
+    const selected = filteredBills.filter((b) => b._id && selectedBillIds.includes(b._id));
+    if (selected.length === 0) return;
+    setBulkDownloading(true);
+    try {
+      const { generateBillPDF } = await import('@/lib/pdf-generator');
+      let combinedDoc: any = null;
+      for (const b of selected) {
+        const doc = await generateBillPDF(
+          b,
+          selectedCompany,
+          combinedDoc ? { download: false, existingDoc: combinedDoc } : { download: false }
+        );
+        if (!combinedDoc) combinedDoc = doc;
+      }
+      if (combinedDoc) {
+        combinedDoc.save(`Bills-Combined-${new Date().toISOString().split('T')[0]}.pdf`);
+      }
+    } finally {
+      setBulkDownloading(false);
+    }
+  };
+
+  const handleBulkDownloadZip = async () => {
+    const selected = filteredBills.filter((b) => b._id && selectedBillIds.includes(b._id));
+    if (selected.length === 0) return;
+    setBulkDownloading(true);
+    try {
+      const { generateBillPDF } = await import('@/lib/pdf-generator');
+      const entries: { name: string; data: Uint8Array }[] = [];
+      for (const b of selected) {
+        const doc = await generateBillPDF(b, selectedCompany, { download: false });
+        const pdfBytes = new Uint8Array(doc.output('arraybuffer'));
+        entries.push({ name: `${b.billNumber || b._id}.pdf`, data: pdfBytes });
+      }
+      const zipBlob = createZipBlob(entries);
+      triggerBlobDownload(zipBlob, `Bills-${new Date().toISOString().split('T')[0]}.zip`);
+    } finally {
+      setBulkDownloading(false);
+    }
+  };
 
   // Form states for new/edit bill
   const [billNumber, setBillNumber] = useState('');
@@ -353,7 +398,29 @@ function BillsContent() {
               </p>
             </div>
 
-            <div className="flex items-center space-x-2">
+            <div className="flex flex-wrap items-center gap-2">
+              {!viewBill && selectedBillIds.length > 0 && (
+                <>
+                  <button
+                    type="button"
+                    disabled={bulkDownloading}
+                    onClick={handleBulkDownloadCombinedPDF}
+                    className="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-xs font-semibold rounded-xl flex items-center space-x-1.5 transition shadow-sm cursor-pointer"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>{bulkDownloading ? 'Preparing...' : `Download 1 PDF (${selectedBillIds.length})`}</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={bulkDownloading}
+                    onClick={handleBulkDownloadZip}
+                    className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-semibold rounded-xl flex items-center space-x-1.5 transition shadow-sm cursor-pointer"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>{bulkDownloading ? 'Preparing...' : `Download ZIP (${selectedBillIds.length})`}</span>
+                  </button>
+                </>
+              )}
               <button
                 onClick={handleExport}
                 className="px-3.5 py-2 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold rounded-xl border border-slate-200 dark:border-slate-700 flex items-center space-x-2 transition shadow-sm cursor-pointer"
@@ -371,7 +438,8 @@ function BillsContent() {
             </div>
           </div>
 
-          {/* KPI Cards */}
+          {/* KPI Cards (hidden when a bill detail view is open) */}
+          {!viewBill && (
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div className="glass-card p-4 rounded-2xl border-l-4 border-l-sky-500 space-y-1">
               <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">Total Purchases</span>
@@ -397,6 +465,7 @@ function BillsContent() {
               <span className="text-[11px] text-slate-400">{paidBills.length} settled bill(s)</span>
             </div>
           </div>
+          )}
 
           {/* Filters & Search */}
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 bg-white dark:bg-slate-950 p-4 rounded-2xl border border-slate-200 dark:border-slate-800/80 shadow-sm">
@@ -758,11 +827,26 @@ function BillsContent() {
             <table className="w-full text-left text-xs text-slate-700 dark:text-slate-300">
               <thead className="bg-slate-100/80 dark:bg-slate-950/80 text-slate-600 dark:text-slate-400 uppercase text-[10px] tracking-wider border-b border-slate-200 dark:border-slate-800">
                 <tr>
+                  <th className="p-4 w-10" onClick={(e) => e.stopPropagation()}>
+                    <input
+                      type="checkbox"
+                      checked={filteredBills.length > 0 && filteredBills.every((b) => b._id && selectedBillIds.includes(b._id))}
+                      onChange={(e) => {
+                        if (e.target.checked) {
+                          setSelectedBillIds(filteredBills.map((b) => b._id).filter(Boolean) as string[]);
+                        } else {
+                          setSelectedBillIds([]);
+                        }
+                      }}
+                      className="rounded border-slate-300 text-sky-600 focus:ring-sky-500 cursor-pointer"
+                      title="Select All Bills"
+                    />
+                  </th>
                   <th className="p-4">Date / Due Date</th>
                   <th className="p-4">Order Ref</th>
                   <th className="p-4">Vendor</th>
-                  <th className="p-4">Bill #</th>
                   <th className="p-4 text-right">Total Amount</th>
+                  <th className="p-4 text-right">Due Balance</th>
                   <th className="p-4 text-center">Status</th>
                   <th className="p-4 text-center">Actions</th>
                 </tr>
@@ -770,22 +854,43 @@ function BillsContent() {
               <tbody className="divide-y divide-slate-200/60 dark:divide-slate-800/50">
                 {loading ? (
                   <tr>
-                    <td colSpan={7} className="p-8 text-center text-slate-400">Loading bills...</td>
+                    <td colSpan={8} className="p-8 text-center text-slate-400">Loading bills...</td>
                   </tr>
                 ) : filteredBills.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="p-12 text-center text-slate-400">
+                    <td colSpan={8} className="p-12 text-center text-slate-400">
                       <ShoppingBag className="w-8 h-8 mx-auto mb-2 opacity-40" />
                       <p>No bills found. Click "New Bill" to record a vendor purchase.</p>
                     </td>
                   </tr>
                 ) : (
-                  filteredBills.map((b) => (
+                  filteredBills.map((b) => {
+                    const totalAmt = Number(b.totalAmount || 0);
+                    const paidAmt = b.status === 'PAID' ? totalAmt : Number(b.paidAmount || 0);
+                    const dueBal = Math.max(0, totalAmt - paidAmt);
+                    const displayStatus = b.status === 'DRAFT' ? 'DRAFT' : (b.status === 'PAID' || dueBal <= 0 ? 'PAID' : 'DUE');
+
+                    return (
                     <tr
                       key={b._id}
                       onClick={() => setViewBill(b)}
                       className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition cursor-pointer"
                     >
+                      <td className="p-4 w-10" onClick={(e) => e.stopPropagation()}>
+                        <input
+                          type="checkbox"
+                          checked={Boolean(b._id && selectedBillIds.includes(b._id))}
+                          onChange={(e) => {
+                            if (!b._id) return;
+                            if (e.target.checked) {
+                              setSelectedBillIds((prev) => [...prev, b._id!]);
+                            } else {
+                              setSelectedBillIds((prev) => prev.filter((id) => id !== b._id));
+                            }
+                          }}
+                          className="rounded border-slate-300 text-sky-600 focus:ring-sky-500 cursor-pointer"
+                        />
+                      </td>
                       <td className="p-4 text-slate-500 font-mono">
                         <div>{b.billDate}</div>
                         {b.dueDate && <div className="text-[10px] text-slate-400">Due: {b.dueDate}</div>}
@@ -799,36 +904,27 @@ function BillsContent() {
                           <span>{b.vendorName || 'Vendor'}</span>
                         </div>
                       </td>
-                      <td className="p-4 font-mono font-bold text-sky-600 dark:text-sky-400">
-                        {b.billNumber}
-                      </td>
                       <td className="p-4 text-right font-mono font-bold text-slate-900 dark:text-slate-100">
-                        {b.currency} {Number(b.totalAmount || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                        {b.currency} {totalAmt.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                      </td>
+                      <td className="p-4 text-right font-mono font-bold text-amber-600 dark:text-amber-400">
+                        {b.currency} {dueBal.toLocaleString(undefined, { minimumFractionDigits: 2 })}
                       </td>
                       <td className="p-4 text-center">
                         <span
                           className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase ${
-                            b.status === 'PAID'
+                            displayStatus === 'PAID'
                               ? 'bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400'
-                              : b.status === 'OPEN'
+                              : displayStatus === 'DUE'
                               ? 'bg-amber-100 dark:bg-amber-500/20 text-amber-700 dark:text-amber-400'
                               : 'bg-slate-100 dark:bg-slate-800 text-slate-500'
                           }`}
                         >
-                          {b.status}
+                          {displayStatus}
                         </span>
                       </td>
                       <td className="p-4 text-center" onClick={(e) => e.stopPropagation()}>
                         <div className="flex items-center justify-center space-x-1.5">
-                          {b.status !== 'PAID' && (
-                            <button
-                              onClick={() => handleMarkAsPaid(b)}
-                              className="px-2 py-1 bg-emerald-500 hover:bg-emerald-600 text-white rounded-lg text-[10px] font-bold transition cursor-pointer"
-                              title="Mark as Paid"
-                            >
-                              Pay
-                            </button>
-                          )}
                           <button
                             onClick={() => handleOpenEditBill(b)}
                             className="p-1 hover:bg-sky-50 dark:hover:bg-sky-950/30 text-slate-400 hover:text-sky-500 rounded-lg transition cursor-pointer"
@@ -846,7 +942,8 @@ function BillsContent() {
                         </div>
                       </td>
                     </tr>
-                  ))
+                    );
+                  })
                 )}
               </tbody>
             </table>

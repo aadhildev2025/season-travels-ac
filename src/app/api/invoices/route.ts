@@ -400,6 +400,7 @@ export async function PUT(req: NextRequest) {
       vendorCostItems,
       vendorBillNumber,
       vendorDescription,
+      vendorCostDraft,
     } = body;
 
     if (!id) return jsonError('Invoice id is required', 400);
@@ -492,10 +493,12 @@ export async function PUT(req: NextRequest) {
       })),
     ];
 
+    const isDraftBill = Boolean(vendorCostDraft);
     const totalItemsCount = Array.isArray(invoice.items) ? invoice.items.length : 0;
     const paidItemIndices = new Set(mergedVendorItems.map((it: any) => it.itemIndex));
-    const allItemsPaid =
-      totalItemsCount > 0 && incomingItems.length > 0
+    const allItemsPaid = isDraftBill
+      ? false
+      : totalItemsCount > 0 && incomingItems.length > 0
         ? paidItemIndices.size >= totalItemsCount
         : Boolean(vendorCostPaid);
 
@@ -555,8 +558,8 @@ export async function PUT(req: NextRequest) {
             subtotal: batchAmount,
             taxAmount: 0,
             totalAmount: batchAmount,
-            paidAmount: batchAmount,
-            status: 'PAID',
+            paidAmount: isDraftBill ? 0 : batchAmount,
+            status: isDraftBill ? 'DRAFT' : 'PAID',
             notes: finalNote || `Vendor payment for Invoice ${invoice.invoiceNumber}`,
           },
         },
