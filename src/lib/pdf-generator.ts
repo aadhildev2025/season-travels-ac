@@ -585,13 +585,13 @@ export async function generateInvoicePDF(
       const pDate = p.paymentDate || p.createdAt || invoice.invoiceDate;
       const d = new Date(pDate);
       const dStr = isNaN(d.getTime()) ? pDate : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }).toLowerCase();
-      notesLines.push(`received ${dStr}`);
+      notesLines.push(`Received ${dStr}`);
       if (p.paymentMethod) notesLines.push(p.paymentMethod);
     });
   } else if (invoice.paidAmount > 0) {
     const d = new Date(invoice.invoiceDate);
     const dStr = isNaN(d.getTime()) ? invoice.invoiceDate : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }).toLowerCase();
-    notesLines.push(`received ${dStr}`);
+    notesLines.push(`Received ${dStr}`);
     notesLines.push('Swish');
   }
 

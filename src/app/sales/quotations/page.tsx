@@ -650,8 +650,11 @@ function QuotationsContent() {
                     </div>
 
                     <div className="w-full sm:w-64 space-y-2 text-right">
-                      <div className="flex justify-between items-center text-slate-600">
-                        <span>Subtotal</span>
+                      <div className="flex justify-between items-start text-slate-600">
+                        <div className="text-left">
+                          <div>Sub Total</div>
+                          <div className="text-[10px] text-slate-400">(Tax Inclusive)</div>
+                        </div>
                         <span className="font-mono font-bold text-slate-900">
                           {selectedQuote.currency} {Number(selectedQuote.subtotal || selectedQuote.totalAmount).toLocaleString(undefined, { minimumFractionDigits: 2 })}
                         </span>
