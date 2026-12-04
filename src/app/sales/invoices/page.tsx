@@ -404,18 +404,24 @@ export default function InvoicesPage() {
 
   // Open specific invoice if navigated via ?invoice=SVE-1023
   useEffect(() => {
-    if (!pendingInvoiceParam || invoices.length === 0) return;
-    const raw = pendingInvoiceParam.trim();
+    const param =
+      pendingInvoiceParam ||
+      (typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('invoice') : null);
+    if (!param || invoices.length === 0) return;
+    const raw = param.trim().toUpperCase();
     const base = raw.replace(/-\d+$/, '').trim();
-    const match = invoices.find(
-      (inv) =>
-        inv.invoiceNumber === raw ||
-        inv.invoiceNumber === base ||
-        inv._id === raw
-    );
+    const match = invoices.find((inv) => {
+      const num = String(inv.invoiceNumber || '').trim().toUpperCase();
+      return num === raw || num === base || String(inv._id || '').toUpperCase() === raw;
+    });
     if (match) {
       handleOpenViewInvoice(match);
       setPendingInvoiceParam(null);
+      if (typeof window !== 'undefined' && window.location.search.includes('invoice=')) {
+        const url = new URL(window.location.href);
+        url.searchParams.delete('invoice');
+        window.history.replaceState({}, '', url.pathname + url.search);
+      }
     }
   }, [pendingInvoiceParam, invoices]);
 
@@ -814,7 +820,7 @@ export default function InvoicesPage() {
           </div>
         )}
 
-        <main className="p-8 space-y-6 flex-1 overflow-y-auto">
+        <main className="p-8 space-y-6 flex-1 overflow-y-auto [scrollbar-gutter:stable]">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <h1 className="text-xl font-bold text-slate-900 dark:text-white flex items-center space-x-2">
@@ -881,16 +887,16 @@ export default function InvoicesPage() {
             {/* 1. Total Outstanding Receivables */}
             <div
               onClick={() => setStatusFilter(statusFilter === 'OUTSTANDING' ? 'ALL' : 'OUTSTANDING')}
-              className={`glass-card h-full flex flex-col justify-between p-4 rounded-2xl space-y-1.5 cursor-pointer transition border-l-4 border-l-amber-500 hover:shadow-md ${
+              className={`glass-card h-full min-w-0 w-full flex flex-col justify-between p-4 rounded-2xl space-y-1.5 cursor-pointer transition border-l-4 border-l-amber-500 hover:shadow-md ${
                 statusFilter === 'OUTSTANDING' ? 'ring-2 ring-amber-500 bg-amber-500/5' : ''
               }`}
               title="Click to filter outstanding invoices"
             >
-              <div className="flex justify-between items-center text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+              <div className="flex justify-between items-center gap-2 text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider min-w-0">
                 <span className="truncate">Total Outstanding</span>
                 <DollarSign className="w-4 h-4 text-amber-500 shrink-0" />
               </div>
-              <div suppressHydrationWarning className="text-lg xl:text-xl font-extrabold text-amber-600 dark:text-amber-400 font-mono whitespace-nowrap">
+              <div suppressHydrationWarning className="text-lg xl:text-xl font-extrabold text-amber-600 dark:text-amber-400 font-mono whitespace-nowrap truncate">
                 {currency} {isMounted ? totalOutstanding.toLocaleString() : '0'}
               </div>
               <div suppressHydrationWarning className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
@@ -901,16 +907,16 @@ export default function InvoicesPage() {
             {/* 2. Due Today */}
             <div
               onClick={() => setStatusFilter(statusFilter === 'DUE_TODAY' ? 'ALL' : 'DUE_TODAY')}
-              className={`glass-card h-full flex flex-col justify-between p-4 rounded-2xl space-y-1.5 cursor-pointer transition border-l-4 border-l-sky-500 hover:shadow-md ${
+              className={`glass-card h-full min-w-0 w-full flex flex-col justify-between p-4 rounded-2xl space-y-1.5 cursor-pointer transition border-l-4 border-l-sky-500 hover:shadow-md ${
                 statusFilter === 'DUE_TODAY' ? 'ring-2 ring-sky-500 bg-sky-500/5' : ''
               }`}
               title="Click to filter invoices due today"
             >
-              <div className="flex justify-between items-center text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+              <div className="flex justify-between items-center gap-2 text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider min-w-0">
                 <span className="truncate">Due Today</span>
                 <Clock className="w-4 h-4 text-sky-500 shrink-0" />
               </div>
-              <div suppressHydrationWarning className="text-lg xl:text-xl font-extrabold text-sky-600 dark:text-sky-400 font-mono whitespace-nowrap">
+              <div suppressHydrationWarning className="text-lg xl:text-xl font-extrabold text-sky-600 dark:text-sky-400 font-mono whitespace-nowrap truncate">
                 {currency} {isMounted ? dueTodayAmount.toLocaleString() : '0'}
               </div>
               <div suppressHydrationWarning className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
@@ -921,16 +927,16 @@ export default function InvoicesPage() {
             {/* 3. Due within 30 days */}
             <div
               onClick={() => setStatusFilter(statusFilter === 'DUE_30' ? 'ALL' : 'DUE_30')}
-              className={`glass-card h-full flex flex-col justify-between p-4 rounded-2xl space-y-1.5 cursor-pointer transition border-l-4 border-l-indigo-500 hover:shadow-md ${
+              className={`glass-card h-full min-w-0 w-full flex flex-col justify-between p-4 rounded-2xl space-y-1.5 cursor-pointer transition border-l-4 border-l-indigo-500 hover:shadow-md ${
                 statusFilter === 'DUE_30' ? 'ring-2 ring-indigo-500 bg-indigo-500/5' : ''
               }`}
               title="Click to filter invoices due within 30 days"
             >
-              <div className="flex justify-between items-center text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+              <div className="flex justify-between items-center gap-2 text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider min-w-0">
                 <span className="truncate">Due Within 30 Days</span>
                 <Calendar className="w-4 h-4 text-indigo-500 shrink-0" />
               </div>
-              <div suppressHydrationWarning className="text-lg xl:text-xl font-extrabold text-indigo-600 dark:text-indigo-400 font-mono whitespace-nowrap">
+              <div suppressHydrationWarning className="text-lg xl:text-xl font-extrabold text-indigo-600 dark:text-indigo-400 font-mono whitespace-nowrap truncate">
                 {currency} {isMounted ? dueWithin30Amount.toLocaleString() : '0'}
               </div>
               <div suppressHydrationWarning className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
@@ -941,16 +947,16 @@ export default function InvoicesPage() {
             {/* 4. Overdue Invoices */}
             <div
               onClick={() => setStatusFilter(statusFilter === 'OVERDUE' ? 'ALL' : 'OVERDUE')}
-              className={`glass-card h-full flex flex-col justify-between p-4 rounded-2xl space-y-1.5 cursor-pointer transition border-l-4 border-l-rose-500 hover:shadow-md ${
+              className={`glass-card h-full min-w-0 w-full flex flex-col justify-between p-4 rounded-2xl space-y-1.5 cursor-pointer transition border-l-4 border-l-rose-500 hover:shadow-md ${
                 statusFilter === 'OVERDUE' ? 'ring-2 ring-rose-500 bg-rose-500/5' : ''
               }`}
               title="Click to filter overdue invoices"
             >
-              <div className="flex justify-between items-center text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+              <div className="flex justify-between items-center gap-2 text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider min-w-0">
                 <span className="truncate">Overdue Invoices</span>
                 <AlertCircle className="w-4 h-4 text-rose-500 shrink-0" />
               </div>
-              <div suppressHydrationWarning className="text-lg xl:text-xl font-extrabold text-rose-600 dark:text-rose-400 font-mono whitespace-nowrap">
+              <div suppressHydrationWarning className="text-lg xl:text-xl font-extrabold text-rose-600 dark:text-rose-400 font-mono whitespace-nowrap truncate">
                 {currency} {isMounted ? overdueAmount.toLocaleString() : '0'}
               </div>
               <div suppressHydrationWarning className={`text-[11px] truncate ${overdueCount > 0 ? 'text-rose-500 font-semibold' : 'text-slate-500 dark:text-slate-400'}`}>
@@ -960,13 +966,13 @@ export default function InvoicesPage() {
 
             {/* 5. Average No. of days for getting paid */}
             <div
-              className="glass-card h-full flex flex-col justify-between p-4 rounded-2xl space-y-1.5 border-l-4 border-l-emerald-500"
+              className="glass-card h-full min-w-0 w-full flex flex-col justify-between p-4 rounded-2xl space-y-1.5 border-l-4 border-l-emerald-500"
             >
-              <div className="flex justify-between items-center text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+              <div className="flex justify-between items-center gap-2 text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider min-w-0">
                 <span className="truncate">Avg. Days to Pay</span>
                 <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
               </div>
-              <div className="text-lg xl:text-xl font-extrabold text-emerald-600 dark:text-emerald-400 font-mono whitespace-nowrap">
+              <div className="text-lg xl:text-xl font-extrabold text-emerald-600 dark:text-emerald-400 font-mono whitespace-nowrap truncate">
                 {avgDaysToPay !== null ? `${avgDaysToPay} Days` : '0 Days'}
               </div>
               <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">

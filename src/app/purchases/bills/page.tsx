@@ -791,7 +791,7 @@ function BillsContent() {
                           className="px-2 py-0.5 rounded-lg text-[11px] font-bold font-mono bg-sky-50 dark:bg-sky-950/60 hover:bg-sky-100 dark:hover:bg-sky-900/60 text-sky-600 dark:text-sky-400 border border-sky-200 dark:border-sky-800 whitespace-nowrap cursor-pointer transition"
                           title={`Open Invoice ${viewBill.orderNumber}`}
                         >
-                          Order Ref: {viewBill.orderNumber}
+                          {viewBill.orderNumber}
                         </button>
                       )}
                     </div>
