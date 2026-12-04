@@ -743,6 +743,15 @@ function BillsContent() {
                             >
                               {b.status}
                             </span>
+                            {Array.isArray(b.attachments) && b.attachments.length > 0 && (
+                              <span
+                                className="inline-flex items-center gap-1 text-[10px] font-bold text-sky-600 dark:text-sky-400"
+                                title={`${b.attachments.length} attachment(s)`}
+                              >
+                                <Paperclip className="w-3.5 h-3.5" />
+                                <span>{b.attachments.length}</span>
+                              </span>
+                            )}
                           </div>
                         </div>
                       );

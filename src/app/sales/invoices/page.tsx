@@ -1082,7 +1082,15 @@ export default function InvoicesPage() {
                               </span>
                             )}
                           </div>
-                          <Paperclip className="w-3.5 h-3.5 text-slate-400 opacity-60" />
+                          {Array.isArray(inv.attachments) && inv.attachments.length > 0 && (
+                            <span
+                              className="inline-flex items-center gap-1 text-[10px] font-bold text-sky-600 dark:text-sky-400"
+                              title={`${inv.attachments.length} attachment(s)`}
+                            >
+                              <Paperclip className="w-3.5 h-3.5" />
+                              <span>{inv.attachments.length}</span>
+                            </span>
+                          )}
                         </div>
                       </div>
                     );
