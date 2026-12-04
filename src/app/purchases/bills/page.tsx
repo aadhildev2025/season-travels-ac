@@ -118,8 +118,10 @@ function BillsContent() {
       });
 
       if (res.success && res.data) {
-        setViewBill(res.data);
-        setBills((prev) => prev.map((b) => (b._id === viewBill._id ? res.data : b)));
+        const savedAtts = Array.isArray(res.data.attachments) ? res.data.attachments : nextAtts;
+        const updatedBill = { ...viewBill, attachments: savedAtts };
+        setViewBill(updatedBill);
+        setBills((prev) => prev.map((b) => (b._id === viewBill._id ? updatedBill : b)));
         setNotification(`✓ Attached "${file.name}"`);
         setTimeout(() => setNotification(''), 3000);
       } else {
@@ -141,8 +143,10 @@ function BillsContent() {
       body: JSON.stringify({ _id: viewBill._id, attachments: nextAtts }),
     });
     if (res.success && res.data) {
-      setViewBill(res.data);
-      setBills((prev) => prev.map((b) => (b._id === viewBill._id ? res.data : b)));
+      const savedAtts = Array.isArray(res.data.attachments) ? res.data.attachments : nextAtts;
+      const updatedBill = { ...viewBill, attachments: savedAtts };
+      setViewBill(updatedBill);
+      setBills((prev) => prev.map((b) => (b._id === viewBill._id ? updatedBill : b)));
     }
   };
 
@@ -1025,29 +1029,73 @@ function BillsContent() {
                       </label>
                     </div>
                     {Array.isArray(viewBill.attachments) && viewBill.attachments.length > 0 ? (
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                        {viewBill.attachments.map((att: any, idx: number) => (
-                          <div
-                            key={idx}
-                            className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs"
-                          >
-                            <a
-                              href={att.dataUrl}
-                              download={att.name}
-                              className="font-semibold text-sky-600 dark:text-sky-400 hover:underline truncate"
+                      <div className="space-y-4">
+                        {viewBill.attachments.map((att: any, idx: number) => {
+                          const isImage =
+                            att?.mimeType?.startsWith('image/') ||
+                            /^data:image\//i.test(att?.dataUrl || '');
+                          const isPdf =
+                            att?.mimeType === 'application/pdf' ||
+                            /^data:application\/pdf/i.test(att?.dataUrl || '');
+                          return (
+                            <div
+                              key={idx}
+                              className="rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 overflow-hidden"
                             >
-                              {att.name}
-                            </a>
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteBillAttachment(idx)}
-                              className="p-1 text-slate-400 hover:text-rose-500 transition cursor-pointer"
-                              title="Remove attachment"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                        ))}
+                              <div className="flex items-center justify-between gap-2 px-3 py-2 border-b border-slate-200 dark:border-slate-800 text-xs">
+                                <div className="flex items-center gap-2 min-w-0">
+                                  <Paperclip className="w-3.5 h-3.5 text-sky-500 shrink-0" />
+                                  <span className="font-semibold text-slate-800 dark:text-slate-200 truncate">
+                                    {att.name}
+                                  </span>
+                                  {att.uploadedAt && (
+                                    <span className="text-[10px] text-slate-400 shrink-0">
+                                      ({att.uploadedAt})
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="flex items-center gap-1.5 shrink-0">
+                                  <a
+                                    href={att.dataUrl}
+                                    download={att.name}
+                                    className="px-2 py-1 text-[11px] font-semibold text-sky-600 dark:text-sky-400 hover:bg-sky-50 dark:hover:bg-sky-950/40 rounded-lg flex items-center gap-1 transition"
+                                    title="Download attachment"
+                                  >
+                                    <Download className="w-3 h-3" />
+                                    <span>Download</span>
+                                  </a>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleDeleteBillAttachment(idx)}
+                                    className="p-1 text-slate-400 hover:text-rose-500 transition cursor-pointer"
+                                    title="Remove attachment"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
+                                </div>
+                              </div>
+                              <div className="p-3 bg-white dark:bg-slate-950">
+                                {isImage ? (
+                                  <img
+                                    src={att.dataUrl}
+                                    alt={att.name || 'Attached image'}
+                                    className="w-full max-h-[520px] object-contain rounded-lg mx-auto"
+                                  />
+                                ) : isPdf ? (
+                                  <iframe
+                                    src={att.dataUrl}
+                                    title={att.name || 'Attached PDF'}
+                                    className="w-full h-[520px] rounded-lg border border-slate-200 dark:border-slate-800"
+                                  />
+                                ) : (
+                                  <p className="text-xs text-slate-500 py-2">
+                                    Preview not available for this file type. Use Download above to view.
+                                  </p>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })}
                       </div>
                     ) : (
                       <p className="text-xs text-slate-400 italic">
