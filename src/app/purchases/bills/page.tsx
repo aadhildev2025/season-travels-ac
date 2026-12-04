@@ -166,6 +166,23 @@ function BillsContent() {
     }
   };
 
+  const handleBulkDeleteBills = async () => {
+    if (selectedBillIds.length === 0) return;
+    if (!confirm(`Are you sure you want to delete ${selectedBillIds.length} selected bill(s)?`)) return;
+    setBulkDownloading(true);
+    try {
+      await Promise.all(
+        selectedBillIds.map((id) => fetchApi(`/api/bills?id=${id}`, { method: 'DELETE' }))
+      );
+      setSelectedBillIds([]);
+      setNotification(`✓ Deleted ${selectedBillIds.length} bill(s)`);
+      setTimeout(() => setNotification(''), 3500);
+      loadData();
+    } finally {
+      setBulkDownloading(false);
+    }
+  };
+
   // Form states for new/edit bill
   const [billNumber, setBillNumber] = useState('');
   const [vendorId, setVendorId] = useState('');
@@ -473,6 +490,15 @@ function BillsContent() {
                   >
                     <Download className="w-3.5 h-3.5" />
                     <span>{bulkDownloading ? 'Preparing...' : `Download ZIP (${selectedBillIds.length})`}</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={bulkDownloading}
+                    onClick={handleBulkDeleteBills}
+                    className="px-3.5 py-2 bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white text-xs font-semibold rounded-xl flex items-center space-x-1.5 transition shadow-sm cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Delete ({selectedBillIds.length})</span>
                   </button>
                 </>
               )}

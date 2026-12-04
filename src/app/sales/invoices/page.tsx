@@ -613,6 +613,23 @@ export default function InvoicesPage() {
     }
   };
 
+  const handleBulkDeleteInvoices = async () => {
+    if (selectedInvoiceIds.length === 0) return;
+    if (!confirm(`Are you sure you want to delete ${selectedInvoiceIds.length} selected invoice(s)?`)) return;
+    setBulkDownloading(true);
+    try {
+      await Promise.all(
+        selectedInvoiceIds.map((id) => fetchApi(`/api/invoices?id=${id}`, { method: 'DELETE' }))
+      );
+      setSelectedInvoiceIds([]);
+      setNotification(`✓ Deleted ${selectedInvoiceIds.length} invoice(s)`);
+      setTimeout(() => setNotification(''), 3500);
+      loadInvoices();
+    } finally {
+      setBulkDownloading(false);
+    }
+  };
+
   const handleExportExcel = () => {
     const data = invoices.map(i => ({
       'Invoice Number': i.invoiceNumber,
@@ -806,6 +823,15 @@ export default function InvoicesPage() {
                   >
                     <Download className="w-3.5 h-3.5" />
                     <span>{bulkDownloading ? 'Preparing...' : `Download ZIP (${selectedInvoiceIds.length})`}</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={bulkDownloading}
+                    onClick={handleBulkDeleteInvoices}
+                    className="px-3.5 py-2 bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white text-xs font-semibold rounded-xl flex items-center space-x-1.5 transition shadow-sm cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Delete ({selectedInvoiceIds.length})</span>
                   </button>
                 </>
               )}
