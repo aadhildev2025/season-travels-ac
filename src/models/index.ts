@@ -592,6 +592,23 @@ const BillSchema = new Schema<IBill>({
 
 BillSchema.index({ companyId: 1, billNumber: 1 });
 
+// 21. Chart of Accounts Schema
+const ChartOfAccountSchema = new Schema({
+  companyId: { type: String, required: true, index: true },
+  accountCode: { type: String, default: '' },
+  accountName: { type: String, required: true },
+  accountType: {
+    type: String,
+    enum: ['ASSET', 'LIABILITY', 'EQUITY', 'INCOME', 'EXPENSE'],
+    required: true,
+    index: true,
+  },
+  description: { type: String, default: '' },
+  isActive: { type: Boolean, default: true },
+}, { timestamps: true });
+
+ChartOfAccountSchema.index({ companyId: 1, accountName: 1 });
+
 // Export models cleanly (handling hot reloading in Next.js)
 // In development, delete hot-reloaded models so schema changes apply immediately
 if (process.env.NODE_ENV !== 'production') {
@@ -600,6 +617,7 @@ if (process.env.NODE_ENV !== 'production') {
   delete (mongoose.models as any).Item;
   delete (mongoose.models as any).Bill;
   delete (mongoose.models as any).Invoice;
+  delete (mongoose.models as any).ChartOfAccount;
 }
 
 export const User: Model<IUser> = mongoose.models.User || mongoose.model<IUser>('User', UserSchema);
@@ -622,3 +640,4 @@ export const AuditLog: Model<IAuditLog> = mongoose.models.AuditLog || mongoose.m
 export const EmailTemplate: Model<IEmailTemplate> = mongoose.models.EmailTemplate || mongoose.model<IEmailTemplate>('EmailTemplate', EmailTemplateSchema);
 export const Item: Model<IItem> = mongoose.models.Item || mongoose.model<IItem>('Item', ItemSchema);
 export const Bill: Model<IBill> = mongoose.models.Bill || mongoose.model<IBill>('Bill', BillSchema);
+export const ChartOfAccount = mongoose.models.ChartOfAccount || mongoose.model('ChartOfAccount', ChartOfAccountSchema);

@@ -154,6 +154,7 @@ export function Sidebar() {
       icon: Calculator,
       items: [
         { label: 'Expenses', href: '/accounting/expenses' },
+        { label: 'Chart of Accounts', href: '/accounting/chart-of-accounts' },
         { label: 'Financial Years', href: '/accounting/financial-years' },
         { label: 'Exchange Rates', href: '/accounting/exchange-rates' },
       ],

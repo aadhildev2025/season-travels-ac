@@ -23,6 +23,12 @@ export default function ExpensesPage() {
     }
     return [];
   });
+  const [vendorBills, setVendorBills] = useState<any[]>(() => {
+    if (typeof window !== 'undefined' && selectedCompany?._id) {
+      return getCachedData(`/api/bills?companyId=${selectedCompany._id}`) || [];
+    }
+    return [];
+  });
   const [loading, setLoading] = useState<boolean>(() => {
     if (typeof window !== 'undefined' && selectedCompany?._id) {
       const fyQuery = selectedFY?._id ? `&financialYearId=${selectedFY._id}` : '';
@@ -41,13 +47,19 @@ export default function ExpensesPage() {
 
   const loadExpenses = async () => {
     const url = getExpensesUrl();
-    if (!url) return;
+    if (!url || !selectedCompany?._id) return;
     if (!hasCachedApiData(url)) {
       setLoading(true);
     }
-    const res = await fetchApi(url);
-    if (res.success) {
-      setExpenses(res.data || []);
+    const [expRes, billsRes] = await Promise.all([
+      fetchApi(url),
+      fetchApi(`/api/bills?companyId=${selectedCompany._id}`),
+    ]);
+    if (expRes.success) {
+      setExpenses(expRes.data || []);
+    }
+    if (billsRes.success) {
+      setVendorBills((billsRes.data || []).filter((b: any) => b.status !== 'VOID'));
     }
     setLoading(false);
   };
@@ -135,21 +147,40 @@ export default function ExpensesPage() {
                   <tr>
                     <td colSpan={6} className="p-8 text-center text-slate-400 dark:text-slate-500">Loading expenses...</td>
                   </tr>
-                ) : expenses.length === 0 ? (
+                ) : expenses.length === 0 && vendorBills.length === 0 ? (
                   <tr>
                     <td colSpan={6} className="p-8 text-center text-slate-400 dark:text-slate-500 italic">No expenses recorded for this financial year.</td>
                   </tr>
                 ) : (
-                  expenses.map((exp) => (
-                    <tr key={exp._id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/40 transition">
-                      <td className="p-4 font-mono font-semibold text-red-600 dark:text-red-400">{exp.expenseNumber}</td>
-                      <td className="p-4 font-semibold text-slate-800 dark:text-slate-200">{exp.category}</td>
-                      <td className="p-4 text-slate-600 dark:text-slate-300">{exp.description}</td>
-                      <td className="p-4 text-slate-500 dark:text-slate-400">{exp.expenseDate}</td>
-                      <td className="p-4 text-slate-500 dark:text-slate-400">{exp.paymentMethod}</td>
-                      <td className="p-4 text-right font-mono font-bold text-red-600 dark:text-red-400">{exp.currency} {exp.amount.toLocaleString()}</td>
-                    </tr>
-                  ))
+                  <>
+                    {expenses.map((exp) => (
+                      <tr key={exp._id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/40 transition">
+                        <td className="p-4 font-mono font-semibold text-red-600 dark:text-red-400">{exp.expenseNumber}</td>
+                        <td className="p-4 font-semibold text-slate-800 dark:text-slate-200">{exp.category}</td>
+                        <td className="p-4 text-slate-600 dark:text-slate-300">{exp.description}</td>
+                        <td className="p-4 font-bold text-slate-900 dark:text-slate-100">{exp.expenseDate}</td>
+                        <td className="p-4 text-slate-500 dark:text-slate-400">{exp.paymentMethod}</td>
+                        <td className="p-4 text-right font-mono font-bold text-red-600 dark:text-red-400">{exp.currency} {Number(exp.amount || 0).toLocaleString()}</td>
+                      </tr>
+                    ))}
+                    {vendorBills.map((b) => (
+                      <tr key={`bill-${b._id}`} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/40 transition">
+                        <td className="p-4 font-mono font-semibold text-sky-600 dark:text-sky-400">
+                          {b.billNumber}
+                          <span className="ml-1.5 px-1.5 py-0.5 text-[9px] font-bold uppercase rounded bg-purple-100 dark:bg-purple-950/60 text-purple-700 dark:text-purple-400">
+                            Vendor Bill
+                          </span>
+                        </td>
+                        <td className="p-4 font-semibold text-slate-800 dark:text-slate-200">{b.vendorName || 'Vendor Bill'}</td>
+                        <td className="p-4 text-slate-600 dark:text-slate-300">
+                          {b.orderNumber ? `Order Ref: ${b.orderNumber}` : (b.notes || 'Vendor purchase bill')}
+                        </td>
+                        <td className="p-4 font-bold text-slate-900 dark:text-slate-100">{b.billDate}</td>
+                        <td className="p-4 text-slate-500 dark:text-slate-400">{b.status}</td>
+                        <td className="p-4 text-right font-mono font-bold text-red-600 dark:text-red-400">{b.currency} {Number(b.totalAmount || 0).toLocaleString()}</td>
+                      </tr>
+                    ))}
+                  </>
                 )}
               </tbody>
             </table>

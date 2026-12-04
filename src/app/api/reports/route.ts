@@ -85,7 +85,8 @@ export async function GET(req: NextRequest) {
       const totalRevenue = invoices.reduce((acc, i) => acc + i.totalAmount, 0);
       const totalVendorCost = invoices.reduce((acc, i) => acc + i.vendorCostTotal, 0);
       const grossProfit = invoices.reduce((acc, i) => acc + i.profitTotal, 0);
-      const totalExpenses = expenses.reduce((acc, e) => acc + e.amount, 0);
+      const totalVendorBills = bills.reduce((acc, b: any) => acc + (Number(b.totalAmount) || 0), 0);
+      const totalExpenses = expenses.reduce((acc, e) => acc + e.amount, 0) + totalVendorBills;
       const netProfit = grossProfit - totalExpenses;
 
       const customerOutstanding = invoices.reduce((acc, i) => acc + i.outstandingAmount, 0);
@@ -178,10 +179,11 @@ export async function GET(req: NextRequest) {
 
     // 2. PROFIT & LOSS REPORT (Section 37)
     if (reportType === 'pnl') {
-      const [invoices, refundNotes, expenses] = await Promise.all([
+      const [invoices, refundNotes, expenses, bills] = await Promise.all([
         Invoice.find({ ...baseFilter, paymentStatus: { $ne: 'CANCELLED' } }),
         RefundNote.find({ ...baseFilter, status: { $ne: 'CANCELLED' } }),
         Expense.find({ ...baseFilter }),
+        Bill.find({ companyId, status: { $ne: 'VOID' } }).select('totalAmount vendorName').lean(),
       ]);
 
       const ticketSalesRevenue = invoices.reduce((acc, i) => acc + i.totalAmount, 0);
@@ -200,6 +202,13 @@ export async function GET(req: NextRequest) {
       expenses.forEach(e => {
         categoryExpenses[e.category] = (categoryExpenses[e.category] || 0) + e.amount;
         totalExpenses += e.amount;
+      });
+
+      bills.forEach((b: any) => {
+        const cat = `Vendor Bill: ${(b.vendorName || 'Vendor').toUpperCase()}`;
+        const amt = Number(b.totalAmount) || 0;
+        categoryExpenses[cat] = (categoryExpenses[cat] || 0) + amt;
+        totalExpenses += amt;
       });
 
       const netProfit = grossProfit - totalExpenses;

@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server';
 import { connectToDatabase } from '@/lib/db';
-import { Payment, Invoice, Company, FinancialYear, AccountingTransaction } from '@/models';
+import { Payment, Invoice, Bill, Company, FinancialYear, AccountingTransaction } from '@/models';
 import { verifyApiAuth, hasCompanyAccess, jsonError, jsonSuccess } from '@/lib/auth';
 import { recordAuditLog } from '@/lib/audit';
 
@@ -177,6 +177,103 @@ export async function POST(req: NextRequest) {
   }
 }
 
+export async function PUT(req: NextRequest) {
+  try {
+    const auth = verifyApiAuth(req);
+    if (!auth) return jsonError('Unauthorized', 401);
+
+    const body = await req.json();
+    const { _id, paymentDate, amount, paymentMethod, referenceNumber, notes } = body;
+    if (!_id) return jsonError('Payment _id is required', 400);
+
+    await connectToDatabase();
+    const payment = await Payment.findById(_id);
+    if (!payment) return jsonError('Payment not found', 404);
+
+    if (!hasCompanyAccess(auth, payment.companyId)) {
+      return jsonError('Forbidden: No access to company', 403);
+    }
+
+    const oldAmount = Number(payment.amount) || 0;
+    const newAmount = amount !== undefined ? Number(amount) : oldAmount;
+    if (isNaN(newAmount) || newAmount <= 0) {
+      return jsonError('Payment amount must be greater than 0', 400);
+    }
+    const diff = newAmount - oldAmount;
+
+    let updatedInvoice: any = null;
+    if (payment.invoiceId && diff !== 0) {
+      if (payment.entityType === 'VENDOR') {
+        const bill = await Bill.findById(payment.invoiceId);
+        if (bill) {
+          const totalAmt = Number(bill.totalAmount) || 0;
+          const basePaid = bill.status === 'PAID' ? totalAmt : (Number(bill.paidAmount) || 0);
+          const nextPaid = Math.min(totalAmt, Math.max(0, basePaid + diff));
+          bill.paidAmount = nextPaid;
+          bill.status = nextPaid >= totalAmt ? 'PAID' : 'OPEN';
+          await bill.save();
+        }
+      } else {
+        const invoice = await Invoice.findById(payment.invoiceId);
+        if (invoice) {
+          const totalAmt = Number(invoice.totalAmount) || 0;
+          const nextPaid = Math.min(totalAmt, Math.max(0, (Number(invoice.paidAmount) || 0) + diff));
+          const nextOutstanding = Math.max(0, totalAmt - nextPaid);
+          const rate = Number(invoice.exchangeRate) || 1;
+          invoice.paidAmount = nextPaid;
+          invoice.outstandingAmount = nextOutstanding;
+          invoice.basePaidAmount = nextPaid * rate;
+          invoice.baseOutstandingAmount = nextOutstanding * rate;
+          invoice.paymentStatus =
+            nextPaid <= 0 ? 'ISSUED' : nextOutstanding <= 0 ? 'PAID' : 'PARTIALLY_PAID';
+          await invoice.save();
+          updatedInvoice = invoice;
+        }
+      }
+    }
+
+    const rate = Number(payment.exchangeRate) || 1;
+    if (paymentDate !== undefined) payment.paymentDate = paymentDate;
+    payment.amount = newAmount;
+    payment.baseAmount = newAmount * rate;
+    if (paymentMethod !== undefined) payment.paymentMethod = paymentMethod;
+    if (referenceNumber !== undefined) payment.referenceNumber = referenceNumber;
+    if (notes !== undefined) payment.notes = notes;
+    await payment.save();
+
+    await AccountingTransaction.updateMany(
+      { sourceModule: 'PAYMENT', sourceId: payment._id.toString() },
+      {
+        $set: {
+          transactionDate: payment.paymentDate,
+          amount: newAmount,
+          baseAmount: newAmount * rate,
+          description: `Payment ${payment.paymentNumber} (${payment.paymentMethod})`,
+        },
+      }
+    );
+
+    try {
+      await recordAuditLog({
+        userId: auth.userId,
+        userName: auth.email,
+        companyId: payment.companyId,
+        action: 'UPDATE_PAYMENT',
+        module: 'PAYMENTS',
+        recordId: _id,
+        oldValues: { amount: oldAmount },
+        newValues: { amount: newAmount, paymentMethod: payment.paymentMethod, paymentDate: payment.paymentDate },
+      });
+    } catch {
+      // ignore
+    }
+
+    return jsonSuccess({ payment, invoice: updatedInvoice });
+  } catch (error: any) {
+    return jsonError(error.message, 500);
+  }
+}
+
 export async function DELETE(req: NextRequest) {
   try {
     const auth = verifyApiAuth(req);
@@ -196,24 +293,43 @@ export async function DELETE(req: NextRequest) {
 
     let updatedInvoice: any = null;
     if (payment.invoiceId) {
-      const invoice = await Invoice.findById(payment.invoiceId);
-      if (invoice) {
-        const newPaid = Math.max(0, (Number(invoice.paidAmount) || 0) - (Number(payment.amount) || 0));
-        const newOutstanding = Math.max(0, (Number(invoice.totalAmount) || 0) - newPaid);
-        const rate = Number(invoice.exchangeRate) || 1;
-        invoice.paidAmount = newPaid;
-        invoice.outstandingAmount = newOutstanding;
-        invoice.basePaidAmount = newPaid * rate;
-        invoice.baseOutstandingAmount = newOutstanding * rate;
-        if (newPaid <= 0) {
-          invoice.paymentStatus = 'ISSUED';
-        } else if (newOutstanding <= 0) {
-          invoice.paymentStatus = 'PAID';
-        } else {
-          invoice.paymentStatus = 'PARTIALLY_PAID';
+      if (payment.entityType === 'VENDOR') {
+        const bill = await Bill.findById(payment.invoiceId);
+        if (bill) {
+          const totalAmt = Number(bill.totalAmount) || 0;
+          const prevPaid = bill.status === 'PAID' ? totalAmt : (Number(bill.paidAmount) || 0);
+          const nextPaid = Math.max(0, prevPaid - (Number(payment.amount) || 0));
+          bill.paidAmount = nextPaid;
+          bill.status = nextPaid >= totalAmt ? 'PAID' : 'OPEN';
+          await bill.save();
+          if (bill.orderNumber && bill.status !== 'PAID') {
+            const baseInvNum = String(bill.orderNumber).replace(/-\d+$/, '');
+            await Invoice.updateMany(
+              { companyId: bill.companyId, invoiceNumber: { $in: [bill.orderNumber, baseInvNum] } },
+              { $set: { vendorCostPaid: false } }
+            );
+          }
         }
-        await invoice.save();
-        updatedInvoice = invoice;
+      } else {
+        const invoice = await Invoice.findById(payment.invoiceId);
+        if (invoice) {
+          const newPaid = Math.max(0, (Number(invoice.paidAmount) || 0) - (Number(payment.amount) || 0));
+          const newOutstanding = Math.max(0, (Number(invoice.totalAmount) || 0) - newPaid);
+          const rate = Number(invoice.exchangeRate) || 1;
+          invoice.paidAmount = newPaid;
+          invoice.outstandingAmount = newOutstanding;
+          invoice.basePaidAmount = newPaid * rate;
+          invoice.baseOutstandingAmount = newOutstanding * rate;
+          if (newPaid <= 0) {
+            invoice.paymentStatus = 'ISSUED';
+          } else if (newOutstanding <= 0) {
+            invoice.paymentStatus = 'PAID';
+          } else {
+            invoice.paymentStatus = 'PARTIALLY_PAID';
+          }
+          await invoice.save();
+          updatedInvoice = invoice;
+        }
       }
     }
 

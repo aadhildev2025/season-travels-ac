@@ -158,3 +158,43 @@ export async function POST(req: NextRequest) {
     return jsonError(error.message, 500);
   }
 }
+
+export async function DELETE(req: NextRequest) {
+  try {
+    const auth = verifyApiAuth(req);
+    if (!auth) return jsonError('Unauthorized', 401);
+
+    const { searchParams } = new URL(req.url);
+    const id = searchParams.get('id');
+    if (!id) return jsonError('Refund Note id is required', 400);
+
+    await connectToDatabase();
+    const rn = await RefundNote.findById(id);
+    if (!rn) return jsonError('Refund note not found', 404);
+
+    if (!hasCompanyAccess(auth, rn.companyId)) {
+      return jsonError('Forbidden: No access to company', 403);
+    }
+
+    await AccountingTransaction.deleteMany({ sourceModule: 'REFUND', sourceId: rn._id.toString() });
+    await RefundNote.findByIdAndDelete(id);
+
+    try {
+      await recordAuditLog({
+        userId: auth.userId,
+        userName: auth.email,
+        companyId: rn.companyId,
+        action: 'DELETE_REFUND_NOTE',
+        module: 'REFUND_NOTES',
+        recordId: id,
+        oldValues: { refundNumber: rn.refundNumber, netRefundAmount: rn.netRefundAmount },
+      });
+    } catch {
+      // ignore
+    }
+
+    return jsonSuccess({ message: 'Refund note deleted' });
+  } catch (error: any) {
+    return jsonError(error.message, 500);
+  }
+}
