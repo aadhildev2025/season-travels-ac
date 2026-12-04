@@ -1638,15 +1638,17 @@ function QuotationFormContent() {
                   <span>{saving ? 'Saving...' : 'Save as Draft'}</span>
                 </button>
 
-                <button
-                  type="button"
-                  disabled={saving}
-                  onClick={() => handleSaveQuotation('SENT')}
-                  className="px-6 py-2.5 bg-sky-500 hover:bg-sky-600 active:bg-sky-700 text-white font-semibold text-xs rounded-xl flex items-center space-x-1.5 shadow-md shadow-sky-500/20 transition cursor-pointer disabled:opacity-50"
-                >
-                  <Send className="w-4 h-4" />
-                  <span>{saving ? 'Saving...' : isInvoiceMode ? 'Create Invoice' : 'Save'}</span>
-                </button>
+                {isInvoiceMode && (
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={() => handleSaveQuotation('SENT')}
+                    className="px-6 py-2.5 bg-sky-500 hover:bg-sky-600 active:bg-sky-700 text-white font-semibold text-xs rounded-xl flex items-center space-x-1.5 shadow-md shadow-sky-500/20 transition cursor-pointer disabled:opacity-50"
+                  >
+                    <Send className="w-4 h-4" />
+                    <span>{saving ? 'Saving...' : 'Create Invoice'}</span>
+                  </button>
+                )}
               </>
             )}
           </div>

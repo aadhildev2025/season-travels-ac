@@ -69,6 +69,61 @@ function BillsContent() {
   const [selectedBillIds, setSelectedBillIds] = useState<string[]>([]);
   const [bulkDownloading, setBulkDownloading] = useState(false);
 
+  // Record Vendor Payment modal state (supports split/partial payments)
+  const [payModalBill, setPayModalBill] = useState<IBill | null>(null);
+  const [payAmount, setPayAmount] = useState<number>(0);
+  const [payDate, setPayDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [payMethod, setPayMethod] = useState('TRUSTLY_PAYMENT');
+  const [payRef, setPayRef] = useState('');
+  const [payNotes, setPayNotes] = useState('');
+  const [recordingPay, setRecordingPay] = useState(false);
+
+  const openRecordPaymentModal = (bill: IBill) => {
+    const total = Number(bill.totalAmount) || 0;
+    const paid = bill.status === 'PAID' ? total : (Number(bill.paidAmount) || 0);
+    const due = Math.max(0, total - paid);
+    setPayModalBill(bill);
+    setPayAmount(due);
+    setPayDate(new Date().toISOString().slice(0, 10));
+    setPayMethod('TRUSTLY_PAYMENT');
+    setPayRef('');
+    setPayNotes('');
+  };
+
+  const handleSubmitVendorPayment = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!payModalBill?._id) return;
+    if (payAmount <= 0) {
+      alert('Payment amount must be greater than 0.');
+      return;
+    }
+    setRecordingPay(true);
+    const res = await fetchApi('/api/bills', {
+      method: 'PUT',
+      body: JSON.stringify({
+        _id: payModalBill._id,
+        recordPayment: true,
+        paymentAmount: payAmount,
+        paymentDate: payDate,
+        paymentMethod: payMethod,
+        referenceNumber: payRef.trim(),
+        notes: payNotes.trim(),
+      }),
+    });
+    if (res.success && res.data) {
+      setPayModalBill(null);
+      if (viewBill?._id === res.data._id) {
+        setViewBill(res.data);
+      }
+      setNotification('✓ Vendor payment recorded!');
+      setTimeout(() => setNotification(''), 3500);
+      loadData();
+    } else {
+      alert(res.error || 'Failed to record payment');
+    }
+    setRecordingPay(false);
+  };
+
   const handleBulkDownloadCombinedPDF = async () => {
     const selected = filteredBills.filter((b) => b._id && selectedBillIds.includes(b._id));
     if (selected.length === 0) return;
@@ -595,10 +650,10 @@ function BillsContent() {
                     <div className="flex items-center gap-1.5 shrink-0">
                       {!isBillPaid && (
                         <button
-                          onClick={() => handleMarkAsPaid(viewBill)}
+                          onClick={() => openRecordPaymentModal(viewBill)}
                           className="px-2.5 py-1 bg-emerald-500 hover:bg-emerald-600 text-white rounded-xl text-[11px] font-bold cursor-pointer transition whitespace-nowrap"
                         >
-                          Mark as Paid
+                          Record Payment
                         </button>
                       )}
                       <button
@@ -848,17 +903,16 @@ function BillsContent() {
                   <th className="p-4 text-right">Total Amount</th>
                   <th className="p-4 text-right">Due Balance</th>
                   <th className="p-4 text-center">Status</th>
-                  <th className="p-4 text-center">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200/60 dark:divide-slate-800/50">
                 {loading ? (
                   <tr>
-                    <td colSpan={8} className="p-8 text-center text-slate-400">Loading bills...</td>
+                    <td colSpan={7} className="p-8 text-center text-slate-400">Loading bills...</td>
                   </tr>
                 ) : filteredBills.length === 0 ? (
                   <tr>
-                    <td colSpan={8} className="p-12 text-center text-slate-400">
+                    <td colSpan={7} className="p-12 text-center text-slate-400">
                       <ShoppingBag className="w-8 h-8 mx-auto mb-2 opacity-40" />
                       <p>No bills found. Click "New Bill" to record a vendor purchase.</p>
                     </td>
@@ -922,24 +976,6 @@ function BillsContent() {
                         >
                           {displayStatus}
                         </span>
-                      </td>
-                      <td className="p-4 text-center" onClick={(e) => e.stopPropagation()}>
-                        <div className="flex items-center justify-center space-x-1.5">
-                          <button
-                            onClick={() => handleOpenEditBill(b)}
-                            className="p-1 hover:bg-sky-50 dark:hover:bg-sky-950/30 text-slate-400 hover:text-sky-500 rounded-lg transition cursor-pointer"
-                            title="Edit Bill"
-                          >
-                            <Edit2 className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            onClick={() => handleDeleteBill(b._id!, b.billNumber)}
-                            className="p-1 hover:bg-rose-50 dark:hover:bg-rose-950/30 text-slate-400 hover:text-rose-500 rounded-lg transition"
-                            title="Delete Bill"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
                       </td>
                     </tr>
                     );
@@ -1129,6 +1165,130 @@ function BillsContent() {
         </div>
       )}
 
+      {/* Record Vendor Payment Modal (Split / Partial Payment) */}
+      {payModalBill && (
+        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-lg p-6 space-y-4 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
+              <div>
+                <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                  Payment for {payModalBill.orderNumber || payModalBill.billNumber}
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  {payModalBill.vendorName || 'Vendor'} • Bill# {payModalBill.billNumber}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPayModalBill(null)}
+                className="text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmitVendorPayment} className="space-y-3.5">
+              <div>
+                <label className="block text-xs font-semibold text-rose-600 dark:text-rose-400 mb-1">
+                  Payment Made * ({payModalBill.currency || currency})
+                </label>
+                <input
+                  type="number"
+                  required
+                  min="0.01"
+                  step="any"
+                  value={payAmount}
+                  onChange={(e) => setPayAmount(parseFloat(e.target.value) || 0)}
+                  className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-sm font-mono font-bold text-slate-900 dark:text-white focus:outline-none focus:border-sky-500"
+                />
+                <div className="text-[11px] text-slate-500 mt-1">
+                  Remaining Due: {payModalBill.currency || currency}{' '}
+                  {Math.max(
+                    0,
+                    (Number(payModalBill.totalAmount) || 0) -
+                      (payModalBill.status === 'PAID'
+                        ? Number(payModalBill.totalAmount) || 0
+                        : Number(payModalBill.paidAmount) || 0)
+                  ).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  Payment Mode
+                </label>
+                <select
+                  value={payMethod}
+                  onChange={(e) => setPayMethod(e.target.value)}
+                  className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-slate-800 dark:text-slate-100 cursor-pointer"
+                >
+                  <option value="TRUSTLY_PAYMENT">Trustly Payment</option>
+                  <option value="BANKGIRO">Bankgiro</option>
+                  <option value="CARD_PAYMENT">Card Payment</option>
+                  <option value="IBAN_TRANSFER">IBAN Transfer</option>
+                </select>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-rose-600 dark:text-rose-400 mb-1">
+                    Payment Date *
+                  </label>
+                  <input
+                    type="date"
+                    required
+                    value={payDate}
+                    onChange={(e) => setPayDate(e.target.value)}
+                    className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-slate-800 dark:text-slate-100"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Reference#
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. TXN-98765"
+                    value={payRef}
+                    onChange={(e) => setPayRef(e.target.value)}
+                    className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs font-mono text-slate-800 dark:text-slate-100"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  Notes
+                </label>
+                <textarea
+                  rows={2}
+                  value={payNotes}
+                  onChange={(e) => setPayNotes(e.target.value)}
+                  placeholder="Optional payment notes..."
+                  className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-slate-800 dark:text-slate-100"
+                />
+              </div>
+
+              <div className="flex justify-end space-x-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                <button
+                  type="button"
+                  onClick={() => setPayModalBill(null)}
+                  className="px-4 py-2 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={recordingPay}
+                  className="px-5 py-2 bg-emerald-500 hover:bg-emerald-600 disabled:opacity-50 text-white font-semibold text-xs rounded-xl shadow-sm cursor-pointer"
+                >
+                  {recordingPay ? 'Saving...' : 'Record Payment'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server';
 import { connectToDatabase } from '@/lib/db';
-import { Bill, Vendor, Invoice, Item } from '@/models';
+import { Bill, Vendor, Invoice, Item, Payment } from '@/models';
 import { verifyApiAuth, jsonError, jsonSuccess } from '@/lib/auth';
 import { recordAuditLog } from '@/lib/audit';
 import { buildBillItemsFromInvoice, isGenericBillItems } from '@/lib/bill-items';
@@ -210,11 +210,62 @@ export async function PUT(req: NextRequest) {
     if (!auth) return jsonError('Unauthorized', 401);
 
     const body = await req.json();
-    const { _id, ...updateData } = body;
+    const { _id, recordPayment, paymentAmount, paymentDate, paymentMethod, referenceNumber, notes: payNotes, ...updateData } = body;
 
     if (!_id) return jsonError('Bill ID (_id) is required', 400);
 
     await connectToDatabase();
+
+    if (recordPayment) {
+      const bill = await Bill.findById(_id);
+      if (!bill) return jsonError('Bill not found', 404);
+      const amt = Number(paymentAmount) || 0;
+      if (amt <= 0) return jsonError('Payment amount must be greater than 0', 400);
+
+      const totalAmt = Number(bill.totalAmount) || 0;
+      const prevPaid = bill.status === 'PAID' ? totalAmt : (Number(bill.paidAmount) || 0);
+      const nextPaid = Math.min(totalAmt, prevPaid + amt);
+      const nextStatus = nextPaid >= totalAmt ? 'PAID' : 'OPEN';
+
+      const updated = await Bill.findByIdAndUpdate(
+        _id,
+        { $set: { paidAmount: nextPaid, status: nextStatus } },
+        { new: true }
+      );
+
+      // Record vendor payment entry
+      const payNum = `VPAY-${Date.now().toString().slice(-6)}`;
+      await Payment.create({
+        companyId: bill.companyId,
+        financialYearId: bill.financialYearId || 'DEFAULT',
+        paymentNumber: payNum,
+        entityType: 'VENDOR',
+        entityId: bill.vendorId || '',
+        entityName: bill.vendorName || 'Vendor',
+        invoiceId: bill._id.toString(),
+        paymentDate: paymentDate || new Date().toISOString().split('T')[0],
+        amount: amt,
+        currency: bill.currency || 'SEK',
+        exchangeRate: 1,
+        baseCurrency: bill.currency || 'SEK',
+        baseAmount: amt,
+        paymentMethod: paymentMethod || 'TRUSTLY_PAYMENT',
+        referenceNumber: referenceNumber || '',
+        notes: payNotes || `Vendor payment for Bill ${bill.billNumber}`,
+        createdBy: auth.userId,
+      });
+
+      // Sync linked invoice vendorCostPaid if bill is now fully paid
+      if (nextStatus === 'PAID' && bill.orderNumber) {
+        const baseInvNum = String(bill.orderNumber).replace(/-\d+$/, '');
+        await Invoice.updateMany(
+          { companyId: bill.companyId, invoiceNumber: { $in: [bill.orderNumber, baseInvNum] } },
+          { $set: { vendorCostPaid: true } }
+        );
+      }
+
+      return jsonSuccess(updated);
+    }
 
     const updated = await Bill.findByIdAndUpdate(_id, updateData, { new: true });
     if (!updated) return jsonError('Bill not found', 404);
