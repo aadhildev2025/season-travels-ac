@@ -1704,24 +1704,14 @@ export default function InvoicesPage() {
                             ) : null;
                           })()}
                         </div>
-                        <div className="flex items-center space-x-2.5">
-                          <button
-                            type="button"
-                            disabled={savingVendorCost}
-                            onClick={() => handleSaveVendorCost(true)}
-                            className="px-4 py-2 border border-amber-300 dark:border-amber-700/60 bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 text-amber-700 dark:text-amber-300 font-semibold text-xs rounded-xl transition cursor-pointer whitespace-nowrap disabled:opacity-50"
-                          >
-                            {savingVendorCost ? 'Saving...' : 'Save as Draft'}
-                          </button>
-                          <button
-                            type="button"
-                            disabled={savingVendorCost}
-                            onClick={() => handleSaveVendorCost(false)}
-                            className="px-4 py-2 bg-purple-500 hover:bg-purple-600 active:bg-purple-700 disabled:opacity-50 text-white font-semibold text-xs rounded-xl shadow-sm shadow-purple-500/20 transition cursor-pointer whitespace-nowrap"
-                          >
-                            {savingVendorCost ? 'Saving...' : 'Save Vendor Cost'}
-                          </button>
-                        </div>
+                        <button
+                          type="button"
+                          disabled={savingVendorCost}
+                          onClick={() => handleSaveVendorCost(true)}
+                          className="px-4 py-2 border border-amber-300 dark:border-amber-700/60 bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 text-amber-700 dark:text-amber-300 font-semibold text-xs rounded-xl transition cursor-pointer whitespace-nowrap disabled:opacity-50"
+                        >
+                          {savingVendorCost ? 'Saving...' : 'Save Draft'}
+                        </button>
                       </div>
                     </>
                   )}
