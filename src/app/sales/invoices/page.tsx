@@ -415,11 +415,18 @@ export default function InvoicesPage() {
         : null);
     if (!param || invoices.length === 0) return;
     const raw = param.trim().toUpperCase();
-    const base = raw.replace(/-\d+$/, '').trim();
-    const match = invoices.find((inv) => {
-      const num = String(inv.invoiceNumber || '').trim().toUpperCase();
-      return num === raw || num === base || String(inv._id || '').toUpperCase() === raw;
-    });
+    // Only strip trailing split-bill suffix when format is e.g. SVE-1023-1 (two hyphens)
+    const splitMatch = raw.match(/^([A-Z]+-\d+)-\d+$/);
+    const base = splitMatch ? splitMatch[1] : raw;
+    const match =
+      invoices.find((inv) => {
+        const num = String(inv.invoiceNumber || '').trim().toUpperCase();
+        return num === raw || String(inv._id || '').toUpperCase() === raw;
+      }) ||
+      invoices.find((inv) => {
+        const num = String(inv.invoiceNumber || '').trim().toUpperCase();
+        return num === base;
+      });
     if (match) {
       handleOpenViewInvoice(match);
       setPendingInvoiceParam(null);

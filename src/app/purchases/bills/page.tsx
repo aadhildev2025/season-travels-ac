@@ -38,12 +38,12 @@ function BillsContent() {
   const currency = selectedCompany?.defaultCurrency || 'SEK';
 
   const openLinkedInvoice = (orderRef: string) => {
-    const baseOrder = String(orderRef).replace(/-\d+$/, '').trim();
-    if (!baseOrder) return;
+    const trimmed = String(orderRef).trim();
+    if (!trimmed) return;
     if (typeof window !== 'undefined') {
-      sessionStorage.setItem('openInvoiceRef', baseOrder);
+      sessionStorage.setItem('openInvoiceRef', trimmed);
     }
-    router.push(`/sales/invoices?invoice=${encodeURIComponent(baseOrder)}`);
+    router.push(`/sales/invoices?invoice=${encodeURIComponent(trimmed)}`);
   };
 
   const [bills, setBills] = useState<IBill[]>(() => {
@@ -775,27 +775,19 @@ function BillsContent() {
                   {/* Top Action Bar (Fixed at Top) */}
                   <div className="shrink-0 bg-white dark:bg-slate-950 px-3.5 py-2.5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex items-center justify-between gap-2 overflow-x-auto">
                     <div className="flex items-center gap-2 shrink-0">
-                      <h2 className="text-base font-black font-mono text-slate-900 dark:text-white whitespace-nowrap">
-                        {viewBill.billNumber}
-                      </h2>
-                      <span
-                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase whitespace-nowrap ${
-                          isBillPaid
-                            ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 border border-emerald-300 dark:border-emerald-700'
-                            : 'bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-400 border border-amber-300 dark:border-amber-700'
-                        }`}
-                      >
-                        {viewBill.status}
-                      </span>
-                      {viewBill.orderNumber && (
+                      {viewBill.orderNumber ? (
                         <button
                           type="button"
                           onClick={() => openLinkedInvoice(viewBill.orderNumber!)}
-                          className="px-2 py-0.5 rounded-lg text-[11px] font-bold font-mono bg-sky-50 dark:bg-sky-950/60 hover:bg-sky-100 dark:hover:bg-sky-900/60 text-sky-600 dark:text-sky-400 border border-sky-200 dark:border-sky-800 whitespace-nowrap cursor-pointer transition"
+                          className="text-base font-black font-mono text-slate-900 dark:text-white hover:text-sky-600 dark:hover:text-sky-400 whitespace-nowrap cursor-pointer transition"
                           title={`Open Invoice ${viewBill.orderNumber}`}
                         >
                           {viewBill.orderNumber}
                         </button>
+                      ) : (
+                        <h2 className="text-base font-black font-mono text-slate-900 dark:text-white whitespace-nowrap">
+                          {viewBill.billNumber}
+                        </h2>
                       )}
                     </div>
 
