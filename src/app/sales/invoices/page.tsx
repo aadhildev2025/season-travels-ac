@@ -50,7 +50,10 @@ export default function InvoicesPage() {
   const [loading, setLoading] = useState<boolean>(true);
   const [pendingInvoiceParam, setPendingInvoiceParam] = useState<string | null>(() => {
     if (typeof window !== 'undefined') {
-      return new URLSearchParams(window.location.search).get('invoice');
+      return (
+        new URLSearchParams(window.location.search).get('invoice') ||
+        sessionStorage.getItem('openInvoiceRef')
+      );
     }
     return null;
   });
@@ -406,7 +409,10 @@ export default function InvoicesPage() {
   useEffect(() => {
     const param =
       pendingInvoiceParam ||
-      (typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('invoice') : null);
+      (typeof window !== 'undefined'
+        ? new URLSearchParams(window.location.search).get('invoice') ||
+          sessionStorage.getItem('openInvoiceRef')
+        : null);
     if (!param || invoices.length === 0) return;
     const raw = param.trim().toUpperCase();
     const base = raw.replace(/-\d+$/, '').trim();
@@ -417,10 +423,8 @@ export default function InvoicesPage() {
     if (match) {
       handleOpenViewInvoice(match);
       setPendingInvoiceParam(null);
-      if (typeof window !== 'undefined' && window.location.search.includes('invoice=')) {
-        const url = new URL(window.location.href);
-        url.searchParams.delete('invoice');
-        window.history.replaceState({}, '', url.pathname + url.search);
+      if (typeof window !== 'undefined') {
+        sessionStorage.removeItem('openInvoiceRef');
       }
     }
   }, [pendingInvoiceParam, invoices]);
@@ -897,10 +901,10 @@ export default function InvoicesPage() {
                 <DollarSign className="w-4 h-4 text-amber-500 shrink-0" />
               </div>
               <div suppressHydrationWarning className="text-lg xl:text-xl font-extrabold text-amber-600 dark:text-amber-400 font-mono whitespace-nowrap truncate">
-                {currency} {isMounted ? totalOutstanding.toLocaleString() : '0'}
+                {countryFilter === 'ALL' ? '\u00A0' : `${currency} ${isMounted ? totalOutstanding.toLocaleString() : '0'}`}
               </div>
               <div suppressHydrationWarning className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                {isMounted ? unpaidInvoicesCount : 0} unpaid invoice{unpaidInvoicesCount === 1 ? '' : 's'}
+                {countryFilter === 'ALL' ? '\u00A0' : `${isMounted ? unpaidInvoicesCount : 0} unpaid invoice${unpaidInvoicesCount === 1 ? '' : 's'}`}
               </div>
             </div>
 
@@ -917,10 +921,10 @@ export default function InvoicesPage() {
                 <Clock className="w-4 h-4 text-sky-500 shrink-0" />
               </div>
               <div suppressHydrationWarning className="text-lg xl:text-xl font-extrabold text-sky-600 dark:text-sky-400 font-mono whitespace-nowrap truncate">
-                {currency} {isMounted ? dueTodayAmount.toLocaleString() : '0'}
+                {countryFilter === 'ALL' ? '\u00A0' : `${currency} ${isMounted ? dueTodayAmount.toLocaleString() : '0'}`}
               </div>
               <div suppressHydrationWarning className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                {isMounted ? dueTodayCount : 0} invoice{dueTodayCount === 1 ? '' : 's'} due today
+                {countryFilter === 'ALL' ? '\u00A0' : `${isMounted ? dueTodayCount : 0} invoice${dueTodayCount === 1 ? '' : 's'} due today`}
               </div>
             </div>
 
@@ -937,10 +941,10 @@ export default function InvoicesPage() {
                 <Calendar className="w-4 h-4 text-indigo-500 shrink-0" />
               </div>
               <div suppressHydrationWarning className="text-lg xl:text-xl font-extrabold text-indigo-600 dark:text-indigo-400 font-mono whitespace-nowrap truncate">
-                {currency} {isMounted ? dueWithin30Amount.toLocaleString() : '0'}
+                {countryFilter === 'ALL' ? '\u00A0' : `${currency} ${isMounted ? dueWithin30Amount.toLocaleString() : '0'}`}
               </div>
               <div suppressHydrationWarning className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                {isMounted ? dueWithin30Count : 0} upcoming invoice{dueWithin30Count === 1 ? '' : 's'}
+                {countryFilter === 'ALL' ? '\u00A0' : `${isMounted ? dueWithin30Count : 0} upcoming invoice${dueWithin30Count === 1 ? '' : 's'}`}
               </div>
             </div>
 
@@ -957,10 +961,10 @@ export default function InvoicesPage() {
                 <AlertCircle className="w-4 h-4 text-rose-500 shrink-0" />
               </div>
               <div suppressHydrationWarning className="text-lg xl:text-xl font-extrabold text-rose-600 dark:text-rose-400 font-mono whitespace-nowrap truncate">
-                {currency} {isMounted ? overdueAmount.toLocaleString() : '0'}
+                {countryFilter === 'ALL' ? '\u00A0' : `${currency} ${isMounted ? overdueAmount.toLocaleString() : '0'}`}
               </div>
               <div suppressHydrationWarning className={`text-[11px] truncate ${overdueCount > 0 ? 'text-rose-500 font-semibold' : 'text-slate-500 dark:text-slate-400'}`}>
-                {isMounted ? overdueCount : 0} invoice{overdueCount === 1 ? '' : 's'} overdue
+                {countryFilter === 'ALL' ? '\u00A0' : `${isMounted ? overdueCount : 0} invoice${overdueCount === 1 ? '' : 's'} overdue`}
               </div>
             </div>
 
@@ -973,10 +977,10 @@ export default function InvoicesPage() {
                 <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
               </div>
               <div className="text-lg xl:text-xl font-extrabold text-emerald-600 dark:text-emerald-400 font-mono whitespace-nowrap truncate">
-                {avgDaysToPay !== null ? `${avgDaysToPay} Days` : '0 Days'}
+                {countryFilter === 'ALL' ? '\u00A0' : (avgDaysToPay !== null ? `${avgDaysToPay} Days` : '0 Days')}
               </div>
               <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                {paidDaysList.length > 0 ? `Based on ${paidDaysList.length} payment${paidDaysList.length === 1 ? '' : 's'}` : 'Avg. collection speed'}
+                {countryFilter === 'ALL' ? '\u00A0' : (paidDaysList.length > 0 ? `Based on ${paidDaysList.length} payment${paidDaysList.length === 1 ? '' : 's'}` : 'Avg. collection speed')}
               </div>
             </div>
           </div>

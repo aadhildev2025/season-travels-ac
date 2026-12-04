@@ -40,6 +40,9 @@ function BillsContent() {
   const openLinkedInvoice = (orderRef: string) => {
     const baseOrder = String(orderRef).replace(/-\d+$/, '').trim();
     if (!baseOrder) return;
+    if (typeof window !== 'undefined') {
+      sessionStorage.setItem('openInvoiceRef', baseOrder);
+    }
     router.push(`/sales/invoices?invoice=${encodeURIComponent(baseOrder)}`);
   };
 
