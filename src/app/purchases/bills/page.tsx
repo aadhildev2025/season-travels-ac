@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState, useMemo, Suspense } from 'react';
+import { useRouter } from 'next/navigation';
 import { useApp } from '@/context/AppContext';
 import { Header } from '@/components/layout/Header';
 import { Sidebar } from '@/components/layout/Sidebar';
@@ -32,8 +33,15 @@ import {
 } from 'lucide-react';
 
 function BillsContent() {
+  const router = useRouter();
   const { selectedCompany, selectedFY } = useApp();
   const currency = selectedCompany?.defaultCurrency || 'SEK';
+
+  const openLinkedInvoice = (orderRef: string) => {
+    const baseOrder = String(orderRef).replace(/-\d+$/, '').trim();
+    if (!baseOrder) return;
+    router.push(`/sales/invoices?invoice=${encodeURIComponent(baseOrder)}`);
+  };
 
   const [bills, setBills] = useState<IBill[]>(() => {
     if (typeof window !== 'undefined' && selectedCompany?._id) {
@@ -777,9 +785,14 @@ function BillsContent() {
                         {viewBill.status}
                       </span>
                       {viewBill.orderNumber && (
-                        <span className="px-2 py-0.5 rounded-lg text-[11px] font-bold font-mono bg-sky-50 dark:bg-sky-950/60 text-sky-600 dark:text-sky-400 border border-sky-200 dark:border-sky-800 whitespace-nowrap">
+                        <button
+                          type="button"
+                          onClick={() => openLinkedInvoice(viewBill.orderNumber!)}
+                          className="px-2 py-0.5 rounded-lg text-[11px] font-bold font-mono bg-sky-50 dark:bg-sky-950/60 hover:bg-sky-100 dark:hover:bg-sky-900/60 text-sky-600 dark:text-sky-400 border border-sky-200 dark:border-sky-800 whitespace-nowrap cursor-pointer transition"
+                          title={`Open Invoice ${viewBill.orderNumber}`}
+                        >
                           Order Ref: {viewBill.orderNumber}
-                        </span>
+                        </button>
                       )}
                     </div>
 
@@ -881,7 +894,19 @@ function BillsContent() {
                         <div>
                           <div className="text-3xl font-light text-slate-900 tracking-tight">Bill</div>
                           <div className="text-xs font-bold text-slate-800 mt-0.5 font-mono">
-                            Order# {viewBill.orderNumber || '-'}
+                            Order#{' '}
+                            {viewBill.orderNumber ? (
+                              <button
+                                type="button"
+                                onClick={() => openLinkedInvoice(viewBill.orderNumber!)}
+                                className="text-sky-600 hover:underline cursor-pointer"
+                                title={`Open Invoice ${viewBill.orderNumber}`}
+                              >
+                                {viewBill.orderNumber}
+                              </button>
+                            ) : (
+                              '-'
+                            )}
                           </div>
                         </div>
                         <div className="pt-1">
@@ -1195,7 +1220,17 @@ function BillsContent() {
                       </td>
                       <td className="p-4 font-mono">
                         {b.orderNumber ? (
-                          <span className="font-bold text-sky-600 dark:text-sky-400">{b.orderNumber}</span>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              openLinkedInvoice(b.orderNumber!);
+                            }}
+                            className="font-bold text-sky-600 dark:text-sky-400 hover:underline cursor-pointer"
+                            title={`Open Invoice ${b.orderNumber}`}
+                          >
+                            {b.orderNumber}
+                          </button>
                         ) : (
                           <span className="text-slate-400">-</span>
                         )}

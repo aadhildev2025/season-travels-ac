@@ -48,6 +48,12 @@ export default function InvoicesPage() {
   const [countryFilter, setCountryFilter] = useState<string>('ALL');
   const [invoices, setInvoices] = useState<any[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
+  const [pendingInvoiceParam, setPendingInvoiceParam] = useState<string | null>(() => {
+    if (typeof window !== 'undefined') {
+      return new URLSearchParams(window.location.search).get('invoice');
+    }
+    return null;
+  });
 
   // Payment Modal State
   const [paymentModalOpen, setPaymentModalOpen] = useState(false);
@@ -395,6 +401,23 @@ export default function InvoicesPage() {
     }
     loadInvoices(countryFilter);
   }, [countryFilter, selectedCompany]);
+
+  // Open specific invoice if navigated via ?invoice=SVE-1023
+  useEffect(() => {
+    if (!pendingInvoiceParam || invoices.length === 0) return;
+    const raw = pendingInvoiceParam.trim();
+    const base = raw.replace(/-\d+$/, '').trim();
+    const match = invoices.find(
+      (inv) =>
+        inv.invoiceNumber === raw ||
+        inv.invoiceNumber === base ||
+        inv._id === raw
+    );
+    if (match) {
+      handleOpenViewInvoice(match);
+      setPendingInvoiceParam(null);
+    }
+  }, [pendingInvoiceParam, invoices]);
 
   const openPaymentModal = (inv: any) => {
     setSelectedInvoice(inv);
