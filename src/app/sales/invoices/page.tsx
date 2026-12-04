@@ -1930,8 +1930,8 @@ export default function InvoicesPage() {
                           />
                         </td>
                         <td className="p-4 text-slate-500 dark:text-slate-400 whitespace-nowrap">
-                          <div className="font-medium text-slate-800 dark:text-slate-200">{inv.invoiceDate}</div>
-                          {inv.dueDate && (
+                          <div className="font-bold text-slate-900 dark:text-slate-100">{inv.invoiceDate}</div>
+                          {inv.dueDate && !(inv.paymentStatus === 'PAID' || inv.outstandingAmount <= 0 || inv.quotePaymentStatus === 'PAID') && (
                             <div className={`text-[10px] font-mono ${
                               (() => {
                                 const d = getDayDiff(inv.dueDate, todayStr);

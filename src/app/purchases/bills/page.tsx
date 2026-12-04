@@ -1210,8 +1210,10 @@ function BillsContent() {
                         />
                       </td>
                       <td className="p-4 text-slate-500 font-mono">
-                        <div>{b.billDate}</div>
-                        {b.dueDate && <div className="text-[10px] text-slate-400">Due: {b.dueDate}</div>}
+                        <div className="font-bold text-slate-900 dark:text-slate-100">{b.billDate}</div>
+                        {b.dueDate && !(b.status === 'PAID' || dueBal <= 0) && (
+                          <div className="text-[10px] text-slate-400">Due: {b.dueDate}</div>
+                        )}
                       </td>
                       <td className="p-4 font-mono">
                         {b.orderNumber ? (

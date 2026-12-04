@@ -733,7 +733,7 @@ function QuotationsContent() {
                             onClick={() => setSelectedQuote(q)}
                             className="hover:bg-sky-50/60 dark:hover:bg-slate-800/50 transition cursor-pointer group"
                           >
-                            <td className="p-4 text-slate-600 dark:text-slate-400 whitespace-nowrap">
+                            <td className="p-4 font-bold text-slate-900 dark:text-slate-100 whitespace-nowrap">
                               {q.quotationDate}
                             </td>
                             <td className="p-4 font-mono font-bold text-sky-600 dark:text-sky-400 whitespace-nowrap">
