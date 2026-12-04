@@ -991,127 +991,115 @@ function QuotationFormContent() {
 
             <div className="space-y-3">
               {/* 1. Searchable Customer Selection with Quick-Add */}
-              <div className="relative max-w-md">
-                <div className="flex items-center justify-between mb-0.5">
-                  <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300">
-                    Search Existing Customer
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (customerSearch.trim() && !newFirstName) {
-                        const parts = customerSearch.trim().split(/\s+/);
-                        setNewFirstName(parts[0] || '');
-                        setNewLastName(parts.slice(1).join(' ') || '');
-                      }
-                      setCustomerModalOpen(true);
-                    }}
-                    className="text-[11px] font-semibold text-sky-600 dark:text-sky-400 hover:text-sky-700 flex items-center space-x-1 cursor-pointer"
-                  >
-                    <Plus className="w-3 h-3" />
-                    <span>New Customer</span>
-                  </button>
-                </div>
-                <input
-                  type="text"
-                  value={customerDropdownOpen ? customerSearch : (customerName ? `${customerName}${customerCompanyName ? ` (${customerCompanyName})` : ''}` : customerSearch)}
-                  onFocus={() => {
-                    setCustomerDropdownOpen(true);
-                    setCustomerSearch('');
-                  }}
-                  onBlur={() => setTimeout(() => setCustomerDropdownOpen(false), 180)}
-                  onChange={(e) => {
-                    setCustomerSearch(e.target.value);
-                    setCustomerDropdownOpen(true);
-                  }}
-                  placeholder="Type customer name, company, email or phone..."
-                  className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg py-1.5 px-3 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500"
-                />
-                {customerDropdownOpen && (() => {
-                  const q = customerSearch.trim().toLowerCase();
-                  const matched = customers.filter((c) => {
-                    if (!q) return true;
-                    return (
-                      (c.displayName || '').toLowerCase().includes(q) ||
-                      (c.fullName || '').toLowerCase().includes(q) ||
-                      (c.companyName || '').toLowerCase().includes(q) ||
-                      (c.email || '').toLowerCase().includes(q) ||
-                      (c.mobile || '').toLowerCase().includes(q) ||
-                      (c.customerId || '').toLowerCase().includes(q)
-                    );
-                  });
-                  return (
-                    <div className="absolute z-50 left-0 right-0 mt-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-xl max-h-60 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
-                      {matched.length === 0 ? (
-                        <div className="p-3 text-center space-y-2">
-                          <div className="text-xs text-slate-500">No matching customer found</div>
-                          <button
-                            type="button"
-                            onMouseDown={(e) => {
-                              e.preventDefault();
-                              if (customerSearch.trim()) {
-                                const parts = customerSearch.trim().split(/\s+/);
-                                setNewFirstName(parts[0] || '');
-                                setNewLastName(parts.slice(1).join(' ') || '');
-                              }
-                              setCustomerDropdownOpen(false);
-                              setCustomerModalOpen(true);
-                            }}
-                            className="px-3 py-1.5 bg-sky-500 hover:bg-sky-600 text-white text-xs font-semibold rounded-lg inline-flex items-center space-x-1 cursor-pointer"
-                          >
-                            <Plus className="w-3.5 h-3.5" />
-                            <span>Add "{customerSearch.trim() || 'New Customer'}"</span>
-                          </button>
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-0.5">
+                  Search Existing Customer
+                </label>
+                <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+                  <div className="relative w-full max-w-md shrink-0">
+                    <input
+                      type="text"
+                      value={customerDropdownOpen ? customerSearch : (customerName ? `${customerName}${customerCompanyName ? ` (${customerCompanyName})` : ''}` : customerSearch)}
+                      onFocus={() => {
+                        setCustomerDropdownOpen(true);
+                        setCustomerSearch('');
+                      }}
+                      onBlur={() => setTimeout(() => setCustomerDropdownOpen(false), 180)}
+                      onChange={(e) => {
+                        setCustomerSearch(e.target.value);
+                        setCustomerDropdownOpen(true);
+                      }}
+                      placeholder="Type customer name, company, email or phone..."
+                      className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg py-1.5 px-3 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500"
+                    />
+                    {customerDropdownOpen && (() => {
+                      const q = customerSearch.trim().toLowerCase();
+                      const matched = customers.filter((c) => {
+                        if (!q) return true;
+                        return (
+                          (c.displayName || '').toLowerCase().includes(q) ||
+                          (c.fullName || '').toLowerCase().includes(q) ||
+                          (c.companyName || '').toLowerCase().includes(q) ||
+                          (c.email || '').toLowerCase().includes(q) ||
+                          (c.mobile || '').toLowerCase().includes(q) ||
+                          (c.customerId || '').toLowerCase().includes(q)
+                        );
+                      });
+                      return (
+                        <div className="absolute z-50 left-0 right-0 mt-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-xl max-h-60 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
+                          {matched.length === 0 ? (
+                            <div className="p-3 text-center space-y-2">
+                              <div className="text-xs text-slate-500">No matching customer found</div>
+                              <button
+                                type="button"
+                                onMouseDown={(e) => {
+                                  e.preventDefault();
+                                  if (customerSearch.trim()) {
+                                    const parts = customerSearch.trim().split(/\s+/);
+                                    setNewFirstName(parts[0] || '');
+                                    setNewLastName(parts.slice(1).join(' ') || '');
+                                  }
+                                  setCustomerDropdownOpen(false);
+                                  setCustomerModalOpen(true);
+                                }}
+                                className="px-3 py-1.5 bg-sky-500 hover:bg-sky-600 text-white text-xs font-semibold rounded-lg inline-flex items-center space-x-1 cursor-pointer"
+                              >
+                                <Plus className="w-3.5 h-3.5" />
+                                <span>Add "{customerSearch.trim() || 'New Customer'}"</span>
+                              </button>
+                            </div>
+                          ) : (
+                            <>
+                              {matched.slice(0, 25).map((c) => (
+                                <button
+                                  key={c._id || c.customerId}
+                                  type="button"
+                                  onMouseDown={(e) => {
+                                    e.preventDefault();
+                                    handleCustomerSelect(c.customerId || c._id);
+                                    setCustomerSearch('');
+                                    setCustomerDropdownOpen(false);
+                                  }}
+                                  className="w-full text-left px-3 py-2 hover:bg-sky-50 dark:hover:bg-sky-950/40 transition flex items-center justify-between gap-2 cursor-pointer"
+                                >
+                                  <div className="min-w-0">
+                                    <div className="font-semibold text-xs text-slate-900 dark:text-white truncate">
+                                      {c.displayName || c.fullName} {c.companyName ? `(${c.companyName})` : ''}
+                                    </div>
+                                    <div className="text-[10px] text-slate-500 font-mono truncate">
+                                      {c.email || c.mobile || c.customerId}
+                                    </div>
+                                  </div>
+                                </button>
+                              ))}
+                              <button
+                                type="button"
+                                onMouseDown={(e) => {
+                                  e.preventDefault();
+                                  setCustomerDropdownOpen(false);
+                                  setCustomerModalOpen(true);
+                                }}
+                                className="w-full text-left px-3 py-2 text-xs font-semibold text-sky-600 dark:text-sky-400 hover:bg-sky-50 dark:hover:bg-sky-950/30 flex items-center space-x-1.5 cursor-pointer"
+                              >
+                                <Plus className="w-3.5 h-3.5" />
+                                <span>Add New Customer</span>
+                              </button>
+                            </>
+                          )}
                         </div>
-                      ) : (
-                        <>
-                          {matched.slice(0, 25).map((c) => (
-                            <button
-                              key={c._id || c.customerId}
-                              type="button"
-                              onMouseDown={(e) => {
-                                e.preventDefault();
-                                handleCustomerSelect(c.customerId || c._id);
-                                setCustomerSearch('');
-                                setCustomerDropdownOpen(false);
-                              }}
-                              className="w-full text-left px-3 py-2 hover:bg-sky-50 dark:hover:bg-sky-950/40 transition flex items-center justify-between gap-2 cursor-pointer"
-                            >
-                              <div className="min-w-0">
-                                <div className="font-semibold text-xs text-slate-900 dark:text-white truncate">
-                                  {c.displayName || c.fullName} {c.companyName ? `(${c.companyName})` : ''}
-                                </div>
-                                <div className="text-[10px] text-slate-500 font-mono truncate">
-                                  {c.email || c.mobile || c.customerId}
-                                </div>
-                              </div>
-                            </button>
-                          ))}
-                          <button
-                            type="button"
-                            onMouseDown={(e) => {
-                              e.preventDefault();
-                              setCustomerDropdownOpen(false);
-                              setCustomerModalOpen(true);
-                            }}
-                            className="w-full text-left px-3 py-2 text-xs font-semibold text-sky-600 dark:text-sky-400 hover:bg-sky-50 dark:hover:bg-sky-950/30 flex items-center space-x-1.5 cursor-pointer"
-                          >
-                            <Plus className="w-3.5 h-3.5" />
-                            <span>Add New Customer</span>
-                          </button>
-                        </>
-                      )}
-                    </div>
-                  );
-                })()}
-                {customerName && (
-                  <div className="mt-2 inline-flex flex-wrap items-center gap-2 px-3 py-1.5 rounded-lg bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800/70 text-[11px] text-slate-700 dark:text-slate-300">
-                    <span className="font-bold text-slate-900 dark:text-white">{customerName}</span>
-                    {customerCompanyName && <span>({customerCompanyName})</span>}
-                    {customerEmail && <span className="font-mono text-slate-500">• {customerEmail}</span>}
-                    {customerMobile && <span className="font-mono text-slate-500">• {customerMobile}</span>}
+                      );
+                    })()}
                   </div>
-                )}
+
+                  {customerName && (
+                    <div className="inline-flex flex-wrap items-center gap-2 px-3 py-1.5 rounded-lg bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800/70 text-[11px] text-slate-700 dark:text-slate-300">
+                      <span className="font-bold text-slate-900 dark:text-white">{customerName}</span>
+                      {customerCompanyName && <span>({customerCompanyName})</span>}
+                      {customerEmail && <span className="font-mono text-slate-500">• {customerEmail}</span>}
+                      {customerMobile && <span className="font-mono text-slate-500">• {customerMobile}</span>}
+                    </div>
+                  )}
+                </div>
               </div>
 
               {/* 3. Quote / Invoice Number (Auto-generated & Editable) */}
@@ -1533,14 +1521,14 @@ function QuotationFormContent() {
                 </span>
               </div>
 
-              <div className="flex flex-wrap items-center gap-4 text-xs">
+              <div className="flex items-center gap-3 text-xs whitespace-nowrap">
                 {!isInvoiceMode && (
                   <button
                     type="button"
                     role="switch"
                     aria-checked={hideTotalOnPdf}
                     onClick={() => setHideTotalOnPdf((prev) => !prev)}
-                    className="inline-flex items-center space-x-2 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer select-none transition"
+                    className="inline-flex items-center space-x-2 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer select-none transition shrink-0"
                     title="Toggle to hide total on Quotation PDF"
                   >
                     <span
@@ -1558,7 +1546,7 @@ function QuotationFormContent() {
                   </button>
                 )}
 
-                <div>
+                <div className="shrink-0">
                   <span className="text-slate-500 dark:text-slate-400">Subtotal: </span>
                   <span className="font-mono font-semibold text-slate-800 dark:text-slate-200">
                     {displayCurrency} {subtotal.toLocaleString(undefined, { minimumFractionDigits: 2 })}
@@ -1566,7 +1554,7 @@ function QuotationFormContent() {
                 </div>
 
                 {totalDiscount > 0 && (
-                  <div>
+                  <div className="shrink-0">
                     <span className="text-rose-500">Discount: </span>
                     <span className="font-mono font-semibold text-rose-600 dark:text-rose-400">
                       -{displayCurrency} {totalDiscount.toLocaleString(undefined, { minimumFractionDigits: 2 })}
@@ -1574,7 +1562,7 @@ function QuotationFormContent() {
                   </div>
                 )}
 
-                <div className="text-sm font-bold text-slate-900 dark:text-white flex items-center space-x-1.5 bg-sky-50 dark:bg-sky-950/60 px-3 py-1.5 rounded-xl border border-sky-200 dark:border-sky-800/80">
+                <div className="text-sm font-bold text-slate-900 dark:text-white flex items-center space-x-1.5 bg-sky-50 dark:bg-sky-950/60 px-3 py-1.5 rounded-xl border border-sky-200 dark:border-sky-800/80 shrink-0">
                   <span>Grand Total:</span>
                   <span className="text-sky-600 dark:text-sky-400 font-mono">
                     {displayCurrency} {totalAmount.toLocaleString(undefined, { minimumFractionDigits: 2 })}

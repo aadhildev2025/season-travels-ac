@@ -628,7 +628,31 @@ export default function InvoicesPage() {
     exportToExcel(`Invoices_${selectedCompany?.code}_${selectedFY?.yearLabel || 'All'}`, 'Invoices', data);
   };
 
-  const currency = invoices[0]?.currency || selectedCompany?.defaultCurrency || 'SEK';
+  const countryCurrencyMap: Record<string, string> = {
+    Sweden: 'SEK',
+    Denmark: 'DKK',
+    Italy: 'EUR',
+    'Sri Lanka': 'LKR',
+  };
+  const countryPrefixMap: Record<string, string> = {
+    Sweden: 'SVE-',
+    Denmark: 'DK-',
+    Italy: 'IT-',
+    'Sri Lanka': 'LK-',
+  };
+  const countryInvoices =
+    countryFilter && countryFilter !== 'ALL'
+      ? invoices.filter((inv) => {
+          const prefix = countryPrefixMap[countryFilter];
+          return prefix ? String(inv.invoiceNumber || '').toUpperCase().startsWith(prefix) : true;
+        })
+      : invoices;
+
+  const currency =
+    countryInvoices[0]?.currency ||
+    (countryFilter !== 'ALL' ? countryCurrencyMap[countryFilter] : undefined) ||
+    selectedCompany?.defaultCurrency ||
+    'SEK';
 
   const today = new Date();
   const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
@@ -666,7 +690,7 @@ export default function InvoicesPage() {
   let overdueAmount = 0;
   let overdueCount = 0;
 
-  invoices.forEach((inv) => {
+  countryInvoices.forEach((inv) => {
     if (inv.paymentStatus === 'CANCELLED') return;
     const outstanding = Number(inv.outstandingAmount) || 0;
     if (outstanding > 0) {
@@ -694,7 +718,7 @@ export default function InvoicesPage() {
 
   // Average days to get paid
   const paidDaysList: number[] = [];
-  invoices.forEach((inv) => {
+  countryInvoices.forEach((inv) => {
     if (inv.paymentStatus === 'CANCELLED') return;
     if (inv.paymentStatus === 'PAID' || Number(inv.paidAmount) > 0) {
       const invPayments = payments.filter(
@@ -721,7 +745,7 @@ export default function InvoicesPage() {
     ? Math.round(paidDaysList.reduce((acc, d) => acc + d, 0) / paidDaysList.length)
     : null;
 
-  const filteredInvoices = invoices.filter((inv) => {
+  const filteredInvoices = countryInvoices.filter((inv) => {
     if (statusFilter === 'ALL') return true;
     if (inv.paymentStatus === 'CANCELLED') return false;
     const outstanding = Number(inv.outstandingAmount) || 0;
