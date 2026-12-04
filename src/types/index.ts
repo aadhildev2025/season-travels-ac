@@ -552,6 +552,7 @@ export interface IBill {
   totalAmount: number;
   paidAmount: number;
   status: 'DRAFT' | 'OPEN' | 'PAID' | 'VOID';
+  attachments?: { name: string; mimeType: string; dataUrl: string; uploadedAt?: string }[];
   notes?: string;
   createdAt?: string;
   updatedAt?: string;

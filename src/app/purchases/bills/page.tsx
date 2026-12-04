@@ -28,6 +28,7 @@ import {
   Eye,
   Check,
   Mail,
+  Paperclip,
 } from 'lucide-react';
 
 function BillsContent() {
@@ -77,6 +78,73 @@ function BillsContent() {
   const [payRef, setPayRef] = useState('');
   const [payNotes, setPayNotes] = useState('');
   const [recordingPay, setRecordingPay] = useState(false);
+  const [uploadingAttachment, setUploadingAttachment] = useState(false);
+
+  const handleUploadBillAttachment = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !viewBill?._id) return;
+
+    const allowed = ['image/jpeg', 'image/png', 'application/pdf'];
+    const extAllowed = /\.(jpe?g|png|pdf)$/i.test(file.name);
+    if (!allowed.includes(file.type) && !extAllowed) {
+      alert('Unsupported format. Please upload JPG, PNG, or PDF files.');
+      return;
+    }
+
+    setUploadingAttachment(true);
+    try {
+      const dataUrl: string = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ''));
+        reader.onerror = () => reject(new Error('Failed to read file'));
+        reader.readAsDataURL(file);
+      });
+
+      const currentAtts = Array.isArray(viewBill.attachments) ? viewBill.attachments : [];
+      const nextAtts = [
+        ...currentAtts,
+        {
+          name: file.name,
+          mimeType: file.type || 'application/octet-stream',
+          dataUrl,
+          uploadedAt: new Date().toISOString().split('T')[0],
+        },
+      ];
+
+      const res = await fetchApi('/api/bills', {
+        method: 'PUT',
+        body: JSON.stringify({ _id: viewBill._id, attachments: nextAtts }),
+      });
+
+      if (res.success && res.data) {
+        setViewBill(res.data);
+        setBills((prev) => prev.map((b) => (b._id === viewBill._id ? res.data : b)));
+        setNotification(`✓ Attached "${file.name}"`);
+        setTimeout(() => setNotification(''), 3000);
+      } else {
+        alert(res.error || 'Failed to upload attachment');
+      }
+    } catch {
+      alert('Failed to read attachment file.');
+    } finally {
+      setUploadingAttachment(false);
+    }
+  };
+
+  const handleDeleteBillAttachment = async (attIdx: number) => {
+    if (!viewBill?._id) return;
+    const currentAtts = Array.isArray(viewBill.attachments) ? viewBill.attachments : [];
+    const nextAtts = currentAtts.filter((_, idx) => idx !== attIdx);
+    const res = await fetchApi('/api/bills', {
+      method: 'PUT',
+      body: JSON.stringify({ _id: viewBill._id, attachments: nextAtts }),
+    });
+    if (res.success && res.data) {
+      setViewBill(res.data);
+      setBills((prev) => prev.map((b) => (b._id === viewBill._id ? res.data : b)));
+    }
+  };
 
   const openRecordPaymentModal = (bill: IBill) => {
     const total = Number(bill.totalAmount) || 0;
@@ -138,6 +206,17 @@ function BillsContent() {
           combinedDoc ? { download: false, existingDoc: combinedDoc } : { download: false }
         );
         if (!combinedDoc) combinedDoc = doc;
+        const atts = b.attachments || [];
+        for (const att of atts) {
+          if (att?.dataUrl && /^data:image\/(png|jpe?g)/i.test(att.dataUrl)) {
+            const imgType = /image\/png/i.test(att.dataUrl) ? 'PNG' : 'JPEG';
+            combinedDoc.addPage();
+            combinedDoc.setFontSize(10);
+            combinedDoc.setTextColor(100, 116, 139);
+            combinedDoc.text(`Attachment (${b.billNumber || b._id}): ${att.name || 'image'}`, 14, 14);
+            combinedDoc.addImage(att.dataUrl, imgType, 14, 20, 182, 250, undefined, 'FAST');
+          }
+        }
       }
       if (combinedDoc) {
         combinedDoc.save(`Bills-Combined-${new Date().toISOString().split('T')[0]}.pdf`);
@@ -158,6 +237,19 @@ function BillsContent() {
         const doc = await generateBillPDF(b, selectedCompany, { download: false });
         const pdfBytes = new Uint8Array(doc.output('arraybuffer'));
         entries.push({ name: `${b.billNumber || b._id}.pdf`, data: pdfBytes });
+        const atts = b.attachments || [];
+        atts.forEach((att, idx) => {
+          if (att?.dataUrl && att.dataUrl.includes(',')) {
+            const base64 = att.dataUrl.split(',')[1];
+            const bin = atob(base64);
+            const bytes = new Uint8Array(bin.length);
+            for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+            entries.push({
+              name: `${b.billNumber || b._id}-attachment-${idx + 1}-${att.name || 'file'}`,
+              data: bytes,
+            });
+          }
+        });
       }
       const zipBlob = createZipBlob(entries);
       triggerBlobDownload(zipBlob, `Bills-${new Date().toISOString().split('T')[0]}.zip`);
@@ -707,6 +799,19 @@ function BillsContent() {
                         <Download className="w-3 h-3 text-sky-500" />
                         <span>PDF / Print</span>
                       </button>
+                      <label
+                        className="p-1.5 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-sky-600 dark:text-sky-400 rounded-xl transition cursor-pointer"
+                        title="Attach JPG, PNG or PDF"
+                      >
+                        <Paperclip className="w-3.5 h-3.5" />
+                        <input
+                          type="file"
+                          accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf"
+                          onChange={handleUploadBillAttachment}
+                          disabled={uploadingAttachment}
+                          className="hidden"
+                        />
+                      </label>
                       <button
                         onClick={() => handleDeleteBill(viewBill._id!, viewBill.billNumber)}
                         className="p-1.5 border border-rose-200 dark:border-rose-800/60 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-rose-500 rounded-xl transition cursor-pointer"
@@ -897,6 +1002,57 @@ function BillsContent() {
                         <span className="font-semibold text-slate-700">Notes: </span>
                         {viewBill.notes}
                       </div>
+                    )}
+                  </div>
+
+                  {/* Bill Attachments Panel (JPG, PNG, PDF) */}
+                  <div className="glass-card p-5 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h3 className="text-xs font-bold uppercase tracking-wider text-sky-600 dark:text-sky-400 flex items-center space-x-2">
+                        <Paperclip className="w-3.5 h-3.5" />
+                        <span>Bill Attachments (JPG, PNG, PDF)</span>
+                      </h3>
+                      <label className="px-3 py-1.5 bg-sky-500 hover:bg-sky-600 text-white font-semibold text-xs rounded-xl flex items-center space-x-1.5 transition cursor-pointer">
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>{uploadingAttachment ? 'Uploading...' : 'Attach File'}</span>
+                        <input
+                          type="file"
+                          accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf"
+                          onChange={handleUploadBillAttachment}
+                          disabled={uploadingAttachment}
+                          className="hidden"
+                        />
+                      </label>
+                    </div>
+                    {Array.isArray(viewBill.attachments) && viewBill.attachments.length > 0 ? (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        {viewBill.attachments.map((att: any, idx: number) => (
+                          <div
+                            key={idx}
+                            className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs"
+                          >
+                            <a
+                              href={att.dataUrl}
+                              download={att.name}
+                              className="font-semibold text-sky-600 dark:text-sky-400 hover:underline truncate"
+                            >
+                              {att.name}
+                            </a>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteBillAttachment(idx)}
+                              className="p-1 text-slate-400 hover:text-rose-500 transition cursor-pointer"
+                              title="Remove attachment"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="text-xs text-slate-400 italic">
+                        No attachments uploaded yet. Supported formats: JPG, PNG, PDF.
+                      </p>
                     )}
                   </div>
                   </div>

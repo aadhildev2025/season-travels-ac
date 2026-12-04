@@ -576,6 +576,17 @@ const BillSchema = new Schema<IBill>({
   totalAmount: { type: Number, required: true, default: 0 },
   paidAmount: { type: Number, default: 0 },
   status: { type: String, enum: ['DRAFT', 'OPEN', 'PAID', 'VOID'], default: 'OPEN' },
+  attachments: {
+    type: [
+      {
+        name: { type: String, required: true },
+        mimeType: { type: String, required: true },
+        dataUrl: { type: String, required: true },
+        uploadedAt: { type: String, default: '' },
+      },
+    ],
+    default: [],
+  },
   notes: { type: String },
 }, { timestamps: true });
 
