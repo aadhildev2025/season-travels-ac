@@ -5,7 +5,8 @@ import { useApp } from '@/context/AppContext';
 import { Header } from '@/components/layout/Header';
 import { Sidebar } from '@/components/layout/Sidebar';
 import { fetchApi, getCachedData, hasCachedApiData } from '@/lib/client-api';
-import { Plus, RotateCcw, Search, Trash2, X } from 'lucide-react';
+import { Download, Mail, Plus, RotateCcw, Search, Trash2, X } from 'lucide-react';
+import { SEASON_TRAVELS_LOGO_BASE64 } from '@/lib/pdf-assets';
 
 export default function RefundNotesPage() {
   const { selectedCompany, selectedFY } = useApp();
@@ -47,7 +48,32 @@ export default function RefundNotesPage() {
   const [refundFee, setRefundFee] = useState<number>(0);
   const [refundReason, setRefundReason] = useState('');
   const [saving, setSaving] = useState(false);
+  const [sendingEmail, setSendingEmail] = useState(false);
   const [error, setError] = useState('');
+
+  const handleDownloadPDF = async (rn: any) => {
+    const cust = customers.find((c) => c.customerId === rn.customerId || c._id === rn.customerId);
+    const { generateRefundNotePDF } = await import('@/lib/pdf-generator');
+    await generateRefundNotePDF(rn, selectedCompany, cust);
+  };
+
+  const handleSendEmail = async (rn: any) => {
+    const cust = customers.find((c) => c.customerId === rn.customerId || c._id === rn.customerId);
+    const defaultEmail = cust?.email || '';
+    const recipient = prompt('Send Refund Note PDF to customer email:', defaultEmail);
+    if (!recipient || !recipient.includes('@')) return;
+    setSendingEmail(true);
+    const res = await fetchApi('/api/refund-notes/send-email', {
+      method: 'POST',
+      body: JSON.stringify({ refundNoteId: rn._id, email: recipient.trim() }),
+    });
+    setSendingEmail(false);
+    if (res.success) {
+      alert(`✓ Refund Note sent to ${recipient.trim()}`);
+    } else {
+      alert(res.error || 'Failed to send email');
+    }
+  };
 
   const loadRefundNotes = async () => {
     const url = getRefundNotesUrl();
@@ -284,6 +310,23 @@ export default function RefundNotesPage() {
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
+                      onClick={() => handleSendEmail(selectedNote)}
+                      disabled={sendingEmail}
+                      className="px-2.5 py-1.5 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 rounded-xl text-[11px] font-semibold flex items-center space-x-1 cursor-pointer transition disabled:opacity-50"
+                    >
+                      <Mail className="w-3.5 h-3.5 text-sky-500" />
+                      <span>{sendingEmail ? 'Sending...' : 'Send Email'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDownloadPDF(selectedNote)}
+                      className="px-2.5 py-1.5 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 rounded-xl text-[11px] font-semibold flex items-center space-x-1 cursor-pointer transition"
+                    >
+                      <Download className="w-3.5 h-3.5 text-sky-500" />
+                      <span>PDF / Print</span>
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => handleDeleteRefund(selectedNote)}
                       className="p-1.5 border border-rose-200 dark:border-rose-800/60 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-rose-500 rounded-xl transition cursor-pointer"
                       title="Remove Refund Note"
@@ -302,11 +345,22 @@ export default function RefundNotesPage() {
 
                 <div className="bg-white text-slate-900 rounded-2xl border border-slate-200 shadow-lg p-8 space-y-6">
                   <div className="flex justify-between items-start border-b border-slate-200 pb-6">
-                    <div>
-                      <div className="text-2xl font-light text-slate-900">Refund Note</div>
-                      <div className="text-xs font-mono font-bold text-amber-600 mt-1">{selectedNote.refundNumber}</div>
+                    <div className="text-xs text-slate-600 space-y-0.5">
+                      <img
+                        src={selectedCompany?.pdfSettings?.customLogoUrl || SEASON_TRAVELS_LOGO_BASE64}
+                        alt={selectedCompany?.name || 'Season Travels'}
+                        className="h-7 w-auto object-contain mb-2"
+                      />
+                      <div className="font-bold text-sm text-slate-900 uppercase">
+                        {selectedCompany?.name || 'Season Travels'}
+                      </div>
+                      {selectedCompany?.address && <div>{selectedCompany.address}</div>}
+                      {selectedCompany?.email && <div>{selectedCompany.email}</div>}
+                      {selectedCompany?.phone && <div>{selectedCompany.phone}</div>}
                     </div>
                     <div className="text-right text-xs font-mono space-y-1">
+                      <div className="text-2xl font-light text-slate-900 font-sans">Refund Note</div>
+                      <div className="text-xs font-mono font-bold text-amber-600">{selectedNote.refundNumber}</div>
                       <div><span className="text-slate-500">Refund Date: </span><span className="font-bold">{selectedNote.refundDate}</span></div>
                       <div><span className="text-slate-500">Status: </span><span className="font-bold">{selectedNote.status}</span></div>
                     </div>

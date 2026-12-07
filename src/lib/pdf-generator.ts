@@ -1019,12 +1019,17 @@ export async function generateBillPDF(bill: any, company?: any, options?: { down
   }
   drawTotalRow('Balance Due', `${currency}${balanceDue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, true, false, true);
 
-  if (bill.notes) {
+  if (bill.notes && String(bill.notes).trim()) {
+    const noteTopY = Math.min(finalY, 245);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8.5);
+    doc.setTextColor(30, 41, 59);
+    doc.text('Notes', 14, noteTopY);
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(8);
-    doc.setTextColor(80, 80, 80);
-    const wrappedNotes = doc.splitTextToSize(`Notes: ${bill.notes}`, 105);
-    doc.text(wrappedNotes, 14, totY + 6);
+    doc.setTextColor(71, 85, 105);
+    const wrappedNotes = doc.splitTextToSize(String(bill.notes).trim(), 98);
+    doc.text(wrappedNotes, 14, noteTopY + 4.5);
   }
 
   // Branded Footer Strip when not using custom A4 letterhead
@@ -1872,5 +1877,178 @@ export async function generateReportPDF(reportType: string, reportData: any, com
     });
   }
 
+  return doc;
+}
+
+export async function generateRefundNotePDF(
+  refundNote: any,
+  company?: any,
+  customer?: any,
+  options?: { download?: boolean }
+) {
+  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+  const logo = company?.pdfSettings?.customLogoUrl || SEASON_TRAVELS_LOGO_BASE64;
+  try {
+    doc.addImage(logo, getPdfImageFormat(logo), 14, 14, 48, 13);
+  } catch {
+    // ignore logo error
+  }
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(10);
+  doc.setTextColor(15, 23, 42);
+  doc.text((company?.name || 'SEASON TRAVELS').toUpperCase(), 14, 34);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8);
+  doc.setTextColor(90, 90, 90);
+  let cy = 38.5;
+  if (company?.address) { doc.text(company.address, 14, cy); cy += 4; }
+  if (company?.email) { doc.text(company.email, 14, cy); cy += 4; }
+  if (company?.phone) { doc.text(company.phone, 14, cy); }
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(20);
+  doc.setTextColor(180, 83, 9);
+  doc.text('REFUND NOTE', 196, 22, { align: 'right' });
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(10);
+  doc.setTextColor(15, 23, 42);
+  doc.text(`# ${refundNote.refundNumber || '-'}`, 196, 28, { align: 'right' });
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8.5);
+  doc.setTextColor(80, 80, 80);
+  doc.text(`Date: ${refundNote.refundDate || '-'}`, 196, 34, { align: 'right' });
+  doc.text(`Status: ${refundNote.status || 'REFUNDED'}`, 196, 39, { align: 'right' });
+
+  doc.setDrawColor(226, 232, 240);
+  doc.line(14, 52, 196, 52);
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(8);
+  doc.setTextColor(100, 116, 139);
+  doc.text('CUSTOMER', 14, 60);
+  doc.setFontSize(10);
+  doc.setTextColor(15, 23, 42);
+  doc.text(customer?.displayName || customer?.fullName || refundNote.customerName || refundNote.customerId || '-', 14, 65);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8);
+  doc.setTextColor(90, 90, 90);
+  doc.text(`ID: ${refundNote.customerId || '-'}`, 14, 70);
+  if (customer?.email) doc.text(customer.email, 14, 74.5);
+
+  doc.setFont('helvetica', 'bold');
+  doc.setTextColor(100, 116, 139);
+  doc.text('REFUND REASON', 110, 60);
+  doc.setFont('helvetica', 'normal');
+  doc.setTextColor(15, 23, 42);
+  const reasonLines = doc.splitTextToSize(String(refundNote.refundReason || '-'), 84);
+  doc.text(reasonLines, 110, 65);
+
+  const cur = refundNote.currency || company?.defaultCurrency || 'SEK';
+  autoTable(doc, {
+    startY: 88,
+    margin: { left: 14, right: 14 },
+    head: [['Description', 'Amount']],
+    body: [
+      ['Original Ticket / Invoice Amount', `${cur} ${Number(refundNote.originalAmount || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}`],
+      ['Gross Refund Amount', `${cur} ${Number(refundNote.refundAmount || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}`],
+      ['Cancellation / Refund Fee', `(-) ${cur} ${Number(refundNote.refundFee || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}`],
+      ['Net Refund Amount', `${cur} ${Number(refundNote.netRefundAmount || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}`],
+    ],
+    theme: 'striped',
+    headStyles: { fillColor: [59, 61, 57], textColor: [255, 255, 255], fontSize: 8.5 },
+    styles: { fontSize: 9 },
+    columnStyles: { 1: { halign: 'right', fontStyle: 'bold' } },
+  });
+
+  if (options?.download !== false) {
+    doc.save(`${refundNote.refundNumber || 'RefundNote'}.pdf`);
+  }
+  return doc;
+}
+
+export async function generateCreditNotePDF(
+  creditNote: any,
+  company?: any,
+  customer?: any,
+  options?: { download?: boolean }
+) {
+  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+  const logo = company?.pdfSettings?.customLogoUrl || SEASON_TRAVELS_LOGO_BASE64;
+  try {
+    doc.addImage(logo, getPdfImageFormat(logo), 14, 14, 48, 13);
+  } catch {
+    // ignore logo error
+  }
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(10);
+  doc.setTextColor(15, 23, 42);
+  doc.text((company?.name || 'SEASON TRAVELS').toUpperCase(), 14, 34);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8);
+  doc.setTextColor(90, 90, 90);
+  let cy = 38.5;
+  if (company?.address) { doc.text(company.address, 14, cy); cy += 4; }
+  if (company?.email) { doc.text(company.email, 14, cy); cy += 4; }
+  if (company?.phone) { doc.text(company.phone, 14, cy); }
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(20);
+  doc.setTextColor(79, 70, 229);
+  doc.text('CREDIT NOTE', 196, 22, { align: 'right' });
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(10);
+  doc.setTextColor(15, 23, 42);
+  doc.text(`# ${creditNote.creditNoteNumber || '-'}`, 196, 28, { align: 'right' });
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8.5);
+  doc.setTextColor(80, 80, 80);
+  doc.text(`Issue Date: ${creditNote.issueDate || '-'}`, 196, 34, { align: 'right' });
+  doc.text(`Status: ${creditNote.status || 'ISSUED'}`, 196, 39, { align: 'right' });
+
+  doc.setDrawColor(226, 232, 240);
+  doc.line(14, 52, 196, 52);
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(8);
+  doc.setTextColor(100, 116, 139);
+  doc.text('CUSTOMER', 14, 60);
+  doc.setFontSize(10);
+  doc.setTextColor(15, 23, 42);
+  doc.text(customer?.displayName || customer?.fullName || creditNote.customerName || creditNote.customerId || '-', 14, 65);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8);
+  doc.setTextColor(90, 90, 90);
+  doc.text(`ID: ${creditNote.customerId || '-'}`, 14, 70);
+  if (customer?.email) doc.text(customer.email, 14, 74.5);
+
+  doc.setFont('helvetica', 'bold');
+  doc.setTextColor(100, 116, 139);
+  doc.text('REASON', 110, 60);
+  doc.setFont('helvetica', 'normal');
+  doc.setTextColor(15, 23, 42);
+  const reasonLines = doc.splitTextToSize(String(creditNote.reason || '-'), 84);
+  doc.text(reasonLines, 110, 65);
+
+  const cur = creditNote.currency || company?.defaultCurrency || 'SEK';
+  autoTable(doc, {
+    startY: 88,
+    margin: { left: 14, right: 14 },
+    head: [['Description', 'Amount']],
+    body: [
+      ['Credit Amount', `${cur} ${Number(creditNote.amount || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}`],
+      ['Used Amount', `${cur} ${Number(creditNote.usedAmount || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}`],
+      ['Remaining Credit Balance', `${cur} ${Number(creditNote.remainingAmount ?? creditNote.amount ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}`],
+    ],
+    theme: 'striped',
+    headStyles: { fillColor: [59, 61, 57], textColor: [255, 255, 255], fontSize: 8.5 },
+    styles: { fontSize: 9 },
+    columnStyles: { 1: { halign: 'right', fontStyle: 'bold' } },
+  });
+
+  if (options?.download !== false) {
+    doc.save(`${creditNote.creditNoteNumber || 'CreditNote'}.pdf`);
+  }
   return doc;
 }

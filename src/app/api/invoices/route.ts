@@ -275,7 +275,7 @@ export async function POST(req: NextRequest) {
       customerName: customerName || '',
       customerEmail: customerEmail || '',
       customerMobile: customerMobile || '',
-      bookingReference: (bookingReference || pnr || '').trim(),
+      bookingReference: (bookingReference || pnr || '').trim() || 'HOLD',
       pnr: (pnr || bookingReference || '').trim(),
       subject: subject || '',
       salesperson: salesperson || auth.email || '',

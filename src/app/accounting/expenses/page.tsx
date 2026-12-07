@@ -5,7 +5,7 @@ import { useApp } from '@/context/AppContext';
 import { Header } from '@/components/layout/Header';
 import { Sidebar } from '@/components/layout/Sidebar';
 import { fetchApi, getCachedData, hasCachedApiData } from '@/lib/client-api';
-import { Calculator, Plus, X } from 'lucide-react';
+import { Calculator, Edit2, Plus, Trash2, X } from 'lucide-react';
 
 export default function ExpensesPage() {
   const { selectedCompany, selectedFY } = useApp();
@@ -44,6 +44,8 @@ export default function ExpensesPage() {
   const [paymentMethod, setPaymentMethod] = useState('BANK_TRANSFER');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [editingEntry, setEditingEntry] = useState<{ kind: 'EXPENSE' | 'BILL'; data: any } | null>(null);
+  const [expenseDate, setExpenseDate] = useState(() => new Date().toISOString().split('T')[0]);
 
   const loadExpenses = async () => {
     const url = getExpensesUrl();
@@ -70,6 +72,59 @@ export default function ExpensesPage() {
     loadExpenses();
   }, [selectedCompany, selectedFY]);
 
+  const openCreateModal = () => {
+    setEditingEntry(null);
+    setCategory('GDS Software License');
+    setDescription('');
+    setAmount(0);
+    setPaymentMethod('BANK_TRANSFER');
+    setExpenseDate(new Date().toISOString().split('T')[0]);
+    setError('');
+    setModalOpen(true);
+  };
+
+  const openEditExpense = (exp: any) => {
+    setEditingEntry({ kind: 'EXPENSE', data: exp });
+    setCategory(exp.category || 'GDS Software License');
+    setDescription(exp.description || '');
+    setAmount(Number(exp.amount) || 0);
+    setPaymentMethod(exp.paymentMethod || 'BANK_TRANSFER');
+    setExpenseDate(exp.expenseDate || new Date().toISOString().split('T')[0]);
+    setError('');
+    setModalOpen(true);
+  };
+
+  const openEditBillExpense = (bill: any) => {
+    setEditingEntry({ kind: 'BILL', data: bill });
+    setCategory(bill.vendorName || 'Vendor Bill');
+    setDescription(bill.notes || '');
+    setAmount(bill.status === 'PAID' ? Number(bill.totalAmount || 0) : Number(bill.paidAmount || 0));
+    setPaymentMethod(bill.status || 'PAID');
+    setExpenseDate(bill.billDate || new Date().toISOString().split('T')[0]);
+    setError('');
+    setModalOpen(true);
+  };
+
+  const handleDeleteExpense = async (exp: any) => {
+    if (!confirm(`Remove expense ${exp.expenseNumber}?`)) return;
+    const res = await fetchApi(`/api/expenses?id=${exp._id}`, { method: 'DELETE' });
+    if (res.success) {
+      setExpenses((prev) => prev.filter((item) => item._id !== exp._id));
+    } else {
+      alert(res.error || 'Failed to delete expense');
+    }
+  };
+
+  const handleDeleteBillExpense = async (bill: any) => {
+    if (!confirm(`Remove vendor bill expense ${bill.billNumber}?`)) return;
+    const res = await fetchApi(`/api/bills?id=${bill._id}`, { method: 'DELETE' });
+    if (res.success) {
+      setVendorBills((prev) => prev.filter((item) => item._id !== bill._id));
+    } else {
+      alert(res.error || 'Failed to delete vendor bill');
+    }
+  };
+
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedCompany?._id || !selectedFY?._id) {
@@ -80,27 +135,56 @@ export default function ExpensesPage() {
     setSaving(true);
     setError('');
 
-    const res = await fetchApi('/api/expenses', {
-      method: 'POST',
-      body: JSON.stringify({
-        companyId: selectedCompany._id,
-        financialYearId: selectedFY._id,
-        category,
-        description,
-        amount: Number(amount),
-        currency: selectedCompany.defaultCurrency,
-        paymentMethod,
-        expenseDate: new Date().toISOString().split('T')[0],
-      }),
-    });
+    let res: any;
+    if (editingEntry?.kind === 'EXPENSE') {
+      res = await fetchApi('/api/expenses', {
+        method: 'PUT',
+        body: JSON.stringify({
+          _id: editingEntry.data._id,
+          category,
+          description,
+          amount: Number(amount),
+          paymentMethod,
+          expenseDate,
+        }),
+      });
+    } else if (editingEntry?.kind === 'BILL') {
+      const nextAmt = Number(amount);
+      res = await fetchApi('/api/bills', {
+        method: 'PUT',
+        body: JSON.stringify({
+          _id: editingEntry.data._id,
+          billDate: expenseDate,
+          notes: description,
+          subtotal: nextAmt,
+          totalAmount: nextAmt,
+          paidAmount: nextAmt,
+        }),
+      });
+    } else {
+      res = await fetchApi('/api/expenses', {
+        method: 'POST',
+        body: JSON.stringify({
+          companyId: selectedCompany._id,
+          financialYearId: selectedFY._id,
+          category,
+          description,
+          amount: Number(amount),
+          currency: selectedCompany.defaultCurrency,
+          paymentMethod,
+          expenseDate: expenseDate || new Date().toISOString().split('T')[0],
+        }),
+      });
+    }
 
     if (res.success) {
       setModalOpen(false);
+      setEditingEntry(null);
       setDescription('');
       setAmount(0);
       loadExpenses();
     } else {
-      setError(res.error || 'Failed to record expense');
+      setError(res.error || 'Failed to save expense');
     }
     setSaving(false);
   };
@@ -124,7 +208,7 @@ export default function ExpensesPage() {
             </div>
 
             <button
-              onClick={() => setModalOpen(true)}
+              onClick={openCreateModal}
               className="px-4 py-2 bg-sky-500 hover:bg-sky-600 active:bg-sky-700 text-white font-semibold text-xs rounded-xl flex items-center space-x-1.5 shadow-sm shadow-sky-500/20 transition cursor-pointer"
             >
               <Plus className="w-4 h-4" />
@@ -142,16 +226,17 @@ export default function ExpensesPage() {
                   <th className="p-4">Date</th>
                   <th className="p-4">Payment Method</th>
                   <th className="p-4 text-right">Amount</th>
+                  <th className="p-4 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800/50">
                 {loading ? (
                   <tr>
-                    <td colSpan={6} className="p-8 text-center text-slate-400 dark:text-slate-500">Loading expenses...</td>
+                    <td colSpan={7} className="p-8 text-center text-slate-400 dark:text-slate-500">Loading expenses...</td>
                   </tr>
                 ) : expenses.length === 0 && vendorBills.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="p-8 text-center text-slate-400 dark:text-slate-500 italic">No expenses recorded for this financial year.</td>
+                    <td colSpan={7} className="p-8 text-center text-slate-400 dark:text-slate-500 italic">No expenses recorded for this financial year.</td>
                   </tr>
                 ) : (
                   <>
@@ -163,6 +248,26 @@ export default function ExpensesPage() {
                         <td className="p-4 font-bold text-slate-900 dark:text-slate-100">{exp.expenseDate}</td>
                         <td className="p-4 text-slate-500 dark:text-slate-400">{exp.paymentMethod}</td>
                         <td className="p-4 text-right font-mono font-bold text-red-600 dark:text-red-400">{exp.currency} {Number(exp.amount || 0).toLocaleString()}</td>
+                        <td className="p-4 text-right whitespace-nowrap">
+                          <div className="inline-flex items-center space-x-1.5">
+                            <button
+                              type="button"
+                              onClick={() => openEditExpense(exp)}
+                              className="p-1.5 text-sky-600 dark:text-sky-400 hover:bg-sky-50 dark:hover:bg-sky-950/40 rounded-lg transition cursor-pointer"
+                              title="Edit Expense"
+                            >
+                              <Edit2 className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteExpense(exp)}
+                              className="p-1.5 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg transition cursor-pointer"
+                              title="Remove Expense"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </td>
                       </tr>
                     ))}
                     {vendorBills.map((b) => (
@@ -182,6 +287,26 @@ export default function ExpensesPage() {
                         <td className="p-4 text-right font-mono font-bold text-red-600 dark:text-red-400">
                           {b.currency} {(b.status === 'PAID' ? Number(b.totalAmount || 0) : Number(b.paidAmount || 0)).toLocaleString()}
                         </td>
+                        <td className="p-4 text-right whitespace-nowrap">
+                          <div className="inline-flex items-center space-x-1.5">
+                            <button
+                              type="button"
+                              onClick={() => openEditBillExpense(b)}
+                              className="p-1.5 text-sky-600 dark:text-sky-400 hover:bg-sky-50 dark:hover:bg-sky-950/40 rounded-lg transition cursor-pointer"
+                              title="Edit Vendor Bill Expense"
+                            >
+                              <Edit2 className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteBillExpense(b)}
+                              className="p-1.5 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg transition cursor-pointer"
+                              title="Remove Vendor Bill Expense"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </td>
                       </tr>
                     ))}
                   </>
@@ -194,7 +319,9 @@ export default function ExpensesPage() {
             <div className="fixed inset-0 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4 z-50">
               <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 w-full max-w-md space-y-4 shadow-2xl">
                 <div className="flex justify-between items-center">
-                  <h3 className="text-base font-bold text-slate-900 dark:text-white">Record Operating Expense</h3>
+                  <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                    {editingEntry ? 'Edit Expense' : 'Record Operating Expense'}
+                  </h3>
                   <button onClick={() => setModalOpen(false)} className="text-slate-400 hover:text-slate-600 dark:hover:text-white">
                     <X className="w-5 h-5" />
                   </button>

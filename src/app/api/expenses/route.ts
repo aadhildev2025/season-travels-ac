@@ -152,3 +152,89 @@ export async function POST(req: NextRequest) {
     return jsonError(error.message, 500);
   }
 }
+
+export async function PUT(req: NextRequest) {
+  try {
+    const auth = verifyApiAuth(req);
+    if (!auth) return jsonError('Unauthorized', 401);
+
+    const body = await req.json();
+    const { _id, category, description, amount, expenseDate, paymentMethod } = body;
+    if (!_id) return jsonError('Expense _id is required', 400);
+
+    await connectToDatabase();
+    const existing = await Expense.findById(_id);
+    if (!existing) return jsonError('Expense not found', 404);
+
+    if (!hasCompanyAccess(auth, existing.companyId)) {
+      return jsonError('Forbidden: No access to company', 403);
+    }
+
+    const numAmount = amount !== undefined ? Number(amount) : existing.amount;
+    const rate = Number(existing.exchangeRate) || 1;
+
+    if (category !== undefined) existing.category = category;
+    if (description !== undefined) existing.description = description;
+    existing.amount = numAmount;
+    existing.baseAmount = numAmount * rate;
+    if (expenseDate !== undefined) existing.expenseDate = expenseDate;
+    if (paymentMethod !== undefined) existing.paymentMethod = paymentMethod;
+    await existing.save();
+
+    await AccountingTransaction.updateMany(
+      { sourceModule: 'EXPENSE', sourceId: existing._id.toString() },
+      {
+        $set: {
+          transactionDate: existing.expenseDate,
+          amount: numAmount,
+          baseAmount: numAmount * rate,
+          description: `Expense ${existing.expenseNumber} (${existing.category}): ${existing.description}`,
+        },
+      }
+    );
+
+    return jsonSuccess(existing);
+  } catch (error: any) {
+    return jsonError(error.message, 500);
+  }
+}
+
+export async function DELETE(req: NextRequest) {
+  try {
+    const auth = verifyApiAuth(req);
+    if (!auth) return jsonError('Unauthorized', 401);
+
+    const { searchParams } = new URL(req.url);
+    const id = searchParams.get('id');
+    if (!id) return jsonError('Expense id is required', 400);
+
+    await connectToDatabase();
+    const existing = await Expense.findById(id);
+    if (!existing) return jsonError('Expense not found', 404);
+
+    if (!hasCompanyAccess(auth, existing.companyId)) {
+      return jsonError('Forbidden: No access to company', 403);
+    }
+
+    await AccountingTransaction.deleteMany({ sourceModule: 'EXPENSE', sourceId: existing._id.toString() });
+    await Expense.findByIdAndDelete(id);
+
+    try {
+      await recordAuditLog({
+        userId: auth.userId,
+        userName: auth.email,
+        companyId: existing.companyId,
+        action: 'DELETE_EXPENSE',
+        module: 'EXPENSES',
+        recordId: id,
+        oldValues: { expenseNumber: existing.expenseNumber, amount: existing.amount },
+      });
+    } catch {
+      // ignore
+    }
+
+    return jsonSuccess({ message: 'Expense deleted' });
+  } catch (error: any) {
+    return jsonError(error.message, 500);
+  }
+}

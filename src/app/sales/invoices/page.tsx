@@ -1367,7 +1367,8 @@ export default function InvoicesPage() {
                     const custName = cust?.displayName || cust?.fullName || viewInvoice.customerName || viewInvoice.customerId || 'Customer';
                     const custEmail = cust?.email || viewInvoice.customerEmail || viewInvoiceQuote?.customerEmail;
                     const custPhone = cust?.mobile || cust?.phone || viewInvoice.customerMobile || viewInvoiceQuote?.customerMobile;
-                    const bookingRef = extractPNR(viewInvoice, viewInvoiceQuote);
+                    const rawBookingRef = extractPNR(viewInvoice, viewInvoiceQuote);
+                    const bookingRef = rawBookingRef === '-' ? 'HOLD' : rawBookingRef;
                     const salesPerson = viewInvoice.salesperson || viewInvoiceQuote?.salesperson || 'Sheron';
                     const subject = viewInvoice.subject || viewInvoiceQuote?.subject;
 
@@ -2015,7 +2016,17 @@ export default function InvoicesPage() {
                           </span>
                         </td>
                         <td className="p-4 font-mono font-semibold text-slate-700 dark:text-slate-300 whitespace-nowrap">
-                          {extractPNR(inv)}
+                          {(() => {
+                            const ref = extractPNR(inv);
+                            const displayRef = ref === '-' ? 'HOLD' : ref;
+                            return displayRef === 'HOLD' ? (
+                              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-800">
+                                HOLD
+                              </span>
+                            ) : (
+                              displayRef
+                            );
+                          })()}
                         </td>
                         <td className="p-4">
                           <div className="font-semibold text-xs text-slate-800 dark:text-slate-200">
