@@ -79,14 +79,18 @@ export default function CompaniesPage() {
     }
     setClearingTestData(true);
     setClearTestMsg(null);
-    const res = await fetchApi('/api/admin/clear-test-data', { method: 'POST' });
-    setClearingTestData(false);
-    if (res.success) {
-      clearApiCache();
-      refreshData?.();
-      setClearTestMsg('✓ All Quotations, Invoices, Bills, Refund Notes, Credit Notes, Payments, and Expenses have been cleared.');
-    } else {
-      alert(res.error || 'Failed to clear test data');
+    try {
+      const res = await fetchApi('/api/admin/clear-test-data', { method: 'POST' });
+      if (res.success) {
+        clearApiCache();
+        setClearTestMsg('✓ All Quotations, Invoices, Bills, Refund Notes, Credit Notes, Payments, and Expenses have been cleared.');
+      } else {
+        alert(res.error || 'Failed to clear test data');
+      }
+    } catch (err: any) {
+      alert(err?.message || 'Failed to clear test data');
+    } finally {
+      setClearingTestData(false);
     }
   };
 
