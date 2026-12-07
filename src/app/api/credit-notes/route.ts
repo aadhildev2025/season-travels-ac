@@ -147,3 +147,43 @@ export async function POST(req: NextRequest) {
     return jsonError(error.message, 500);
   }
 }
+
+export async function DELETE(req: NextRequest) {
+  try {
+    const auth = verifyApiAuth(req);
+    if (!auth) return jsonError('Unauthorized', 401);
+
+    const { searchParams } = new URL(req.url);
+    const id = searchParams.get('id');
+    if (!id) return jsonError('Credit Note id is required', 400);
+
+    await connectToDatabase();
+    const cn = await CreditNote.findById(id);
+    if (!cn) return jsonError('Credit note not found', 404);
+
+    if (!hasCompanyAccess(auth, cn.companyId)) {
+      return jsonError('Forbidden: No access to company', 403);
+    }
+
+    await AccountingTransaction.deleteMany({ sourceModule: 'CREDIT_NOTE', sourceId: cn._id.toString() });
+    await CreditNote.findByIdAndDelete(id);
+
+    try {
+      await recordAuditLog({
+        userId: auth.userId,
+        userName: auth.email,
+        companyId: cn.companyId,
+        action: 'DELETE_CREDIT_NOTE',
+        module: 'CREDIT_NOTES',
+        recordId: id,
+        oldValues: { creditNoteNumber: cn.creditNoteNumber, amount: cn.amount },
+      });
+    } catch {
+      // ignore
+    }
+
+    return jsonSuccess({ message: 'Credit note deleted' });
+  } catch (error: any) {
+    return jsonError(error.message, 500);
+  }
+}

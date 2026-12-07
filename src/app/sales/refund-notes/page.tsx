@@ -34,6 +34,7 @@ export default function RefundNotesPage() {
   });
 
   const [tableSearch, setTableSearch] = useState('');
+  const [selectedNote, setSelectedNote] = useState<any | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
 
   const [lookupQuery, setLookupQuery] = useState('');
@@ -159,6 +160,7 @@ export default function RefundNotesPage() {
     const res = await fetchApi(`/api/refund-notes?id=${rn._id}`, { method: 'DELETE' });
     if (res.success) {
       setRefundNotes((prev) => prev.filter((item) => item._id !== rn._id));
+      if (selectedNote?._id === rn._id) setSelectedNote(null);
     } else {
       alert(res.error || 'Failed to remove refund note');
     }
@@ -216,6 +218,136 @@ export default function RefundNotesPage() {
             </div>
           </div>
 
+          {selectedNote ? (
+            <div className="flex flex-col lg:flex-row gap-5 items-stretch lg:h-[calc(100vh-210px)]">
+              {/* Left Column: All Refund Notes List */}
+              <div className="w-full lg:w-64 glass-card rounded-2xl overflow-hidden shrink-0 flex flex-col max-h-[380px] lg:max-h-none lg:h-full shadow-sm border border-slate-200 dark:border-slate-800">
+                <div className="p-3.5 border-b border-slate-200 dark:border-slate-800 bg-slate-100/70 dark:bg-slate-950/70 flex items-center justify-between">
+                  <div className="flex items-center space-x-2">
+                    <span className="font-bold text-xs text-slate-900 dark:text-white">All Refund Notes</span>
+                    <span className="text-[10px] font-bold bg-amber-500/10 text-amber-600 dark:text-amber-400 px-2 py-0.5 rounded-full">
+                      {filteredRefundNotes.length}
+                    </span>
+                  </div>
+                  <button
+                    onClick={() => setSelectedNote(null)}
+                    className="text-xs text-slate-500 hover:text-sky-600 font-semibold flex items-center space-x-1 cursor-pointer"
+                  >
+                    <span>Table View</span>
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+
+                <div className="overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800/60 flex-1">
+                  {filteredRefundNotes.map((rn) => {
+                    const isActive = selectedNote._id === rn._id;
+                    return (
+                      <div
+                        key={rn._id}
+                        onClick={() => setSelectedNote(rn)}
+                        className={`p-3.5 transition cursor-pointer border-l-4 ${
+                          isActive
+                            ? 'bg-sky-50/80 dark:bg-sky-950/40 border-l-sky-500'
+                            : 'hover:bg-slate-50 dark:hover:bg-slate-800/40 border-l-transparent'
+                        }`}
+                      >
+                        <div className="flex justify-between items-start mb-1">
+                          <span className="font-bold text-xs text-slate-900 dark:text-white truncate max-w-[140px]">
+                            {getCustomerName(rn.customerId)}
+                          </span>
+                          <span className="font-mono font-bold text-xs text-slate-900 dark:text-white shrink-0 ml-2">
+                            {rn.currency} {Number(rn.netRefundAmount).toLocaleString()}
+                          </span>
+                        </div>
+                        <div className="flex items-center space-x-1.5 text-[11px] text-slate-500 font-mono">
+                          <span className="font-bold text-amber-600 dark:text-amber-400">{rn.refundNumber}</span>
+                          <span>•</span>
+                          <span>{rn.refundDate}</span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Right Column: Detail View */}
+              <div className="flex-1 min-w-0 flex flex-col gap-4">
+                <div className="bg-white dark:bg-slate-950 px-4 py-3 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex items-center justify-between">
+                  <div className="flex items-center gap-2.5">
+                    <h2 className="text-base font-black font-mono text-slate-900 dark:text-white">
+                      {selectedNote.refundNumber}
+                    </h2>
+                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase bg-amber-100 dark:bg-amber-500/20 text-amber-700 dark:text-amber-400">
+                      {selectedNote.status}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteRefund(selectedNote)}
+                      className="p-1.5 border border-rose-200 dark:border-rose-800/60 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-rose-500 rounded-xl transition cursor-pointer"
+                      title="Remove Refund Note"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedNote(null)}
+                      className="p-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-lg cursor-pointer"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+
+                <div className="bg-white text-slate-900 rounded-2xl border border-slate-200 shadow-lg p-8 space-y-6">
+                  <div className="flex justify-between items-start border-b border-slate-200 pb-6">
+                    <div>
+                      <div className="text-2xl font-light text-slate-900">Refund Note</div>
+                      <div className="text-xs font-mono font-bold text-amber-600 mt-1">{selectedNote.refundNumber}</div>
+                    </div>
+                    <div className="text-right text-xs font-mono space-y-1">
+                      <div><span className="text-slate-500">Refund Date: </span><span className="font-bold">{selectedNote.refundDate}</span></div>
+                      <div><span className="text-slate-500">Status: </span><span className="font-bold">{selectedNote.status}</span></div>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 text-xs">
+                    <div>
+                      <div className="text-slate-500 uppercase text-[10px] font-bold">Customer</div>
+                      <div className="font-bold text-sm text-slate-900 mt-1">{getCustomerName(selectedNote.customerId)}</div>
+                      <div className="font-mono text-slate-500">{selectedNote.customerId}</div>
+                    </div>
+                    <div>
+                      <div className="text-slate-500 uppercase text-[10px] font-bold">Refund Reason</div>
+                      <div className="text-slate-800 mt-1">{selectedNote.refundReason || '-'}</div>
+                    </div>
+                  </div>
+
+                  <div className="border-t border-slate-200 pt-4 flex justify-end">
+                    <div className="w-full max-w-xs space-y-2 text-xs">
+                      <div className="flex justify-between">
+                        <span className="text-slate-600">Original Amount</span>
+                        <span className="font-mono">{selectedNote.currency} {Number(selectedNote.originalAmount).toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-slate-600">Gross Refund</span>
+                        <span className="font-mono">{selectedNote.currency} {Number(selectedNote.refundAmount).toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-slate-600">Refund Fee</span>
+                        <span className="font-mono text-rose-600">(-) {selectedNote.currency} {Number(selectedNote.refundFee || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+                      </div>
+                      <div className="flex justify-between p-2.5 bg-slate-100 rounded-lg font-bold">
+                        <span>Net Refund</span>
+                        <span className="font-mono text-amber-600">{selectedNote.currency} {Number(selectedNote.netRefundAmount).toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          ) : (
           <div className="glass-card rounded-2xl overflow-hidden">
             <table className="w-full text-left text-xs text-slate-700 dark:text-slate-300">
               <thead className="bg-slate-100/80 dark:bg-slate-950/80 text-slate-600 dark:text-slate-400 uppercase text-[10px] tracking-wider border-b border-slate-200 dark:border-slate-800">
@@ -242,7 +374,11 @@ export default function RefundNotesPage() {
                   </tr>
                 ) : (
                   filteredRefundNotes.map((rn) => (
-                    <tr key={rn._id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition">
+                    <tr
+                      key={rn._id}
+                      onClick={() => setSelectedNote(rn)}
+                      className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition cursor-pointer"
+                    >
                       <td className="p-4 font-mono font-bold text-amber-600 dark:text-amber-400">{rn.refundNumber}</td>
                       <td className="p-4">
                         <div className="font-semibold text-slate-900 dark:text-slate-100">{getCustomerName(rn.customerId)}</div>
@@ -258,7 +394,7 @@ export default function RefundNotesPage() {
                           {rn.status}
                         </span>
                       </td>
-                      <td className="p-4 text-right">
+                      <td className="p-4 text-right" onClick={(e) => e.stopPropagation()}>
                         <button
                           type="button"
                           onClick={() => handleDeleteRefund(rn)}
@@ -274,6 +410,7 @@ export default function RefundNotesPage() {
               </tbody>
             </table>
           </div>
+          )}
 
           {modalOpen && (
             <div className="fixed inset-0 bg-slate-950/70 backdrop-blur flex items-center justify-center p-4 z-50">

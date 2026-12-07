@@ -65,7 +65,14 @@ export default function CustomersPage() {
   });
   const [search, setSearch] = useState('');
   const [createModalOpen, setCreateModalOpen] = useState(false);
+  const [editingCustomer, setEditingCustomer] = useState<any | null>(null);
   const [selectedCustomer, setSelectedCustomer] = useState<any | null>(null);
+  const [pendingCustomerParam, setPendingCustomerParam] = useState<string | null>(() => {
+    if (typeof window !== 'undefined') {
+      return new URLSearchParams(window.location.search).get('customer');
+    }
+    return null;
+  });
   const [activeTab, setActiveTab] = useState<'overview' | 'transactions' | 'mails' | 'statements'>('overview');
 
   // Customer Summary: Transactions tab state
@@ -133,6 +140,25 @@ export default function CustomersPage() {
       setPreferredCurrency(selectedCompany.defaultCurrency);
     }
   }, [selectedCompany, search]);
+
+  useEffect(() => {
+    const param =
+      pendingCustomerParam ||
+      (typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('customer') : null);
+    if (!param || customers.length === 0) return;
+    const raw = param.trim().toLowerCase();
+    const match = customers.find(
+      (c) =>
+        String(c.customerId || '').toLowerCase() === raw ||
+        String(c._id || '').toLowerCase() === raw ||
+        String(c.displayName || '').toLowerCase() === raw ||
+        String(c.fullName || '').toLowerCase() === raw
+    );
+    if (match) {
+      setSelectedCustomer(match);
+      setPendingCustomerParam(null);
+    }
+  }, [pendingCustomerParam, customers]);
 
   // Load customer transactions & statements when customer is selected
   useEffect(() => {
@@ -374,6 +400,40 @@ export default function CustomersPage() {
     }
   };
 
+  const openCreateCustomerModal = () => {
+    setEditingCustomer(null);
+    setCustomerType('INDIVIDUAL');
+    setFirstName('');
+    setLastName('');
+    setDisplayName('');
+    setCompanyName('');
+    setOrganizationNumber('');
+    setEmail('');
+    setMobile('');
+    setAddress('');
+    setCountry('Sweden');
+    if (selectedCompany?.defaultCurrency) setPreferredCurrency(selectedCompany.defaultCurrency);
+    setError('');
+    setCreateModalOpen(true);
+  };
+
+  const openEditCustomerModal = (cust: any) => {
+    setEditingCustomer(cust);
+    setCustomerType(cust.customerType === 'BUSINESS' ? 'BUSINESS' : 'INDIVIDUAL');
+    setFirstName(cust.firstName || '');
+    setLastName(cust.lastName || '');
+    setDisplayName(cust.displayName || cust.fullName || '');
+    setCompanyName(cust.companyName || '');
+    setOrganizationNumber(cust.organizationNumber || '');
+    setEmail(cust.email || '');
+    setMobile(cust.mobile || '');
+    setAddress(cust.address || '');
+    setCountry(cust.country || 'Sweden');
+    setPreferredCurrency(cust.preferredCurrency || selectedCompany?.defaultCurrency || 'SEK');
+    setError('');
+    setCreateModalOpen(true);
+  };
+
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
@@ -388,9 +448,9 @@ export default function CustomersPage() {
 
     setSaving(true);
     const res = await fetchApi('/api/customers', {
-      method: 'POST',
+      method: editingCustomer ? 'PUT' : 'POST',
       body: JSON.stringify({
-        companyId: selectedCompany._id,
+        ...(editingCustomer ? { id: editingCustomer._id } : { companyId: selectedCompany._id }),
         customerType,
         firstName: customerType === 'BUSINESS' ? '' : firstName,
         lastName: customerType === 'BUSINESS' ? '' : lastName,
@@ -408,19 +468,17 @@ export default function CustomersPage() {
 
     if (res.success) {
       setCreateModalOpen(false);
-      setCustomerType('INDIVIDUAL');
-      setFirstName('');
-      setLastName('');
-      setDisplayName('');
-      setCompanyName('');
-      setOrganizationNumber('');
-      setEmail('');
-      setMobile('');
-      setAddress('');
-      showNotification('✓ Customer created successfully!', 'success');
-      loadCustomers();
+      if (editingCustomer && res.data) {
+        setSelectedCustomer(res.data);
+        setCustomers((prev) => prev.map((c) => (c._id === res.data._id ? res.data : c)));
+        showNotification('✓ Customer updated successfully!', 'success');
+      } else {
+        showNotification('✓ Customer created successfully!', 'success');
+        loadCustomers();
+      }
+      setEditingCustomer(null);
     } else {
-      setError(res.error || 'Failed to create customer');
+      setError(res.error || `Failed to ${editingCustomer ? 'update' : 'create'} customer`);
     }
     setSaving(false);
   };
@@ -522,7 +580,7 @@ export default function CustomersPage() {
             </div>
 
             <button
-              onClick={() => setCreateModalOpen(true)}
+              onClick={openCreateCustomerModal}
               className="px-4 py-2 bg-sky-500 hover:bg-sky-600 active:bg-sky-700 text-white font-semibold text-xs rounded-xl flex items-center space-x-1.5 shadow-sm shadow-sky-500/20 transition cursor-pointer"
             >
               <Plus className="w-4 h-4" />
@@ -647,12 +705,21 @@ export default function CustomersPage() {
                     </div>
                   </div>
 
-                  <button
-                    onClick={() => setSelectedCustomer(null)}
-                    className="p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-white rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
-                  >
-                    <X className="w-5 h-5" />
-                  </button>
+                  <div className="flex items-center space-x-2">
+                    <button
+                      type="button"
+                      onClick={() => openEditCustomerModal(selectedCustomer)}
+                      className="px-3 py-1.5 text-xs font-semibold bg-sky-50 dark:bg-sky-950/60 hover:bg-sky-100 dark:hover:bg-sky-900/60 text-sky-600 dark:text-sky-400 border border-sky-200 dark:border-sky-800 rounded-xl transition cursor-pointer"
+                    >
+                      Edit Details
+                    </button>
+                    <button
+                      onClick={() => setSelectedCustomer(null)}
+                      className="p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-white rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+                    >
+                      <X className="w-5 h-5" />
+                    </button>
+                  </div>
                 </div>
 
                 {/* Navigation Tabs: Overview, Transactions, Mails, Statements */}
@@ -1436,7 +1503,7 @@ export default function CustomersPage() {
                 <div className="flex justify-between items-center">
                   <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center space-x-2">
                     <User className="w-5 h-5 text-sky-500" />
-                    <span>Create New Customer</span>
+                    <span>{editingCustomer ? 'Edit Customer Details' : 'Create New Customer'}</span>
                   </h3>
                   <button onClick={() => setCreateModalOpen(false)} className="text-slate-400 hover:text-slate-700 dark:hover:text-white">
                     <X className="w-5 h-5" />
@@ -1607,7 +1674,7 @@ export default function CustomersPage() {
                     disabled={saving}
                     className="w-full py-2.5 bg-sky-500 hover:bg-sky-600 active:bg-sky-700 text-white font-semibold text-xs rounded-xl shadow-sm shadow-sky-500/20 mt-3 transition cursor-pointer disabled:opacity-50"
                   >
-                    {saving ? 'Creating Customer...' : 'Create Customer'}
+                    {saving ? 'Saving...' : editingCustomer ? 'Update Customer' : 'Create Customer'}
                   </button>
                 </form>
               </div>

@@ -46,7 +46,7 @@ export async function GET(req: NextRequest) {
 
     if (orderNumsToFetch.length > 0) {
       const linkedInvoices = await Invoice.find({ invoiceNumber: { $in: orderNumsToFetch } })
-        .select('invoiceNumber items vendorCostItems customerName invoiceDate')
+        .select('invoiceNumber bookingReference items vendorCostItems customerName invoiceDate')
         .lean();
 
       const neededNames = new Set<string>();
@@ -87,6 +87,7 @@ export async function GET(req: NextRequest) {
         const baseOrder = String(b.orderNumber).replace(/-\d+$/, '').trim();
         const inv = invoiceMap.get(baseOrder);
         if (!inv) return;
+        b.bookingReference = inv.bookingReference || '';
 
         if (isGenericBillItems(b.items)) {
           const vcItems = Array.isArray(inv.vendorCostItems)

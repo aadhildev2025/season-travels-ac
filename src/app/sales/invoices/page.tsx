@@ -262,6 +262,27 @@ export default function InvoicesPage() {
     }
   };
 
+  const [editingBookingRef, setEditingBookingRef] = useState(false);
+  const [bookingRefDraft, setBookingRefDraft] = useState('');
+
+  const handleSaveBookingRef = async () => {
+    if (!viewInvoice?._id) return;
+    const nextRef = bookingRefDraft.trim() || 'HOLD';
+    const res = await fetchApi('/api/invoices', {
+      method: 'PUT',
+      body: JSON.stringify({ id: viewInvoice._id, bookingReference: nextRef }),
+    });
+    if (res.success && res.data?.invoice) {
+      setViewInvoice(res.data.invoice);
+      setInvoices((prev) => prev.map((x) => (x._id === res.data.invoice._id ? res.data.invoice : x)));
+    } else {
+      const updated = { ...viewInvoice, bookingReference: nextRef };
+      setViewInvoice(updated);
+      setInvoices((prev) => prev.map((x) => (x._id === viewInvoice._id ? updated : x)));
+    }
+    setEditingBookingRef(false);
+  };
+
   const handleOpenViewInvoice = async (inv: any) => {
     setViewInvoice(inv);
     setViewInvoiceQuote(null);
@@ -1355,7 +1376,18 @@ export default function InvoicesPage() {
                         {/* Left: Bill To */}
                         <div className="space-y-1.5">
                           <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block">Bill To</span>
-                          <div className="font-bold text-sky-600 text-sm">{custName}</div>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              router.push(
+                                `/customers?customer=${encodeURIComponent(viewInvoice.customerId || custName)}`
+                              )
+                            }
+                            className="font-bold text-sky-600 hover:underline text-sm text-left cursor-pointer"
+                            title="Open in Customer Directory"
+                          >
+                            {custName}
+                          </button>
                           {custEmail && <div className="text-slate-600 font-mono">{custEmail}</div>}
                           {custPhone && <div className="text-slate-600 font-mono">{custPhone}</div>}
 
@@ -1372,7 +1404,37 @@ export default function InvoicesPage() {
                           <span className="text-slate-500 text-right">DATE :</span>
                           <span className="font-bold text-slate-900 text-left">{viewInvoice.invoiceDate}</span>
                           <span className="text-slate-500 text-right">BOOKING RF. :</span>
-                          <span className="font-bold text-slate-900 text-left">{bookingRef}</span>
+                          {editingBookingRef ? (
+                            <span className="inline-flex items-center gap-1">
+                              <input
+                                type="text"
+                                value={bookingRefDraft}
+                                onChange={(e) => setBookingRefDraft(e.target.value)}
+                                placeholder="Enter PNR / Ref"
+                                className="w-24 px-1.5 py-0.5 text-xs font-mono border border-sky-400 rounded bg-white text-slate-900"
+                              />
+                              <button
+                                type="button"
+                                onClick={handleSaveBookingRef}
+                                className="px-1.5 py-0.5 bg-sky-500 text-white rounded text-[10px] font-bold cursor-pointer"
+                              >
+                                Save
+                              </button>
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setBookingRefDraft(bookingRef === '-' ? 'HOLD' : bookingRef);
+                                setEditingBookingRef(true);
+                              }}
+                              className="font-bold text-slate-900 hover:text-sky-600 text-left cursor-pointer flex items-center gap-1"
+                              title="Click to enter or update Booking Ref"
+                            >
+                              <span>{bookingRef}</span>
+                              <Edit3 className="w-3 h-3 text-slate-400" />
+                            </button>
+                          )}
                           <span className="text-slate-500 text-right">SALES PERSON :</span>
                           <span className="font-bold text-slate-900 text-left">{salesPerson}</span>
                         </div>
@@ -1962,9 +2024,11 @@ export default function InvoicesPage() {
                               return cust?.displayName || cust?.fullName || inv.customerName || inv.customerId;
                             })()}
                           </div>
-                          <div className="font-mono text-[10px] text-slate-400">
-                            {inv.customerId}
-                          </div>
+                          {!(inv.paymentStatus === 'PAID' || inv.outstandingAmount <= 0 || inv.quotePaymentStatus === 'PAID') && (
+                            <div className="font-mono text-[10px] text-slate-400">
+                              {inv.customerId}
+                            </div>
+                          )}
                         </td>
                         <td className="p-4 text-right font-mono font-bold text-slate-900 dark:text-slate-100">{inv.currency} {inv.totalAmount.toLocaleString()}</td>
                         <td className="p-4 text-right font-mono text-emerald-600 dark:text-emerald-400 font-semibold">{inv.currency} {inv.paidAmount.toLocaleString()}</td>

@@ -540,7 +540,18 @@ function QuotationsContent() {
                         {/* Left: Bill To */}
                         <div className="space-y-1.5">
                           <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block">Quotation For</span>
-                          <div className="font-bold text-sky-600 text-sm">{custName}</div>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              router.push(
+                                `/customers?customer=${encodeURIComponent(selectedQuote.customerId || custName)}`
+                              )
+                            }
+                            className="font-bold text-sky-600 hover:underline text-sm text-left cursor-pointer"
+                            title="Open in Customer Directory"
+                          >
+                            {custName}
+                          </button>
                           {custEmail && <div className="text-slate-600 font-mono">{custEmail}</div>}
                           {custPhone && <div className="text-slate-600 font-mono">{custPhone}</div>}
 

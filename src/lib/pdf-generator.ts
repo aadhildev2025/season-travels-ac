@@ -437,7 +437,7 @@ export async function generateInvoicePDF(
   ]);
 
   autoTable(doc, {
-    startY: Math.max(leftY + 8, rightY + 4, 88),
+    startY: Math.max(leftY + 3, rightY + 1, 76),
     margin: { left: 14, right: 14 },
     head: tableHead,
     body: tableData,
@@ -613,16 +613,34 @@ export async function generateInvoicePDF(
     nY += 4.0;
   });
 
-  // Right: Totals (Total, Payment Made, Balance Due)
+  // Right: Totals (Sub Total Tax Inclusive, Total, Payment Made, Balance Due)
+  // Sub Total (Tax Inclusive)
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8.5);
+  doc.setTextColor(60, 60, 60);
+  doc.text('Sub Total', 155, finalY + 4, { align: 'right' });
+  doc.setFontSize(7.2);
+  doc.setTextColor(120, 120, 120);
+  doc.text('(Tax Inclusive)', 155, finalY + 7.5, { align: 'right' });
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8.5);
+  doc.setTextColor(15, 23, 42);
+  doc.text(
+    `${Number(invoice.subtotal || invoice.totalAmount).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+    194,
+    finalY + 5,
+    { align: 'right' }
+  );
+
   // Total
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(8.5);
   doc.setTextColor(15, 23, 42);
-  doc.text('Total', 155, finalY + 5, { align: 'right' });
+  doc.text('Total', 155, finalY + 12.5, { align: 'right' });
   doc.text(
     `${currency}${Number(invoice.totalAmount).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
     194,
-    finalY + 5,
+    finalY + 12.5,
     { align: 'right' }
   );
 
@@ -630,19 +648,19 @@ export async function generateInvoicePDF(
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8.5);
   doc.setTextColor(50, 50, 50);
-  doc.text('Payment Made', 155, finalY + 11, { align: 'right' });
+  doc.text('Payment Made', 155, finalY + 18.5, { align: 'right' });
 
   const paidAmt = Number(invoice.paidAmount || 0);
   doc.setTextColor(220, 38, 38); // Crimson red for (-) payment
   doc.text(
     `(-) ${paidAmt.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
     194,
-    finalY + 11,
+    finalY + 18.5,
     { align: 'right' }
   );
 
   // Balance Due (with light gray highlight box)
-  const totalBoxY = finalY + 15.5;
+  const totalBoxY = finalY + 23;
   doc.setFillColor(245, 245, 245);
   doc.rect(105, totalBoxY, 91, 8.5, 'F');
 
@@ -1004,8 +1022,9 @@ export async function generateBillPDF(bill: any, company?: any, options?: { down
   if (bill.notes) {
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(8);
-    doc.setTextColor(100, 100, 100);
-    doc.text(`Notes: ${bill.notes}`, 14, totY + 6);
+    doc.setTextColor(80, 80, 80);
+    const wrappedNotes = doc.splitTextToSize(`Notes: ${bill.notes}`, 105);
+    doc.text(wrappedNotes, 14, totY + 6);
   }
 
   // Branded Footer Strip when not using custom A4 letterhead
@@ -1199,7 +1218,6 @@ export async function generateQuotationPDF(quotation: any, company: any, custome
   const metaLabels = [
     { label: 'ESTIMATE DATE :', val: quotation.quotationDate || new Date().toISOString().slice(0, 10) },
     { label: 'EXPIRE DATE :', val: quotation.validUntil || quotation.quotationDate || new Date().toISOString().slice(0, 10) },
-    { label: 'BOOKING RF. :', val: quotePnr },
     { label: 'SALES PERSON :', val: quotation.salesperson || 'Sheron' },
     { label: 'FARE VALIDITY :', val: quotation.fareValidity || '12 HOURS' },
   ];
@@ -1302,7 +1320,7 @@ export async function generateQuotationPDF(quotation: any, company: any, custome
   ]);
 
   autoTable(doc, {
-    startY: Math.max(leftY + 8, rightY + 4, 88),
+    startY: Math.max(leftY + 3, rightY + 1, 76),
     margin: { left: 14, right: 14 },
     head: tableHead,
     body: tableData,

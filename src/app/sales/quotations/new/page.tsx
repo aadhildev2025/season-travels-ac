@@ -1196,6 +1196,7 @@ function QuotationFormContent() {
                       {[6, 12, 24, 48, 72].map((h) => (
                         <option key={h} value={h}>{h} Hours</option>
                       ))}
+                      <option value={0}>Immediate</option>
                     </select>
                   </div>
                 )}
@@ -1487,7 +1488,7 @@ function QuotationFormContent() {
                   className="px-3 py-1.5 bg-sky-50 dark:bg-sky-950/60 hover:bg-sky-100 text-sky-600 dark:text-sky-400 font-semibold text-xs rounded-xl flex items-center space-x-1.5 transition cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  <span>Add Item Option</span>
+                  <span>Add Item</span>
                 </button>
                 <button
                   type="button"

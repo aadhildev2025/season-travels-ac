@@ -428,6 +428,9 @@ function BillsContent() {
 
     if (res.success) {
       clearApiCache();
+      if (editingBill?._id && viewBill?._id === editingBill._id && res.data) {
+        setViewBill({ ...viewBill, ...res.data, items: viewBill.items });
+      }
       setCreateModalOpen(false);
       setEditingBill(null);
       setNotification(`✓ Bill ${billNumber} ${editingBill?._id ? 'updated' : 'created'} successfully!`);
@@ -1163,6 +1166,7 @@ function BillsContent() {
                   </th>
                   <th className="p-4">Date / Due Date</th>
                   <th className="p-4">Order Ref</th>
+                  <th className="p-4">Booking Ref</th>
                   <th className="p-4">Vendor</th>
                   <th className="p-4 text-right">Total Amount</th>
                   <th className="p-4 text-right">Due Balance</th>
@@ -1172,11 +1176,11 @@ function BillsContent() {
               <tbody className="divide-y divide-slate-200/60 dark:divide-slate-800/50">
                 {loading ? (
                   <tr>
-                    <td colSpan={7} className="p-8 text-center text-slate-400">Loading bills...</td>
+                    <td colSpan={8} className="p-8 text-center text-slate-400">Loading bills...</td>
                   </tr>
                 ) : filteredBills.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="p-12 text-center text-slate-400">
+                    <td colSpan={8} className="p-12 text-center text-slate-400">
                       <ShoppingBag className="w-8 h-8 mx-auto mb-2 opacity-40" />
                       <p>No bills found. Click "New Bill" to record a vendor purchase.</p>
                     </td>
@@ -1231,6 +1235,9 @@ function BillsContent() {
                         ) : (
                           <span className="text-slate-400">-</span>
                         )}
+                      </td>
+                      <td className="p-4 font-mono font-semibold text-slate-700 dark:text-slate-300">
+                        {(b as any).bookingReference || '-'}
                       </td>
                       <td className="p-4">
                         <div className="font-semibold text-slate-900 dark:text-slate-100 flex items-center space-x-1.5">
