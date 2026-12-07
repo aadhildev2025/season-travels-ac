@@ -1931,7 +1931,7 @@ export default function InvoicesPage() {
             </div>
           ) : (
             /* Full Table View when no single invoice is open */
-            <div className="glass-card rounded-2xl overflow-hidden shadow-sm">
+            <div className="glass-card rounded-2xl overflow-x-auto shadow-sm">
               <table className="w-full text-left text-xs text-slate-700 dark:text-slate-300">
                 <thead className="bg-slate-100/80 dark:bg-slate-950/80 text-slate-600 dark:text-slate-400 uppercase text-[10px] tracking-wider border-b border-slate-200 dark:border-slate-800">
                   <tr>
