@@ -85,7 +85,11 @@ export async function GET(req: NextRequest) {
       const totalRevenue = invoices.reduce((acc, i) => acc + i.totalAmount, 0);
       const totalVendorCost = invoices.reduce((acc, i) => acc + i.vendorCostTotal, 0);
       const grossProfit = invoices.reduce((acc, i) => acc + i.profitTotal, 0);
-      const totalVendorBills = bills.reduce((acc, b: any) => acc + (Number(b.totalAmount) || 0), 0);
+      const paidBills = bills.filter((b: any) => b.status === 'PAID' || Number(b.paidAmount) > 0);
+      const totalVendorBills = paidBills.reduce(
+        (acc, b: any) => acc + (b.status === 'PAID' ? (Number(b.totalAmount) || 0) : (Number(b.paidAmount) || 0)),
+        0
+      );
       const totalExpenses = expenses.reduce((acc, e) => acc + e.amount, 0) + totalVendorBills;
       const netProfit = Math.max(0, grossProfit - totalExpenses);
 
@@ -130,9 +134,9 @@ export async function GET(req: NextRequest) {
             amount: Number(e.amount) || 0,
             category: e.category || 'General Expense',
           })),
-          ...bills.map((b: any) => ({
+          ...paidBills.map((b: any) => ({
             date: b.billDate || '',
-            amount: Number(b.totalAmount) || 0,
+            amount: b.status === 'PAID' ? Number(b.totalAmount) || 0 : Number(b.paidAmount) || 0,
             category: (b.vendorName || 'Vendor Bill').toUpperCase(),
           })),
         ],
@@ -183,7 +187,7 @@ export async function GET(req: NextRequest) {
         Invoice.find({ ...baseFilter, paymentStatus: { $ne: 'CANCELLED' } }),
         RefundNote.find({ ...baseFilter, status: { $ne: 'CANCELLED' } }),
         Expense.find({ ...baseFilter }),
-        Bill.find({ companyId, status: { $ne: 'VOID' } }).select('totalAmount vendorName').lean(),
+        Bill.find({ companyId, status: { $ne: 'VOID' } }).select('totalAmount paidAmount vendorName status').lean(),
       ]);
 
       const ticketSalesRevenue = invoices.reduce((acc, i) => acc + i.totalAmount, 0);
@@ -204,12 +208,14 @@ export async function GET(req: NextRequest) {
         totalExpenses += e.amount;
       });
 
-      bills.forEach((b: any) => {
-        const cat = `Vendor Bill: ${(b.vendorName || 'Vendor').toUpperCase()}`;
-        const amt = Number(b.totalAmount) || 0;
-        categoryExpenses[cat] = (categoryExpenses[cat] || 0) + amt;
-        totalExpenses += amt;
-      });
+      bills
+        .filter((b: any) => b.status === 'PAID' || Number(b.paidAmount) > 0)
+        .forEach((b: any) => {
+          const cat = `Vendor Bill: ${(b.vendorName || 'Vendor').toUpperCase()}`;
+          const amt = b.status === 'PAID' ? (Number(b.totalAmount) || 0) : (Number(b.paidAmount) || 0);
+          categoryExpenses[cat] = (categoryExpenses[cat] || 0) + amt;
+          totalExpenses += amt;
+        });
 
       const netProfit = Math.max(0, grossProfit - totalExpenses);
 

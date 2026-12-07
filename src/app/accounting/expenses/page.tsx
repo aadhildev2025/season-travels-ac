@@ -59,7 +59,9 @@ export default function ExpensesPage() {
       setExpenses(expRes.data || []);
     }
     if (billsRes.success) {
-      setVendorBills((billsRes.data || []).filter((b: any) => b.status !== 'VOID'));
+      setVendorBills(
+        (billsRes.data || []).filter((b: any) => b.status === 'PAID' || Number(b.paidAmount) > 0)
+      );
     }
     setLoading(false);
   };
@@ -177,7 +179,9 @@ export default function ExpensesPage() {
                         </td>
                         <td className="p-4 font-bold text-slate-900 dark:text-slate-100">{b.billDate}</td>
                         <td className="p-4 text-slate-500 dark:text-slate-400">{b.status}</td>
-                        <td className="p-4 text-right font-mono font-bold text-red-600 dark:text-red-400">{b.currency} {Number(b.totalAmount || 0).toLocaleString()}</td>
+                        <td className="p-4 text-right font-mono font-bold text-red-600 dark:text-red-400">
+                          {b.currency} {(b.status === 'PAID' ? Number(b.totalAmount || 0) : Number(b.paidAmount || 0)).toLocaleString()}
+                        </td>
                       </tr>
                     ))}
                   </>
