@@ -1889,7 +1889,7 @@ export async function generateRefundNotePDF(
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
   const logo = company?.pdfSettings?.customLogoUrl || SEASON_TRAVELS_LOGO_BASE64;
   try {
-    doc.addImage(logo, getPdfImageFormat(logo), 14, 14, 48, 13);
+    doc.addImage(logo, getPdfImageFormat(logo), 14, 14, 56, 9.1);
   } catch {
     // ignore logo error
   }
@@ -1897,11 +1897,11 @@ export async function generateRefundNotePDF(
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(10);
   doc.setTextColor(15, 23, 42);
-  doc.text((company?.name || 'SEASON TRAVELS').toUpperCase(), 14, 34);
+  doc.text((company?.name || 'SEASON TRAVELS').toUpperCase(), 14, 30);
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8);
   doc.setTextColor(90, 90, 90);
-  let cy = 38.5;
+  let cy = 34.5;
   if (company?.address) { doc.text(company.address, 14, cy); cy += 4; }
   if (company?.email) { doc.text(company.email, 14, cy); cy += 4; }
   if (company?.phone) { doc.text(company.phone, 14, cy); }
@@ -1976,7 +1976,7 @@ export async function generateCreditNotePDF(
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
   const logo = company?.pdfSettings?.customLogoUrl || SEASON_TRAVELS_LOGO_BASE64;
   try {
-    doc.addImage(logo, getPdfImageFormat(logo), 14, 14, 48, 13);
+    doc.addImage(logo, getPdfImageFormat(logo), 14, 14, 56, 9.1);
   } catch {
     // ignore logo error
   }
@@ -1984,11 +1984,11 @@ export async function generateCreditNotePDF(
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(10);
   doc.setTextColor(15, 23, 42);
-  doc.text((company?.name || 'SEASON TRAVELS').toUpperCase(), 14, 34);
+  doc.text((company?.name || 'SEASON TRAVELS').toUpperCase(), 14, 30);
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8);
   doc.setTextColor(90, 90, 90);
-  let cy = 38.5;
+  let cy = 34.5;
   if (company?.address) { doc.text(company.address, 14, cy); cy += 4; }
   if (company?.email) { doc.text(company.email, 14, cy); cy += 4; }
   if (company?.phone) { doc.text(company.phone, 14, cy); }
