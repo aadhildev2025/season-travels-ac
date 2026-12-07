@@ -49,9 +49,15 @@ export default function CreditNotesPage() {
   const [error, setError] = useState('');
 
   const handleDownloadPDF = async (cn: any) => {
-    const cust = customers.find((c) => c.customerId === cn.customerId || c._id === cn.customerId);
+    const details = getCustomerDetails(cn.customerId, cn.invoiceId);
     const { generateCreditNotePDF } = await import('@/lib/pdf-generator');
-    await generateCreditNotePDF(cn, selectedCompany, cust);
+    await generateCreditNotePDF(cn, selectedCompany, {
+      displayName: details.name,
+      fullName: details.name,
+      email: details.email,
+      mobile: details.mobile,
+      address: details.address,
+    });
   };
 
   const handleSendEmail = async (cn: any) => {
@@ -99,10 +105,28 @@ export default function CreditNotesPage() {
     loadCreditNotes();
   }, [selectedCompany, selectedFY]);
 
-  const getCustomerName = (cid: string) => {
-    const cust = customers.find((c) => c.customerId === cid || c._id === cid);
-    return cust?.displayName || cust?.fullName || cid;
+  const getCustomerDetails = (cid: string, invId?: string) => {
+    const norm = String(cid || '').trim().toUpperCase();
+    const cust = customers.find(
+      (c) =>
+        c.customerId === cid ||
+        c._id === cid ||
+        String(c.customerId || '').trim().toUpperCase() === norm
+    );
+    const inv = invoices.find(
+      (i) => (invId && i._id === invId) || i.customerId === cid
+    );
+    return {
+      name: cust?.displayName || cust?.fullName || inv?.customerName || cid,
+      id: cid,
+      email: cust?.email || inv?.customerEmail || '',
+      mobile: cust?.mobile || cust?.phone || inv?.customerMobile || '',
+      address: cust?.address || '',
+      country: cust?.country || '',
+    };
   };
+
+  const getCustomerName = (cid: string, invId?: string) => getCustomerDetails(cid, invId).name;
 
   const openModal = () => {
     setLookupQuery('');
@@ -364,8 +388,18 @@ export default function CreditNotesPage() {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 text-xs">
                     <div>
                       <div className="text-slate-500 uppercase text-[10px] font-bold">Customer</div>
-                      <div className="font-bold text-sm text-slate-900 mt-1">{getCustomerName(selectedNote.customerId)}</div>
-                      <div className="font-mono text-slate-500">{selectedNote.customerId}</div>
+                      {(() => {
+                        const c = getCustomerDetails(selectedNote.customerId, selectedNote.invoiceId);
+                        return (
+                          <div className="mt-1 space-y-0.5">
+                            <div className="font-bold text-sm text-slate-900">{c.name}</div>
+                            <div className="font-mono text-slate-500">{c.id}</div>
+                            {c.email && <div className="font-mono text-slate-600">{c.email}</div>}
+                            {c.mobile && <div className="font-mono text-slate-600">{c.mobile}</div>}
+                            {c.address && <div className="text-slate-600">{c.address}{c.country ? `, ${c.country}` : ''}</div>}
+                          </div>
+                        );
+                      })()}
                     </div>
                     <div>
                       <div className="text-slate-500 uppercase text-[10px] font-bold">Reason / Details</div>

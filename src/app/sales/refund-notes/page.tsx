@@ -52,9 +52,15 @@ export default function RefundNotesPage() {
   const [error, setError] = useState('');
 
   const handleDownloadPDF = async (rn: any) => {
-    const cust = customers.find((c) => c.customerId === rn.customerId || c._id === rn.customerId);
+    const details = getCustomerDetails(rn.customerId, rn.invoiceId);
     const { generateRefundNotePDF } = await import('@/lib/pdf-generator');
-    await generateRefundNotePDF(rn, selectedCompany, cust);
+    await generateRefundNotePDF(rn, selectedCompany, {
+      displayName: details.name,
+      fullName: details.name,
+      email: details.email,
+      mobile: details.mobile,
+      address: details.address,
+    });
   };
 
   const handleSendEmail = async (rn: any) => {
@@ -119,10 +125,28 @@ export default function RefundNotesPage() {
     });
   };
 
-  const getCustomerName = (cid: string) => {
-    const cust = customers.find((c) => c.customerId === cid || c._id === cid);
-    return cust?.displayName || cust?.fullName || cid;
+  const getCustomerDetails = (cid: string, invId?: string) => {
+    const norm = String(cid || '').trim().toUpperCase();
+    const cust = customers.find(
+      (c) =>
+        c.customerId === cid ||
+        c._id === cid ||
+        String(c.customerId || '').trim().toUpperCase() === norm
+    );
+    const inv = invoices.find(
+      (i) => (invId && i._id === invId) || i.customerId === cid
+    );
+    return {
+      name: cust?.displayName || cust?.fullName || inv?.customerName || cid,
+      id: cid,
+      email: cust?.email || inv?.customerEmail || '',
+      mobile: cust?.mobile || cust?.phone || inv?.customerMobile || '',
+      address: cust?.address || '',
+      country: cust?.country || '',
+    };
   };
+
+  const getCustomerName = (cid: string, invId?: string) => getCustomerDetails(cid, invId).name;
 
   const matchingInvoices = lookupQuery.trim()
     ? invoices
@@ -374,8 +398,18 @@ export default function RefundNotesPage() {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 text-xs">
                     <div>
                       <div className="text-slate-500 uppercase text-[10px] font-bold">Customer</div>
-                      <div className="font-bold text-sm text-slate-900 mt-1">{getCustomerName(selectedNote.customerId)}</div>
-                      <div className="font-mono text-slate-500">{selectedNote.customerId}</div>
+                      {(() => {
+                        const c = getCustomerDetails(selectedNote.customerId, selectedNote.invoiceId);
+                        return (
+                          <div className="mt-1 space-y-0.5">
+                            <div className="font-bold text-sm text-slate-900">{c.name}</div>
+                            <div className="font-mono text-slate-500">{c.id}</div>
+                            {c.email && <div className="font-mono text-slate-600">{c.email}</div>}
+                            {c.mobile && <div className="font-mono text-slate-600">{c.mobile}</div>}
+                            {c.address && <div className="text-slate-600">{c.address}{c.country ? `, ${c.country}` : ''}</div>}
+                          </div>
+                        );
+                      })()}
                     </div>
                     <div>
                       <div className="text-slate-500 uppercase text-[10px] font-bold">Refund Reason</div>

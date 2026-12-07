@@ -61,7 +61,7 @@ export async function GET(req: NextRequest) {
         customersCount,
         vendorsCount
       ] = await Promise.all([
-        Invoice.find({ ...baseFilter, paymentStatus: { $ne: 'CANCELLED' } })
+        Invoice.find({ ...baseFilter, paymentStatus: { $nin: ['CANCELLED', 'CREDIT'] } })
           .select('invoiceNumber invoiceDate totalAmount vendorCostTotal profitTotal outstandingAmount paidAmount currency paymentStatus')
           .lean(),
         Payment.find({ ...baseFilter }).select('amount entityType currency paymentDate').lean(),
@@ -218,7 +218,7 @@ export async function GET(req: NextRequest) {
     // 2. PROFIT & LOSS REPORT (Section 37)
     if (reportType === 'pnl') {
       const [invoices, refundNotes, expenses, bills] = await Promise.all([
-        Invoice.find({ ...baseFilter, paymentStatus: { $ne: 'CANCELLED' } }),
+        Invoice.find({ ...baseFilter, paymentStatus: { $nin: ['CANCELLED', 'CREDIT'] } }),
         RefundNote.find({ ...baseFilter, status: { $ne: 'CANCELLED' } }),
         Expense.find({ ...baseFilter }),
         Bill.find({ companyId, status: { $ne: 'VOID' } }).select('totalAmount paidAmount vendorName status').lean(),
@@ -278,7 +278,7 @@ export async function GET(req: NextRequest) {
     if (reportType === 'staff-sales') {
       const [tickets, invoices, users] = await Promise.all([
         Ticket.find({ ...baseFilter, status: { $ne: 'CANCELLED' } }),
-        Invoice.find({ ...baseFilter, paymentStatus: { $ne: 'CANCELLED' } }),
+        Invoice.find({ ...baseFilter, paymentStatus: { $nin: ['CANCELLED', 'CREDIT'] } }),
         User.find({}),
       ]);
 
@@ -306,7 +306,7 @@ export async function GET(req: NextRequest) {
     if (reportType === 'customer-outstanding') {
       const [customers, invoices, payments, creditNotes, refundNotes] = await Promise.all([
         Customer.find({ companyId }),
-        Invoice.find({ ...baseFilter, paymentStatus: { $ne: 'CANCELLED' } }),
+        Invoice.find({ ...baseFilter, paymentStatus: { $nin: ['CANCELLED', 'CREDIT'] } }),
         Payment.find({ ...baseFilter, entityType: 'CUSTOMER' }),
         CreditNote.find({ ...baseFilter, status: { $ne: 'CANCELLED' } }),
         RefundNote.find({ ...baseFilter, status: { $ne: 'CANCELLED' } }),
