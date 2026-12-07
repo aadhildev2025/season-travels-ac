@@ -83,8 +83,8 @@ export default function RefundNotesPage() {
     }
     const [rnRes, invRes, custRes] = await Promise.all([
       fetchApi(url),
-      fetchApi(`/api/invoices?companyId=${selectedCompany._id}`),
-      fetchApi(`/api/customers?companyId=${selectedCompany._id}&limit=200`),
+      fetchApi(`/api/invoices?companyId=ALL`),
+      fetchApi(`/api/customers?companyId=ALL&limit=500`),
     ]);
     if (rnRes.success) {
       setRefundNotes(rnRes.data || []);
@@ -114,6 +114,9 @@ export default function RefundNotesPage() {
     setRefundReason('');
     setError('');
     setModalOpen(true);
+    fetchApi('/api/invoices?companyId=ALL').then((res) => {
+      if (res.success && Array.isArray(res.data)) setInvoices(res.data);
+    });
   };
 
   const getCustomerName = (cid: string) => {
@@ -129,7 +132,9 @@ export default function RefundNotesPage() {
           return (
             String(inv.invoiceNumber || '').toLowerCase().includes(q) ||
             String(inv.bookingReference || '').toLowerCase().includes(q) ||
+            String(inv.pnr || '').toLowerCase().includes(q) ||
             String(inv.customerId || '').toLowerCase().includes(q) ||
+            String(inv.subject || '').toLowerCase().includes(q) ||
             cName.includes(q)
           );
         })
