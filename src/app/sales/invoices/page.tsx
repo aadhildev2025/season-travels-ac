@@ -2018,14 +2018,7 @@ export default function InvoicesPage() {
                         <td className="p-4 font-mono font-semibold text-slate-700 dark:text-slate-300 whitespace-nowrap">
                           {(() => {
                             const ref = extractPNR(inv);
-                            const displayRef = ref === '-' ? 'HOLD' : ref;
-                            return displayRef === 'HOLD' ? (
-                              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-800">
-                                HOLD
-                              </span>
-                            ) : (
-                              displayRef
-                            );
+                            return ref === '-' ? 'HOLD' : ref;
                           })()}
                         </td>
                         <td className="p-4">
