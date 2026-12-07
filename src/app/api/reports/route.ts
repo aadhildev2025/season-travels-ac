@@ -97,14 +97,14 @@ export async function GET(req: NextRequest) {
 
       const totalRevenue = Math.max(0, invoices.reduce((acc, i) => acc + i.totalAmount, 0) - totalRefunds);
       const totalVendorCost = invoices.reduce((acc, i) => acc + i.vendorCostTotal, 0);
-      const grossProfit = Math.max(0, invoices.reduce((acc, i) => acc + i.profitTotal, 0) - totalRefunds);
       const paidBills = bills.filter((b: any) => b.status === 'PAID' || Number(b.paidAmount) > 0);
       const totalVendorBills = paidBills.reduce(
         (acc, b: any) => acc + (b.status === 'PAID' ? (Number(b.totalAmount) || 0) : (Number(b.paidAmount) || 0)),
         0
       );
+      const grossProfit = Math.max(0, totalRevenue - totalVendorBills);
       const totalExpenses = expenses.reduce((acc, e) => acc + e.amount, 0) + totalVendorBills;
-      const netProfit = Math.max(0, grossProfit - totalExpenses);
+      const netProfit = Math.max(0, totalRevenue - totalExpenses);
 
       const customerOutstanding = invoices.reduce((acc, i) => acc + i.outstandingAmount, 0);
 
@@ -228,9 +228,9 @@ export async function GET(req: NextRequest) {
       const serviceFeesRevenue = invoices.reduce((acc, i) => acc + i.taxAmount, 0);
       const totalRevenue = ticketSalesRevenue + serviceFeesRevenue;
 
-      const vendorTicketCost = invoices.reduce((acc, i) => acc + i.vendorCostTotal, 0);
-      const refundCosts = refundNotes.reduce((acc, r) => acc + r.netRefundAmount, 0);
-      const totalDirectCosts = vendorTicketCost + refundCosts;
+      const vendorTicketCost = 0;
+      const refundCosts = refundNotes.reduce((acc, r) => acc + (Number(r.netRefundAmount ?? r.refundAmount) || 0), 0);
+      const totalDirectCosts = refundCosts;
 
       const grossProfit = totalRevenue - totalDirectCosts;
 
