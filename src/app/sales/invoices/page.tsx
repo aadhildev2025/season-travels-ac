@@ -2038,7 +2038,11 @@ export default function InvoicesPage() {
                         <td className="p-4 text-right font-mono text-emerald-600 dark:text-emerald-400 font-semibold">{inv.currency} {inv.paidAmount.toLocaleString()}</td>
                         <td className="p-4 text-right font-mono font-bold text-amber-600 dark:text-amber-400">{inv.currency} {inv.outstandingAmount.toLocaleString()}</td>
                         <td className="p-4 text-center">
-                          {(inv.paymentStatus === 'PAID' || inv.outstandingAmount <= 0 || inv.quotePaymentStatus === 'PAID') ? (
+                          {inv.paymentStatus === 'CREDIT' ? (
+                            <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-indigo-100 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-400">
+                              CREDIT
+                            </span>
+                          ) : (inv.paymentStatus === 'PAID' || inv.outstandingAmount <= 0 || inv.quotePaymentStatus === 'PAID') ? (
                             <span className="text-slate-300 dark:text-slate-700 text-[10px]">—</span>
                           ) : (
                             <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-100 dark:bg-amber-500/20 text-amber-700 dark:text-amber-400">

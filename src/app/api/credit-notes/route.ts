@@ -113,6 +113,22 @@ export async function POST(req: NextRequest) {
       createdBy: auth.userId,
     });
 
+    if (invoiceId) {
+      const inv = await Invoice.findById(invoiceId);
+      if (inv) {
+        const totalAmt = Number(inv.totalAmount) || 0;
+        const nextPaid = Math.min(totalAmt, (Number(inv.paidAmount) || 0) + numAmount);
+        const nextOutstanding = Math.max(0, totalAmt - nextPaid);
+        const invRate = Number(inv.exchangeRate) || 1;
+        inv.paidAmount = nextPaid;
+        inv.outstandingAmount = nextOutstanding;
+        inv.basePaidAmount = nextPaid * invRate;
+        inv.baseOutstandingAmount = nextOutstanding * invRate;
+        inv.paymentStatus = 'CREDIT';
+        await inv.save();
+      }
+    }
+
     // Accounting Entry (Sales Returns/Adjustments -> Accounts Receivable)
     await AccountingTransaction.create({
       transactionNumber: `TX-${Date.now()}`,
@@ -163,6 +179,22 @@ export async function DELETE(req: NextRequest) {
 
     if (!hasCompanyAccess(auth, cn.companyId)) {
       return jsonError('Forbidden: No access to company', 403);
+    }
+
+    if (cn.invoiceId) {
+      const inv = await Invoice.findById(cn.invoiceId);
+      if (inv) {
+        const totalAmt = Number(inv.totalAmount) || 0;
+        const nextPaid = Math.max(0, (Number(inv.paidAmount) || 0) - (Number(cn.amount) || 0));
+        const nextOutstanding = Math.max(0, totalAmt - nextPaid);
+        const invRate = Number(inv.exchangeRate) || 1;
+        inv.paidAmount = nextPaid;
+        inv.outstandingAmount = nextOutstanding;
+        inv.basePaidAmount = nextPaid * invRate;
+        inv.baseOutstandingAmount = nextOutstanding * invRate;
+        inv.paymentStatus = nextPaid <= 0 ? 'ISSUED' : nextOutstanding <= 0 ? 'PAID' : 'PARTIALLY_PAID';
+        await inv.save();
+      }
     }
 
     await AccountingTransaction.deleteMany({ sourceModule: 'CREDIT_NOTE', sourceId: cn._id.toString() });
