@@ -16,9 +16,6 @@ export async function GET(req: NextRequest) {
     await connectToDatabase();
 
     const query: any = {};
-    if (companyId) {
-      query.companyId = companyId;
-    }
     if (search) {
       query.name = { $regex: search, $options: 'i' };
     }

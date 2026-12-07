@@ -18,9 +18,6 @@ export async function GET(req: NextRequest) {
     await connectToDatabase();
 
     const query: any = {};
-    if (companyId && companyId !== 'ALL') {
-      query.companyId = companyId;
-    }
     if (vendorId) {
       query.vendorId = vendorId;
     }

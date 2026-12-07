@@ -24,23 +24,26 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
       return jsonError('Quotation has already been converted to an invoice.', 400);
     }
 
-    const company = await Company.findById(quotation.companyId);
-    if (!company) return jsonError('Company not found', 404);
-
     let rawInvoiceNumber = '';
+    let targetCompanyId = '';
     try {
       const body = await req.json();
       rawInvoiceNumber = (body?.invoiceNumber || '').toString().trim();
+      targetCompanyId = (body?.targetCompanyId || '').toString().trim();
     } catch {
       // no JSON body
     }
+
+    const effectiveCompanyId = targetCompanyId || quotation.companyId;
+    const company = await Company.findById(effectiveCompanyId);
+    if (!company) return jsonError('Company not found', 404);
 
     // Generate or format per-company Invoice Number with country prefix (SVE, DK, IT, LK)
     const prefix = getCompanyInvoicePrefix(company);
     let invoiceNumber = rawInvoiceNumber;
 
     if (!invoiceNumber) {
-      const existingInvoices = await Invoice.find({ companyId: quotation.companyId }, { invoiceNumber: 1 }).lean();
+      const existingInvoices = await Invoice.find({ companyId: effectiveCompanyId }, { invoiceNumber: 1 }).lean();
       let maxNum = (company.startingNumbers?.invoice || 1000) - 1;
       existingInvoices.forEach((inv) => {
         if (inv.invoiceNumber) {
@@ -56,7 +59,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
       let nextNum = maxNum + 1;
       const formattedNum = nextNum < 1000 ? String(nextNum).padStart(4, '0') : String(nextNum);
       invoiceNumber = `${prefix}-${formattedNum}`;
-      while (await Invoice.exists({ companyId: quotation.companyId, invoiceNumber })) {
+      while (await Invoice.exists({ companyId: effectiveCompanyId, invoiceNumber })) {
         nextNum++;
         invoiceNumber = `${prefix}-${nextNum < 1000 ? String(nextNum).padStart(4, '0') : nextNum}`;
       }
@@ -67,7 +70,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
     }
 
     // Check for duplicate invoiceNumber
-    const existing = await Invoice.findOne({ companyId: quotation.companyId, invoiceNumber });
+    const existing = await Invoice.findOne({ companyId: effectiveCompanyId, invoiceNumber });
     if (existing) {
       return jsonError(`Invoice number "${invoiceNumber}" already exists. Please choose a different number.`, 400);
     }
@@ -98,7 +101,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
     const isQuotePaid = quotation.quotePaymentStatus === 'PAID';
     const invoice = await Invoice.create({
       invoiceNumber,
-      companyId: quotation.companyId,
+      companyId: effectiveCompanyId,
       financialYearId: quotation.financialYearId,
       customerId: quotation.customerId,
       customerName: quotation.customerName,

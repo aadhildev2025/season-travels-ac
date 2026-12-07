@@ -156,24 +156,14 @@ function QuotationsContent() {
     }
   };
 
-  // Convert to Invoice with custom SVE Invoice Number
+  // Convert to Invoice using active branch's country prefix
   const handleConvert = async (quotationId: string, customNumber?: string) => {
     setConvertingId(quotationId);
-    let invoiceNumber = (customNumber || '').trim();
-    if (invoiceNumber) {
-      let clean = invoiceNumber;
-      if (clean.toUpperCase().startsWith('SVE')) {
-        clean = clean.substring(3).trim();
-      }
-      if (clean.startsWith('-')) {
-        clean = clean.substring(1).trim();
-      }
-      invoiceNumber = `SVE-${clean}`;
-    }
+    const invoiceNumber = (customNumber || '').trim();
 
     const res = await fetchApi(`/api/quotations/${quotationId}/convert`, {
       method: 'POST',
-      body: JSON.stringify({ invoiceNumber }),
+      body: JSON.stringify({ invoiceNumber, targetCompanyId: selectedCompany?._id }),
     });
 
     if (res.success) {

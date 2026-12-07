@@ -39,7 +39,7 @@ export async function GET(req: NextRequest) {
     const company = await Company.findById(companyId);
     const baseCurrency = company?.defaultCurrency || 'SEK';
 
-    const baseFilter: any = { companyId };
+    const baseFilter: any = {};
     if (financialYearId && financialYearId !== 'ALL') {
       baseFilter.financialYearId = financialYearId;
     }
@@ -71,10 +71,10 @@ export async function GET(req: NextRequest) {
           .lean(),
         Ticket.find({ ...baseFilter, status: { $ne: 'CANCELLED' } }).select('vendorCost').lean(),
         Expense.find({ ...baseFilter }).select('amount category expenseDate').lean(),
-        Bill.find({ companyId, status: { $ne: 'VOID' } }).select('totalAmount paidAmount billDate vendorName status').lean(),
+        Bill.find({ status: { $ne: 'VOID' } }).select('totalAmount paidAmount billDate vendorName status').lean(),
         Quotation.find({ ...baseFilter }).select('status').lean(),
-        Customer.countDocuments({ companyId }),
-        Vendor.countDocuments({ companyId }),
+        Customer.countDocuments({}),
+        Vendor.countDocuments({}),
       ]);
 
       const todayInvoices = invoices.filter(i => i.invoiceDate === todayStr);
@@ -221,7 +221,7 @@ export async function GET(req: NextRequest) {
         Invoice.find({ ...baseFilter, paymentStatus: { $nin: ['CANCELLED', 'CREDIT'] } }),
         RefundNote.find({ ...baseFilter, status: { $ne: 'CANCELLED' } }),
         Expense.find({ ...baseFilter }),
-        Bill.find({ companyId, status: { $ne: 'VOID' } }).select('totalAmount paidAmount vendorName status').lean(),
+        Bill.find({ status: { $ne: 'VOID' } }).select('totalAmount paidAmount vendorName status').lean(),
       ]);
 
       const ticketSalesRevenue = invoices.reduce((acc, i) => acc + i.totalAmount, 0);

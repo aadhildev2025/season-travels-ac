@@ -21,7 +21,7 @@ export async function GET(req: NextRequest) {
 
     await connectToDatabase();
 
-    const query: any = { companyId };
+    const query: any = {};
     if (financialYearId && financialYearId !== 'ALL') {
       query.financialYearId = financialYearId;
     }
