@@ -66,7 +66,9 @@ export async function GET(req: NextRequest) {
           .lean(),
         Payment.find({ ...baseFilter }).select('amount entityType currency paymentDate').lean(),
         CreditNote.find({ ...baseFilter, status: { $ne: 'CANCELLED' } }).select('amount').lean(),
-        RefundNote.find({ ...baseFilter, status: { $ne: 'CANCELLED' } }).select('amount').lean(),
+        RefundNote.find({ ...baseFilter, status: { $ne: 'CANCELLED' } })
+          .select('refundDate refundAmount refundFee netRefundAmount')
+          .lean(),
         Ticket.find({ ...baseFilter, status: { $ne: 'CANCELLED' } }).select('vendorCost').lean(),
         Expense.find({ ...baseFilter }).select('amount category expenseDate').lean(),
         Bill.find({ companyId, status: { $ne: 'VOID' } }).select('totalAmount paidAmount billDate vendorName status').lean(),
@@ -78,13 +80,24 @@ export async function GET(req: NextRequest) {
       const todayInvoices = invoices.filter(i => i.invoiceDate === todayStr);
       const monthInvoices = invoices.filter(i => i.invoiceDate >= monthStartStr);
 
-      const todaySales = todayInvoices.reduce((acc, i) => acc + i.totalAmount, 0);
-      const monthlySales = monthInvoices.reduce((acc, i) => acc + i.totalAmount, 0);
-      const yearlySales = invoices.reduce((acc, i) => acc + i.totalAmount, 0);
+      const todayRefunds = refundNotes
+        .filter((r: any) => r.refundDate === todayStr)
+        .reduce((acc, r: any) => acc + (Number(r.netRefundAmount ?? r.refundAmount) || 0), 0);
+      const monthRefunds = refundNotes
+        .filter((r: any) => (r.refundDate || '') >= monthStartStr)
+        .reduce((acc, r: any) => acc + (Number(r.netRefundAmount ?? r.refundAmount) || 0), 0);
+      const totalRefunds = refundNotes.reduce(
+        (acc, r: any) => acc + (Number(r.netRefundAmount ?? r.refundAmount) || 0),
+        0
+      );
 
-      const totalRevenue = invoices.reduce((acc, i) => acc + i.totalAmount, 0);
+      const todaySales = Math.max(0, todayInvoices.reduce((acc, i) => acc + i.totalAmount, 0) - todayRefunds);
+      const monthlySales = Math.max(0, monthInvoices.reduce((acc, i) => acc + i.totalAmount, 0) - monthRefunds);
+      const yearlySales = Math.max(0, invoices.reduce((acc, i) => acc + i.totalAmount, 0) - totalRefunds);
+
+      const totalRevenue = Math.max(0, invoices.reduce((acc, i) => acc + i.totalAmount, 0) - totalRefunds);
       const totalVendorCost = invoices.reduce((acc, i) => acc + i.vendorCostTotal, 0);
-      const grossProfit = invoices.reduce((acc, i) => acc + i.profitTotal, 0);
+      const grossProfit = Math.max(0, invoices.reduce((acc, i) => acc + i.profitTotal, 0) - totalRefunds);
       const paidBills = bills.filter((b: any) => b.status === 'PAID' || Number(b.paidAmount) > 0);
       const totalVendorBills = paidBills.reduce(
         (acc, b: any) => acc + (b.status === 'PAID' ? (Number(b.totalAmount) || 0) : (Number(b.paidAmount) || 0)),
@@ -114,20 +127,41 @@ export async function GET(req: NextRequest) {
         const mm = String(d.getMonth() + 1).padStart(2, '0');
         const prefix = `${yyyy}-${mm}`;
         const label = d.toLocaleString('default', { month: 'short', year: '2-digit' });
-        const monthRevenue = invoices
-          .filter(inv => inv.invoiceDate?.startsWith(prefix))
-          .reduce((acc, inv) => acc + inv.totalAmount, 0);
-        const monthProfit = invoices
-          .filter(inv => inv.invoiceDate?.startsWith(prefix))
-          .reduce((acc, inv) => acc + inv.profitTotal, 0);
+        const monthRefundsAmt = refundNotes
+          .filter((r: any) => r.refundDate?.startsWith(prefix))
+          .reduce((acc, r: any) => acc + (Number(r.netRefundAmount ?? r.refundAmount) || 0), 0);
+        const monthRevenue = Math.max(
+          0,
+          invoices
+            .filter(inv => inv.invoiceDate?.startsWith(prefix))
+            .reduce((acc, inv) => acc + inv.totalAmount, 0) - monthRefundsAmt
+        );
+        const monthProfit = Math.max(
+          0,
+          invoices
+            .filter(inv => inv.invoiceDate?.startsWith(prefix))
+            .reduce((acc, inv) => acc + inv.profitTotal, 0) - monthRefundsAmt
+        );
         monthlyChartData.push({ month: label, revenue: monthRevenue, profit: monthProfit });
       }
 
       const analytics = {
-        accrualIncome: invoices.map((inv: any) => ({ date: inv.invoiceDate || '', amount: Number(inv.totalAmount) || 0 })),
-        cashIncome: payments
-          .filter((p: any) => p.entityType === 'CUSTOMER')
-          .map((p: any) => ({ date: p.paymentDate || '', amount: Number(p.amount) || 0 })),
+        accrualIncome: [
+          ...invoices.map((inv: any) => ({ date: inv.invoiceDate || '', amount: Number(inv.totalAmount) || 0 })),
+          ...refundNotes.map((r: any) => ({
+            date: r.refundDate || '',
+            amount: -(Number(r.netRefundAmount ?? r.refundAmount) || 0),
+          })),
+        ],
+        cashIncome: [
+          ...payments
+            .filter((p: any) => p.entityType === 'CUSTOMER')
+            .map((p: any) => ({ date: p.paymentDate || '', amount: Number(p.amount) || 0 })),
+          ...refundNotes.map((r: any) => ({
+            date: r.refundDate || '',
+            amount: -(Number(r.netRefundAmount ?? r.refundAmount) || 0),
+          })),
+        ],
         accrualExpenses: [
           ...expenses.map((e: any) => ({
             date: e.expenseDate || '',
