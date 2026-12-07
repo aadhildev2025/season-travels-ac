@@ -130,9 +130,9 @@ export function Header() {
   };
 
   return (
-    <header className="h-16 border-b border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur px-6 flex items-center justify-between sticky top-0 z-40 transition-colors duration-200">
+    <header className="h-16 border-b border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur px-6 flex items-center justify-between gap-4 sticky top-0 z-40 transition-colors duration-200">
       {/* Left side: Brand Logo (when sidebar closed) & Search */}
-      <div className="flex items-center space-x-3">
+      <div className="flex items-center space-x-3 flex-1 min-w-0">
         {sidebarCollapsed && (
           <button
             type="button"
@@ -157,7 +157,7 @@ export function Header() {
         )}
 
         {/* Global Search Bar */}
-        <div className="relative w-72 sm:w-80 md:w-96">
+        <div className="relative w-full max-w-sm min-w-[160px]">
           <form onSubmit={handleSearch} className="relative">
             <input
               type="text"
@@ -207,7 +207,7 @@ export function Header() {
       </div>
 
       {/* Right Tools: Company Switcher with Country Flags, FY Selector, Theme Toggle & Profile */}
-      <div className="flex items-center space-x-3">
+      <div className="flex items-center space-x-2.5 shrink-0">
         {/* Modern Company Switcher with Country Flags */}
         <div ref={companyRef} className="relative">
           <button
@@ -221,10 +221,10 @@ export function Header() {
                 companies.forEach((c) => prefetchCompanyData(c._id));
               }
             }}
-            className="flex items-center space-x-2.5 bg-slate-100 hover:bg-slate-200/70 dark:bg-slate-950/80 dark:hover:bg-slate-900 border border-slate-200 dark:border-slate-800 px-3 py-1.5 rounded-xl shadow-sm transition text-left cursor-pointer"
+            className="flex items-center space-x-2 bg-slate-100 hover:bg-slate-200/70 dark:bg-slate-950/80 dark:hover:bg-slate-900 border border-slate-200 dark:border-slate-800 px-3 py-1.5 rounded-xl shadow-sm transition text-left cursor-pointer whitespace-nowrap shrink-0"
           >
             <CountryFlag country={selectedCompany?.country} code={selectedCompany?.code} size="md" />
-            <span className="text-xs font-bold text-slate-800 dark:text-slate-100 truncate max-w-[130px] sm:max-w-[200px]">
+            <span className="text-xs font-bold text-slate-800 dark:text-slate-100 truncate max-w-[140px] xl:max-w-[200px]">
               {selectedCompany?.name || 'Select Branch'}
             </span>
             <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded-md bg-sky-500/10 text-sky-600 dark:text-sky-400 border border-sky-500/20">
@@ -308,10 +308,10 @@ export function Header() {
               setFyDropdownOpen(!fyDropdownOpen);
               setCompanyDropdownOpen(false);
             }}
-            className="flex items-center space-x-2 bg-slate-100 hover:bg-slate-200/70 dark:bg-slate-950/80 dark:hover:bg-slate-900 border border-slate-200 dark:border-slate-800 px-3 py-1.5 rounded-xl shadow-sm transition text-left cursor-pointer"
+            className="flex items-center space-x-2 bg-slate-100 hover:bg-slate-200/70 dark:bg-slate-950/80 dark:hover:bg-slate-900 border border-slate-200 dark:border-slate-800 px-3 py-1.5 rounded-xl shadow-sm transition text-left cursor-pointer whitespace-nowrap shrink-0"
           >
-            <Calendar className="w-4 h-4 text-emerald-500" />
-            <span className="text-xs font-bold text-slate-800 dark:text-slate-100">
+            <Calendar className="w-4 h-4 text-emerald-500 shrink-0" />
+            <span className="text-xs font-bold text-slate-800 dark:text-slate-100 whitespace-nowrap">
               {selectedFY ? `FY ${selectedFY.yearLabel}` : 'All FY'}
             </span>
             {selectedFY && (
@@ -403,15 +403,15 @@ export function Header() {
 
         {/* User Badge & Logout */}
         {user && (
-          <div className="flex items-center space-x-3 pl-3 border-l border-slate-200 dark:border-slate-800">
+          <div className="flex items-center space-x-2.5 pl-3 border-l border-slate-200 dark:border-slate-800 shrink-0">
             <Link
               href="/admin/companies?tab=profile"
-              className="text-right hidden md:block hover:opacity-85 transition group cursor-pointer"
+              className="text-right hidden md:block hover:opacity-85 transition group cursor-pointer whitespace-nowrap"
               title="Click to change your name & account settings"
             >
-              <div className="text-xs font-bold text-slate-800 dark:text-slate-200 group-hover:text-sky-600 dark:group-hover:text-sky-400 transition flex items-center justify-end space-x-1.5">
+              <div className="text-xs font-bold text-slate-800 dark:text-slate-200 group-hover:text-sky-600 dark:group-hover:text-sky-400 transition flex items-center justify-end space-x-1.5 whitespace-nowrap">
                 <span>{user.name}</span>
-                <UserCog className="w-3.5 h-3.5 text-slate-400 group-hover:text-sky-500 transition-colors" />
+                <UserCog className="w-3.5 h-3.5 text-slate-400 group-hover:text-sky-500 transition-colors shrink-0" />
               </div>
               <div className="text-[10px] text-sky-600 dark:text-sky-400 font-mono font-semibold">{user.role}</div>
             </Link>

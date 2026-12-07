@@ -147,55 +147,55 @@ export default function DashboardPage() {
           </div>
 
           {/* Metric Cards Grid */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-            <div className="glass-card p-5 rounded-2xl space-y-2">
-              <div className="flex justify-between items-center text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                <span>Today's Sales</span>
-                <DollarSign className="w-4 h-4 text-sky-600 dark:text-sky-400" />
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 items-stretch">
+            <div className="glass-card h-full min-w-0 flex flex-col justify-between p-5 rounded-2xl space-y-2">
+              <div className="flex justify-between items-center gap-2 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider min-w-0">
+                <span className="truncate">Today's Sales</span>
+                <DollarSign className="w-4 h-4 text-sky-600 dark:text-sky-400 shrink-0" />
               </div>
-              <div className="text-2xl font-extrabold text-slate-900 dark:text-white">
+              <div className="text-2xl font-extrabold text-slate-900 dark:text-white whitespace-nowrap truncate">
                 {currency} {(metrics?.todaySales || 0).toLocaleString()}
               </div>
-              <div className="text-[11px] text-sky-600 dark:text-sky-400 font-semibold flex items-center">
-                <ArrowUpRight className="w-3.5 h-3.5 mr-1" /> Verified DB Sales
+              <div className="text-[11px] text-sky-600 dark:text-sky-400 font-semibold flex items-center truncate">
+                <ArrowUpRight className="w-3.5 h-3.5 mr-1 shrink-0" /> Verified DB Sales
               </div>
             </div>
 
-            <div className="glass-card p-5 rounded-2xl space-y-2">
-              <div className="flex justify-between items-center text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                <span>Monthly Revenue</span>
-                <TrendingUp className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+            <div className="glass-card h-full min-w-0 flex flex-col justify-between p-5 rounded-2xl space-y-2">
+              <div className="flex justify-between items-center gap-2 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider min-w-0">
+                <span className="truncate">Monthly Revenue</span>
+                <TrendingUp className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
               </div>
-              <div className="text-2xl font-extrabold text-slate-900 dark:text-white">
+              <div className="text-2xl font-extrabold text-slate-900 dark:text-white whitespace-nowrap truncate">
                 {currency} {(metrics?.monthlySales || 0).toLocaleString()}
               </div>
-              <div className="text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold">
+              <div className="text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold truncate">
                 Total Revenue: {currency} {(metrics?.totalRevenue || 0).toLocaleString()}
               </div>
             </div>
 
-            <div className="glass-card p-5 rounded-2xl space-y-2">
-              <div className="flex justify-between items-center text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                <span>Net Profit</span>
-                <TrendingUp className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+            <div className="glass-card h-full min-w-0 flex flex-col justify-between p-5 rounded-2xl space-y-2">
+              <div className="flex justify-between items-center gap-2 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider min-w-0">
+                <span className="truncate">Net Profit</span>
+                <TrendingUp className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
               </div>
-              <div className="text-2xl font-extrabold text-emerald-600 dark:text-emerald-400">
+              <div className="text-2xl font-extrabold text-emerald-600 dark:text-emerald-400 whitespace-nowrap truncate">
                 {currency} {Math.max(0, metrics?.netProfit || 0).toLocaleString()}
               </div>
-              <div className="text-[11px] text-slate-500 dark:text-slate-400">
+              <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
                 Gross Profit: {currency} {(metrics?.grossProfit || 0).toLocaleString()}
               </div>
             </div>
 
-            <div className="glass-card p-5 rounded-2xl space-y-2">
-              <div className="flex justify-between items-center text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                <span>Customer Outstanding</span>
-                <AlertCircle className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+            <div className="glass-card h-full min-w-0 flex flex-col justify-between p-5 rounded-2xl space-y-2">
+              <div className="flex justify-between items-center gap-2 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider min-w-0">
+                <span className="truncate">Customer Outstanding</span>
+                <AlertCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
               </div>
-              <div className="text-2xl font-extrabold text-amber-600 dark:text-amber-400">
+              <div className="text-2xl font-extrabold text-amber-600 dark:text-amber-400 whitespace-nowrap truncate">
                 {currency} {(metrics?.customerOutstanding || 0).toLocaleString()}
               </div>
-              <div className="text-[11px] text-slate-500 dark:text-slate-400">
+              <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
                 Vendor Payable: {currency} {(metrics?.vendorOutstanding || 0).toLocaleString()}
               </div>
             </div>
