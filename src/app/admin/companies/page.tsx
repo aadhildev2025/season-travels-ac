@@ -79,6 +79,7 @@ export default function CompaniesPage() {
     }
     setClearingTestData(true);
     setClearTestMsg(null);
+    clearApiCache();
     try {
       const res = await fetchApi('/api/admin/clear-test-data', { method: 'POST' });
       if (res.success) {

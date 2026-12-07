@@ -13,6 +13,8 @@ export function withBasePath(p: string): string {
 const STORAGE_PREFIX = 'st_cache_';
 const apiCache = new Map<string, CacheEntry>();
 const inFlightRequests = new Map<string, Promise<any>>();
+let cacheGeneration = 0;
+const REQUEST_TIMEOUT_MS = 25000;
 const FRESH_CACHE_TTL_MS = 60 * 1000; // 60 seconds completely fresh
 const STALE_CACHE_TTL_MS = 15 * 60 * 1000; // 15 minutes stale-while-revalidate
 
@@ -53,7 +55,9 @@ function clearStorageCache() {
 }
 
 export function clearApiCache() {
+  cacheGeneration++;
   apiCache.clear();
+  inFlightRequests.clear();
   clearStorageCache();
 }
 
@@ -122,8 +126,7 @@ export async function fetchApi<T = any>(
 
   // Clear cache on write operations (POST, PUT, DELETE, PATCH)
   if (method !== 'GET') {
-    apiCache.clear();
-    clearStorageCache();
+    clearApiCache();
   }
 
   // Check cache for GET requests
@@ -161,7 +164,13 @@ export async function fetchApi<T = any>(
 }
 
 async function executeRequest(url: string, options: RequestInit, method: string) {
+  const requestGeneration = cacheGeneration;
   const requestPromise = (async () => {
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timeoutId = controller
+      ? setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS)
+      : null;
+
     try {
       const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null;
       const headers: Record<string, string> = {
@@ -179,6 +188,7 @@ async function executeRequest(url: string, options: RequestInit, method: string)
       const response = await fetch(requestUrl, {
         ...options,
         headers,
+        signal: options.signal ?? controller?.signal,
       });
 
       const contentType = response.headers.get('content-type') || '';
@@ -200,7 +210,8 @@ async function executeRequest(url: string, options: RequestInit, method: string)
         };
       }
 
-      if (method === 'GET' && result.success) {
+      // Only cache GET results if no write/clear invalidated the cache while in flight
+      if (method === 'GET' && result.success && requestGeneration === cacheGeneration) {
         const entry = { data: result, timestamp: Date.now() };
         apiCache.set(url, entry);
         setStorageCache(url, entry);
@@ -208,8 +219,12 @@ async function executeRequest(url: string, options: RequestInit, method: string)
 
       return result;
     } catch (error: any) {
+      if (error?.name === 'AbortError') {
+        return { success: false, error: 'Request timed out. Please try again.' };
+      }
       return { success: false, error: error.message || 'Network request failed' };
     } finally {
+      if (timeoutId) clearTimeout(timeoutId);
       if (method === 'GET') {
         inFlightRequests.delete(url);
       }
