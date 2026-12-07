@@ -62,7 +62,7 @@ export default function ReportsPage() {
       const grossProfit = reportData.grossProfit ?? (totalRevenue - directCosts);
       const expensesByCategory = reportData.expenses?.byCategory || reportData.expensesByCategory || {};
       const totalOperatingExpenses = reportData.expenses?.totalExpenses ?? reportData.totalOperatingExpenses ?? 0;
-      const netProfit = reportData.netProfit ?? (grossProfit - totalOperatingExpenses);
+      const netProfit = Math.max(0, reportData.netProfit ?? (grossProfit - totalOperatingExpenses));
 
       const data = [
         { Category: 'Revenue (Ticket Sales)', Amount: totalRevenue },
@@ -175,7 +175,7 @@ export default function ReportsPage() {
               const grossProfit = reportData.grossProfit ?? (totalRevenue - directCosts);
               const expensesByCategory = reportData.expenses?.byCategory || reportData.expensesByCategory || {};
               const totalOperatingExpenses = reportData.expenses?.totalExpenses ?? reportData.totalOperatingExpenses ?? 0;
-              const netProfit = reportData.netProfit ?? (grossProfit - totalOperatingExpenses);
+              const netProfit = Math.max(0, reportData.netProfit ?? (grossProfit - totalOperatingExpenses));
 
               return (
                 <div className="glass-card p-8 rounded-2xl space-y-6 relative">

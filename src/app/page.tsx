@@ -176,17 +176,11 @@ export default function DashboardPage() {
 
             <div className="glass-card p-5 rounded-2xl space-y-2">
               <div className="flex justify-between items-center text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                <span>{(metrics?.netProfit || 0) < 0 ? 'Net Loss' : 'Net Profit'}</span>
-                {(metrics?.netProfit || 0) < 0 ? (
-                  <TrendingDown className="w-4 h-4 text-rose-600 dark:text-rose-400" />
-                ) : (
-                  <TrendingUp className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
-                )}
+                <span>Net Profit</span>
+                <TrendingUp className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
               </div>
-              <div className={`text-2xl font-extrabold ${(metrics?.netProfit || 0) < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400'}`}>
-                {(metrics?.netProfit || 0) < 0
-                  ? `(${currency} ${Math.abs(metrics?.netProfit || 0).toLocaleString()})`
-                  : `${currency} ${(metrics?.netProfit || 0).toLocaleString()}`}
+              <div className="text-2xl font-extrabold text-emerald-600 dark:text-emerald-400">
+                {currency} {Math.max(0, metrics?.netProfit || 0).toLocaleString()}
               </div>
               <div className="text-[11px] text-slate-500 dark:text-slate-400">
                 Gross Profit: {currency} {(metrics?.grossProfit || 0).toLocaleString()}

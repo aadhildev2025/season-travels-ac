@@ -87,7 +87,7 @@ export async function GET(req: NextRequest) {
       const grossProfit = invoices.reduce((acc, i) => acc + i.profitTotal, 0);
       const totalVendorBills = bills.reduce((acc, b: any) => acc + (Number(b.totalAmount) || 0), 0);
       const totalExpenses = expenses.reduce((acc, e) => acc + e.amount, 0) + totalVendorBills;
-      const netProfit = grossProfit - totalExpenses;
+      const netProfit = Math.max(0, grossProfit - totalExpenses);
 
       const customerOutstanding = invoices.reduce((acc, i) => acc + i.outstandingAmount, 0);
 
@@ -211,7 +211,7 @@ export async function GET(req: NextRequest) {
         totalExpenses += amt;
       });
 
-      const netProfit = grossProfit - totalExpenses;
+      const netProfit = Math.max(0, grossProfit - totalExpenses);
 
       return jsonSuccess({
         currency: baseCurrency,
