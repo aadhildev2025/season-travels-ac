@@ -453,7 +453,47 @@ export async function PUT(req: NextRequest) {
         },
         { new: true }
       );
+      await Bill.updateMany(
+        {
+          companyId: invoice.companyId,
+          $or: [
+            { invoiceId: id.toString() },
+            ...(invoice.invoiceNumber ? [{ orderNumber: invoice.invoiceNumber }] : []),
+          ],
+        },
+        {
+          $set: {
+            ...(body.bookingReference !== undefined ? { bookingReference: body.bookingReference } : {}),
+          },
+        }
+      );
       return jsonSuccess(updatedInvoice);
+    }
+
+    // Handle standalone Booking Reference update (even if vendor cost is paid/locked)
+    if (
+      body.bookingReference !== undefined &&
+      vendorCostItems === undefined &&
+      vendorCostVendorId === undefined &&
+      attachments === undefined
+    ) {
+      const nextBookingRef = String(body.bookingReference || '').trim();
+      const updatedWithRef = await Invoice.findByIdAndUpdate(
+        id,
+        { $set: { bookingReference: nextBookingRef } },
+        { new: true }
+      );
+      await Bill.updateMany(
+        {
+          companyId: invoice.companyId,
+          $or: [
+            { invoiceId: id.toString() },
+            ...(invoice.invoiceNumber ? [{ orderNumber: invoice.invoiceNumber }] : []),
+          ],
+        },
+        { $set: { bookingReference: nextBookingRef } }
+      );
+      return jsonSuccess({ invoice: updatedWithRef });
     }
 
     // Handle attachment updates independently of vendor cost lock

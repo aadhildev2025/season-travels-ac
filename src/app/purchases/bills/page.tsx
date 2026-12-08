@@ -308,13 +308,29 @@ function BillsContent() {
     if (!hasCachedApiData(billsUrl)) {
       setLoading(true);
     }
-    const [billsRes, vendorsRes] = await Promise.all([
+    const [billsRes, vendorsRes, invRes] = await Promise.all([
       fetchApi<IBill[]>(billsUrl),
       fetchApi<{ vendors: IVendor[] } | IVendor[]>(`/api/vendors?companyId=${compId}`),
+      fetchApi<any[]>(`/api/invoices?companyId=ALL`),
     ]);
 
+    const invList = invRes.success && Array.isArray(invRes.data) ? invRes.data : [];
+    const invById = new Map<string, any>();
+    const invByNum = new Map<string, any>();
+    invList.forEach((inv: any) => {
+      if (inv._id) invById.set(String(inv._id), inv);
+      if (inv.invoiceNumber) invByNum.set(String(inv.invoiceNumber).toUpperCase(), inv);
+    });
+
     if (billsRes.success && Array.isArray(billsRes.data)) {
-      setBills(billsRes.data);
+      const enrichedBills = billsRes.data.map((b: any) => {
+        if (b.bookingReference) return b;
+        const linked =
+          (b.invoiceId && invById.get(String(b.invoiceId))) ||
+          (b.orderNumber && invByNum.get(String(b.orderNumber).toUpperCase()));
+        return linked?.bookingReference ? { ...b, bookingReference: linked.bookingReference } : b;
+      });
+      setBills(enrichedBills);
     }
     if (vendorsRes.success) {
       const vData = Array.isArray(vendorsRes.data) ? vendorsRes.data : (vendorsRes.data as any)?.vendors || [];
@@ -926,6 +942,8 @@ function BillsContent() {
                       </div>
 
                       <div className="grid grid-cols-[auto_auto] gap-x-4 gap-y-1.5 text-xs font-mono justify-start sm:justify-end">
+                        <span className="text-slate-500 text-right">Booking Ref :</span>
+                        <span className="font-bold text-slate-900 text-left">{(viewBill as any).bookingReference || (viewBill as any).pnr || '-'}</span>
                         <span className="text-slate-500 text-right">Bill# :</span>
                         <span className="font-semibold text-slate-800 text-left">{viewBill.billNumber || '-'}</span>
                         <span className="text-slate-500 text-right">Bill Date :</span>

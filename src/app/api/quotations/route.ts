@@ -1,7 +1,7 @@
 import { NextRequest } from 'next/server';
 import mongoose from 'mongoose';
 import { connectToDatabase } from '@/lib/db';
-import { Quotation, Company, FinancialYear, Customer, Invoice, Item } from '@/models';
+import { Quotation, Company, FinancialYear, Customer, Invoice, Item, Payment } from '@/models';
 import { verifyApiAuth, hasCompanyAccess, jsonError, jsonSuccess } from '@/lib/auth';
 import { recordAuditLog } from '@/lib/audit';
 
@@ -394,9 +394,16 @@ export async function PUT(req: NextRequest) {
     }
 
     // 3. Update linked Invoice if this quotation was converted to an invoice
+    const invOrClauses: any[] = [
+      { quotationId: existing._id.toString() },
+      { quotationId: quoteId.toString() },
+    ];
+    if (existing.convertedInvoiceId && mongoose.Types.ObjectId.isValid(existing.convertedInvoiceId)) {
+      invOrClauses.unshift({ _id: existing.convertedInvoiceId });
+    }
     const linkedInvoice = await Invoice.findOne({
       companyId: existing.companyId,
-      $or: [{ quotationId: quoteId }, { quotationId: quoteId.toString() }],
+      $or: invOrClauses,
     });
 
     if (linkedInvoice) {
@@ -405,6 +412,30 @@ export async function PUT(req: NextRequest) {
         customerEmail: customerEmail !== undefined ? customerEmail : existing.customerEmail,
         customerMobile: customerMobile !== undefined ? customerMobile : existing.customerMobile,
       };
+      if (referenceNumber !== undefined) {
+        invUpdate.bookingReference = referenceNumber;
+      }
+      const effectiveTotal = totalAmount !== undefined ? Number(totalAmount) : Number(linkedInvoice.totalAmount || 0);
+      if (quotePaymentStatus !== undefined) {
+        invUpdate.quotePaymentStatus = quotePaymentStatus;
+        if (linkedInvoice.paymentStatus !== 'CREDIT') {
+          if (quotePaymentStatus === 'PAID') {
+            invUpdate.paymentStatus = 'PAID';
+            invUpdate.paidAmount = effectiveTotal;
+            invUpdate.outstandingAmount = 0;
+          } else {
+            invUpdate.paymentStatus = quotePaymentStatus === 'PARTLY_PAID' ? 'PARTIALLY_PAID' : quotePaymentStatus;
+            const recordedPayments = await Payment.find({
+              companyId: existing.companyId,
+              referenceId: linkedInvoice._id.toString(),
+              entityType: 'CUSTOMER',
+            }).lean();
+            const actualPaid = recordedPayments.reduce((sum: number, p: any) => sum + (Number(p.amount) || 0), 0);
+            invUpdate.paidAmount = actualPaid;
+            invUpdate.outstandingAmount = Math.max(0, effectiveTotal - actualPaid);
+          }
+        }
+      }
       if (items && items.length > 0) {
         invUpdate.items = items.map((item: any) => ({
           airlineName: item.airlineName,
@@ -422,8 +453,10 @@ export async function PUT(req: NextRequest) {
         invUpdate.subtotal = subtotal !== undefined ? subtotal : linkedInvoice.subtotal;
         invUpdate.taxAmount = taxAmount !== undefined ? taxAmount : linkedInvoice.taxAmount;
         invUpdate.discountAmount = discountAmount !== undefined ? discountAmount : linkedInvoice.discountAmount;
-        invUpdate.totalAmount = totalAmount !== undefined ? totalAmount : linkedInvoice.totalAmount;
-        invUpdate.outstandingAmount = totalAmount !== undefined ? totalAmount - (linkedInvoice.paidAmount || 0) : linkedInvoice.outstandingAmount;
+        invUpdate.totalAmount = effectiveTotal;
+        if (invUpdate.outstandingAmount === undefined) {
+          invUpdate.outstandingAmount = Math.max(0, effectiveTotal - (invUpdate.paidAmount ?? (linkedInvoice.paidAmount || 0)));
+        }
       }
       await Invoice.findByIdAndUpdate(linkedInvoice._id, { $set: invUpdate });
     }

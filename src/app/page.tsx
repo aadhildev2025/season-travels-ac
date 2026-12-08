@@ -89,12 +89,18 @@ export default function DashboardPage() {
       fetchApi(`/api/refund-notes?companyId=${selectedCompany._id}${fyParam}`),
     ]);
     const rows: any[] = [];
+    const invById = new Map<string, any>();
+    const invByNum = new Map<string, any>();
     if (invRes.success && Array.isArray(invRes.data)) {
       invRes.data.forEach((inv: any) => {
+        if (inv._id) invById.set(String(inv._id), inv);
+        if (inv.invoiceNumber) invByNum.set(String(inv.invoiceNumber).toUpperCase(), inv);
         rows.push({
           id: `inv-${inv._id}`,
           date: inv.invoiceDate || '',
           ref: inv.invoiceNumber || '-',
+          invoiceRef: inv.invoiceNumber || '-',
+          bookingRef: inv.bookingReference || '-',
           type: 'INCOME',
           category: inv.customerName || inv.customerId || 'Customer Invoice',
           description: inv.subject || inv.bookingReference || 'Sales Invoice',
@@ -106,10 +112,15 @@ export default function DashboardPage() {
     }
     if (payRes.success && Array.isArray(payRes.data)) {
       payRes.data.forEach((p: any) => {
+        const linkedInv =
+          (p.referenceId && invById.get(String(p.referenceId))) ||
+          (p.referenceNumber && invByNum.get(String(p.referenceNumber).toUpperCase()));
         rows.push({
           id: `pay-${p._id}`,
           date: p.paymentDate || '',
           ref: p.paymentNumber || '-',
+          invoiceRef: linkedInv?.invoiceNumber || p.referenceNumber || p.paymentNumber || '-',
+          bookingRef: linkedInv?.bookingReference || '-',
           type: 'PAYMENT',
           category: p.entityName || p.entityId || p.entityType,
           description: `${p.entityType} Payment (${p.paymentMethod || 'BANK'})`,
@@ -125,6 +136,8 @@ export default function DashboardPage() {
           id: `exp-${e._id}`,
           date: e.expenseDate || '',
           ref: e.expenseNumber || '-',
+          invoiceRef: e.expenseNumber || '-',
+          bookingRef: e.reference || '-',
           type: 'EXPENSE',
           category: e.category || 'General Expense',
           description: e.description || 'Operating Expense',
@@ -138,10 +151,15 @@ export default function DashboardPage() {
       billRes.data
         .filter((b: any) => b.status === 'PAID' || Number(b.paidAmount) > 0)
         .forEach((b: any) => {
+          const linkedInv =
+            (b.invoiceId && invById.get(String(b.invoiceId))) ||
+            (b.orderNumber && invByNum.get(String(b.orderNumber).toUpperCase()));
           rows.push({
             id: `bill-${b._id}`,
             date: b.billDate || '',
-            ref: b.billNumber || '-',
+            ref: b.orderNumber || b.billNumber || '-',
+            invoiceRef: b.orderNumber || b.billNumber || '-',
+            bookingRef: b.bookingReference || linkedInv?.bookingReference || '-',
             type: 'EXPENSE',
             category: (b.vendorName || 'Vendor Bill').toUpperCase(),
             description: b.orderNumber ? `Vendor Bill (Order ${b.orderNumber})` : (b.notes || 'Vendor Bill'),
@@ -153,10 +171,13 @@ export default function DashboardPage() {
     }
     if (rnRes.success && Array.isArray(rnRes.data)) {
       rnRes.data.forEach((r: any) => {
+        const linkedInv = r.invoiceId ? invById.get(String(r.invoiceId)) : null;
         rows.push({
           id: `rn-${r._id}`,
           date: r.refundDate || '',
           ref: r.refundNumber || '-',
+          invoiceRef: linkedInv?.invoiceNumber || r.refundNumber || '-',
+          bookingRef: linkedInv?.bookingReference || '-',
           type: 'REFUND',
           category: r.customerId || 'Customer Refund',
           description: r.refundReason || 'Refund Note',
@@ -891,7 +912,8 @@ export default function DashboardPage() {
                       if (txSearch.trim()) {
                         const q = txSearch.trim().toLowerCase();
                         return (
-                          String(r.ref).toLowerCase().includes(q) ||
+                          String(r.invoiceRef || r.ref).toLowerCase().includes(q) ||
+                          String(r.bookingRef || '').toLowerCase().includes(q) ||
                           String(r.category).toLowerCase().includes(q) ||
                           String(r.description).toLowerCase().includes(q)
                         );
@@ -903,8 +925,8 @@ export default function DashboardPage() {
                         <thead className="bg-slate-100 dark:bg-slate-950 text-slate-600 dark:text-slate-400 uppercase text-[10px] tracking-wider sticky top-0 border-b border-slate-200 dark:border-slate-800">
                           <tr>
                             <th className="p-3.5">Date</th>
-                            <th className="p-3.5">Ref #</th>
-                            <th className="p-3.5">Type</th>
+                            <th className="p-3.5">Invoice</th>
+                            <th className="p-3.5">Booking Ref</th>
                             <th className="p-3.5">Category / Entity</th>
                             <th className="p-3.5">Description</th>
                             <th className="p-3.5">Status</th>
@@ -924,21 +946,9 @@ export default function DashboardPage() {
                             filteredTx.map((r) => (
                               <tr key={r.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition">
                                 <td className="p-3.5 font-bold font-mono text-slate-900 dark:text-slate-100 whitespace-nowrap">{r.date}</td>
-                                <td className="p-3.5 font-mono font-bold text-sky-600 dark:text-sky-400 whitespace-nowrap">{r.ref}</td>
-                                <td className="p-3.5">
-                                  <span
-                                    className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
-                                      r.type === 'INCOME'
-                                        ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400'
-                                        : r.type === 'EXPENSE'
-                                        ? 'bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-400'
-                                        : r.type === 'REFUND'
-                                        ? 'bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-400'
-                                        : 'bg-sky-100 dark:bg-sky-950/60 text-sky-700 dark:text-sky-400'
-                                    }`}
-                                  >
-                                    {r.type}
-                                  </span>
+                                <td className="p-3.5 font-mono font-bold text-sky-600 dark:text-sky-400 whitespace-nowrap">{r.invoiceRef || r.ref}</td>
+                                <td className="p-3.5 font-mono font-semibold text-slate-700 dark:text-slate-300 whitespace-nowrap">
+                                  {r.bookingRef || '-'}
                                 </td>
                                 <td className="p-3.5 font-semibold text-slate-900 dark:text-slate-100">{r.category}</td>
                                 <td className="p-3.5 text-slate-600 dark:text-slate-300 max-w-[240px] truncate">{r.description}</td>

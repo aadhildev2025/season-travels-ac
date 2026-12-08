@@ -868,6 +868,7 @@ export async function generateBillPDF(bill: any, company?: any, options?: { down
   doc.text((bill.vendorName || 'Vendor').toUpperCase(), 14, metaY);
 
   const metaDates = [
+    { label: 'Booking Ref :', val: bill.bookingReference || bill.pnr || '-' },
     { label: 'Bill# :', val: bill.billNumber || '-' },
     { label: 'Bill Date :', val: bill.billDate || '-' },
     { label: 'DueDate :', val: bill.dueDate || bill.billDate || '-' },
@@ -884,7 +885,7 @@ export async function generateBillPDF(bill: any, company?: any, options?: { down
     datesY += 5;
   });
 
-  const tableStartY = sectionStartY + 26;
+  const tableStartY = sectionStartY + 31;
   // Divider
   doc.setDrawColor(210, 210, 210);
   doc.setLineWidth(0.3);
@@ -909,8 +910,8 @@ export async function generateBillPDF(bill: any, company?: any, options?: { down
       String(i + 1),
       parsedRows[i].fullText,
       qty.toFixed(2),
-      `${currency}${rate.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
-      `${currency}${total.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+      `${currency} ${rate.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+      `${currency} ${total.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
     ];
   });
 
@@ -933,10 +934,10 @@ export async function generateBillPDF(bill: any, company?: any, options?: { down
     styles: { fontSize: 9.5, cellPadding: { top: 3, bottom: 3, left: 2, right: 2 }, textColor: [25, 25, 25], valign: 'top' },
     columnStyles: {
       0: { cellWidth: 8, halign: 'center', cellPadding: { top: 2.5, bottom: 2.5, left: 1, right: 1 } },
-      1: { cellWidth: 114, halign: 'left', cellPadding: { top: 3, bottom: 3, left: 15, right: 2 } },
-      2: { cellWidth: 16, halign: 'right' },
-      3: { cellWidth: 22, halign: 'right' },
-      4: { cellWidth: 22, halign: 'right' },
+      1: { cellWidth: 104, halign: 'left', cellPadding: { top: 3, bottom: 3, left: 15, right: 2 } },
+      2: { cellWidth: 14, halign: 'right' },
+      3: { cellWidth: 28, halign: 'right' },
+      4: { cellWidth: 28, halign: 'right' },
     },
     margin: { left: 14, right: 14 },
     willDrawCell: (data: any) => {
@@ -1013,11 +1014,11 @@ export async function generateBillPDF(bill: any, company?: any, options?: { down
   };
 
   drawTotalRow('Sub Total', Number(bill.subtotal || billTotal).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
-  drawTotalRow('Total', `${currency}${billTotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, true);
+  drawTotalRow('Total (Tax Inclusive)', `${currency} ${billTotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, true);
   if (billPaid > 0) {
     drawTotalRow('Payments Made', `(-) ${billPaid.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, false, true);
   }
-  drawTotalRow('Balance Due', `${currency}${balanceDue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, true, false, true);
+  drawTotalRow('Balance Due', `${currency} ${balanceDue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, true, false, true);
 
   if (bill.notes && String(bill.notes).trim()) {
     const noteTopY = Math.min(finalY, 245);
@@ -1053,7 +1054,8 @@ export async function generateBillPDF(bill: any, company?: any, options?: { down
   }
 
   if (options?.download !== false) {
-    doc.save(`${bill.billNumber || 'Bill'}.pdf`);
+    const baseName = bill.orderNumber ? `${bill.orderNumber}-Bill` : `${bill.billNumber || 'Bill'}`;
+    doc.save(`${baseName}.pdf`);
   }
   return doc;
 }

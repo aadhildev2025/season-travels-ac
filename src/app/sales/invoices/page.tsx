@@ -1401,23 +1401,23 @@ export default function InvoicesPage() {
                         </div>
 
                         {/* Right: Date, Booking Ref, Sales Person */}
-                        <div className="grid grid-cols-[auto_auto] gap-x-4 gap-y-2 text-xs font-mono justify-start sm:justify-end">
+                        <div className="grid grid-cols-[auto_auto] items-center gap-x-4 gap-y-2.5 text-xs font-mono justify-start sm:justify-end">
                           <span className="text-slate-500 text-right">DATE :</span>
                           <span className="font-bold text-slate-900 text-left">{viewInvoice.invoiceDate}</span>
-                          <span className="text-slate-500 text-right">BOOKING RF. :</span>
+                          <span className="text-slate-600 font-bold text-right whitespace-nowrap">BOOKING RF. :</span>
                           {editingBookingRef ? (
-                            <span className="inline-flex items-center gap-1">
+                            <span className="inline-flex items-center gap-1.5">
                               <input
                                 type="text"
                                 value={bookingRefDraft}
                                 onChange={(e) => setBookingRefDraft(e.target.value)}
                                 placeholder="Enter PNR / Ref"
-                                className="w-24 px-1.5 py-0.5 text-xs font-mono border border-sky-400 rounded bg-white text-slate-900"
+                                className="w-28 px-2 py-1 text-sm font-mono font-bold border border-sky-400 rounded-md bg-white text-slate-900"
                               />
                               <button
                                 type="button"
                                 onClick={handleSaveBookingRef}
-                                className="px-1.5 py-0.5 bg-sky-500 text-white rounded text-[10px] font-bold cursor-pointer"
+                                className="px-2.5 py-1 bg-sky-500 hover:bg-sky-600 text-white rounded-md text-xs font-bold cursor-pointer"
                               >
                                 Save
                               </button>
@@ -1429,11 +1429,11 @@ export default function InvoicesPage() {
                                 setBookingRefDraft(bookingRef === '-' ? 'HOLD' : bookingRef);
                                 setEditingBookingRef(true);
                               }}
-                              className="font-bold text-slate-900 hover:text-sky-600 text-left cursor-pointer flex items-center gap-1"
+                              className="text-sm font-extrabold tracking-wide text-slate-900 bg-sky-50 hover:bg-sky-100 border border-sky-200 px-2.5 py-0.5 rounded-md text-left cursor-pointer inline-flex items-center gap-1.5 transition"
                               title="Click to enter or update Booking Ref"
                             >
                               <span>{bookingRef}</span>
-                              <Edit3 className="w-3 h-3 text-slate-400" />
+                              <Edit3 className="w-3.5 h-3.5 text-sky-600" />
                             </button>
                           )}
                           <span className="text-slate-500 text-right">SALES PERSON :</span>
@@ -2042,11 +2042,17 @@ export default function InvoicesPage() {
                             <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-indigo-100 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-400">
                               CREDIT
                             </span>
-                          ) : (inv.paymentStatus === 'PAID' || inv.outstandingAmount <= 0 || inv.quotePaymentStatus === 'PAID') ? (
-                            <span className="text-slate-300 dark:text-slate-700 text-[10px]">—</span>
-                          ) : (
+                          ) : (inv.paymentStatus === 'PAID' || inv.outstandingAmount <= 0 || inv.quotePaymentStatus === 'PAID') ? null : (
                             <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-100 dark:bg-amber-500/20 text-amber-700 dark:text-amber-400">
-                              {inv.paymentStatus === 'PARTIALLY_PAID' || (inv.paidAmount > 0 && inv.outstandingAmount > 0) ? 'BALANCE' : 'DUE'}
+                              {inv.quotePaymentStatus === 'HOLD'
+                                ? 'HOLD'
+                                : inv.quotePaymentStatus === 'REFUND_PROCESS'
+                                ? 'REFUND PROCESS'
+                                : inv.quotePaymentStatus === 'OPEN_TICKET'
+                                ? 'OPEN TICKET'
+                                : inv.quotePaymentStatus === 'PARTLY_PAID' || inv.paymentStatus === 'PARTIALLY_PAID' || (inv.paidAmount > 0 && inv.outstandingAmount > 0)
+                                ? 'BALANCE'
+                                : 'DUE'}
                             </span>
                           )}
                         </td>
