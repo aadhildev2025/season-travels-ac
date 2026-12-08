@@ -480,7 +480,7 @@ export async function PUT(req: NextRequest) {
       const nextBookingRef = String(body.bookingReference || '').trim();
       const updatedWithRef = await Invoice.findByIdAndUpdate(
         id,
-        { $set: { bookingReference: nextBookingRef } },
+        { $set: { bookingReference: nextBookingRef, pnr: nextBookingRef } },
         { new: true }
       );
       await Bill.updateMany(

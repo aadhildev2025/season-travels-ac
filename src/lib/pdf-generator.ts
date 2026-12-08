@@ -12,13 +12,13 @@ import {
 // PNR Extraction Helper
 // ---------------------------------------------------------
 export function extractPNR(primaryDoc: any, fallbackDoc?: any): string {
-  // 1. Direct fields
+  // 1. Direct fields (bookingReference takes precedence over legacy pnr when explicitly edited)
   const candidates = [
-    primaryDoc?.pnr,
     primaryDoc?.bookingReference,
+    primaryDoc?.pnr,
     primaryDoc?.referenceNumber,
-    fallbackDoc?.pnr,
     fallbackDoc?.bookingReference,
+    fallbackDoc?.pnr,
     fallbackDoc?.referenceNumber,
   ];
   for (const c of candidates) {

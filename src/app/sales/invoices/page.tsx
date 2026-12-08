@@ -275,12 +275,15 @@ export default function InvoicesPage() {
     if (res.success && res.data?.invoice) {
       setViewInvoice(res.data.invoice);
       setInvoices((prev) => prev.map((x) => (x._id === res.data.invoice._id ? res.data.invoice : x)));
-    } else {
-      const updated = { ...viewInvoice, bookingReference: nextRef };
+      setEditingBookingRef(false);
+    } else if (res.success) {
+      const updated = { ...viewInvoice, bookingReference: nextRef, pnr: nextRef };
       setViewInvoice(updated);
       setInvoices((prev) => prev.map((x) => (x._id === viewInvoice._id ? updated : x)));
+      setEditingBookingRef(false);
+    } else {
+      alert(res.error || 'Failed to update Booking Ref');
     }
-    setEditingBookingRef(false);
   };
 
   const handleOpenViewInvoice = async (inv: any) => {
@@ -1411,6 +1414,15 @@ export default function InvoicesPage() {
                                 type="text"
                                 value={bookingRefDraft}
                                 onChange={(e) => setBookingRefDraft(e.target.value)}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') {
+                                    e.preventDefault();
+                                    handleSaveBookingRef();
+                                  } else if (e.key === 'Escape') {
+                                    setEditingBookingRef(false);
+                                  }
+                                }}
+                                autoFocus
                                 placeholder="Enter PNR / Ref"
                                 className="w-28 px-2 py-1 text-sm font-mono font-bold border border-sky-400 rounded-md bg-white text-slate-900"
                               />
