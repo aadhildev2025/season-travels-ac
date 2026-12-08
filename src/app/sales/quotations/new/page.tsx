@@ -1184,7 +1184,7 @@ function QuotationFormContent() {
                       {[6, 12, 24, 48, 72].map((h) => (
                         <option key={h} value={h}>{h} Hours</option>
                       ))}
-                      <option value={0}>Immediate</option>
+                      <option value={0}>Immediate Ticketing</option>
                     </select>
                   </div>
                 )}
@@ -1234,23 +1234,6 @@ function QuotationFormContent() {
                   </select>
                 </div>
 
-                <div>
-                  <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-0.5">
-                    Status
-                  </label>
-                  <select
-                    value={quotePaymentStatus}
-                    onChange={(e) => setQuotePaymentStatus(e.target.value)}
-                    className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg py-1.5 px-3 text-xs font-semibold text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500 cursor-pointer"
-                  >
-                    <option value="DUE">Due</option>
-                    <option value="HOLD">Hold</option>
-                    <option value="PARTLY_PAID">Partly Paid</option>
-                    <option value="REFUND_PROCESS">Refund process</option>
-                    <option value="OPEN_TICKET">Open ticket</option>
-                    <option value="PAID">Paid</option>
-                  </select>
-                </div>
               </div>
 
               {/* 9. Subject (Down) */}

@@ -26,6 +26,7 @@ import {
   Trash2,
   Share2,
   Paperclip,
+  Mail,
 } from 'lucide-react';
 
 function QuotationsContent() {
@@ -184,6 +185,32 @@ function QuotationsContent() {
       alert(`Conversion error: ${res.error}`);
     }
     setConvertingId(null);
+  };
+
+  const [sendingEmail, setSendingEmail] = useState(false);
+
+  const handleSendQuotationEmail = async (q: any) => {
+    const cust = customers.find(
+      (c) => c.customerId === q.customerId || c._id === q.customerId
+    );
+    const defaultEmail = q.customerEmail || cust?.email || '';
+    const recipient = window.prompt(
+      `Enter recipient email for Quotation ${q.quotationNumber}:`,
+      defaultEmail
+    );
+    if (!recipient || !recipient.trim()) return;
+    setSendingEmail(true);
+    const res = await fetchApi('/api/quotations/send-email', {
+      method: 'POST',
+      body: JSON.stringify({ quotationId: q._id, email: recipient.trim() }),
+    });
+    setSendingEmail(false);
+    if (res.success) {
+      setTopNotification(`✓ Quotation ${q.quotationNumber} emailed to ${recipient.trim()}`);
+      setTimeout(() => setTopNotification(null), 3500);
+    } else {
+      alert(res.error || 'Failed to send quotation email');
+    }
   };
 
   const handleShareQuotation = (q: any) => {
@@ -427,6 +454,17 @@ function QuotationsContent() {
                         <span>{updatingStatusId === selectedQuote._id ? 'Sending...' : 'Mark as Sent'}</span>
                       </button>
                     )}
+
+                    <button
+                      type="button"
+                      onClick={() => handleSendQuotationEmail(selectedQuote)}
+                      disabled={sendingEmail}
+                      className="px-2.5 py-1 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold text-[11px] rounded-xl flex items-center space-x-1 transition cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                      title="Send Quotation by Email"
+                    >
+                      <Mail className="w-3 h-3 text-sky-500" />
+                      <span>{sendingEmail ? 'Sending...' : 'Send Email'}</span>
+                    </button>
 
                     <button
                       type="button"

@@ -301,8 +301,8 @@ export async function generateInvoicePDF(
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(26);
   doc.setTextColor(14, 56, 122); // Royal navy blue
-  const invTitle = (!pdfSettings.invoiceTitle || pdfSettings.invoiceTitle.trim() === 'TAX INVOICE')
-    ? 'INVOICE'
+  const invTitle = (!pdfSettings.invoiceTitle || ['TAX INVOICE', 'INVOICE'].includes(pdfSettings.invoiceTitle.trim().toUpperCase()))
+    ? 'RECEIPT'
     : pdfSettings.invoiceTitle;
   doc.text(invTitle, 196, headerRightY, { align: 'right' });
 
@@ -869,7 +869,7 @@ export async function generateBillPDF(bill: any, company?: any, options?: { down
 
   const metaDates = [
     { label: 'Booking Ref :', val: bill.bookingReference || bill.pnr || '-' },
-    { label: 'Bill# :', val: bill.billNumber || '-' },
+    { label: 'Vendor Bill :', val: bill.billNumber || '-' },
     { label: 'Bill Date :', val: bill.billDate || '-' },
     { label: 'DueDate :', val: bill.dueDate || bill.billDate || '-' },
     { label: 'Terms :', val: 'Due On Receipt' },
@@ -910,8 +910,8 @@ export async function generateBillPDF(bill: any, company?: any, options?: { down
       String(i + 1),
       parsedRows[i].fullText,
       qty.toFixed(2),
-      `${currency} ${rate.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
-      `${currency} ${total.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+      rate.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+      total.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
     ];
   });
 

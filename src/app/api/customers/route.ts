@@ -194,19 +194,20 @@ export async function PUT(req: NextRequest) {
     if (!auth) return jsonError('Unauthorized', 401);
 
     const body = await req.json();
-    const { _id, ...updateData } = body;
+    const { _id, id, ...updateData } = body;
+    const customerDocId = _id || id;
 
-    if (!_id) return jsonError('Customer ID is required', 400);
+    if (!customerDocId) return jsonError('Customer ID is required', 400);
 
     await connectToDatabase();
-    const existing = await Customer.findById(_id);
+    const existing = await Customer.findById(customerDocId);
     if (!existing) return jsonError('Customer not found', 404);
 
     if (!hasCompanyAccess(auth, existing.companyId)) {
       return jsonError('Forbidden: No access to company', 403);
     }
 
-    const updated = await Customer.findByIdAndUpdate(_id, updateData, { new: true });
+    const updated = await Customer.findByIdAndUpdate(customerDocId, updateData, { new: true });
 
     await recordAuditLog({
       userId: auth.userId,
@@ -214,7 +215,7 @@ export async function PUT(req: NextRequest) {
       companyId: existing.companyId,
       action: 'UPDATE_CUSTOMER',
       module: 'CUSTOMERS',
-      recordId: _id,
+      recordId: customerDocId,
       oldValues: { fullName: existing.fullName, email: existing.email },
       newValues: updateData,
     });

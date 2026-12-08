@@ -944,7 +944,7 @@ function BillsContent() {
                       <div className="grid grid-cols-[auto_auto] gap-x-4 gap-y-1.5 text-xs font-mono justify-start sm:justify-end">
                         <span className="text-slate-500 text-right">Booking Ref :</span>
                         <span className="font-bold text-slate-900 text-left">{(viewBill as any).bookingReference || (viewBill as any).pnr || '-'}</span>
-                        <span className="text-slate-500 text-right">Bill# :</span>
+                        <span className="text-slate-500 text-right">Vendor Bill :</span>
                         <span className="font-semibold text-slate-800 text-left">{viewBill.billNumber || '-'}</span>
                         <span className="text-slate-500 text-right">Bill Date :</span>
                         <span className="font-semibold text-slate-800 text-left">{viewBill.billDate}</span>

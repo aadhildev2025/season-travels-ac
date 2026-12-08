@@ -1404,50 +1404,52 @@ export default function InvoicesPage() {
                         </div>
 
                         {/* Right: Date, Booking Ref, Sales Person */}
-                        <div className="grid grid-cols-[auto_auto] items-center gap-x-4 gap-y-2.5 text-xs font-mono justify-start sm:justify-end">
+                        <div className="grid grid-cols-[auto_170px] items-center gap-x-4 gap-y-2.5 text-xs font-mono justify-start sm:justify-end">
                           <span className="text-slate-500 text-right">DATE :</span>
                           <span className="font-bold text-slate-900 text-left">{viewInvoice.invoiceDate}</span>
                           <span className="text-slate-600 font-bold text-right whitespace-nowrap">BOOKING RF. :</span>
-                          {editingBookingRef ? (
-                            <span className="inline-flex items-center gap-1.5">
-                              <input
-                                type="text"
-                                value={bookingRefDraft}
-                                onChange={(e) => setBookingRefDraft(e.target.value)}
-                                onKeyDown={(e) => {
-                                  if (e.key === 'Enter') {
-                                    e.preventDefault();
-                                    handleSaveBookingRef();
-                                  } else if (e.key === 'Escape') {
-                                    setEditingBookingRef(false);
-                                  }
-                                }}
-                                autoFocus
-                                placeholder="Enter PNR / Ref"
-                                className="w-28 px-2 py-1 text-sm font-mono font-bold border border-sky-400 rounded-md bg-white text-slate-900"
-                              />
+                          <div className="w-[170px] h-7 flex items-center">
+                            {editingBookingRef ? (
+                              <span className="inline-flex items-center gap-1.5 w-full">
+                                <input
+                                  type="text"
+                                  value={bookingRefDraft}
+                                  onChange={(e) => setBookingRefDraft(e.target.value)}
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter') {
+                                      e.preventDefault();
+                                      handleSaveBookingRef();
+                                    } else if (e.key === 'Escape') {
+                                      setEditingBookingRef(false);
+                                    }
+                                  }}
+                                  autoFocus
+                                  placeholder="Enter PNR / Ref"
+                                  className="w-24 px-2 py-0.5 text-sm font-mono font-bold border border-sky-400 rounded-md bg-white text-slate-900"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={handleSaveBookingRef}
+                                  className="px-2 py-0.5 bg-sky-500 hover:bg-sky-600 text-white rounded-md text-xs font-bold cursor-pointer shrink-0"
+                                >
+                                  Save
+                                </button>
+                              </span>
+                            ) : (
                               <button
                                 type="button"
-                                onClick={handleSaveBookingRef}
-                                className="px-2.5 py-1 bg-sky-500 hover:bg-sky-600 text-white rounded-md text-xs font-bold cursor-pointer"
+                                onClick={() => {
+                                  setBookingRefDraft(bookingRef === '-' ? 'HOLD' : bookingRef);
+                                  setEditingBookingRef(true);
+                                }}
+                                className="text-sm font-extrabold tracking-wide text-slate-900 bg-sky-50 hover:bg-sky-100 border border-sky-200 px-2.5 py-0.5 rounded-md text-left cursor-pointer inline-flex items-center gap-1.5 transition"
+                                title="Click to enter or update Booking Ref"
                               >
-                                Save
+                                <span>{bookingRef}</span>
+                                <Edit3 className="w-3.5 h-3.5 text-sky-600" />
                               </button>
-                            </span>
-                          ) : (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setBookingRefDraft(bookingRef === '-' ? 'HOLD' : bookingRef);
-                                setEditingBookingRef(true);
-                              }}
-                              className="text-sm font-extrabold tracking-wide text-slate-900 bg-sky-50 hover:bg-sky-100 border border-sky-200 px-2.5 py-0.5 rounded-md text-left cursor-pointer inline-flex items-center gap-1.5 transition"
-                              title="Click to enter or update Booking Ref"
-                            >
-                              <span>{bookingRef}</span>
-                              <Edit3 className="w-3.5 h-3.5 text-sky-600" />
-                            </button>
-                          )}
+                            )}
+                          </div>
                           <span className="text-slate-500 text-right">SALES PERSON :</span>
                           <span className="font-bold text-slate-900 text-left">{salesPerson}</span>
                         </div>
