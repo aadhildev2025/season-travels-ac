@@ -49,6 +49,7 @@ export async function POST(req: NextRequest) {
       amount,
       currency,
       exchangeRate = 1,
+      convertInvoiceToSek = false,
       paymentMethod = 'BANK_TRANSFER',
       bankAccount,
       referenceNumber,
@@ -97,6 +98,9 @@ export async function POST(req: NextRequest) {
 
     const numAmount = Number(amount);
     const numRate = Number(exchangeRate) || 1;
+    const shouldConvertToSek = Boolean(convertInvoiceToSek || (currency && currency !== 'SEK' && numRate > 0));
+    const effectivePaymentCurrency = shouldConvertToSek ? 'SEK' : currency;
+    const effectivePaymentAmount = shouldConvertToSek ? Math.round(numAmount * numRate * 100) / 100 : numAmount;
 
     let invoice = null;
     if (invoiceId) {
@@ -106,14 +110,38 @@ export async function POST(req: NextRequest) {
           return jsonError(`Payment amount (${numAmount}) cannot exceed outstanding invoice balance (${invoice.outstandingAmount})`, 400);
         }
 
-        invoice.paidAmount += numAmount;
-        invoice.outstandingAmount = Math.max(0, invoice.totalAmount - invoice.paidAmount);
+        if (shouldConvertToSek && invoice.currency !== 'SEK') {
+          const round2 = (v: number) => Math.round(v * 100) / 100;
+          invoice.subtotal = round2(Number(invoice.subtotal || 0) * numRate);
+          invoice.taxAmount = round2(Number(invoice.taxAmount || 0) * numRate);
+          invoice.discountAmount = round2(Number(invoice.discountAmount || 0) * numRate);
+          invoice.totalAmount = round2(Number(invoice.totalAmount || 0) * numRate);
+          invoice.paidAmount = round2(Number(invoice.paidAmount || 0) * numRate);
+          invoice.outstandingAmount = round2(Number(invoice.outstandingAmount || 0) * numRate);
+          if (Array.isArray(invoice.items)) {
+            invoice.items = invoice.items.map((it: any) => ({
+              ...it,
+              unitPrice: round2(Number(it.unitPrice || 0) * numRate),
+              discount: round2(Number(it.discount || 0) * numRate),
+              tax: round2(Number(it.tax || 0) * numRate),
+              total: round2(Number(it.total || 0) * numRate),
+              vendorCost: round2(Number(it.vendorCost || 0) * numRate),
+              profit: round2(Number(it.profit || 0) * numRate),
+            }));
+          }
+          invoice.currency = 'SEK';
+          invoice.exchangeRate = 1;
+        }
 
-        invoice.basePaidAmount = invoice.paidAmount * invoice.exchangeRate;
-        invoice.baseOutstandingAmount = invoice.outstandingAmount * invoice.exchangeRate;
+        invoice.paidAmount = Math.round((invoice.paidAmount + effectivePaymentAmount) * 100) / 100;
+        invoice.outstandingAmount = Math.max(0, Math.round((invoice.totalAmount - invoice.paidAmount) * 100) / 100);
+
+        invoice.basePaidAmount = invoice.paidAmount * (invoice.exchangeRate || 1);
+        invoice.baseOutstandingAmount = invoice.outstandingAmount * (invoice.exchangeRate || 1);
 
         if (invoice.outstandingAmount === 0) {
           invoice.paymentStatus = 'PAID';
+          invoice.quotePaymentStatus = 'PAID';
         } else if (invoice.paidAmount > 0) {
           invoice.paymentStatus = 'PARTIALLY_PAID';
         }
@@ -130,11 +158,11 @@ export async function POST(req: NextRequest) {
       entityId,
       invoiceId,
       paymentDate: paymentDate || new Date().toISOString().split('T')[0],
-      amount: numAmount,
-      currency,
+      amount: effectivePaymentAmount,
+      currency: effectivePaymentCurrency,
       exchangeRate: numRate,
-      baseCurrency: company.defaultCurrency,
-      baseAmount: numAmount * numRate,
+      baseCurrency: 'SEK',
+      baseAmount: effectivePaymentAmount,
       paymentMethod,
       bankAccount: bankAccount || company.bankDetails?.bankName || 'Main Bank Account',
       referenceNumber,

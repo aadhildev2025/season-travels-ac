@@ -1014,31 +1014,14 @@ function QuotationFormContent() {
                         );
                       });
                       return (
-                        <div className="absolute z-50 left-0 right-0 mt-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-xl max-h-60 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
-                          {matched.length === 0 ? (
-                            <div className="p-3 text-center space-y-2">
-                              <div className="text-xs text-slate-500">No matching customer found</div>
-                              <button
-                                type="button"
-                                onMouseDown={(e) => {
-                                  e.preventDefault();
-                                  if (customerSearch.trim()) {
-                                    const parts = customerSearch.trim().split(/\s+/);
-                                    setNewFirstName(parts[0] || '');
-                                    setNewLastName(parts.slice(1).join(' ') || '');
-                                  }
-                                  setCustomerDropdownOpen(false);
-                                  setCustomerModalOpen(true);
-                                }}
-                                className="px-3 py-1.5 bg-sky-500 hover:bg-sky-600 text-white text-xs font-semibold rounded-lg inline-flex items-center space-x-1 cursor-pointer"
-                              >
-                                <Plus className="w-3.5 h-3.5" />
-                                <span>Add "{customerSearch.trim() || 'New Customer'}"</span>
-                              </button>
-                            </div>
-                          ) : (
-                            <>
-                              {matched.slice(0, 25).map((c) => (
+                        <div className="absolute z-50 left-0 right-0 mt-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-xl max-h-64 flex flex-col overflow-hidden">
+                          <div className="overflow-y-auto flex-1 divide-y divide-slate-100 dark:divide-slate-800">
+                            {matched.length === 0 ? (
+                              <div className="p-3 text-center text-xs text-slate-500">
+                                No matching customer found
+                              </div>
+                            ) : (
+                              matched.slice(0, 50).map((c) => (
                                 <button
                                   key={c._id || c.customerId}
                                   type="button"
@@ -1059,21 +1042,32 @@ function QuotationFormContent() {
                                     </div>
                                   </div>
                                 </button>
-                              ))}
-                              <button
-                                type="button"
-                                onMouseDown={(e) => {
-                                  e.preventDefault();
-                                  setCustomerDropdownOpen(false);
-                                  setCustomerModalOpen(true);
-                                }}
-                                className="w-full text-left px-3 py-2 text-xs font-semibold text-sky-600 dark:text-sky-400 hover:bg-sky-50 dark:hover:bg-sky-950/30 flex items-center space-x-1.5 cursor-pointer"
-                              >
-                                <Plus className="w-3.5 h-3.5" />
-                                <span>Add New Customer</span>
-                              </button>
-                            </>
-                          )}
+                              ))
+                            )}
+                          </div>
+                          <div className="border-t border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shrink-0">
+                            <button
+                              type="button"
+                              onMouseDown={(e) => {
+                                e.preventDefault();
+                                if (matched.length === 0 && customerSearch.trim()) {
+                                  const parts = customerSearch.trim().split(/\s+/);
+                                  setNewFirstName(parts[0] || '');
+                                  setNewLastName(parts.slice(1).join(' ') || '');
+                                }
+                                setCustomerDropdownOpen(false);
+                                setCustomerModalOpen(true);
+                              }}
+                              className="w-full text-left px-3 py-2.5 text-xs font-semibold text-sky-600 dark:text-sky-400 hover:bg-sky-50 dark:hover:bg-sky-950/30 flex items-center space-x-1.5 cursor-pointer"
+                            >
+                              <Plus className="w-3.5 h-3.5" />
+                              <span>
+                                {matched.length === 0 && customerSearch.trim()
+                                  ? `Add "${customerSearch.trim()}"`
+                                  : 'New Customer'}
+                              </span>
+                            </button>
+                          </div>
                         </div>
                       );
                     })()}

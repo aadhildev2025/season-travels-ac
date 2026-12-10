@@ -591,16 +591,22 @@ function QuotationsContent() {
                           )}
                         </div>
 
-                        {/* Right: Date, Valid Until, Sales Person */}
+                        {/* Right: Date, Booking Ref, Sales Person, Quote Expiry */}
                         <div className="grid grid-cols-[auto_auto] gap-x-4 gap-y-2 text-xs font-mono justify-start sm:justify-end">
                           <span className="text-slate-500 text-right">DATE :</span>
                           <span className="font-bold text-slate-900 text-left">{selectedQuote.quotationDate}</span>
-                          <span className="text-slate-500 text-right">VALID UNTIL :</span>
-                          <span className="font-bold text-slate-900 text-left">{selectedQuote.validUntil}</span>
                           <span className="text-slate-500 text-right">BOOKING RF. :</span>
                           <span className="font-bold text-slate-900 text-left">{bookingRef}</span>
                           <span className="text-slate-500 text-right">SALES PERSON :</span>
                           <span className="font-bold text-slate-900 text-left">{salesPerson}</span>
+                          <span className="text-slate-500 text-right">QUOTE EXPIRY :</span>
+                          <span className="font-bold text-slate-900 text-left">
+                            {selectedQuote.expiryHours === 0
+                              ? 'Immediate Ticketing'
+                              : selectedQuote.expiryHours
+                              ? `${selectedQuote.expiryHours} Hours (${selectedQuote.validUntil || '-'})`
+                              : selectedQuote.validUntil || '-'}
+                          </span>
                         </div>
                       </div>
                     );
@@ -642,7 +648,7 @@ function QuotationsContent() {
                                     )}
                                     <div className="flex-1 min-w-0 space-y-1.5">
                                       <div className="flex items-center space-x-2">
-                                        <span className="font-bold text-slate-900 text-xs">
+                                        <span className="font-bold text-slate-900 text-[11px]">
                                           {it.airlineName || it.itemName || 'Item'} {airlineCode ? `(${airlineCode})` : ''}
                                         </span>
                                         {it.flightNumber && (

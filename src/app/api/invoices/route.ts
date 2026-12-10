@@ -1,7 +1,7 @@
 import { NextRequest } from 'next/server';
 import mongoose from 'mongoose';
 import { connectToDatabase } from '@/lib/db';
-import { Invoice, Company, FinancialYear, Customer, AccountingTransaction, Vendor, Bill, Item } from '@/models';
+import { Invoice, Company, FinancialYear, Customer, AccountingTransaction, Vendor, Bill, Item, Payment } from '@/models';
 import { verifyApiAuth, hasCompanyAccess, jsonError, jsonSuccess } from '@/lib/auth';
 import { recordAuditLog } from '@/lib/audit';
 import { getCompanyInvoicePrefix } from '@/lib/countries';
@@ -468,6 +468,43 @@ export async function PUT(req: NextRequest) {
         }
       );
       return jsonSuccess(updatedInvoice);
+    }
+
+    // Handle standalone Invoice Status update (from Invoice Status dropdown)
+    if (
+      body.quotePaymentStatus !== undefined &&
+      !body.editInvoice &&
+      vendorCostItems === undefined &&
+      vendorCostVendorId === undefined &&
+      attachments === undefined
+    ) {
+      const nextStatus = String(body.quotePaymentStatus);
+      const effectiveTotal = Number(invoice.totalAmount || 0);
+      const invStatusUpdate: any = { quotePaymentStatus: nextStatus };
+
+      if (invoice.paymentStatus !== 'CREDIT') {
+        if (nextStatus === 'PAID') {
+          invStatusUpdate.paymentStatus = 'PAID';
+          invStatusUpdate.paidAmount = effectiveTotal;
+          invStatusUpdate.outstandingAmount = 0;
+        } else {
+          invStatusUpdate.paymentStatus = nextStatus === 'PARTLY_PAID' ? 'PARTIALLY_PAID' : nextStatus;
+          const recordedPayments = await Payment.find({
+            companyId: invoice.companyId,
+            invoiceId: id.toString(),
+          }).lean();
+          const actualPaid = recordedPayments.reduce((sum: number, p: any) => sum + (Number(p.amount) || 0), 0);
+          invStatusUpdate.paidAmount = actualPaid;
+          invStatusUpdate.outstandingAmount = Math.max(0, effectiveTotal - actualPaid);
+        }
+      }
+
+      const updatedWithStatus = await Invoice.findByIdAndUpdate(
+        id,
+        { $set: invStatusUpdate },
+        { new: true }
+      );
+      return jsonSuccess({ invoice: updatedWithStatus });
     }
 
     // Handle standalone Booking Reference update (even if vendor cost is paid/locked)

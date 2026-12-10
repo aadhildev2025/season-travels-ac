@@ -262,6 +262,24 @@ export default function InvoicesPage() {
     }
   };
 
+  const [updatingStatus, setUpdatingStatus] = useState(false);
+
+  const handleUpdateInvoiceStatus = async (nextStatus: string) => {
+    if (!viewInvoice?._id) return;
+    setUpdatingStatus(true);
+    const res = await fetchApi('/api/invoices', {
+      method: 'PUT',
+      body: JSON.stringify({ id: viewInvoice._id, quotePaymentStatus: nextStatus }),
+    });
+    setUpdatingStatus(false);
+    if (res.success && res.data?.invoice) {
+      setViewInvoice(res.data.invoice);
+      setInvoices((prev) => prev.map((x) => (x._id === res.data.invoice._id ? res.data.invoice : x)));
+    } else {
+      alert(res.error || 'Failed to update invoice status');
+    }
+  };
+
   const [editingBookingRef, setEditingBookingRef] = useState(false);
   const [bookingRefDraft, setBookingRefDraft] = useState('');
 
@@ -460,10 +478,28 @@ export default function InvoicesPage() {
     }
   }, [pendingInvoiceParam, invoices]);
 
-  const openPaymentModal = (inv: any) => {
+  const [paymentExchangeRate, setPaymentExchangeRate] = useState<number>(1);
+
+  const openPaymentModal = async (inv: any) => {
     setSelectedInvoice(inv);
     setPaymentAmount(inv.outstandingAmount);
+    const defaultRate = inv.currency === 'SEK' ? 1 : (Number(inv.exchangeRate) && Number(inv.exchangeRate) !== 1 ? Number(inv.exchangeRate) : 1);
+    setPaymentExchangeRate(defaultRate);
     setPaymentModalOpen(true);
+
+    if (inv.currency && inv.currency !== 'SEK' && selectedCompany?._id) {
+      try {
+        const erRes = await fetchApi(`/api/exchange-rates?companyId=${selectedCompany._id}`);
+        if (erRes.success && Array.isArray(erRes.data)) {
+          const matched = erRes.data.find(
+            (r: any) => r.fromCurrency === inv.currency && r.toCurrency === 'SEK'
+          );
+          if (matched?.rate) {
+            setPaymentExchangeRate(Number(matched.rate));
+          }
+        }
+      } catch {}
+    }
   };
 
   const handleRecordPayment = async (e: React.FormEvent) => {
@@ -482,7 +518,8 @@ export default function InvoicesPage() {
         invoiceId: selectedInvoice._id,
         amount: Number(paymentAmount),
         currency: selectedInvoice.currency,
-        exchangeRate: selectedInvoice.exchangeRate,
+        exchangeRate: Number(paymentExchangeRate) || 1,
+        convertInvoiceToSek: selectedInvoice.currency !== 'SEK',
         paymentMethod,
         referenceNumber,
       }),
@@ -490,6 +527,9 @@ export default function InvoicesPage() {
 
     if (res.success) {
       setPaymentModalOpen(false);
+      if (viewInvoice && viewInvoice._id === selectedInvoice._id && res.data?.invoice) {
+        setViewInvoice(res.data.invoice);
+      }
       loadInvoices();
       setNotification('✓ Payment recorded successfully!');
       setTimeout(() => setNotification(''), 3500);
@@ -1193,6 +1233,25 @@ export default function InvoicesPage() {
                       <span>Edit Invoice</span>
                     </button>
 
+                    <select
+                      value={
+                        viewInvoice.paymentStatus === 'PAID' || viewInvoice.outstandingAmount <= 0 || viewInvoice.quotePaymentStatus === 'PAID'
+                          ? 'PAID'
+                          : viewInvoice.quotePaymentStatus || (viewInvoice.paymentStatus === 'PARTIALLY_PAID' ? 'PARTLY_PAID' : 'DUE')
+                      }
+                      onChange={(e) => handleUpdateInvoiceStatus(e.target.value)}
+                      disabled={updatingStatus}
+                      title="Invoice Status"
+                      className="px-2.5 py-1 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-xl text-[11px] font-semibold text-slate-800 dark:text-slate-100 focus:outline-none focus:border-sky-500 cursor-pointer disabled:opacity-50"
+                    >
+                      <option value="DUE">Status: Due</option>
+                      <option value="HOLD">Status: Hold</option>
+                      <option value="PARTLY_PAID">Status: Partly Paid</option>
+                      <option value="REFUND_PROCESS">Status: Refund process</option>
+                      <option value="OPEN_TICKET">Status: Open ticket</option>
+                      <option value="PAID">Status: Paid</option>
+                    </select>
+
                     {viewInvoice.outstandingAmount > 0 && (
                       <button
                         type="button"
@@ -1501,7 +1560,7 @@ export default function InvoicesPage() {
                                         )}
                                         <div className="flex-1 min-w-0 space-y-1.5">
                                           <div className="flex items-center space-x-2">
-                                            <span className="font-bold text-slate-900 text-xs">
+                                            <span className="font-bold text-slate-900 text-[11px]">
                                               {it.airlineName || it.itemName || 'Item'} {airlineCode ? `(${airlineCode})` : ''}
                                             </span>
                                             {it.flightNumber && (
@@ -2275,6 +2334,24 @@ export default function InvoicesPage() {
                       className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-sky-600 dark:text-sky-400 font-mono font-bold"
                     />
                     <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-1">Outstanding Balance: {selectedInvoice.currency} {selectedInvoice.outstandingAmount.toLocaleString()}</div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                      Exchange Rate (1 {selectedInvoice.currency} = ? SEK)
+                    </label>
+                    <input
+                      type="number"
+                      required
+                      min="0.0001"
+                      step="any"
+                      value={paymentExchangeRate}
+                      onChange={(e) => setPaymentExchangeRate(parseFloat(e.target.value) || 0)}
+                      className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-slate-900 dark:text-slate-100 font-mono font-bold"
+                    />
+                    <div className="text-[11px] font-mono font-semibold text-emerald-600 dark:text-emerald-400 mt-1">
+                      Payment & Invoice in SEK: SEK {(Number(paymentAmount || 0) * Number(paymentExchangeRate || 1)).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    </div>
                   </div>
 
                   <div>
