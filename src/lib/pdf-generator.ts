@@ -1286,7 +1286,7 @@ export async function generateQuotationPDF(quotation: any, company: any, custome
         quotation.expiryHours === 0
           ? 'Immediate Ticketing'
           : quotation.expiryHours
-          ? `${quotation.expiryHours} Hours (${quotation.validUntil || '-'})`
+          ? `${quotation.expiryHours} Hours`
           : quotation.validUntil || quotation.fareValidity || '-',
     },
   ];

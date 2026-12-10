@@ -604,7 +604,7 @@ function QuotationsContent() {
                             {selectedQuote.expiryHours === 0
                               ? 'Immediate Ticketing'
                               : selectedQuote.expiryHours
-                              ? `${selectedQuote.expiryHours} Hours (${selectedQuote.validUntil || '-'})`
+                              ? `${selectedQuote.expiryHours} Hours`
                               : selectedQuote.validUntil || '-'}
                           </span>
                         </div>

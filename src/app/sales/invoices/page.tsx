@@ -480,26 +480,12 @@ export default function InvoicesPage() {
 
   const [paymentExchangeRate, setPaymentExchangeRate] = useState<number>(1);
 
-  const openPaymentModal = async (inv: any) => {
+  const openPaymentModal = (inv: any) => {
     setSelectedInvoice(inv);
     setPaymentAmount(inv.outstandingAmount);
     const defaultRate = inv.currency === 'SEK' ? 1 : (Number(inv.exchangeRate) && Number(inv.exchangeRate) !== 1 ? Number(inv.exchangeRate) : 1);
     setPaymentExchangeRate(defaultRate);
     setPaymentModalOpen(true);
-
-    if (inv.currency && inv.currency !== 'SEK' && selectedCompany?._id) {
-      try {
-        const erRes = await fetchApi(`/api/exchange-rates?companyId=${selectedCompany._id}`);
-        if (erRes.success && Array.isArray(erRes.data)) {
-          const matched = erRes.data.find(
-            (r: any) => r.fromCurrency === inv.currency && r.toCurrency === 'SEK'
-          );
-          if (matched?.rate) {
-            setPaymentExchangeRate(Number(matched.rate));
-          }
-        }
-      } catch {}
-    }
   };
 
   const handleRecordPayment = async (e: React.FormEvent) => {
@@ -1232,25 +1218,6 @@ export default function InvoicesPage() {
                       <Edit3 className="w-3 h-3 text-sky-500" />
                       <span>Edit Invoice</span>
                     </button>
-
-                    <select
-                      value={
-                        viewInvoice.paymentStatus === 'PAID' || viewInvoice.outstandingAmount <= 0 || viewInvoice.quotePaymentStatus === 'PAID'
-                          ? 'PAID'
-                          : viewInvoice.quotePaymentStatus || (viewInvoice.paymentStatus === 'PARTIALLY_PAID' ? 'PARTLY_PAID' : 'DUE')
-                      }
-                      onChange={(e) => handleUpdateInvoiceStatus(e.target.value)}
-                      disabled={updatingStatus}
-                      title="Invoice Status"
-                      className="px-2.5 py-1 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-xl text-[11px] font-semibold text-slate-800 dark:text-slate-100 focus:outline-none focus:border-sky-500 cursor-pointer disabled:opacity-50"
-                    >
-                      <option value="DUE">Status: Due</option>
-                      <option value="HOLD">Status: Hold</option>
-                      <option value="PARTLY_PAID">Status: Partly Paid</option>
-                      <option value="REFUND_PROCESS">Status: Refund process</option>
-                      <option value="OPEN_TICKET">Status: Open ticket</option>
-                      <option value="PAID">Status: Paid</option>
-                    </select>
 
                     {viewInvoice.outstandingAmount > 0 && (
                       <button

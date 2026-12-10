@@ -126,34 +126,10 @@ export default function ExchangeRatesPage() {
     }
   }, [selectedCompany]);
 
-  // Fetch live rate automatically whenever user changes From or To currency in modal
-  const fetchLiveRate = async (from: string, to: string) => {
-    if (!from || !to) return;
-    if (from === to) {
-      setRate(1);
-      setIsLiveRate(true);
-      return;
-    }
-    setFetchingLive(true);
-    try {
-      const res = await fetchApi(`/api/exchange-rates?live=true&from=${from}&to=${to}`);
-      if (res.success && res.data?.rate != null) {
-        const rawRate = Number(res.data.rate);
-        // Round to 4 decimal places for clean readable market rates
-        const cleanRate = rawRate < 0.01 ? Number(rawRate.toFixed(6)) : Number(rawRate.toFixed(4));
-        setRate(cleanRate);
-        setIsLiveRate(true);
-      }
-    } catch (e) {
-      console.error('Failed to auto-fetch exchange rate:', e);
-    } finally {
-      setFetchingLive(false);
-    }
-  };
-
+  // Rates are entered manually by the user (auto-detection disabled)
   useEffect(() => {
-    if (modalOpen && fromCurrency && toCurrency) {
-      fetchLiveRate(fromCurrency, toCurrency);
+    if (modalOpen && fromCurrency && toCurrency && fromCurrency === toCurrency) {
+      setRate(1);
     }
   }, [fromCurrency, toCurrency, modalOpen]);
 
@@ -246,10 +222,8 @@ export default function ExchangeRatesPage() {
 
             <button
               onClick={() => {
+                setIsLiveRate(false);
                 setModalOpen(true);
-                if (fromCurrency && toCurrency) {
-                  fetchLiveRate(fromCurrency, toCurrency);
-                }
               }}
               className="px-4 py-2 bg-sky-500 hover:bg-sky-600 active:bg-sky-700 text-white font-semibold text-xs rounded-xl flex items-center space-x-1.5 shadow-sm shadow-sky-500/20 transition cursor-pointer"
             >
@@ -339,7 +313,7 @@ export default function ExchangeRatesPage() {
                 </div>
 
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Select which currency to convert. The real-time market exchange rate is calculated automatically!
+                  Select which currency to convert and enter the exchange rate manually.
                 </p>
 
                 <form onSubmit={handleCreate} className="space-y-4">
@@ -384,26 +358,6 @@ export default function ExchangeRatesPage() {
                   <div>
                     <div className="flex items-center justify-between text-xs font-semibold mb-1">
                       <label className="text-slate-700 dark:text-slate-300">Conversion Rate *</label>
-                      {fetchingLive ? (
-                        <span className="flex items-center space-x-1 text-sky-500 text-[11px] font-normal">
-                          <RefreshCw className="w-3 h-3 animate-spin" />
-                          <span>Fetching market rate...</span>
-                        </span>
-                      ) : isLiveRate ? (
-                        <span className="flex items-center space-x-1 text-emerald-600 dark:text-emerald-400 text-[11px] font-medium bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-800/60">
-                          <Sparkles className="w-3 h-3 text-emerald-500" />
-                          <span>Live Rate Auto-filled</span>
-                        </span>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => fetchLiveRate(fromCurrency, toCurrency)}
-                          className="text-sky-500 hover:text-sky-600 text-[11px] flex items-center space-x-1 cursor-pointer"
-                        >
-                          <RefreshCw className="w-3 h-3" />
-                          <span>Fetch Live Rate</span>
-                        </button>
-                      )}
                     </div>
                     <div className="relative">
                       <input
@@ -430,7 +384,7 @@ export default function ExchangeRatesPage() {
                       )}
                     </div>
                     <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-1">
-                      💡 Daily interbank benchmark. You can freely edit this rate to match Google or your bank.
+                      Enter the exchange rate manually to match your bank or preferred rate.
                     </p>
                   </div>
 
