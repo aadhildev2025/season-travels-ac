@@ -94,7 +94,7 @@ export default function ExchangeRatesPage() {
 
   const [fromCurrency, setFromCurrency] = useState('USD');
   const [toCurrency, setToCurrency] = useState('SEK');
-  const [rate, setRate] = useState<number | string>(10.25);
+  const [rate, setRate] = useState<number | string>('');
   const [effectiveDate, setEffectiveDate] = useState(new Date().toISOString().split('T')[0]);
   const [isLiveRate, setIsLiveRate] = useState(false);
   const [fetchingLive, setFetchingLive] = useState(false);
@@ -222,6 +222,7 @@ export default function ExchangeRatesPage() {
 
             <button
               onClick={() => {
+                setRate('');
                 setIsLiveRate(false);
                 setModalOpen(true);
               }}
@@ -239,18 +240,17 @@ export default function ExchangeRatesPage() {
                   <th className="p-4">From Currency</th>
                   <th className="p-4">To Base Currency</th>
                   <th className="p-4 font-mono">Conversion Rate</th>
-                  <th className="p-4">Source</th>
                   <th className="p-4 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800/50">
                 {loading ? (
                   <tr>
-                    <td colSpan={5} className="p-8 text-center text-slate-400 dark:text-slate-500">Loading exchange rates...</td>
+                    <td colSpan={4} className="p-8 text-center text-slate-400 dark:text-slate-500">Loading exchange rates...</td>
                   </tr>
                 ) : rates.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="p-8 text-center text-slate-400 dark:text-slate-500 italic">No exchange rates configured.</td>
+                    <td colSpan={4} className="p-8 text-center text-slate-400 dark:text-slate-500 italic">No exchange rates configured.</td>
                   </tr>
                 ) : (
                   rates.map((r) => (
@@ -269,16 +269,6 @@ export default function ExchangeRatesPage() {
                       </td>
                       <td className="p-4 font-mono font-bold text-slate-900 dark:text-slate-100 text-sm">
                         1 {r.fromCurrency} = {r.rate} {r.toCurrency}
-                      </td>
-                      <td className="p-4">
-                        {r.source === 'Live Market Rate' ? (
-                          <span className="inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800/60">
-                            <Sparkles className="w-2.5 h-2.5 text-emerald-500" />
-                            <span>Live Market Rate</span>
-                          </span>
-                        ) : (
-                          <span className="text-slate-500 dark:text-slate-400">{r.source || 'Manual Entry'}</span>
-                        )}
                       </td>
                       <td className="p-4 text-right">
                         <button
