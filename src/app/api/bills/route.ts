@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server';
 import { connectToDatabase } from '@/lib/db';
-import { Bill, Vendor, Invoice, Item, Payment } from '@/models';
+import { Bill, Vendor, Invoice, Item, Payment, Company } from '@/models';
 import { verifyApiAuth, jsonError, jsonSuccess } from '@/lib/auth';
 import { recordAuditLog } from '@/lib/audit';
 import { buildBillItemsFromInvoice, isGenericBillItems } from '@/lib/bill-items';
@@ -231,7 +231,9 @@ export async function PUT(req: NextRequest) {
         { new: true }
       );
 
-      // Record vendor payment entry
+      // Record vendor payment entry in branch currency
+      const billCompany = await Company.findById(bill.companyId).lean();
+      const payCurrency = (billCompany as any)?.defaultCurrency || bill.currency || 'SEK';
       const payNum = `VPAY-${Date.now().toString().slice(-6)}`;
       await Payment.create({
         companyId: bill.companyId,
@@ -243,9 +245,9 @@ export async function PUT(req: NextRequest) {
         invoiceId: bill._id.toString(),
         paymentDate: paymentDate || new Date().toISOString().split('T')[0],
         amount: amt,
-        currency: bill.currency || 'SEK',
+        currency: payCurrency,
         exchangeRate: 1,
-        baseCurrency: bill.currency || 'SEK',
+        baseCurrency: payCurrency,
         baseAmount: amt,
         paymentMethod: paymentMethod || 'TRUSTLY_PAYMENT',
         referenceNumber: referenceNumber || '',

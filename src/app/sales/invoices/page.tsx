@@ -1924,7 +1924,7 @@ export default function InvoicesPage() {
                             const totalSelectedCost = selectedVendorItemIndices.reduce((s, i) => s + (Number(itemVendorAmounts[i]) || 0), 0);
                             return totalSelectedCost > 0 ? (
                               <div className="text-slate-500 dark:text-slate-400">
-                                Total Selected Cost: <span className="font-mono font-bold text-purple-600 dark:text-purple-400">{viewInvoice.currency} {totalSelectedCost.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+                                Total Selected Cost: <span className="font-mono font-bold text-purple-600 dark:text-purple-400">{branchCurrency} {totalSelectedCost.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
                               </div>
                             ) : null;
                           })()}
