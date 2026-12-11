@@ -1162,7 +1162,7 @@ function QuotationFormContent() {
                 {!isInvoiceMode && (
                   <div>
                     <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-0.5">
-                      Quote Expiry
+                      Fare Validity
                     </label>
                     <select
                       value={expiryHours}

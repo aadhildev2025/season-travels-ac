@@ -406,11 +406,27 @@ export async function generateInvoicePDF(
   const salesPerson = invoice.salesperson || quotation?.salesperson || 'Sheron';
   const bookingPnr = extractPNR(invoice, quotation);
 
+  const invStatusLabel =
+    invoice.paymentStatus === 'CREDIT'
+      ? 'CREDIT'
+      : invoice.paymentStatus === 'PAID' || Number(invoice.outstandingAmount) <= 0 || invoice.quotePaymentStatus === 'PAID'
+      ? 'PAID'
+      : invoice.quotePaymentStatus === 'HOLD'
+      ? 'HOLD'
+      : invoice.quotePaymentStatus === 'REFUND_PROCESS'
+      ? 'REFUND PROCESS'
+      : invoice.quotePaymentStatus === 'OPEN_TICKET'
+      ? 'OPEN TICKET'
+      : invoice.quotePaymentStatus === 'PARTLY_PAID' || invoice.paymentStatus === 'PARTIALLY_PAID' || (Number(invoice.paidAmount) > 0 && Number(invoice.outstandingAmount) > 0)
+      ? 'PARTLY PAID'
+      : 'DUE';
+
   const metaLabels = [
     { label: 'CUSTOMER ID :', val: customer?.customerId || invoice.customerId || '-' },
     { label: 'DATE :', val: invoice.invoiceDate || new Date().toISOString().slice(0, 10) },
     { label: 'BOOKING RF. :', val: bookingPnr },
     { label: 'SALES PERSON :', val: salesPerson },
+    { label: 'STATUS :', val: invStatusLabel },
   ];
 
   metaLabels.forEach((item) => {
@@ -636,6 +652,11 @@ export async function generateInvoicePDF(
       const dStr = isNaN(d.getTime()) ? pDate : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }).toLowerCase();
       notesLines.push(`Received ${dStr}`);
       if (p.paymentMethod) notesLines.push(p.paymentMethod);
+      if (p.currency && p.currency !== 'SEK' && p.baseAmount) {
+        notesLines.push(
+          `Paid SEK ${Number(p.baseAmount).toLocaleString(undefined, { minimumFractionDigits: 2 })} (Rate: 1 ${p.currency} = ${p.exchangeRate} SEK)`
+        );
+      }
     });
   } else if (invoice.paidAmount > 0) {
     const d = new Date(invoice.invoiceDate);
@@ -1281,7 +1302,7 @@ export async function generateQuotationPDF(quotation: any, company: any, custome
     { label: 'BOOKING RF. :', val: quotePnr || '-' },
     { label: 'SALES PERSON :', val: quotation.salesperson || 'Sheron' },
     {
-      label: 'QUOTE EXPIRY :',
+      label: 'FARE VALIDITY :',
       val:
         quotation.expiryHours === 0
           ? 'Immediate Ticketing'

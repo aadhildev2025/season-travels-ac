@@ -478,12 +478,17 @@ export default function InvoicesPage() {
     }
   }, [pendingInvoiceParam, invoices]);
 
-  const [paymentExchangeRate, setPaymentExchangeRate] = useState<number>(1);
+  const [paymentExchangeRate, setPaymentExchangeRate] = useState<string>('1');
 
   const openPaymentModal = (inv: any) => {
     setSelectedInvoice(inv);
     setPaymentAmount(inv.outstandingAmount);
-    const defaultRate = inv.currency === 'SEK' ? 1 : (Number(inv.exchangeRate) && Number(inv.exchangeRate) !== 1 ? Number(inv.exchangeRate) : 1);
+    const defaultRate =
+      inv.currency === 'SEK'
+        ? '1'
+        : Number(inv.exchangeRate) && Number(inv.exchangeRate) !== 1
+        ? String(inv.exchangeRate)
+        : '';
     setPaymentExchangeRate(defaultRate);
     setPaymentModalOpen(true);
   };
@@ -1323,19 +1328,31 @@ export default function InvoicesPage() {
                         </div>
                         <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
                           Total Settled: {viewInvoice.currency} {Number(viewInvoice.paidAmount || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                          {viewInvoice.currency !== 'SEK' && invPayments.some((p: any) => Number(p.baseAmount) > 0) && (
+                            <span className="ml-1.5 text-slate-600 dark:text-slate-300">
+                              (SEK {invPayments.reduce((s: number, p: any) => s + (Number(p.baseAmount) || 0), 0).toLocaleString(undefined, { minimumFractionDigits: 2 })})
+                            </span>
+                          )}
                         </span>
                       </div>
                       {invPayments.length > 0 && (
                         <div className="divide-y divide-sky-200/70 dark:divide-sky-800/50 pt-1">
                           {invPayments.map((p: any) => (
                             <div key={p._id} className="py-1.5 flex items-center justify-between gap-2 text-[11px]">
-                              <div className="flex items-center space-x-2">
+                              <div className="flex flex-wrap items-center gap-x-2">
                                 <span className="font-mono font-semibold">{p.paymentNumber}</span>
                                 <span className="text-slate-500 dark:text-slate-400">({p.paymentDate} • {p.paymentMethod})</span>
+                                {p.currency && p.currency !== 'SEK' && Number(p.exchangeRate) > 0 && (
+                                  <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-sky-100 dark:bg-sky-900/60 text-sky-700 dark:text-sky-300">
+                                    Rate ({p.paymentDate}): 1 {p.currency} = {p.exchangeRate} SEK
+                                  </span>
+                                )}
                               </div>
-                              <div className="flex items-center space-x-2">
+                              <div className="flex items-center space-x-2 shrink-0">
                                 <span className="font-mono font-bold text-emerald-700 dark:text-emerald-400">
-                                  {p.currency || viewInvoice.currency} {Number(p.amount || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                                  {p.currency && p.currency !== 'SEK' && Number(p.baseAmount) > 0
+                                    ? `SEK ${Number(p.baseAmount).toLocaleString(undefined, { minimumFractionDigits: 2 })} (${p.currency} ${Number(p.amount || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })})`
+                                    : `${p.currency || viewInvoice.currency} ${Number(p.amount || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}`}
                                 </span>
                                 <button
                                   type="button"
@@ -1478,6 +1495,22 @@ export default function InvoicesPage() {
                           </div>
                           <span className="text-slate-500 text-right">SALES PERSON :</span>
                           <span className="font-bold text-slate-900 text-left">{salesPerson}</span>
+                          <span className="text-slate-500 text-right">STATUS :</span>
+                          <span className="font-bold text-slate-900 text-left">
+                            {viewInvoice.paymentStatus === 'CREDIT'
+                              ? 'CREDIT'
+                              : viewInvoice.paymentStatus === 'PAID' || viewInvoice.outstandingAmount <= 0 || viewInvoice.quotePaymentStatus === 'PAID'
+                              ? 'PAID'
+                              : viewInvoice.quotePaymentStatus === 'HOLD'
+                              ? 'HOLD'
+                              : viewInvoice.quotePaymentStatus === 'REFUND_PROCESS'
+                              ? 'REFUND PROCESS'
+                              : viewInvoice.quotePaymentStatus === 'OPEN_TICKET'
+                              ? 'OPEN TICKET'
+                              : viewInvoice.quotePaymentStatus === 'PARTLY_PAID' || viewInvoice.paymentStatus === 'PARTIALLY_PAID' || (viewInvoice.paidAmount > 0 && viewInvoice.outstandingAmount > 0)
+                              ? 'PARTLY PAID'
+                              : 'DUE'}
+                          </span>
                         </div>
                       </div>
                     );
@@ -2312,12 +2345,13 @@ export default function InvoicesPage() {
                       required
                       min="0.0001"
                       step="any"
+                      placeholder="Enter exchange rate"
                       value={paymentExchangeRate}
-                      onChange={(e) => setPaymentExchangeRate(parseFloat(e.target.value) || 0)}
+                      onChange={(e) => setPaymentExchangeRate(e.target.value)}
                       className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-slate-900 dark:text-slate-100 font-mono font-bold"
                     />
                     <div className="text-[11px] font-mono font-semibold text-emerald-600 dark:text-emerald-400 mt-1">
-                      Payment & Invoice in SEK: SEK {(Number(paymentAmount || 0) * Number(paymentExchangeRate || 1)).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      Paid in SEK: SEK {(Number(paymentAmount || 0) * (Number(paymentExchangeRate) || 1)).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                     </div>
                   </div>
 
