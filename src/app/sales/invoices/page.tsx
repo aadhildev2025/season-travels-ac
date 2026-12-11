@@ -2113,7 +2113,37 @@ export default function InvoicesPage() {
                           )}
                         </td>
                         <td className="p-4 text-right font-mono font-bold text-slate-900 dark:text-slate-100">{inv.currency} {inv.totalAmount.toLocaleString()}</td>
-                        <td className="p-4 text-right font-mono text-emerald-600 dark:text-emerald-400 font-semibold">{inv.currency} {inv.paidAmount.toLocaleString()}</td>
+                        <td className="p-4 text-right font-mono text-emerald-600 dark:text-emerald-400 font-semibold">
+                          {(() => {
+                            const invPays = payments.filter((p: any) => p.invoiceId === inv._id);
+                            const paidInBranch =
+                              inv.currency === branchCurrency
+                                ? Number(inv.paidAmount || 0)
+                                : invPays.length > 0
+                                ? invPays.reduce(
+                                    (s: number, p: any) =>
+                                      s +
+                                      (Number(p.baseAmount) ||
+                                        Number(p.amount || 0) * (Number(p.exchangeRate) || 1)),
+                                    0
+                                  )
+                                : Number(inv.basePaidAmount) > 0
+                                ? Number(inv.basePaidAmount)
+                                : Math.round(
+                                    Number(inv.paidAmount || 0) * (Number(inv.exchangeRate) || 1) * 100
+                                  ) / 100;
+                            return (
+                              <>
+                                <div>{branchCurrency} {paidInBranch.toLocaleString()}</div>
+                                {inv.currency !== branchCurrency && Number(inv.paidAmount || 0) > 0 && (
+                                  <div className="text-[10px] text-slate-400 font-normal">
+                                    ({inv.currency} {Number(inv.paidAmount || 0).toLocaleString()})
+                                  </div>
+                                )}
+                              </>
+                            );
+                          })()}
+                        </td>
                         <td className="p-4 text-right font-mono font-bold text-amber-600 dark:text-amber-400">{inv.currency} {inv.outstandingAmount.toLocaleString()}</td>
                         <td className="p-4 text-center">
                           {inv.paymentStatus === 'CREDIT' ? (
