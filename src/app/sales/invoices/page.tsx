@@ -39,6 +39,7 @@ import {
 export default function InvoicesPage() {
   const router = useRouter();
   const { selectedCompany, selectedFY, companies } = useApp();
+  const branchCurrency = selectedCompany?.defaultCurrency || 'SEK';
 
   const [isMounted, setIsMounted] = useState(false);
   const [customers, setCustomers] = useState<any[]>([]);
@@ -372,6 +373,7 @@ export default function InvoicesPage() {
         vendorCostDraft: saveAsDraft,
         vendorCostPaymentMethod,
         vendorBillNumber: vendorBillNumber.trim(),
+        vendorCostCurrency: branchCurrency,
         vendorCostItems: vendorCostItemsPayload,
       }),
     });
@@ -484,7 +486,7 @@ export default function InvoicesPage() {
     setSelectedInvoice(inv);
     setPaymentAmount(inv.outstandingAmount);
     const defaultRate =
-      inv.currency === 'SEK'
+      inv.currency === branchCurrency
         ? '1'
         : Number(inv.exchangeRate) && Number(inv.exchangeRate) !== 1
         ? String(inv.exchangeRate)
@@ -510,7 +512,7 @@ export default function InvoicesPage() {
         amount: Number(paymentAmount),
         currency: selectedInvoice.currency,
         exchangeRate: Number(paymentExchangeRate) || 1,
-        convertInvoiceToSek: selectedInvoice.currency !== 'SEK',
+        targetBaseCurrency: branchCurrency,
         paymentMethod,
         referenceNumber,
       }),
@@ -1328,30 +1330,32 @@ export default function InvoicesPage() {
                         </div>
                         <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
                           Total Settled: {viewInvoice.currency} {Number(viewInvoice.paidAmount || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                          {viewInvoice.currency !== 'SEK' && invPayments.some((p: any) => Number(p.baseAmount) > 0) && (
+                          {viewInvoice.currency !== branchCurrency && invPayments.some((p: any) => Number(p.baseAmount) > 0) && (
                             <span className="ml-1.5 text-slate-600 dark:text-slate-300">
-                              (SEK {invPayments.reduce((s: number, p: any) => s + (Number(p.baseAmount) || 0), 0).toLocaleString(undefined, { minimumFractionDigits: 2 })})
+                              ({invPayments[0]?.baseCurrency || branchCurrency} {invPayments.reduce((s: number, p: any) => s + (Number(p.baseAmount) || 0), 0).toLocaleString(undefined, { minimumFractionDigits: 2 })})
                             </span>
                           )}
                         </span>
                       </div>
                       {invPayments.length > 0 && (
                         <div className="divide-y divide-sky-200/70 dark:divide-sky-800/50 pt-1">
-                          {invPayments.map((p: any) => (
+                          {invPayments.map((p: any) => {
+                            const payBaseCurr = p.baseCurrency || branchCurrency;
+                            return (
                             <div key={p._id} className="py-1.5 flex items-center justify-between gap-2 text-[11px]">
                               <div className="flex flex-wrap items-center gap-x-2">
                                 <span className="font-mono font-semibold">{p.paymentNumber}</span>
                                 <span className="text-slate-500 dark:text-slate-400">({p.paymentDate} • {p.paymentMethod})</span>
-                                {p.currency && p.currency !== 'SEK' && Number(p.exchangeRate) > 0 && (
+                                {p.currency && p.currency !== payBaseCurr && Number(p.exchangeRate) > 0 && (
                                   <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-sky-100 dark:bg-sky-900/60 text-sky-700 dark:text-sky-300">
-                                    Rate ({p.paymentDate}): 1 {p.currency} = {p.exchangeRate} SEK
+                                    Rate ({p.paymentDate}): 1 {p.currency} = {p.exchangeRate} {payBaseCurr}
                                   </span>
                                 )}
                               </div>
                               <div className="flex items-center space-x-2 shrink-0">
                                 <span className="font-mono font-bold text-emerald-700 dark:text-emerald-400">
-                                  {p.currency && p.currency !== 'SEK' && Number(p.baseAmount) > 0
-                                    ? `SEK ${Number(p.baseAmount).toLocaleString(undefined, { minimumFractionDigits: 2 })} (${p.currency} ${Number(p.amount || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })})`
+                                  {p.currency && p.currency !== payBaseCurr && Number(p.baseAmount) > 0
+                                    ? `${payBaseCurr} ${Number(p.baseAmount).toLocaleString(undefined, { minimumFractionDigits: 2 })} (${p.currency} ${Number(p.amount || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })})`
                                     : `${p.currency || viewInvoice.currency} ${Number(p.amount || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}`}
                                 </span>
                                 <button
@@ -1364,7 +1368,8 @@ export default function InvoicesPage() {
                                 </button>
                               </div>
                             </div>
-                          ))}
+                          );
+                          })}
                         </div>
                       )}
                     </div>
@@ -1707,7 +1712,7 @@ export default function InvoicesPage() {
                               </span>
                             </div>
                             <span className="font-mono font-bold text-emerald-700 dark:text-emerald-300">
-                              {viewInvoice.currency} {Number(vc.amount || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                              {vc.currency || branchCurrency} {Number(vc.amount || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
                             </span>
                           </div>
                         ))}
@@ -1724,7 +1729,7 @@ export default function InvoicesPage() {
                           <span>Vendor Payment Completed</span>
                         </span>
                         <span className="font-mono font-black text-sm text-emerald-700 dark:text-emerald-300">
-                          {viewInvoice.currency} {Number(viewInvoice.vendorCostAmount || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                          {branchCurrency} {Number(viewInvoice.vendorCostAmount || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
                         </span>
                       </div>
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs pt-1 border-t border-emerald-200/70 dark:border-emerald-800/50">
@@ -1769,7 +1774,7 @@ export default function InvoicesPage() {
                         return (
                           <div className="space-y-1.5">
                             <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300">
-                              Select Items & Enter Separate Vendor Cost ({viewInvoice.currency})
+                              Select Items & Enter Separate Vendor Cost ({branchCurrency})
                             </label>
                             <div className="space-y-1.5 max-h-56 overflow-y-auto">
                               {viewInvoice.items.map((it: any, idx: number) => {
@@ -2338,7 +2343,7 @@ export default function InvoicesPage() {
 
                   <div>
                     <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                      Exchange Rate (1 {selectedInvoice.currency} = ? SEK)
+                      Exchange Rate (1 {selectedInvoice.currency} = ? {branchCurrency})
                     </label>
                     <input
                       type="number"
@@ -2351,7 +2356,7 @@ export default function InvoicesPage() {
                       className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-slate-900 dark:text-slate-100 font-mono font-bold"
                     />
                     <div className="text-[11px] font-mono font-semibold text-emerald-600 dark:text-emerald-400 mt-1">
-                      Paid in SEK: SEK {(Number(paymentAmount || 0) * (Number(paymentExchangeRate) || 1)).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      Paid in {branchCurrency}: {branchCurrency} {(Number(paymentAmount || 0) * (Number(paymentExchangeRate) || 1)).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                     </div>
                   </div>
 

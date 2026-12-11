@@ -554,7 +554,11 @@ export async function PUT(req: NextRequest) {
     }
 
     const effectiveDate = vendorCostDate || new Date().toISOString().split('T')[0];
-    const vendorDoc = vendorCostVendorId ? await Vendor.findById(vendorCostVendorId).lean() : null;
+    const [vendorDoc, invCompany] = await Promise.all([
+      vendorCostVendorId ? Vendor.findById(vendorCostVendorId).lean() : null,
+      Company.findById(invoice.companyId).lean(),
+    ]);
+    const vendorBillCurrency = body.vendorCostCurrency || (invCompany as any)?.defaultCurrency || invoice.currency || 'SEK';
     const resolvedVendorName = (vendorDoc as any)?.vendorName || (vendorDoc as any)?.displayName || 'Vendor';
 
     const mergedVendorItems = [
@@ -565,6 +569,7 @@ export async function PUT(req: NextRequest) {
         vendorId: vendorCostVendorId || '',
         vendorName: resolvedVendorName,
         amount: Number(it.amount) || 0,
+        currency: vendorBillCurrency,
         date: effectiveDate,
         note: vendorCostNote || '',
       })),
@@ -630,7 +635,7 @@ export async function PUT(req: NextRequest) {
             billDate: effectiveDate,
             dueDate: effectiveDate,
             orderNumber: orderRef,
-            currency: invoice.currency || 'SEK',
+            currency: vendorBillCurrency,
             items: billItems,
             subtotal: batchAmount,
             taxAmount: 0,

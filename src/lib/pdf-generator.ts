@@ -652,9 +652,10 @@ export async function generateInvoicePDF(
       const dStr = isNaN(d.getTime()) ? pDate : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }).toLowerCase();
       notesLines.push(`Received ${dStr}`);
       if (p.paymentMethod) notesLines.push(p.paymentMethod);
-      if (p.currency && p.currency !== 'SEK' && p.baseAmount) {
+      const targetCurr = p.baseCurrency || company?.defaultCurrency || 'SEK';
+      if (p.currency && p.currency !== targetCurr && p.baseAmount) {
         notesLines.push(
-          `Paid SEK ${Number(p.baseAmount).toLocaleString(undefined, { minimumFractionDigits: 2 })} (Rate: 1 ${p.currency} = ${p.exchangeRate} SEK)`
+          `Paid ${targetCurr} ${Number(p.baseAmount).toLocaleString(undefined, { minimumFractionDigits: 2 })} (Rate: 1 ${p.currency} = ${p.exchangeRate} ${targetCurr})`
         );
       }
     });

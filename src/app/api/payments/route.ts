@@ -49,7 +49,7 @@ export async function POST(req: NextRequest) {
       amount,
       currency,
       exchangeRate = 1,
-      convertInvoiceToSek = false,
+      targetBaseCurrency,
       paymentMethod = 'BANK_TRANSFER',
       bankAccount,
       referenceNumber,
@@ -98,7 +98,8 @@ export async function POST(req: NextRequest) {
 
     const numAmount = Number(amount);
     const numRate = Number(exchangeRate) || 1;
-    const sekEquivalent = Math.round(numAmount * numRate * 100) / 100;
+    const targetCurr = targetBaseCurrency || company.defaultCurrency || 'SEK';
+    const baseEquivalent = Math.round(numAmount * numRate * 100) / 100;
 
     let invoice = null;
     if (invoiceId) {
@@ -138,8 +139,8 @@ export async function POST(req: NextRequest) {
       amount: numAmount,
       currency: invoice?.currency || currency,
       exchangeRate: numRate,
-      baseCurrency: 'SEK',
-      baseAmount: sekEquivalent,
+      baseCurrency: targetCurr,
+      baseAmount: baseEquivalent,
       paymentMethod,
       bankAccount: bankAccount || company.bankDetails?.bankName || 'Main Bank Account',
       referenceNumber,
