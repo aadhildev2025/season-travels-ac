@@ -104,8 +104,13 @@ export default function DashboardPage() {
           type: 'INCOME',
           category: inv.customerName || inv.customerId || 'Customer Invoice',
           description: inv.subject || inv.bookingReference || 'Sales Invoice',
-          amount: Number(inv.totalAmount) || 0,
-          currency: inv.currency || selectedCompany.defaultCurrency,
+          amount:
+            inv.currency === selectedCompany.defaultCurrency
+              ? Number(inv.totalAmount) || 0
+              : Number(inv.baseTotalAmount) > 0
+              ? Number(inv.baseTotalAmount)
+              : Math.round((Number(inv.totalAmount) || 0) * (Number(inv.exchangeRate) || 1) * 100) / 100,
+          currency: selectedCompany.defaultCurrency,
           status: inv.paymentStatus || 'ISSUED',
         });
       });
@@ -124,8 +129,13 @@ export default function DashboardPage() {
           type: 'PAYMENT',
           category: p.entityName || p.entityId || p.entityType,
           description: `${p.entityType} Payment (${p.paymentMethod || 'BANK'})`,
-          amount: Number(p.amount) || 0,
-          currency: p.currency || selectedCompany.defaultCurrency,
+          amount:
+            p.currency === selectedCompany.defaultCurrency
+              ? Number(p.amount) || 0
+              : Number(p.baseAmount) > 0
+              ? Number(p.baseAmount)
+              : Math.round((Number(p.amount) || 0) * (Number(p.exchangeRate) || 1) * 100) / 100,
+          currency: selectedCompany.defaultCurrency,
           status: p.entityType || 'PAYMENT',
         });
       });

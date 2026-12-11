@@ -62,9 +62,9 @@ export async function GET(req: NextRequest) {
         vendorsCount
       ] = await Promise.all([
         Invoice.find({ ...baseFilter, paymentStatus: { $nin: ['CANCELLED', 'CREDIT'] } })
-          .select('invoiceNumber invoiceDate totalAmount vendorCostTotal profitTotal outstandingAmount paidAmount currency paymentStatus')
+          .select('invoiceNumber invoiceDate totalAmount baseTotalAmount vendorCostTotal profitTotal outstandingAmount baseOutstandingAmount paidAmount basePaidAmount currency exchangeRate paymentStatus')
           .lean(),
-        Payment.find({ ...baseFilter }).select('amount entityType currency paymentDate').lean(),
+        Payment.find({ ...baseFilter }).select('amount baseAmount baseCurrency entityType currency exchangeRate paymentDate').lean(),
         CreditNote.find({ ...baseFilter, status: { $ne: 'CANCELLED' } }).select('amount').lean(),
         RefundNote.find({ ...baseFilter, status: { $ne: 'CANCELLED' } })
           .select('refundDate refundAmount refundFee netRefundAmount')
@@ -91,11 +91,25 @@ export async function GET(req: NextRequest) {
         0
       );
 
-      const todaySales = Math.max(0, todayInvoices.reduce((acc, i) => acc + i.totalAmount, 0) - todayRefunds);
-      const monthlySales = Math.max(0, monthInvoices.reduce((acc, i) => acc + i.totalAmount, 0) - monthRefunds);
-      const yearlySales = Math.max(0, invoices.reduce((acc, i) => acc + i.totalAmount, 0) - totalRefunds);
+      const invInBase = (i: any, field: 'totalAmount' | 'outstandingAmount' | 'paidAmount') => {
+        if (!i) return 0;
+        if (i.currency === baseCurrency) return Number(i[field] || 0);
+        const baseField = field === 'totalAmount' ? 'baseTotalAmount' : field === 'outstandingAmount' ? 'baseOutstandingAmount' : 'basePaidAmount';
+        if (Number(i[baseField]) > 0) return Number(i[baseField]);
+        return Math.round(Number(i[field] || 0) * (Number(i.exchangeRate) || 1) * 100) / 100;
+      };
+      const payInBase = (p: any) => {
+        if (!p) return 0;
+        if (p.currency === baseCurrency) return Number(p.amount || 0);
+        if (Number(p.baseAmount) > 0 && (!p.baseCurrency || p.baseCurrency === baseCurrency)) return Number(p.baseAmount);
+        return Math.round(Number(p.amount || 0) * (Number(p.exchangeRate) || 1) * 100) / 100;
+      };
 
-      const totalRevenue = Math.max(0, invoices.reduce((acc, i) => acc + i.totalAmount, 0) - totalRefunds);
+      const todaySales = Math.max(0, todayInvoices.reduce((acc, i) => acc + invInBase(i, 'totalAmount'), 0) - todayRefunds);
+      const monthlySales = Math.max(0, monthInvoices.reduce((acc, i) => acc + invInBase(i, 'totalAmount'), 0) - monthRefunds);
+      const yearlySales = Math.max(0, invoices.reduce((acc, i) => acc + invInBase(i, 'totalAmount'), 0) - totalRefunds);
+
+      const totalRevenue = Math.max(0, invoices.reduce((acc, i) => acc + invInBase(i, 'totalAmount'), 0) - totalRefunds);
       const totalVendorCost = invoices.reduce((acc, i) => acc + i.vendorCostTotal, 0);
       const paidBills = bills.filter((b: any) => b.status === 'PAID' || Number(b.paidAmount) > 0);
       const totalVendorBills = paidBills.reduce(
@@ -106,7 +120,7 @@ export async function GET(req: NextRequest) {
       const totalExpenses = expenses.reduce((acc, e) => acc + e.amount, 0) + totalVendorBills;
       const netProfit = Math.max(0, totalRevenue - totalExpenses);
 
-      const customerOutstanding = invoices.reduce((acc, i) => acc + i.outstandingAmount, 0);
+      const customerOutstanding = invoices.reduce((acc, i) => acc + invInBase(i, 'outstandingAmount'), 0);
 
       const ticketSalesCost = tickets.reduce((acc, t) => acc + t.vendorCost, 0);
       const vendorPayments = payments.filter(p => p.entityType === 'VENDOR').reduce((acc, p) => acc + p.amount, 0);
@@ -147,7 +161,7 @@ export async function GET(req: NextRequest) {
 
       const analytics = {
         accrualIncome: [
-          ...invoices.map((inv: any) => ({ date: inv.invoiceDate || '', amount: Number(inv.totalAmount) || 0 })),
+          ...invoices.map((inv: any) => ({ date: inv.invoiceDate || '', amount: invInBase(inv, 'totalAmount') })),
           ...refundNotes.map((r: any) => ({
             date: r.refundDate || '',
             amount: -(Number(r.netRefundAmount ?? r.refundAmount) || 0),
@@ -156,7 +170,7 @@ export async function GET(req: NextRequest) {
         cashIncome: [
           ...payments
             .filter((p: any) => p.entityType === 'CUSTOMER')
-            .map((p: any) => ({ date: p.paymentDate || '', amount: Number(p.amount) || 0 })),
+            .map((p: any) => ({ date: p.paymentDate || '', amount: payInBase(p) })),
           ...refundNotes.map((r: any) => ({
             date: r.refundDate || '',
             amount: -(Number(r.netRefundAmount ?? r.refundAmount) || 0),

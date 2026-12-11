@@ -10,6 +10,7 @@ import { DollarSign, Download, Edit2, Trash2, X } from 'lucide-react';
 
 export default function PaymentsPage() {
   const { selectedCompany, selectedFY } = useApp();
+  const branchCurrency = selectedCompany?.defaultCurrency || 'SEK';
 
   const getPaymentsUrl = () => {
     if (!selectedCompany?._id) return '';
@@ -175,7 +176,16 @@ export default function PaymentsPage() {
                       <td className="p-4 font-mono text-slate-600 dark:text-slate-300">{p.entityName || p.entityId}</td>
                       <td className="p-4 text-slate-500 dark:text-slate-400">{p.paymentMethod}</td>
                       <td className="p-4 font-mono text-slate-500 dark:text-slate-400">{p.referenceNumber || 'N/A'}</td>
-                      <td className="p-4 text-right font-mono font-bold text-emerald-600 dark:text-emerald-400">{p.currency} {Number(p.amount).toLocaleString()}</td>
+                      <td className="p-4 text-right font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                        {p.currency && p.currency !== (p.baseCurrency || branchCurrency) && Number(p.baseAmount) > 0 ? (
+                          <div>
+                            <div>{p.baseCurrency || branchCurrency} {Number(p.baseAmount).toLocaleString(undefined, { minimumFractionDigits: 2 })}</div>
+                            <div className="text-[10px] text-slate-400 font-normal">({p.currency} {Number(p.amount).toLocaleString(undefined, { minimumFractionDigits: 2 })})</div>
+                          </div>
+                        ) : (
+                          <span>{p.currency || branchCurrency} {Number(p.amount).toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+                        )}
+                      </td>
                       <td className="p-4 text-right whitespace-nowrap">
                         <div className="inline-flex items-center space-x-1.5">
                           <button
