@@ -778,11 +778,7 @@ export default function InvoicesPage() {
         })
       : invoices;
 
-  const unpaidCountryInvoices = countryInvoices.filter(
-    (inv) => inv.paymentStatus !== 'CANCELLED' && Number(inv.outstandingAmount) > 0
-  );
   const currency =
-    unpaidCountryInvoices[0]?.currency ||
     (countryFilter !== 'ALL' ? countryCurrencyMap[countryFilter] : undefined) ||
     selectedCompany?.defaultCurrency ||
     'SEK';
