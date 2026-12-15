@@ -338,7 +338,7 @@ export default function DashboardPage() {
                 <AlertCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
               </div>
               <div className="text-2xl font-extrabold text-amber-600 dark:text-amber-400 whitespace-nowrap truncate">
-                {currency} {(metrics?.customerOutstanding || 0).toLocaleString()}
+                {metrics?.customerOutstandingCurrency || currency} {(metrics?.customerOutstanding || 0).toLocaleString()}
               </div>
               <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
                 Vendor Payable: {currency} {(metrics?.vendorOutstanding || 0).toLocaleString()}

@@ -124,7 +124,19 @@ export async function GET(req: NextRequest) {
       const totalExpenses = expenses.reduce((acc, e) => acc + e.amount, 0) + totalVendorBills;
       const netProfit = Math.max(0, totalRevenue - totalExpenses);
 
-      const customerOutstanding = invoices.reduce((acc, i) => acc + invInBase(i, 'outstandingAmount'), 0);
+      const unpaidInvoices = invoices.filter((i: any) => Number(i.outstandingAmount || 0) > 0);
+      const unpaidCurrencies = Array.from(new Set(unpaidInvoices.map((i: any) => i.currency).filter(Boolean)));
+      const singleUnconvertedCurrency =
+        unpaidCurrencies.length === 1 &&
+        unpaidCurrencies[0] !== baseCurrency &&
+        unpaidInvoices.every((i: any) => !i.exchangeRate || Number(i.exchangeRate) === 1)
+          ? unpaidCurrencies[0]
+          : null;
+
+      const customerOutstandingCurrency = singleUnconvertedCurrency || baseCurrency;
+      const customerOutstanding = singleUnconvertedCurrency
+        ? unpaidInvoices.reduce((acc, i) => acc + (Number(i.outstandingAmount) || 0), 0)
+        : invoices.reduce((acc, i) => acc + invInBase(i, 'outstandingAmount'), 0);
 
       const ticketSalesCost = tickets.reduce((acc, t) => acc + t.vendorCost, 0);
       const vendorPayments = payments.filter(p => p.entityType === 'VENDOR').reduce((acc, p) => acc + p.amount, 0);
@@ -218,6 +230,7 @@ export async function GET(req: NextRequest) {
         totalExpenses,
         netProfit,
         customerOutstanding,
+        customerOutstandingCurrency,
         vendorOutstanding,
         ticketsSold: tickets.length,
         pendingQuotations,
