@@ -480,14 +480,15 @@ export default function InvoicesPage() {
     }
   }, [pendingInvoiceParam, invoices]);
 
-  const [paymentReceivedAmount, setPaymentReceivedAmount] = useState<number>(0);
+  const [paymentReceivedInput, setPaymentReceivedInput] = useState<string>('');
 
   const openPaymentModal = (inv: any) => {
     setSelectedInvoice(inv);
     setPaymentAmount(inv.outstandingAmount);
-    setPaymentReceivedAmount(0);
     if (inv.currency === branchCurrency) {
-      setPaymentReceivedAmount(Number(inv.outstandingAmount) || 0);
+      setPaymentReceivedInput(String(Number(inv.outstandingAmount) || ''));
+    } else {
+      setPaymentReceivedInput('');
     }
     setPaymentModalOpen(true);
   };
@@ -497,7 +498,23 @@ export default function InvoicesPage() {
     setError('');
     if (!selectedCompany?._id || !selectedFY?._id || !selectedInvoice) return;
 
-    const calculatedRate = paymentAmount > 0 ? paymentReceivedAmount / paymentAmount : 1;
+    const receivedNum = parseFloat(paymentReceivedInput) || 0;
+    const effectiveInvAmount =
+      selectedInvoice.currency === branchCurrency
+        ? (receivedNum > 0 ? receivedNum : Number(paymentAmount))
+        : Number(paymentAmount);
+
+    if (selectedInvoice.currency !== branchCurrency && receivedNum <= 0) {
+      setError(`Please enter the amount received in ${branchCurrency}`);
+      return;
+    }
+
+    const calculatedRate =
+      selectedInvoice.currency === branchCurrency
+        ? 1
+        : effectiveInvAmount > 0
+        ? receivedNum / effectiveInvAmount
+        : 1;
 
     setRecording(true);
     const res = await fetchApi('/api/payments', {
@@ -508,7 +525,7 @@ export default function InvoicesPage() {
         entityType: 'CUSTOMER',
         entityId: selectedInvoice.customerId,
         invoiceId: selectedInvoice._id,
-        amount: Number(paymentAmount),
+        amount: effectiveInvAmount,
         currency: selectedInvoice.currency,
         exchangeRate: calculatedRate,
         targetBaseCurrency: branchCurrency,
@@ -762,7 +779,6 @@ export default function InvoicesPage() {
       : invoices;
 
   const currency =
-    countryInvoices[0]?.currency ||
     (countryFilter !== 'ALL' ? countryCurrencyMap[countryFilter] : undefined) ||
     selectedCompany?.defaultCurrency ||
     'SEK';
@@ -805,8 +821,14 @@ export default function InvoicesPage() {
 
   countryInvoices.forEach((inv) => {
     if (inv.paymentStatus === 'CANCELLED') return;
-    const outstanding = Number(inv.outstandingAmount) || 0;
-    if (outstanding > 0) {
+    const rawOutstanding = Number(inv.outstandingAmount) || 0;
+    const outstanding =
+      inv.currency === currency
+        ? rawOutstanding
+        : Number(inv.baseOutstandingAmount) > 0
+        ? Number(inv.baseOutstandingAmount)
+        : Math.round(rawOutstanding * (Number(inv.exchangeRate) || 1) * 100) / 100;
+    if (rawOutstanding > 0) {
       totalOutstanding += outstanding;
       unpaidInvoicesCount += 1;
 
@@ -2356,53 +2378,62 @@ export default function InvoicesPage() {
                 {error && <div className="p-3 bg-red-500/10 border border-red-500/30 text-red-500 text-xs rounded-xl">{error}</div>}
 
                 <form onSubmit={handleRecordPayment} className="space-y-3">
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Payment Amount ({selectedInvoice.currency}) *</label>
-                    <input
-                      type="number"
-                      required
-                      max={selectedInvoice.outstandingAmount}
-                      step="any"
-                      value={paymentAmount}
-                      onChange={(e) => {
-                        const val = parseFloat(e.target.value) || 0;
-                        setPaymentAmount(val);
-                      }}
-                      className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-sky-600 dark:text-sky-400 font-mono font-bold"
-                    />
-                    <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-1">Outstanding Balance: {selectedInvoice.currency} {selectedInvoice.outstandingAmount.toLocaleString()}</div>
-                  </div>
+                  {selectedInvoice.currency !== branchCurrency && (
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                        Payment Amount ({selectedInvoice.currency}) *
+                      </label>
+                      <input
+                        type="number"
+                        required
+                        max={selectedInvoice.outstandingAmount}
+                        step="any"
+                        value={paymentAmount}
+                        onChange={(e) => {
+                          const val = parseFloat(e.target.value) || 0;
+                          setPaymentAmount(val);
+                        }}
+                        className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-sky-600 dark:text-sky-400 font-mono font-bold"
+                      />
+                      <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-1">
+                        Outstanding Balance: {selectedInvoice.currency} {selectedInvoice.outstandingAmount.toLocaleString()}
+                      </div>
+                    </div>
+                  )}
 
                   <div>
                     <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                      Amount Received ({branchCurrency})
+                      Amount Received ({branchCurrency}) *
                     </label>
                     <input
                       type="number"
                       required
-                      min="0"
+                      min="0.01"
+                      max={selectedInvoice.currency === branchCurrency ? selectedInvoice.outstandingAmount : undefined}
                       step="any"
                       placeholder={`Enter amount received in ${branchCurrency}`}
-                      value={paymentReceivedAmount || undefined}
+                      value={paymentReceivedInput}
                       onChange={(e) => {
-                        setPaymentReceivedAmount(parseFloat(e.target.value) || 0);
+                        setPaymentReceivedInput(e.target.value);
+                        if (selectedInvoice.currency === branchCurrency) {
+                          setPaymentAmount(parseFloat(e.target.value) || 0);
+                        }
                       }}
                       className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-slate-900 dark:text-slate-100 font-mono font-bold"
                     />
-                    {selectedInvoice?.currency && selectedInvoice.currency !== branchCurrency && paymentAmount > 0 && paymentReceivedAmount > 0 ? (
-                      <>
-                        <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-1 font-mono">
-                          Exchange rate: 1 {selectedInvoice.currency} = {(paymentReceivedAmount / paymentAmount).toFixed(6)} {branchCurrency}
-                        </div>
-                        <div className="text-[11px] font-mono font-semibold text-emerald-600 dark:text-emerald-400 mt-1">
-                          Paid in {branchCurrency}: {branchCurrency} {paymentReceivedAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                        </div>
-                      </>
-                    ) : (
-                      <div className="text-[11px] font-mono font-semibold text-emerald-600 dark:text-emerald-400 mt-1">
-                        Paid in {branchCurrency}: {branchCurrency} {paymentReceivedAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    {selectedInvoice.currency === branchCurrency && (
+                      <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-1">
+                        Outstanding Balance: {branchCurrency} {selectedInvoice.outstandingAmount.toLocaleString()}
                       </div>
                     )}
+                    {selectedInvoice?.currency && selectedInvoice.currency !== branchCurrency && paymentAmount > 0 && (parseFloat(paymentReceivedInput) || 0) > 0 && (
+                      <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-1 font-mono">
+                        Exchange rate: 1 {selectedInvoice.currency} = {((parseFloat(paymentReceivedInput) || 0) / paymentAmount).toFixed(6)} {branchCurrency}
+                      </div>
+                    )}
+                    <div className="text-[11px] font-mono font-semibold text-emerald-600 dark:text-emerald-400 mt-1">
+                      Paid in {branchCurrency}: {branchCurrency} {(parseFloat(paymentReceivedInput) || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    </div>
                   </div>
 
                   <div>

@@ -114,6 +114,7 @@ export async function POST(req: NextRequest) {
         invoice.outstandingAmount = Math.max(0, Math.round((invoice.totalAmount - invoice.paidAmount) * 100) / 100);
         invoice.exchangeRate = numRate;
 
+        invoice.baseTotalAmount = Math.round(invoice.totalAmount * numRate * 100) / 100;
         invoice.basePaidAmount = Math.round(invoice.paidAmount * numRate * 100) / 100;
         invoice.baseOutstandingAmount = Math.round(invoice.outstandingAmount * numRate * 100) / 100;
 

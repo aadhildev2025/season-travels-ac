@@ -94,9 +94,13 @@ export async function GET(req: NextRequest) {
       const invInBase = (i: any, field: 'totalAmount' | 'outstandingAmount' | 'paidAmount') => {
         if (!i) return 0;
         if (i.currency === baseCurrency) return Number(i[field] || 0);
+        const rate = Number(i.exchangeRate) || 1;
+        if (rate !== 1) {
+          return Math.round(Number(i[field] || 0) * rate * 100) / 100;
+        }
         const baseField = field === 'totalAmount' ? 'baseTotalAmount' : field === 'outstandingAmount' ? 'baseOutstandingAmount' : 'basePaidAmount';
         if (Number(i[baseField]) > 0) return Number(i[baseField]);
-        return Math.round(Number(i[field] || 0) * (Number(i.exchangeRate) || 1) * 100) / 100;
+        return Number(i[field] || 0);
       };
       const payInBase = (p: any) => {
         if (!p) return 0;
@@ -148,7 +152,7 @@ export async function GET(req: NextRequest) {
           0,
           invoices
             .filter(inv => inv.invoiceDate?.startsWith(prefix))
-            .reduce((acc, inv) => acc + inv.totalAmount, 0) - monthRefundsAmt
+            .reduce((acc, inv) => acc + invInBase(inv, 'totalAmount'), 0) - monthRefundsAmt
         );
         const monthProfit = Math.max(
           0,
