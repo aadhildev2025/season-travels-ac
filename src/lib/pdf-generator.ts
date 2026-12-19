@@ -444,201 +444,136 @@ export async function generateInvoicePDF(
 
   // 4. Items Table
   const tableHead = [['#', 'BOOKING & DESCRIPTION', 'QTY', 'RATE', 'AMOUNT']];
+  const tableData = processedItems.map((p: any) => [p.idx, p.fullText, p.qty, p.rate, p.amount]);
 
-  const splitAtFourSegments = (itemsList: any[], logosList: (string | null)[]) => {
-    const p1Items: any[] = [];
-    const p1Logos: (string | null)[] = [];
-    const p2Items: any[] = [];
-    const p2Logos: (string | null)[] = [];
-    let segCount = 0;
-
-    itemsList.forEach((it: any, idx: number) => {
-      const logo = logosList[idx] ?? null;
-      const segs: string[] = Array.isArray(it.flightLines) ? it.flightLines : [];
-      const itemSegCost = segs.length > 0 ? segs.length : 1;
-
-      if (p2Items.length > 0) {
-        p2Items.push(it);
-        p2Logos.push(logo);
-        return;
+  autoTable(doc, {
+    startY: Math.max(leftY + 3, rightY + 1, 76),
+    margin: { left: 14, right: 14, bottom: 32 },
+    rowPageBreak: 'avoid',
+    showHead: 'everyPage',
+    head: tableHead,
+    body: tableData,
+    theme: 'plain',
+    headStyles: {
+      fillColor: [59, 61, 57],
+      textColor: [255, 255, 255],
+      font: 'helvetica',
+      fontStyle: 'normal',
+      fontSize: 8.5,
+      cellPadding: { top: 2, bottom: 2, left: 2, right: 2 },
+      minCellHeight: 7,
+    },
+    bodyStyles: {
+      minCellHeight: 15,
+    },
+    styles: {
+      font: 'helvetica',
+      fontStyle: 'normal',
+      fontSize: 9.5,
+      textColor: [30, 30, 30],
+      cellPadding: { top: 3, bottom: 3, left: 2, right: 2 },
+      overflow: 'linebreak',
+      valign: 'top',
+    },
+    columnStyles: {
+      0: { cellWidth: 8, halign: 'center', cellPadding: { top: 2.5, bottom: 2.5, left: 1, right: 1 } },
+      1: {
+        cellWidth: 117,
+        halign: 'left',
+        cellPadding: { top: 3, bottom: 3, left: 15, right: 2 },
+      },
+      2: { cellWidth: 16, halign: 'right' },
+      3: { cellWidth: 21, halign: 'right' },
+      4: { cellWidth: 20, halign: 'right' },
+    },
+    willDrawCell: (data: any) => {
+      if (data.column.index === 1 && data.section === 'body') {
+        data.cell.text = [];
       }
+    },
+    didDrawCell: (data: any) => {
+      if (data.column.index === 1 && data.section === 'body') {
+        const itemInfo = processedItems[data.row.index];
+        const logo = itemLogos[data.row.index];
+        const logoBoxSize = 13;
+        const logoX = data.cell.x - 0.5;
+        const logoY = data.cell.y + 3.8;
 
-      if (p1Items.length === 0) {
-        if (itemSegCost <= 8) {
-          p1Items.push(it);
-          p1Logos.push(logo);
-          segCount += itemSegCost;
-        } else {
-          const firstSegs = segs.slice(0, 8);
-          const restSegs = segs.slice(8);
-          p1Items.push({
-            ...it,
-            flightLines: firstSegs,
-            bagAndIncLines: [],
-            fullText: [it.title, ...firstSegs].join('\n'),
-          });
-          p1Logos.push(logo);
-          segCount = 8;
-          p2Items.push({
-            ...it,
-            idx: '',
-            flightLines: restSegs,
-            fullText: [it.title, ...restSegs, ...(it.bagAndIncLines?.length ? ['', ...it.bagAndIncLines] : [])].join('\n'),
-          });
-          p2Logos.push(logo);
-        }
-        return;
-      }
-
-      if (segCount + itemSegCost <= 4) {
-        p1Items.push(it);
-        p1Logos.push(logo);
-        segCount += itemSegCost;
-      } else {
-        p2Items.push(it);
-        p2Logos.push(logo);
-      }
-    });
-
-    return { p1Items, p1Logos, p2Items, p2Logos };
-  };
-
-  const renderInvoiceItemsTable = (itemsSlice: any[], logosSlice: (string | null)[], startY: number) => {
-    const sliceData = itemsSlice.map((p: any) => [p.idx, p.fullText, p.qty, p.rate, p.amount]);
-    autoTable(doc, {
-      startY,
-      margin: { left: 14, right: 14 },
-      head: tableHead,
-      body: sliceData,
-      theme: 'plain',
-      headStyles: {
-        fillColor: [59, 61, 57],
-        textColor: [255, 255, 255],
-        font: 'helvetica',
-        fontStyle: 'normal',
-        fontSize: 8.5,
-        cellPadding: { top: 2, bottom: 2, left: 2, right: 2 },
-        minCellHeight: 7,
-      },
-      bodyStyles: {
-        minCellHeight: 15,
-      },
-      styles: {
-        font: 'helvetica',
-        fontStyle: 'normal',
-        fontSize: 9.5,
-        textColor: [30, 30, 30],
-        cellPadding: { top: 3, bottom: 3, left: 2, right: 2 },
-        overflow: 'linebreak',
-        valign: 'top',
-      },
-      columnStyles: {
-        0: { cellWidth: 8, halign: 'center', cellPadding: { top: 2.5, bottom: 2.5, left: 1, right: 1 } },
-        1: {
-          cellWidth: 117,
-          halign: 'left',
-          cellPadding: { top: 3, bottom: 3, left: 15, right: 2 },
-        },
-        2: { cellWidth: 16, halign: 'right' },
-        3: { cellWidth: 21, halign: 'right' },
-        4: { cellWidth: 20, halign: 'right' },
-      },
-      willDrawCell: (data: any) => {
-        if (data.column.index === 1 && data.section === 'body') {
-          data.cell.text = [];
-        }
-      },
-      didDrawCell: (data: any) => {
-        if (data.column.index === 1 && data.section === 'body') {
-          const itemInfo = itemsSlice[data.row.index];
-          const logo = logosSlice[data.row.index];
-          const logoBoxSize = 13;
-          const logoX = data.cell.x - 0.5;
-          const logoY = data.cell.y + 3.8;
-
-          if (logo && logo.startsWith('data:image')) {
-            try {
-              const props = doc.getImageProperties(logo);
-              const ratio = props.width && props.height ? props.width / props.height : 1;
-              let drawW = logoBoxSize;
-              let drawH = logoBoxSize;
-              if (ratio > 1) {
-                drawH = logoBoxSize / ratio;
-              } else if (ratio < 1) {
-                drawW = logoBoxSize * ratio;
-              }
-              const offsetY = logoY + (logoBoxSize - drawH) / 2;
-              doc.addImage(logo, getPdfImageFormat(logo), logoX, offsetY, drawW, drawH);
-            } catch {
-              doc.setFillColor(200, 16, 46);
-              doc.circle(logoX + 6.5, logoY + 6.5, 6.5, 'F');
+        if (logo && logo.startsWith('data:image')) {
+          try {
+            const props = doc.getImageProperties(logo);
+            const ratio = props.width && props.height ? props.width / props.height : 1;
+            let drawW = logoBoxSize;
+            let drawH = logoBoxSize;
+            if (ratio > 1) {
+              drawH = logoBoxSize / ratio;
+            } else if (ratio < 1) {
+              drawW = logoBoxSize * ratio;
             }
+            const offsetY = logoY + (logoBoxSize - drawH) / 2;
+            doc.addImage(logo, getPdfImageFormat(logo), logoX, offsetY, drawW, drawH);
+          } catch {
+            doc.setFillColor(200, 16, 46);
+            doc.circle(logoX + 6.5, logoY + 6.5, 6.5, 'F');
           }
+        }
 
-          const textX = data.cell.x + 14.5;
-          let curY = data.cell.y + 6.0;
+        const textX = data.cell.x + 14.5;
+        let curY = data.cell.y + 6.0;
 
-          doc.setFont('helvetica', 'bold');
-          doc.setFontSize(9.2);
-          doc.setTextColor(20, 20, 20);
-          doc.text(itemInfo.title, textX, curY);
-          curY += 4.5;
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(9.2);
+        doc.setTextColor(20, 20, 20);
+        doc.text(itemInfo.title, textX, curY);
+        curY += 4.5;
 
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(9.5);
+        doc.setTextColor(30, 30, 30);
+
+        itemInfo.flightLines.forEach((fl: string, fIdx: number) => {
+          const m = fl.match(FLIGHT_REGEX);
+          if (m) {
+            const segNum = m[1] || (fIdx + 1).toString();
+            const flightCode = `${m[2].toUpperCase()} ${m[3]}`;
+            const dateStr = m[4].toUpperCase();
+            const routeStr = m[5].replace(/[\s\-/]/g, '').toUpperCase();
+            const depStr = m[6].replace(':', '');
+            const arrStr = m[7].replace(':', '');
+
+            doc.text(segNum, textX + 0, curY);
+            doc.text(flightCode, textX + 5, curY);
+            doc.text(dateStr, textX + 24, curY);
+            doc.text(routeStr, textX + 40, curY);
+            doc.text(depStr, textX + 58, curY);
+            doc.text(arrStr, textX + 72, curY);
+            curY += 4.5;
+          } else {
+            const wrapped = doc.splitTextToSize(fl, 96);
+            doc.text(wrapped, textX, curY);
+            curY += wrapped.length * 4.3;
+          }
+        });
+
+        if (itemInfo.bagAndIncLines.length > 0) {
+          curY += 2.0;
           doc.setFont('helvetica', 'normal');
-          doc.setFontSize(9.5);
-          doc.setTextColor(30, 30, 30);
-
-          itemInfo.flightLines.forEach((fl: string, fIdx: number) => {
-            const m = fl.match(FLIGHT_REGEX);
-            if (m) {
-              const segNum = m[1] || (fIdx + 1).toString();
-              const flightCode = `${m[2].toUpperCase()} ${m[3]}`;
-              const dateStr = m[4].toUpperCase();
-              const routeStr = m[5].replace(/[\s\-/]/g, '').toUpperCase();
-              const depStr = m[6].replace(':', '');
-              const arrStr = m[7].replace(':', '');
-
-              doc.text(segNum, textX + 0, curY);
-              doc.text(flightCode, textX + 5, curY);
-              doc.text(dateStr, textX + 24, curY);
-              doc.text(routeStr, textX + 40, curY);
-              doc.text(depStr, textX + 58, curY);
-              doc.text(arrStr, textX + 72, curY);
-              curY += 4.5;
-            } else {
-              const wrapped = doc.splitTextToSize(fl, 96);
-              doc.text(wrapped, textX, curY);
-              curY += wrapped.length * 4.3;
-            }
+          doc.setFontSize(9.2);
+          doc.setTextColor(45, 45, 45);
+          itemInfo.bagAndIncLines.forEach((bl: string) => {
+            doc.text(bl, textX, curY);
+            curY += 4.3;
           });
-
-          if (itemInfo.bagAndIncLines.length > 0) {
-            curY += 2.0;
-            doc.setFont('helvetica', 'normal');
-            doc.setFontSize(9.2);
-            doc.setTextColor(45, 45, 45);
-            itemInfo.bagAndIncLines.forEach((bl: string) => {
-              doc.text(bl, textX, curY);
-              curY += 4.3;
-            });
-          }
         }
+      }
 
-        if (data.section === 'body') {
-          doc.setDrawColor(215, 215, 215);
-          doc.setLineWidth(0.35);
-          doc.line(data.cell.x, data.cell.y + data.cell.height, data.cell.x + data.cell.width, data.cell.y + data.cell.height);
-        }
-      },
-    });
-  };
-
-  const { p1Items, p1Logos, p2Items, p2Logos } = splitAtFourSegments(processedItems, itemLogos);
-  renderInvoiceItemsTable(p1Items, p1Logos, Math.max(leftY + 3, rightY + 1, 76));
-  if (p2Items.length > 0) {
-    doc.addPage();
-    renderInvoiceItemsTable(p2Items, p2Logos, 18);
-  }
+      if (data.section === 'body') {
+        doc.setDrawColor(215, 215, 215);
+        doc.setLineWidth(0.35);
+        doc.line(data.cell.x, data.cell.y + data.cell.height, data.cell.x + data.cell.width, data.cell.y + data.cell.height);
+      }
+    },
+  });
 
   let finalY = (doc as any).lastAutoTable.finalY + 3;
   if (finalY > 218) {
@@ -1406,201 +1341,136 @@ export async function generateQuotationPDF(quotation: any, company: any, custome
   });
 
   const tableHead = [['#', 'BOOKING & DESCRIPTION', 'QTY', 'RATE', 'AMOUNT']];
+  const tableData = processedItems.map((p: any) => [p.idx, p.fullText, p.qty, p.rate, p.amount]);
 
-  const splitQuoteAtFourSegments = (itemsList: any[], logosList: (string | null)[]) => {
-    const p1Items: any[] = [];
-    const p1Logos: (string | null)[] = [];
-    const p2Items: any[] = [];
-    const p2Logos: (string | null)[] = [];
-    let segCount = 0;
-
-    itemsList.forEach((it: any, idx: number) => {
-      const logo = logosList[idx] ?? null;
-      const segs: string[] = Array.isArray(it.flightLines) ? it.flightLines : [];
-      const itemSegCost = segs.length > 0 ? segs.length : 1;
-
-      if (p2Items.length > 0) {
-        p2Items.push(it);
-        p2Logos.push(logo);
-        return;
+  autoTable(doc, {
+    startY: Math.max(leftY + 3, rightY + 1, 76),
+    margin: { left: 14, right: 14, bottom: 32 },
+    rowPageBreak: 'avoid',
+    showHead: 'everyPage',
+    head: tableHead,
+    body: tableData,
+    theme: 'plain',
+    headStyles: {
+      fillColor: [59, 61, 57],
+      textColor: [255, 255, 255],
+      font: 'helvetica',
+      fontStyle: 'normal',
+      fontSize: 8.5,
+      cellPadding: { top: 2, bottom: 2, left: 2, right: 2 },
+      minCellHeight: 7,
+    },
+    bodyStyles: {
+      minCellHeight: 15,
+    },
+    styles: {
+      font: 'helvetica',
+      fontStyle: 'normal',
+      fontSize: 9.5,
+      textColor: [30, 30, 30],
+      cellPadding: { top: 3, bottom: 3, left: 2, right: 2 },
+      overflow: 'linebreak',
+      valign: 'top',
+    },
+    columnStyles: {
+      0: { cellWidth: 8, halign: 'center', cellPadding: { top: 2.5, bottom: 2.5, left: 1, right: 1 } },
+      1: {
+        cellWidth: 117,
+        halign: 'left',
+        cellPadding: { top: 3, bottom: 3, left: 15, right: 2 },
+      },
+      2: { cellWidth: 16, halign: 'right' },
+      3: { cellWidth: 21, halign: 'right' },
+      4: { cellWidth: 20, halign: 'right' },
+    },
+    willDrawCell: (data: any) => {
+      if (data.column.index === 1 && data.section === 'body') {
+        data.cell.text = [];
       }
+    },
+    didDrawCell: (data: any) => {
+      if (data.column.index === 1 && data.section === 'body') {
+        const itemInfo = processedItems[data.row.index];
+        const logo = itemLogos[data.row.index];
+        const logoBoxSize = 13;
+        const logoX = data.cell.x - 0.5;
+        const logoY = data.cell.y + 3.8;
 
-      if (p1Items.length === 0) {
-        if (itemSegCost <= 8) {
-          p1Items.push(it);
-          p1Logos.push(logo);
-          segCount += itemSegCost;
-        } else {
-          const firstSegs = segs.slice(0, 8);
-          const restSegs = segs.slice(8);
-          p1Items.push({
-            ...it,
-            flightLines: firstSegs,
-            bagAndIncLines: [],
-            fullText: [it.title, ...firstSegs].join('\n'),
-          });
-          p1Logos.push(logo);
-          segCount = 8;
-          p2Items.push({
-            ...it,
-            idx: '',
-            flightLines: restSegs,
-            fullText: [it.title, ...restSegs, ...(it.bagAndIncLines?.length ? ['', ...it.bagAndIncLines] : [])].join('\n'),
-          });
-          p2Logos.push(logo);
-        }
-        return;
-      }
-
-      if (segCount + itemSegCost <= 4) {
-        p1Items.push(it);
-        p1Logos.push(logo);
-        segCount += itemSegCost;
-      } else {
-        p2Items.push(it);
-        p2Logos.push(logo);
-      }
-    });
-
-    return { p1Items, p1Logos, p2Items, p2Logos };
-  };
-
-  const renderQuoteItemsTable = (itemsSlice: any[], logosSlice: (string | null)[], startY: number) => {
-    const sliceData = itemsSlice.map((p: any) => [p.idx, p.fullText, p.qty, p.rate, p.amount]);
-    autoTable(doc, {
-      startY,
-      margin: { left: 14, right: 14 },
-      head: tableHead,
-      body: sliceData,
-      theme: 'plain',
-      headStyles: {
-        fillColor: [59, 61, 57],
-        textColor: [255, 255, 255],
-        font: 'helvetica',
-        fontStyle: 'normal',
-        fontSize: 8.5,
-        cellPadding: { top: 2, bottom: 2, left: 2, right: 2 },
-        minCellHeight: 7,
-      },
-      bodyStyles: {
-        minCellHeight: 15,
-      },
-      styles: {
-        font: 'helvetica',
-        fontStyle: 'normal',
-        fontSize: 9.5,
-        textColor: [30, 30, 30],
-        cellPadding: { top: 3, bottom: 3, left: 2, right: 2 },
-        overflow: 'linebreak',
-        valign: 'top',
-      },
-      columnStyles: {
-        0: { cellWidth: 8, halign: 'center', cellPadding: { top: 2.5, bottom: 2.5, left: 1, right: 1 } },
-        1: {
-          cellWidth: 117,
-          halign: 'left',
-          cellPadding: { top: 3, bottom: 3, left: 15, right: 2 },
-        },
-        2: { cellWidth: 16, halign: 'right' },
-        3: { cellWidth: 21, halign: 'right' },
-        4: { cellWidth: 20, halign: 'right' },
-      },
-      willDrawCell: (data: any) => {
-        if (data.column.index === 1 && data.section === 'body') {
-          data.cell.text = [];
-        }
-      },
-      didDrawCell: (data: any) => {
-        if (data.column.index === 1 && data.section === 'body') {
-          const itemInfo = itemsSlice[data.row.index];
-          const logo = logosSlice[data.row.index];
-          const logoBoxSize = 13;
-          const logoX = data.cell.x - 0.5;
-          const logoY = data.cell.y + 3.8;
-
-          if (logo && logo.startsWith('data:image')) {
-            try {
-              const props = doc.getImageProperties(logo);
-              const ratio = props.width && props.height ? props.width / props.height : 1;
-              let drawW = logoBoxSize;
-              let drawH = logoBoxSize;
-              if (ratio > 1) {
-                drawH = logoBoxSize / ratio;
-              } else if (ratio < 1) {
-                drawW = logoBoxSize * ratio;
-              }
-              const offsetY = logoY + (logoBoxSize - drawH) / 2;
-              doc.addImage(logo, getPdfImageFormat(logo), logoX, offsetY, drawW, drawH);
-            } catch {
-              doc.setFillColor(200, 16, 46);
-              doc.circle(logoX + 6.5, logoY + 6.5, 6.5, 'F');
+        if (logo && logo.startsWith('data:image')) {
+          try {
+            const props = doc.getImageProperties(logo);
+            const ratio = props.width && props.height ? props.width / props.height : 1;
+            let drawW = logoBoxSize;
+            let drawH = logoBoxSize;
+            if (ratio > 1) {
+              drawH = logoBoxSize / ratio;
+            } else if (ratio < 1) {
+              drawW = logoBoxSize * ratio;
             }
+            const offsetY = logoY + (logoBoxSize - drawH) / 2;
+            doc.addImage(logo, getPdfImageFormat(logo), logoX, offsetY, drawW, drawH);
+          } catch {
+            doc.setFillColor(200, 16, 46);
+            doc.circle(logoX + 6.5, logoY + 6.5, 6.5, 'F');
           }
+        }
 
-          const textX = data.cell.x + 14.5;
-          let curY = data.cell.y + 6.0;
+        const textX = data.cell.x + 14.5;
+        let curY = data.cell.y + 6.0;
 
-          doc.setFont('helvetica', 'bold');
-          doc.setFontSize(9.2);
-          doc.setTextColor(20, 20, 20);
-          doc.text(itemInfo.title, textX, curY);
-          curY += 4.5;
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(9.2);
+        doc.setTextColor(20, 20, 20);
+        doc.text(itemInfo.title, textX, curY);
+        curY += 4.5;
 
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(9.5);
+        doc.setTextColor(30, 30, 30);
+
+        itemInfo.flightLines.forEach((fl: string, fIdx: number) => {
+          const m = fl.match(FLIGHT_REGEX);
+          if (m) {
+            const segNum = m[1] || (fIdx + 1).toString();
+            const flightCode = `${m[2].toUpperCase()} ${m[3]}`;
+            const dateStr = m[4].toUpperCase();
+            const routeStr = m[5].replace(/[\s\-/]/g, '').toUpperCase();
+            const depStr = m[6].replace(':', '');
+            const arrStr = m[7].replace(':', '');
+
+            doc.text(segNum, textX + 0, curY);
+            doc.text(flightCode, textX + 5, curY);
+            doc.text(dateStr, textX + 24, curY);
+            doc.text(routeStr, textX + 40, curY);
+            doc.text(depStr, textX + 58, curY);
+            doc.text(arrStr, textX + 72, curY);
+            curY += 4.5;
+          } else {
+            const wrapped = doc.splitTextToSize(fl, 96);
+            doc.text(wrapped, textX, curY);
+            curY += wrapped.length * 4.3;
+          }
+        });
+
+        if (itemInfo.bagAndIncLines.length > 0) {
+          curY += 2.0;
           doc.setFont('helvetica', 'normal');
-          doc.setFontSize(9.5);
-          doc.setTextColor(30, 30, 30);
-
-          itemInfo.flightLines.forEach((fl: string, fIdx: number) => {
-            const m = fl.match(FLIGHT_REGEX);
-            if (m) {
-              const segNum = m[1] || (fIdx + 1).toString();
-              const flightCode = `${m[2].toUpperCase()} ${m[3]}`;
-              const dateStr = m[4].toUpperCase();
-              const routeStr = m[5].replace(/[\s\-/]/g, '').toUpperCase();
-              const depStr = m[6].replace(':', '');
-              const arrStr = m[7].replace(':', '');
-
-              doc.text(segNum, textX + 0, curY);
-              doc.text(flightCode, textX + 5, curY);
-              doc.text(dateStr, textX + 24, curY);
-              doc.text(routeStr, textX + 40, curY);
-              doc.text(depStr, textX + 58, curY);
-              doc.text(arrStr, textX + 72, curY);
-              curY += 4.5;
-            } else {
-              const wrapped = doc.splitTextToSize(fl, 96);
-              doc.text(wrapped, textX, curY);
-              curY += wrapped.length * 4.3;
-            }
+          doc.setFontSize(9.2);
+          doc.setTextColor(45, 45, 45);
+          itemInfo.bagAndIncLines.forEach((bl: string) => {
+            doc.text(bl, textX, curY);
+            curY += 4.3;
           });
-
-          if (itemInfo.bagAndIncLines.length > 0) {
-            curY += 2.0;
-            doc.setFont('helvetica', 'normal');
-            doc.setFontSize(9.2);
-            doc.setTextColor(45, 45, 45);
-            itemInfo.bagAndIncLines.forEach((bl: string) => {
-              doc.text(bl, textX, curY);
-              curY += 4.3;
-            });
-          }
         }
+      }
 
-        if (data.section === 'body') {
-          doc.setDrawColor(215, 215, 215);
-          doc.setLineWidth(0.35);
-          doc.line(data.cell.x, data.cell.y + data.cell.height, data.cell.x + data.cell.width, data.cell.y + data.cell.height);
-        }
-      },
-    });
-  };
-
-  const { p1Items: qP1Items, p1Logos: qP1Logos, p2Items: qP2Items, p2Logos: qP2Logos } = splitQuoteAtFourSegments(processedItems, itemLogos);
-  renderQuoteItemsTable(qP1Items, qP1Logos, Math.max(leftY + 3, rightY + 1, 76));
-  if (qP2Items.length > 0) {
-    doc.addPage();
-    renderQuoteItemsTable(qP2Items, qP2Logos, 18);
-  }
+      if (data.section === 'body') {
+        doc.setDrawColor(215, 215, 215);
+        doc.setLineWidth(0.35);
+        doc.line(data.cell.x, data.cell.y + data.cell.height, data.cell.x + data.cell.width, data.cell.y + data.cell.height);
+      }
+    },
+  });
 
   let finalY = (doc as any).lastAutoTable.finalY + 3;
   if (finalY > 232) {
