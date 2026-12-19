@@ -1369,7 +1369,7 @@ export default function InvoicesPage() {
                                 <span className="text-slate-500 dark:text-slate-400">({p.paymentDate} • {p.paymentMethod})</span>
                                 {p.currency && p.currency !== payBaseCurr && Number(p.exchangeRate) > 0 && (
                                   <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-sky-100 dark:bg-sky-900/60 text-sky-700 dark:text-sky-300">
-                                    Rate ({p.paymentDate}): 1 {p.currency} = {p.exchangeRate} {payBaseCurr}
+                                    Rate ({p.paymentDate}): 1 {p.currency} = {Number(p.exchangeRate).toFixed(2)} {payBaseCurr}
                                   </span>
                                 )}
                               </div>
@@ -2428,7 +2428,7 @@ export default function InvoicesPage() {
                     )}
                     {selectedInvoice?.currency && selectedInvoice.currency !== branchCurrency && paymentAmount > 0 && (parseFloat(paymentReceivedInput) || 0) > 0 && (
                       <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-1 font-mono">
-                        Exchange rate: 1 {selectedInvoice.currency} = {((parseFloat(paymentReceivedInput) || 0) / paymentAmount).toFixed(6)} {branchCurrency}
+                        Exchange rate: 1 {selectedInvoice.currency} = {((parseFloat(paymentReceivedInput) || 0) / paymentAmount).toFixed(2)} {branchCurrency}
                       </div>
                     )}
                     <div className="text-[11px] font-mono font-semibold text-emerald-600 dark:text-emerald-400 mt-1">

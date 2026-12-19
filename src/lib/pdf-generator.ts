@@ -457,9 +457,36 @@ export async function generateInvoicePDF(
       const segs: string[] = Array.isArray(it.flightLines) ? it.flightLines : [];
       const itemSegCost = segs.length > 0 ? segs.length : 1;
 
-      if (p2Items.length > 0 || segCount >= 4) {
+      if (p2Items.length > 0) {
         p2Items.push(it);
         p2Logos.push(logo);
+        return;
+      }
+
+      if (p1Items.length === 0) {
+        if (itemSegCost <= 8) {
+          p1Items.push(it);
+          p1Logos.push(logo);
+          segCount += itemSegCost;
+        } else {
+          const firstSegs = segs.slice(0, 8);
+          const restSegs = segs.slice(8);
+          p1Items.push({
+            ...it,
+            flightLines: firstSegs,
+            bagAndIncLines: [],
+            fullText: [it.title, ...firstSegs].join('\n'),
+          });
+          p1Logos.push(logo);
+          segCount = 8;
+          p2Items.push({
+            ...it,
+            idx: '',
+            flightLines: restSegs,
+            fullText: [it.title, ...restSegs, ...(it.bagAndIncLines?.length ? ['', ...it.bagAndIncLines] : [])].join('\n'),
+          });
+          p2Logos.push(logo);
+        }
         return;
       }
 
@@ -468,27 +495,8 @@ export async function generateInvoicePDF(
         p1Logos.push(logo);
         segCount += itemSegCost;
       } else {
-        const take = Math.max(1, 4 - segCount);
-        const firstSegs = segs.slice(0, take);
-        const restSegs = segs.slice(take);
-        p1Items.push({
-          ...it,
-          flightLines: firstSegs,
-          bagAndIncLines: restSegs.length === 0 ? it.bagAndIncLines : [],
-          fullText: [it.title, ...firstSegs].join('\n'),
-        });
-        p1Logos.push(logo);
-        segCount = 4;
-
-        if (restSegs.length > 0 || (it.bagAndIncLines && it.bagAndIncLines.length > 0)) {
-          p2Items.push({
-            ...it,
-            idx: `${it.idx} (cont.)`,
-            flightLines: restSegs,
-            fullText: [it.title, ...restSegs, ...(it.bagAndIncLines || [])].join('\n'),
-          });
-          p2Logos.push(logo);
-        }
+        p2Items.push(it);
+        p2Logos.push(logo);
       }
     });
 
@@ -596,10 +604,12 @@ export async function generateInvoicePDF(
               doc.text(routeStr, textX + 40, curY);
               doc.text(depStr, textX + 58, curY);
               doc.text(arrStr, textX + 72, curY);
+              curY += 4.5;
             } else {
-              doc.text(fl, textX, curY);
+              const wrapped = doc.splitTextToSize(fl, 96);
+              doc.text(wrapped, textX, curY);
+              curY += wrapped.length * 4.3;
             }
-            curY += 4.5;
           });
 
           if (itemInfo.bagAndIncLines.length > 0) {
@@ -630,7 +640,11 @@ export async function generateInvoicePDF(
     renderInvoiceItemsTable(p2Items, p2Logos, 18);
   }
 
-  const finalY = (doc as any).lastAutoTable.finalY + 3;
+  let finalY = (doc as any).lastAutoTable.finalY + 3;
+  if (finalY > 218) {
+    doc.addPage();
+    finalY = 20;
+  }
 
   // 5. Notes (Left) & Totals (Right)
   // Left: Notes
@@ -655,7 +669,7 @@ export async function generateInvoicePDF(
       const targetCurr = p.baseCurrency || company?.defaultCurrency || 'SEK';
       if (p.currency && p.currency !== targetCurr && p.baseAmount) {
         notesLines.push(
-          `Paid ${targetCurr} ${Number(p.baseAmount).toLocaleString(undefined, { minimumFractionDigits: 2 })} (Rate: 1 ${p.currency} = ${p.exchangeRate} ${targetCurr})`
+          `Paid ${targetCurr} ${Number(p.baseAmount).toLocaleString(undefined, { minimumFractionDigits: 2 })} (Rate: 1 ${p.currency} = ${Number(p.exchangeRate).toFixed(2)} ${targetCurr})`
         );
       }
     });
@@ -783,11 +797,11 @@ export async function generateInvoicePDF(
     doc.setLineWidth(0.35);
     doc.line(14, 270, 196, 270);
 
-    // Page 1 number
+    // Page number
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(7);
     doc.setTextColor(110, 110, 110);
-    doc.text('1', 196, 274.5, { align: 'right' });
+    doc.text(String(doc.getNumberOfPages()), 196, 274.5, { align: 'right' });
 
     // Official Branded Footer Strip
     try {
@@ -1109,24 +1123,15 @@ export async function generateBillPDF(bill: any, company?: any, options?: { down
     doc.text(wrappedNotes, 14, noteTopY + 4.5);
   }
 
-  // Branded Footer Strip when not using custom A4 letterhead
+  // Minimal website footer only for Bill PDF
   if (!useLetterhead) {
     doc.setDrawColor(210, 210, 210);
     doc.setLineWidth(0.35);
-    doc.line(14, 270, 196, 270);
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(7);
-    doc.setTextColor(110, 110, 110);
-    doc.text('1', 196, 274.5, { align: 'right' });
-    try {
-      doc.addImage(SEASON_TRAVELS_FOOTER_BASE64, 'PNG', 14, 276, 182, 11.14);
-    } catch {
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(7.5);
-      doc.setTextColor(30, 41, 59);
-      doc.text('6759-456111611 Handelsbanken BG 5200-1310', 105, 280, { align: 'center' });
-      doc.text('WWW.SEASONTRAVELS.COM', 105, 284, { align: 'center' });
-    }
+    doc.line(14, 272, 196, 272);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8);
+    doc.setTextColor(30, 41, 59);
+    doc.text('WWW.SEASONTRAVELS.COM', 105, 280, { align: 'center' });
   }
 
   if (options?.download !== false) {
@@ -1300,7 +1305,6 @@ export async function generateQuotationPDF(quotation: any, company: any, custome
 
   const metaLabels = [
     { label: 'ESTIMATE DATE :', val: quotation.quotationDate || new Date().toISOString().slice(0, 10) },
-    { label: 'BOOKING RF. :', val: quotePnr || '-' },
     { label: 'SALES PERSON :', val: quotation.salesperson || 'Sheron' },
     {
       label: 'FARE VALIDITY :',
@@ -1415,9 +1419,36 @@ export async function generateQuotationPDF(quotation: any, company: any, custome
       const segs: string[] = Array.isArray(it.flightLines) ? it.flightLines : [];
       const itemSegCost = segs.length > 0 ? segs.length : 1;
 
-      if (p2Items.length > 0 || segCount >= 4) {
+      if (p2Items.length > 0) {
         p2Items.push(it);
         p2Logos.push(logo);
+        return;
+      }
+
+      if (p1Items.length === 0) {
+        if (itemSegCost <= 8) {
+          p1Items.push(it);
+          p1Logos.push(logo);
+          segCount += itemSegCost;
+        } else {
+          const firstSegs = segs.slice(0, 8);
+          const restSegs = segs.slice(8);
+          p1Items.push({
+            ...it,
+            flightLines: firstSegs,
+            bagAndIncLines: [],
+            fullText: [it.title, ...firstSegs].join('\n'),
+          });
+          p1Logos.push(logo);
+          segCount = 8;
+          p2Items.push({
+            ...it,
+            idx: '',
+            flightLines: restSegs,
+            fullText: [it.title, ...restSegs, ...(it.bagAndIncLines?.length ? ['', ...it.bagAndIncLines] : [])].join('\n'),
+          });
+          p2Logos.push(logo);
+        }
         return;
       }
 
@@ -1426,27 +1457,8 @@ export async function generateQuotationPDF(quotation: any, company: any, custome
         p1Logos.push(logo);
         segCount += itemSegCost;
       } else {
-        const take = Math.max(1, 4 - segCount);
-        const firstSegs = segs.slice(0, take);
-        const restSegs = segs.slice(take);
-        p1Items.push({
-          ...it,
-          flightLines: firstSegs,
-          bagAndIncLines: restSegs.length === 0 ? it.bagAndIncLines : [],
-          fullText: [it.title, ...firstSegs].join('\n'),
-        });
-        p1Logos.push(logo);
-        segCount = 4;
-
-        if (restSegs.length > 0 || (it.bagAndIncLines && it.bagAndIncLines.length > 0)) {
-          p2Items.push({
-            ...it,
-            idx: `${it.idx} (cont.)`,
-            flightLines: restSegs,
-            fullText: [it.title, ...restSegs, ...(it.bagAndIncLines || [])].join('\n'),
-          });
-          p2Logos.push(logo);
-        }
+        p2Items.push(it);
+        p2Logos.push(logo);
       }
     });
 
@@ -1554,10 +1566,12 @@ export async function generateQuotationPDF(quotation: any, company: any, custome
               doc.text(routeStr, textX + 40, curY);
               doc.text(depStr, textX + 58, curY);
               doc.text(arrStr, textX + 72, curY);
+              curY += 4.5;
             } else {
-              doc.text(fl, textX, curY);
+              const wrapped = doc.splitTextToSize(fl, 96);
+              doc.text(wrapped, textX, curY);
+              curY += wrapped.length * 4.3;
             }
-            curY += 4.5;
           });
 
           if (itemInfo.bagAndIncLines.length > 0) {
@@ -1588,7 +1602,11 @@ export async function generateQuotationPDF(quotation: any, company: any, custome
     renderQuoteItemsTable(qP2Items, qP2Logos, 18);
   }
 
-  const finalY = (doc as any).lastAutoTable.finalY + 3;
+  let finalY = (doc as any).lastAutoTable.finalY + 3;
+  if (finalY > 232) {
+    doc.addPage();
+    finalY = 20;
+  }
 
   // 6. Subtotal & Total Block (hidden if hideTotalOnPdf is enabled)
   let totalBoxY = finalY;
@@ -1670,11 +1688,11 @@ export async function generateQuotationPDF(quotation: any, company: any, custome
     doc.setLineWidth(0.35);
     doc.line(14, 270, 196, 270);
 
-    // Page 1 number (right below divider line)
+    // Page number (right below divider line)
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(7);
     doc.setTextColor(110, 110, 110);
-    doc.text('1', 196, 274.5, { align: 'right' });
+    doc.text(String(doc.getNumberOfPages()), 196, 274.5, { align: 'right' });
 
     // Official Branded Footer Strip (Swish, Visa, Mastercard, Handelsbanken/Website, IATA Accredited Agent)
     try {

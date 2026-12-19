@@ -58,6 +58,7 @@ function QuotationsContent() {
     }
     return [];
   });
+  const [invoicesList, setInvoicesList] = useState<any[]>([]);
 
   const [loading, setLoading] = useState<boolean>(() => {
     if (typeof window !== 'undefined' && selectedCompany?._id) {
@@ -107,8 +108,12 @@ function QuotationsContent() {
 
   const loadCustomers = async () => {
     if (!selectedCompany?._id) return;
-    const res = await fetchApi(`/api/customers?companyId=${selectedCompany._id}&limit=200`);
-    if (res.success) setCustomers(res.data?.customers || []);
+    const [custRes, invRes] = await Promise.all([
+      fetchApi(`/api/customers?companyId=${selectedCompany._id}&limit=200`),
+      fetchApi(`/api/invoices?companyId=ALL`),
+    ]);
+    if (custRes.success) setCustomers(custRes.data?.customers || []);
+    if (invRes.success) setInvoicesList(Array.isArray(invRes.data) ? invRes.data : []);
   };
 
   useEffect(() => {
@@ -739,7 +744,7 @@ function QuotationsContent() {
                     <tr>
                       <th className="p-4">Date</th>
                       <th className="p-4">Quote Number</th>
-                      <th className="p-4">Reference Number</th>
+                      <th className="p-4">Invoice #</th>
                       <th className="p-4">Customer Name</th>
                       <th className="p-4 text-center">Status</th>
                       <th className="p-4 text-right">Amount</th>
@@ -787,7 +792,20 @@ function QuotationsContent() {
                               </span>
                             </td>
                             <td className="p-4 font-mono text-slate-600 dark:text-slate-400 whitespace-nowrap">
-                              {q.referenceNumber || '-'}
+                              {(() => {
+                                const linkedInv = invoicesList.find(
+                                  (inv) =>
+                                    (q.convertedInvoiceId && String(inv._id) === String(q.convertedInvoiceId)) ||
+                                    (inv.quotationId && String(inv.quotationId) === String(q._id))
+                                );
+                                return linkedInv?.invoiceNumber ? (
+                                  <span className="font-bold text-emerald-600 dark:text-emerald-400">
+                                    {linkedInv.invoiceNumber}
+                                  </span>
+                                ) : (
+                                  '-'
+                                );
+                              })()}
                             </td>
                             <td className="p-4 font-semibold text-slate-900 dark:text-slate-100">
                               {displayCustomerName}
