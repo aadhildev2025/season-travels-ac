@@ -396,7 +396,7 @@ export default function InvoicesPage() {
           .filter((i: number) => !alreadyPaid.has(i));
         setSelectedVendorItemIndices(remaining);
       }
-      setNotification('✓ Vendor payment recorded & added to Purchase Bills!');
+      setNotification('✓ Vendor payment recorded & added to Bills!');
       setTimeout(() => setNotification(''), 3500);
       loadInvoices();
     } else {
@@ -1567,7 +1567,7 @@ export default function InvoicesPage() {
 
                                 return (
                                   <tr key={i} className="hover:bg-slate-50/50">
-                                    <td className="p-3.5 space-y-1.5">
+                                    <td className="p-3.5 space-y-1.5 align-top">
                                       <div className="flex items-start space-x-3">
                                         {anyHasLogo && (
                                           <div className="w-10 h-7 flex items-center justify-center shrink-0">
@@ -1607,11 +1607,11 @@ export default function InvoicesPage() {
                                         </div>
                                       </div>
                                     </td>
-                                  <td className="p-3.5 text-right font-mono text-slate-700">{it.quantity || 1}</td>
-                                  <td className="p-3.5 text-right font-mono text-slate-700">
+                                  <td className="p-3.5 text-right font-mono text-slate-700 align-top">{it.quantity || 1}</td>
+                                  <td className="p-3.5 text-right font-mono text-slate-700 align-top">
                                     {Number(it.rate || it.unitPrice || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
                                   </td>
-                                  <td className="p-3.5 text-right font-mono font-bold text-slate-900">
+                                  <td className="p-3.5 text-right font-mono font-bold text-slate-900 align-top">
                                     {Number(it.total || (it.unitPrice || 0) * (it.quantity || 1)).toLocaleString(undefined, { minimumFractionDigits: 2 })}
                                   </td>
                                 </tr>
@@ -1947,14 +1947,25 @@ export default function InvoicesPage() {
                             ) : null;
                           })()}
                         </div>
-                        <button
-                          type="button"
-                          disabled={savingVendorCost}
-                          onClick={() => handleSaveVendorCost(true)}
-                          className="px-4 py-2 border border-amber-300 dark:border-amber-700/60 bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 text-amber-700 dark:text-amber-300 font-semibold text-xs rounded-xl transition cursor-pointer whitespace-nowrap disabled:opacity-50"
-                        >
-                          {savingVendorCost ? 'Saving...' : 'Save Draft'}
-                        </button>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <button
+                            type="button"
+                            disabled={savingVendorCost}
+                            onClick={() => handleSaveVendorCost(true)}
+                            className="px-4 py-2 border border-amber-300 dark:border-amber-700/60 bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 text-amber-700 dark:text-amber-300 font-semibold text-xs rounded-xl transition cursor-pointer whitespace-nowrap disabled:opacity-50"
+                          >
+                            {savingVendorCost ? 'Saving...' : 'Save Draft'}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={savingVendorCost}
+                            onClick={() => handleSaveVendorCost(false)}
+                            className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs rounded-xl shadow-sm transition cursor-pointer whitespace-nowrap disabled:opacity-50 flex items-center space-x-1.5"
+                          >
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                            <span>{savingVendorCost ? 'Processing...' : 'Paid'}</span>
+                          </button>
+                        </div>
                       </div>
                     </>
                   )}

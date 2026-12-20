@@ -1240,6 +1240,7 @@ export async function generateQuotationPDF(quotation: any, company: any, custome
 
   const metaLabels = [
     { label: 'ESTIMATE DATE :', val: quotation.quotationDate || new Date().toISOString().slice(0, 10) },
+    { label: 'EXPIRE DATE :', val: quotation.validUntil || quotation.quotationDate || new Date().toISOString().slice(0, 10) },
     { label: 'SALES PERSON :', val: quotation.salesperson || 'Sheron' },
     {
       label: 'FARE VALIDITY :',

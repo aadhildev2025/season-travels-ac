@@ -596,10 +596,12 @@ function QuotationsContent() {
                           )}
                         </div>
 
-                        {/* Right: Date, Booking Ref, Sales Person, Quote Expiry */}
+                        {/* Right: Date, Expire Date, Booking Ref, Sales Person, Fare Validity */}
                         <div className="grid grid-cols-[auto_auto] gap-x-4 gap-y-2 text-xs font-mono justify-start sm:justify-end">
                           <span className="text-slate-500 text-right">DATE :</span>
                           <span className="font-bold text-slate-900 text-left">{selectedQuote.quotationDate}</span>
+                          <span className="text-slate-500 text-right">EXPIRE DATE :</span>
+                          <span className="font-bold text-slate-900 text-left">{selectedQuote.validUntil || '-'}</span>
                           <span className="text-slate-500 text-right">BOOKING RF. :</span>
                           <span className="font-bold text-slate-900 text-left">{bookingRef}</span>
                           <span className="text-slate-500 text-right">SALES PERSON :</span>
@@ -637,7 +639,7 @@ function QuotationsContent() {
 
                             return (
                               <tr key={i} className="hover:bg-slate-50/50">
-                                <td className="p-3.5 space-y-1.5">
+                                <td className="p-3.5 space-y-1.5 align-top">
                                   <div className="flex items-start space-x-3">
                                     {anyHasLogo && (
                                       <div className="w-10 h-7 flex items-center justify-center shrink-0">
@@ -677,11 +679,11 @@ function QuotationsContent() {
                                     </div>
                                   </div>
                                 </td>
-                                <td className="p-3.5 text-right font-mono text-slate-700">{it.quantity || 1}</td>
-                                <td className="p-3.5 text-right font-mono text-slate-700">
+                                <td className="p-3.5 text-right font-mono text-slate-700 align-top">{it.quantity || 1}</td>
+                                <td className="p-3.5 text-right font-mono text-slate-700 align-top">
                                   {Number(it.rate || it.baseFare || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
                                 </td>
-                                <td className="p-3.5 text-right font-mono font-bold text-slate-900">
+                                <td className="p-3.5 text-right font-mono font-bold text-slate-900 align-top">
                                   {Number(it.total || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
                                 </td>
                               </tr>
