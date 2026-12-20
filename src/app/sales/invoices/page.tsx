@@ -47,6 +47,12 @@ export default function InvoicesPage() {
   const [vendors, setVendors] = useState<any[]>([]);
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'OUTSTANDING' | 'DUE_TODAY' | 'DUE_30' | 'OVERDUE'>('ALL');
   const [countryFilter, setCountryFilter] = useState<string>('ALL');
+
+  useEffect(() => {
+    if (selectedCompany?.country) {
+      setCountryFilter(selectedCompany.country);
+    }
+  }, [selectedCompany?._id, selectedCompany?.country]);
   const [invoices, setInvoices] = useState<any[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [pendingInvoiceParam, setPendingInvoiceParam] = useState<string | null>(() => {

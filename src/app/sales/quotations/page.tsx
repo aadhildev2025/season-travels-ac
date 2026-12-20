@@ -110,7 +110,7 @@ function QuotationsContent() {
     if (!selectedCompany?._id) return;
     const [custRes, invRes] = await Promise.all([
       fetchApi(`/api/customers?companyId=${selectedCompany._id}&limit=200`),
-      fetchApi(`/api/invoices?companyId=ALL`),
+      fetchApi(`/api/invoices?companyId=${selectedCompany._id}`),
     ]);
     if (custRes.success) setCustomers(custRes.data?.customers || []);
     if (invRes.success) setInvoicesList(Array.isArray(invRes.data) ? invRes.data : []);

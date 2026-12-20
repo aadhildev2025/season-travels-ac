@@ -23,7 +23,7 @@ export async function GET(req: NextRequest) {
 
     await connectToDatabase();
 
-    const query: any = {};
+    const query: any = companyId && companyId !== 'ALL' ? { companyId } : {};
     if (search) {
       query.$or = [
         { fullName: { $regex: search, $options: 'i' } },

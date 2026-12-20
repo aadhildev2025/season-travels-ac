@@ -18,7 +18,7 @@ export async function GET(req: NextRequest) {
     }
 
     await connectToDatabase();
-    const query: any = {};
+    const query: any = companyId === 'ALL' ? {} : { companyId };
     const accounts = await ChartOfAccount.find(query).sort({ accountType: 1, accountCode: 1, accountName: 1 }).lean();
     return jsonSuccess(accounts);
   } catch (error: any) {

@@ -86,8 +86,8 @@ export default function CreditNotesPage() {
     }
     const [cnRes, invRes, custRes] = await Promise.all([
       fetchApi(url),
-      fetchApi(`/api/invoices?companyId=ALL`),
-      fetchApi(`/api/customers?companyId=ALL&limit=500`),
+      fetchApi(`/api/invoices?companyId=${selectedCompany._id}`),
+      fetchApi(`/api/customers?companyId=${selectedCompany._id}&limit=500`),
     ]);
     if (cnRes.success) {
       setCreditNotes(cnRes.data || []);
@@ -137,9 +137,11 @@ export default function CreditNotesPage() {
     setReason('');
     setError('');
     setModalOpen(true);
-    fetchApi('/api/invoices?companyId=ALL').then((res) => {
-      if (res.success && Array.isArray(res.data)) setInvoices(res.data);
-    });
+    if (selectedCompany?._id) {
+      fetchApi(`/api/invoices?companyId=${selectedCompany._id}`).then((res) => {
+        if (res.success && Array.isArray(res.data)) setInvoices(res.data);
+      });
+    }
   };
 
   const matchingInvoices = lookupQuery.trim()

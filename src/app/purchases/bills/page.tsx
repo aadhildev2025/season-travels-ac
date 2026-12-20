@@ -311,7 +311,7 @@ function BillsContent() {
     const [billsRes, vendorsRes, invRes] = await Promise.all([
       fetchApi<IBill[]>(billsUrl),
       fetchApi<{ vendors: IVendor[] } | IVendor[]>(`/api/vendors?companyId=${compId}`),
-      fetchApi<any[]>(`/api/invoices?companyId=ALL`),
+      fetchApi<any[]>(`/api/invoices?companyId=${compId}`),
     ]);
 
     const invList = invRes.success && Array.isArray(invRes.data) ? invRes.data : [];

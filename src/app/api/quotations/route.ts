@@ -66,7 +66,7 @@ export async function GET(req: NextRequest) {
       return jsonSuccess({ quotationNumber });
     }
 
-    const query: any = {};
+    const query: any = companyId && companyId !== 'ALL' ? { companyId } : {};
     if (financialYearId && financialYearId !== 'ALL') {
       query.financialYearId = financialYearId;
     }
