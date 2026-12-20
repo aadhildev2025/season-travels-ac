@@ -955,13 +955,19 @@ function QuotationsContent() {
           onClose={() => setEmailModalQuote(null)}
           documentLabel={emailModalQuote.quotationNumber || 'Quotation'}
           documentFilename={`${emailModalQuote.quotationNumber || 'Quotation'}.pdf`}
-          defaultTo={
-            emailModalQuote.customerEmail ||
-            customers.find(
-              (c) => c.customerId === emailModalQuote.customerId || c._id === emailModalQuote.customerId
-            )?.email ||
-            ''
-          }
+          defaultTo={(() => {
+            const cust = customers.find(
+              (c) =>
+                c.customerId === emailModalQuote.customerId ||
+                c._id === emailModalQuote.customerId ||
+                (emailModalQuote.customerName &&
+                  (c.displayName === emailModalQuote.customerName || c.fullName === emailModalQuote.customerName))
+            );
+            const isValid = (e?: string) => Boolean(e && e.includes('@') && e !== 'customer@season.local');
+            if (isValid(cust?.email)) return cust.email;
+            if (isValid(emailModalQuote.customerEmail)) return emailModalQuote.customerEmail;
+            return '';
+          })()}
           defaultSubject={`Quotation ${emailModalQuote.quotationNumber} - ${selectedCompany?.name || 'Season Travels'}`}
           sending={sendingEmail}
           onSend={handleSubmitQuotationEmail}

@@ -2507,13 +2507,19 @@ export default function InvoicesPage() {
               onClose={() => setEmailModalInvoice(null)}
               documentLabel={emailModalInvoice.invoiceNumber || 'Invoice'}
               documentFilename={`${emailModalInvoice.invoiceNumber || 'Invoice'}.pdf`}
-              defaultTo={
-                emailModalInvoice.customerEmail ||
-                customers.find(
-                  (c) => c.customerId === emailModalInvoice.customerId || c._id === emailModalInvoice.customerId
-                )?.email ||
-                ''
-              }
+              defaultTo={(() => {
+                const cust = customers.find(
+                  (c) =>
+                    c.customerId === emailModalInvoice.customerId ||
+                    c._id === emailModalInvoice.customerId ||
+                    (emailModalInvoice.customerName &&
+                      (c.displayName === emailModalInvoice.customerName || c.fullName === emailModalInvoice.customerName))
+                );
+                const isValid = (e?: string) => Boolean(e && e.includes('@') && e !== 'customer@season.local');
+                if (isValid(cust?.email)) return cust.email;
+                if (isValid(emailModalInvoice.customerEmail)) return emailModalInvoice.customerEmail;
+                return '';
+              })()}
               defaultSubject={`Receipt / Invoice ${emailModalInvoice.invoiceNumber} - ${selectedCompany?.name || 'Season Travels'}`}
               sending={sendingEmailId === emailModalInvoice._id}
               onSend={handleSubmitInvoiceEmail}

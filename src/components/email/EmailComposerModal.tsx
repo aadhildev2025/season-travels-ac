@@ -197,134 +197,137 @@ export function EmailComposerModal({
             </button>
           </div>
         ) : (
-          <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-5 space-y-3">
-            {error && (
-              <div className="p-2.5 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-600 dark:text-rose-400 text-xs rounded-xl">
-                {error}
-              </div>
-            )}
+          <form onSubmit={handleSubmit} className="flex-1 min-h-0 flex flex-col">
+            <div className="flex-1 min-h-0 overflow-y-auto p-5 space-y-3">
+              {error && (
+                <div className="p-2.5 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-600 dark:text-rose-400 text-xs rounded-xl">
+                  {error}
+                </div>
+              )}
 
-            <div>
-              <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                To *
-              </label>
-              <input
-                type="text"
-                required
-                value={to}
-                onChange={(e) => setTo(e.target.value)}
-                placeholder="customer@example.com"
-                className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500"
-              />
-            </div>
-
-            <div className="grid grid-cols-2 gap-2.5">
               <div>
                 <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  CC
+                  To *
                 </label>
                 <input
                   type="text"
-                  value={cc}
-                  onChange={(e) => setCc(e.target.value)}
-                  placeholder="Optional CC"
+                  required
+                  value={to}
+                  onChange={(e) => setTo(e.target.value)}
+                  placeholder="customer@example.com"
                   className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500"
                 />
               </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    CC
+                  </label>
+                  <input
+                    type="text"
+                    value={cc}
+                    onChange={(e) => setCc(e.target.value)}
+                    placeholder="Optional CC"
+                    className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    BCC
+                  </label>
+                  <input
+                    type="text"
+                    value={bcc}
+                    onChange={(e) => setBcc(e.target.value)}
+                    placeholder="Optional BCC"
+                    className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500"
+                  />
+                </div>
+              </div>
+
               <div>
                 <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  BCC
+                  Subject *
                 </label>
                 <input
                   type="text"
-                  value={bcc}
-                  onChange={(e) => setBcc(e.target.value)}
-                  placeholder="Optional BCC"
-                  className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500"
+                  required
+                  value={subject}
+                  onChange={(e) => setSubject(e.target.value)}
+                  className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs font-semibold text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500"
                 />
               </div>
-            </div>
 
-            <div>
-              <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                Subject *
-              </label>
-              <input
-                type="text"
-                required
-                value={subject}
-                onChange={(e) => setSubject(e.target.value)}
-                className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs font-semibold text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500"
-              />
-            </div>
-
-            <div>
-              <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                Message
-              </label>
-              <textarea
-                rows={8}
-                value={bodyText}
-                onChange={(e) => setBodyText(e.target.value)}
-                className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-slate-900 dark:text-slate-100 leading-relaxed focus:outline-none focus:border-sky-500 font-sans"
-              />
-            </div>
-
-            {/* Attachments */}
-            <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1">
-                  <Paperclip className="w-3.5 h-3.5 text-sky-500" />
-                  <span>Attachments</span>
-                </span>
-                <label className="px-2.5 py-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 text-sky-600 dark:text-sky-400 text-[11px] font-semibold rounded-lg flex items-center gap-1 cursor-pointer transition">
-                  <Paperclip className="w-3 h-3" />
-                  <span>Attach File</span>
-                  <input
-                    type="file"
-                    multiple
-                    accept=".pdf,.png,.jpg,.jpeg,.doc,.docx,.xls,.xlsx"
-                    onChange={handleFilePick}
-                    className="hidden"
-                  />
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  Message
                 </label>
+                <textarea
+                  rows={7}
+                  value={bodyText}
+                  onChange={(e) => setBodyText(e.target.value)}
+                  className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-slate-900 dark:text-slate-100 leading-relaxed focus:outline-none focus:border-sky-500 font-sans"
+                />
               </div>
 
-              <div className="flex flex-wrap gap-1.5">
-                <label className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-sky-50 dark:bg-sky-950/50 border border-sky-200 dark:border-sky-800 text-[11px] font-semibold text-sky-700 dark:text-sky-300 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={includeDocumentPdf}
-                    onChange={(e) => setIncludeDocumentPdf(e.target.checked)}
-                    className="rounded border-sky-400 text-sky-600 focus:ring-sky-500"
-                  />
-                  <FileText className="w-3 h-3" />
-                  <span>{documentFilename}</span>
-                </label>
+              {/* Attachments */}
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1">
+                    <Paperclip className="w-3.5 h-3.5 text-sky-500" />
+                    <span>Attachments</span>
+                  </span>
+                  <label className="px-2.5 py-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 text-sky-600 dark:text-sky-400 text-[11px] font-semibold rounded-lg flex items-center gap-1 cursor-pointer transition">
+                    <Paperclip className="w-3 h-3" />
+                    <span>Attach File</span>
+                    <input
+                      type="file"
+                      multiple
+                      accept=".pdf,.png,.jpg,.jpeg,.doc,.docx,.xls,.xlsx"
+                      onChange={handleFilePick}
+                      className="hidden"
+                    />
+                  </label>
+                </div>
 
-                {extraAttachments.map((att, idx) => (
-                  <div
-                    key={`${att.filename}-${idx}`}
-                    className="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] text-slate-700 dark:text-slate-200"
-                  >
-                    <FileText className="w-3 h-3 text-slate-400" />
-                    <span className="max-w-[150px] truncate">{att.filename}</span>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setExtraAttachments((prev) => prev.filter((_, i) => i !== idx))
-                      }
-                      className="text-rose-500 hover:text-rose-600 cursor-pointer"
-                      title="Remove attachment"
+                <div className="flex flex-wrap gap-1.5">
+                  <label className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-sky-50 dark:bg-sky-950/50 border border-sky-200 dark:border-sky-800 text-[11px] font-semibold text-sky-700 dark:text-sky-300 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={includeDocumentPdf}
+                      onChange={(e) => setIncludeDocumentPdf(e.target.checked)}
+                      className="rounded border-sky-400 text-sky-600 focus:ring-sky-500"
+                    />
+                    <FileText className="w-3 h-3" />
+                    <span>{documentFilename}</span>
+                  </label>
+
+                  {extraAttachments.map((att, idx) => (
+                    <div
+                      key={`${att.filename}-${idx}`}
+                      className="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] text-slate-700 dark:text-slate-200"
                     >
-                      <Trash2 className="w-3 h-3" />
-                    </button>
-                  </div>
-                ))}
+                      <FileText className="w-3 h-3 text-slate-400" />
+                      <span className="max-w-[150px] truncate">{att.filename}</span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setExtraAttachments((prev) => prev.filter((_, i) => i !== idx))
+                        }
+                        className="text-rose-500 hover:text-rose-600 cursor-pointer"
+                        title="Remove attachment"
+                      >
+                        <Trash2 className="w-3 h-3" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
               </div>
             </div>
 
-            <div className="flex items-center justify-end gap-2 pt-1">
+            {/* Pinned Footer */}
+            <div className="px-5 py-3.5 border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center justify-end gap-2 shrink-0">
               <button
                 type="button"
                 onClick={onClose}
