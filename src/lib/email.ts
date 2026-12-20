@@ -35,22 +35,26 @@ interface EmailOptions {
 
 export async function sendEmail(options: EmailOptions): Promise<{ success: boolean; error?: string }> {
   try {
-    if (!options.to || !options.to.includes('@')) {
+    const cleanTo = String(options.to || '').replace(/;/g, ',').trim();
+    const cleanCc = options.cc ? String(options.cc).replace(/;/g, ',').trim() : undefined;
+    const cleanBcc = options.bcc ? String(options.bcc).replace(/;/g, ',').trim() : undefined;
+
+    if (!cleanTo || !cleanTo.includes('@')) {
       return { success: false, error: 'Invalid or missing recipient email address' };
     }
 
     const info = await transporter.sendMail({
       from: `"Season Travels" <${process.env.SMTP_USER || 'eu@seasontravels.com'}>`,
-      to: options.to,
-      cc: options.cc || undefined,
-      bcc: options.bcc || undefined,
+      to: cleanTo,
+      cc: cleanCc || undefined,
+      bcc: cleanBcc || undefined,
       replyTo: options.replyTo || process.env.SMTP_USER || 'eu@seasontravels.com',
       subject: options.subject,
       html: options.html,
       attachments: options.attachments,
     });
 
-    console.log(`[EMAIL] Sent to ${options.to} — messageId: ${info.messageId}`);
+    console.log(`[EMAIL] Sent to ${cleanTo} — messageId: ${info.messageId}`);
     return { success: true };
   } catch (error: any) {
     console.error(`[EMAIL] Failed to send to ${options.to}:`, error.message);

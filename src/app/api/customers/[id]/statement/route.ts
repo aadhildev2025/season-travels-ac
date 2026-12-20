@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import mongoose from 'mongoose';
 import { connectToDatabase } from '@/lib/db';
 import { Customer, Invoice, Payment, CreditNote, RefundNote, Company } from '@/models';
 import { verifyApiAuth, hasCompanyAccess, jsonError, jsonSuccess } from '@/lib/auth';
@@ -23,7 +24,18 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
 
     await connectToDatabase();
 
-    const customer = await Customer.findOne({ $or: [{ _id: customerId }, { customerId }] });
+    const customer = await Customer.findOne({
+      companyId,
+      $or: [
+        ...(mongoose.Types.ObjectId.isValid(customerId) ? [{ _id: customerId }] : []),
+        { customerId },
+      ],
+    }) || await Customer.findOne({
+      $or: [
+        ...(mongoose.Types.ObjectId.isValid(customerId) ? [{ _id: customerId }] : []),
+        { customerId },
+      ],
+    });
     if (!customer) return jsonError('Customer not found', 404);
 
     const company = await Company.findById(companyId);

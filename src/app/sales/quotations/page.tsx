@@ -220,10 +220,9 @@ function QuotationsContent() {
     if (res.success) {
       setTopNotification(`✓ Quotation ${emailModalQuote.quotationNumber} emailed to ${payload.to}`);
       setTimeout(() => setTopNotification(null), 3500);
-      setEmailModalQuote(null);
-    } else {
-      alert(res.error || 'Failed to send quotation email');
+      return { success: true };
     }
+    return { success: false, error: res.error || 'Failed to send quotation email' };
   };
 
   const handleShareQuotation = (q: any) => {

@@ -572,12 +572,11 @@ export default function InvoicesPage() {
       if (res.success) {
         setNotification(`✓ Invoice PDF successfully emailed to ${res.data?.recipient || payload.to}!`);
         setTimeout(() => setNotification(''), 4500);
-        setEmailModalInvoice(null);
-      } else {
-        alert(res.error || 'Failed to email invoice PDF. Please ensure customer email is provided.');
+        return { success: true };
       }
+      return { success: false, error: res.error || 'Failed to email invoice PDF. Please ensure customer email is provided.' };
     } catch (err: any) {
-      alert(`Error sending email: ${err.message}`);
+      return { success: false, error: `Error sending email: ${err.message}` };
     } finally {
       setSendingEmailId(null);
     }
