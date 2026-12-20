@@ -80,7 +80,6 @@ export function EmailComposerModal({
   const [includeDocumentPdf, setIncludeDocumentPdf] = useState(true);
   const [extraAttachments, setExtraAttachments] = useState<EmailExtraAttachment[]>([]);
   const [error, setError] = useState('');
-  const [sentSuccessTo, setSentSuccessTo] = useState<string | null>(null);
 
   useEffect(() => {
     if (open) {
@@ -92,7 +91,6 @@ export function EmailComposerModal({
       setIncludeDocumentPdf(true);
       setExtraAttachments([]);
       setError('');
-      setSentSuccessTo(null);
     }
   }, [open, defaultTo, defaultSubject]);
 
@@ -152,8 +150,8 @@ export function EmailComposerModal({
     });
     if (res && !res.success) {
       setError(res.error || 'Failed to send email. Please check recipient and try again.');
-    } else if (!res || res.success) {
-      setSentSuccessTo(to.trim());
+    } else {
+      onClose();
     }
   };
 
@@ -177,27 +175,7 @@ export function EmailComposerModal({
           </button>
         </div>
 
-        {sentSuccessTo ? (
-          <div className="p-6 text-center space-y-4">
-            <div className="w-12 h-12 rounded-full bg-emerald-100 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mx-auto">
-              <CheckCircle2 className="w-6 h-6" />
-            </div>
-            <div className="space-y-1">
-              <h4 className="text-sm font-bold text-slate-900 dark:text-white">Email Sent Successfully</h4>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                {documentLabel} was sent to <span className="font-semibold text-slate-800 dark:text-slate-200">{sentSuccessTo}</span>.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-5 py-2 bg-sky-500 hover:bg-sky-600 text-white text-xs font-bold rounded-xl transition cursor-pointer"
-            >
-              OK
-            </button>
-          </div>
-        ) : (
-          <form onSubmit={handleSubmit} className="flex-1 min-h-0 flex flex-col">
+        <form onSubmit={handleSubmit} className="flex-1 min-h-0 flex flex-col">
             <div className="flex-1 min-h-0 overflow-y-auto p-5 space-y-3">
               {error && (
                 <div className="p-2.5 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-600 dark:text-rose-400 text-xs rounded-xl">
@@ -354,7 +332,6 @@ export function EmailComposerModal({
               </button>
             </div>
           </form>
-        )}
       </div>
     </div>
   );
