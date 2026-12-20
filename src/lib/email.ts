@@ -3,6 +3,7 @@ import mongoose from 'mongoose';
 import { connectToDatabase } from '@/lib/db';
 import { Invoice, Company, Customer, Quotation, Payment } from '@/models';
 import { generateInvoicePDF } from '@/lib/pdf-generator';
+import { SEASON_TRAVELS_LOGO_BASE64 } from '@/lib/pdf-assets';
 
 const transporter = nodemailer.createTransport({
   host: process.env.SMTP_HOST || 'send.one.com',
@@ -25,8 +26,10 @@ interface EmailOptions {
     filename: string;
     content: Buffer | string;
     contentType?: string;
+    cid?: string;
   }>;
   cc?: string;
+  bcc?: string;
   replyTo?: string;
 }
 
@@ -39,7 +42,8 @@ export async function sendEmail(options: EmailOptions): Promise<{ success: boole
     const info = await transporter.sendMail({
       from: `"Season Travels" <${process.env.SMTP_USER || 'eu@seasontravels.com'}>`,
       to: options.to,
-      cc: options.cc,
+      cc: options.cc || undefined,
+      bcc: options.bcc || undefined,
       replyTo: options.replyTo || process.env.SMTP_USER || 'eu@seasontravels.com',
       subject: options.subject,
       html: options.html,
@@ -52,6 +56,112 @@ export async function sendEmail(options: EmailOptions): Promise<{ success: boole
     console.error(`[EMAIL] Failed to send to ${options.to}:`, error.message);
     return { success: false, error: error.message };
   }
+}
+
+export const DEFAULT_PASSENGER_EMAIL_BODY = `Dear Passenger!
+
+Online check-in for all flights opens 24 hours prior to departure.
+You will receive a digital boarding pass automatically after check-in to your E-mail.
+
+Baggage Split Rules
+
+* 40 KG Baggage Split Flexibility: You may split the 40 kg across multiple bags (e.g., two 20 kg bags or 25 kg + 15 kg)
+
+* 45 KG Baggage Split Flexibility: You may split the 45 kg across multiple bags (e.g 25 kg + 20 kg)
+
+* 46 KG Baggage Split Flexibility: You may split the 46 kg across multiple bags (e.g 26 kg + 20 kg)
+
+*Just make sure you have obtained an approved Electronic Travel Authorisation (ETA) VISA if you are travelling to a country that requires.
+
+*Please ensure that your passport is valid and meets the required validity period for your travel dates to avoid any travel complications.
+
+THANK YOU FOR CONTACTING US.
+
+Ticketing Team
++46 737887845   SWEDEN & DENMARK
++39 0599127871  ITALY
+
+Njalsgade 21F, 2  S 2300
+Copenhagen, Denmark
+www.seasontravels.com`;
+
+function escapeHtml(str: string): string {
+  return str
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+export function buildPassengerEmailHTML(bodyText: string): string {
+  const lines = String(bodyText || DEFAULT_PASSENGER_EMAIL_BODY).split('\n');
+  const formattedLines = lines
+    .map((raw) => {
+      const trimmed = raw.trim();
+      if (!trimmed) return '<div style="height: 12px;"></div>';
+
+      const escaped = escapeHtml(raw)
+        .replace(/(\+46\s?737887845)/g, '<a href="tel:+46737887845" style="color: #1d4ed8; text-decoration: underline;">$1</a>')
+        .replace(/(\+39\s?0599127871)/g, '<a href="tel:+390599127871" style="color: #1d4ed8; text-decoration: underline;">$1</a>')
+        .replace(/(www\.seasontravels\.com)/gi, '<a href="https://www.seasontravels.com" style="color: #1d4ed8; text-decoration: underline;">$1</a>')
+        .replace(/(Njalsgade 21F)/g, '<a href="https://maps.google.com/?q=Njalsgade+21F+Copenhagen" style="color: #1d4ed8; text-decoration: underline;">$1</a>');
+
+      if (/^Dear\s+/i.test(trimmed)) {
+        return `<div style="font-weight: 700; font-size: 14px; color: #0f172a; margin-bottom: 4px;">${escaped}</div>`;
+      }
+      if (/^Online check-in|^You will receive/i.test(trimmed)) {
+        return `<div style="font-weight: 700; font-size: 13.5px; color: #0f172a;">${escaped}</div>`;
+      }
+      if (/^Baggage Split Rules/i.test(trimmed)) {
+        return `<div style="font-weight: 700; font-size: 13.5px; color: #0f172a; margin-top: 6px; padding-left: 12px;">${escaped}</div>`;
+      }
+      if (/^THANK YOU FOR CONTACTING US/i.test(trimmed)) {
+        return `<div style="font-weight: 700; font-size: 13.5px; color: #1e1b4b; text-transform: uppercase; margin-top: 10px; margin-bottom: 6px;">${escaped}</div>`;
+      }
+      const boldPrefix = escaped.replace(
+        /^(\*\s*\d+\s*KG\s*Baggage Split Flexibility:)/i,
+        '<strong>$1</strong>'
+      );
+      if (/^\*(Just make sure|Please ensure)/i.test(trimmed)) {
+        return `<div style="font-weight: 700; font-size: 12.5px; color: #0f172a; margin: 4px 0;">${boldPrefix}</div>`;
+      }
+      return `<div style="font-size: 12.5px; color: #1e293b; line-height: 1.55;">${boldPrefix}</div>`;
+    })
+    .join('');
+
+  return `
+    <div style="font-family: Arial, Helvetica, sans-serif; color: #0f172a; max-width: 720px; margin: 0 auto; padding: 20px; background: #ffffff;">
+      ${formattedLines}
+      <div style="margin-top: 20px;">
+        <img src="cid:seasontravels_logo" alt="SEASON TRAVELS" style="height: 32px; width: auto; display: block;" />
+      </div>
+    </div>
+  `;
+}
+
+export function getLogoCidAttachment() {
+  const base64 = SEASON_TRAVELS_LOGO_BASE64.replace(/^data:image\/\w+;base64,/, '');
+  return {
+    filename: 'season-travels-logo.png',
+    content: Buffer.from(base64, 'base64'),
+    contentType: 'image/png',
+    cid: 'seasontravels_logo',
+  };
+}
+
+export function parseExtraEmailAttachments(
+  extraAttachments?: Array<{ filename: string; contentBase64: string; contentType?: string }>
+) {
+  if (!Array.isArray(extraAttachments)) return [];
+  return extraAttachments
+    .filter((att) => att?.filename && att?.contentBase64)
+    .map((att) => {
+      const cleanBase64 = String(att.contentBase64).replace(/^data:[^;]+;base64,/, '');
+      return {
+        filename: att.filename,
+        content: Buffer.from(cleanBase64, 'base64'),
+        contentType: att.contentType || 'application/octet-stream',
+      };
+    });
 }
 
 /**

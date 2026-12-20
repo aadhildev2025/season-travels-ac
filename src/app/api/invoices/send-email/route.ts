@@ -4,7 +4,15 @@ import { connectToDatabase } from '@/lib/db';
 import { Invoice, Company, Customer, Quotation, Payment } from '@/models';
 import { verifyApiAuth, hasCompanyAccess, jsonError, jsonSuccess } from '@/lib/auth';
 import { recordAuditLog } from '@/lib/audit';
-import { sendEmail, buildInvoicePaidEmailHTML, buildInvoiceIssuedEmailHTML, sendPaidInvoiceEmail } from '@/lib/email';
+import {
+  sendEmail,
+  buildInvoicePaidEmailHTML,
+  buildInvoiceIssuedEmailHTML,
+  buildPassengerEmailHTML,
+  getLogoCidAttachment,
+  parseExtraEmailAttachments,
+  sendPaidInvoiceEmail,
+} from '@/lib/email';
 import { generateInvoicePDF } from '@/lib/pdf-generator';
 
 export async function POST(req: NextRequest) {
@@ -13,7 +21,16 @@ export async function POST(req: NextRequest) {
     if (!auth) return jsonError('Unauthorized', 401);
 
     const body = await req.json();
-    const { invoiceId, email: overrideEmail } = body;
+    const {
+      invoiceId,
+      email: overrideEmail,
+      cc,
+      bcc,
+      subject: customSubject,
+      bodyText,
+      extraAttachments,
+      includeDocumentPdf = true,
+    } = body;
 
     if (!invoiceId) {
       return jsonError('invoiceId parameter is required', 400);
@@ -30,60 +47,76 @@ export async function POST(req: NextRequest) {
       return jsonError('Forbidden: No access to this company', 403);
     }
 
-    // If an override email is provided, send to that email
-    if (overrideEmail && overrideEmail.includes('@')) {
-      const [company, customer, quotation, payments] = await Promise.all([
-        Company.findById(invoice.companyId).lean(),
-        Customer.findOne({
-          $or: [
-            { customerId: invoice.customerId },
-            ...(mongoose.Types.ObjectId.isValid(invoice.customerId) ? [{ _id: invoice.customerId }] : []),
-          ],
-        }).lean(),
-        invoice.quotationId ? Quotation.findById(invoice.quotationId).lean() : null,
-        Payment.find({ invoiceId: invoice._id.toString() }).lean(),
-      ]);
+    const [company, customer, quotation, payments] = await Promise.all([
+      Company.findById(invoice.companyId).lean(),
+      Customer.findOne({
+        $or: [
+          { customerId: invoice.customerId },
+          ...(mongoose.Types.ObjectId.isValid(invoice.customerId) ? [{ _id: invoice.customerId }] : []),
+        ],
+      }).lean(),
+      invoice.quotationId ? Quotation.findById(invoice.quotationId).lean() : null,
+      Payment.find({ invoiceId: invoice._id.toString() }).lean(),
+    ]);
+
+    const recipientEmail =
+      (overrideEmail && overrideEmail.includes('@') ? overrideEmail.trim() : '') ||
+      (customer?.email || invoice.customerEmail || '').trim();
+
+    if (overrideEmail !== undefined || bodyText !== undefined || cc !== undefined || bcc !== undefined) {
+      if (!recipientEmail || !recipientEmail.includes('@')) {
+        return jsonError('Valid recipient email address is required', 400);
+      }
 
       const custForPdf = {
         displayName: customer?.displayName || customer?.fullName || invoice.customerName || quotation?.customerName || invoice.customerId,
         fullName: customer?.fullName || customer?.displayName || invoice.customerName || quotation?.customerName || invoice.customerId,
-        email: overrideEmail,
+        email: recipientEmail,
         mobile: customer?.mobile || invoice.customerMobile || quotation?.customerMobile || '',
         companyName: customer?.companyName || '',
         address: customer?.address || '',
       };
 
-      let pdfBuffer: Buffer | null = null;
-      try {
-        const doc = await generateInvoicePDF(invoice, company, custForPdf, quotation, payments);
-        if (doc) {
-          const arrayBuffer = doc.output('arraybuffer');
-          pdfBuffer = Buffer.from(arrayBuffer);
+      const attachments: any[] = [];
+      if (includeDocumentPdf) {
+        try {
+          const doc = await generateInvoicePDF(invoice, company, custForPdf, quotation, payments);
+          if (doc) {
+            const arrayBuffer = doc.output('arraybuffer');
+            attachments.push({
+              filename: `${invoice.invoiceNumber || 'Invoice'}.pdf`,
+              content: Buffer.from(arrayBuffer),
+              contentType: 'application/pdf',
+            });
+          }
+        } catch (pdfErr: any) {
+          console.error(`[EMAIL] Failed to generate PDF for invoice ${invoice.invoiceNumber}:`, pdfErr?.message);
         }
-      } catch (pdfErr: any) {
-        console.error(`[EMAIL] Failed to generate PDF for invoice ${invoice.invoiceNumber}:`, pdfErr?.message);
       }
 
+      attachments.push(...parseExtraEmailAttachments(extraAttachments));
+
       const isPaid = invoice.paymentStatus === 'PAID' || Number(invoice.outstandingAmount) <= 0;
-      const html = isPaid
+      const html = bodyText
+        ? buildPassengerEmailHTML(bodyText)
+        : isPaid
         ? buildInvoicePaidEmailHTML(invoice, company, custForPdf)
         : buildInvoiceIssuedEmailHTML(invoice, company, custForPdf);
-      const subject = isPaid
-        ? `Paid Invoice & Receipt: ${invoice.invoiceNumber} - Season Travels`
-        : `Invoice ${invoice.invoiceNumber} - Season Travels`;
 
-      const attachments = pdfBuffer
-        ? [
-            {
-              filename: `${invoice.invoiceNumber || 'Invoice'}.pdf`,
-              content: pdfBuffer,
-              contentType: 'application/pdf',
-            },
-          ]
-        : [];
+      if (bodyText) {
+        attachments.push(getLogoCidAttachment());
+      }
+
+      const subject =
+        (customSubject && String(customSubject).trim()) ||
+        (isPaid
+          ? `Paid Invoice & Receipt: ${invoice.invoiceNumber} - Season Travels`
+          : `Invoice ${invoice.invoiceNumber} - Season Travels`);
 
       const sendRes = await sendEmail({
-        to: overrideEmail,
+        to: recipientEmail,
+        cc: cc ? String(cc).trim() : undefined,
+        bcc: bcc ? String(bcc).trim() : undefined,
         subject,
         html,
         attachments,
@@ -100,10 +133,10 @@ export async function POST(req: NextRequest) {
         action: 'EMAIL_INVOICE_PDF',
         module: 'INVOICING',
         recordId: invoice._id.toString(),
-        newValues: { invoiceNumber: invoice.invoiceNumber, sentTo: overrideEmail },
+        newValues: { invoiceNumber: invoice.invoiceNumber, sentTo: recipientEmail, cc },
       });
 
-      return jsonSuccess({ message: `Invoice PDF sent to ${overrideEmail}`, recipient: overrideEmail });
+      return jsonSuccess({ message: `Invoice PDF sent to ${recipientEmail}`, recipient: recipientEmail });
     }
 
     // Default: use sendPaidInvoiceEmail

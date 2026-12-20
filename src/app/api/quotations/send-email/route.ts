@@ -4,7 +4,12 @@ import { connectToDatabase } from '@/lib/db';
 import { Quotation, Company, Customer } from '@/models';
 import { verifyApiAuth, hasCompanyAccess, jsonError, jsonSuccess } from '@/lib/auth';
 import { recordAuditLog } from '@/lib/audit';
-import { sendEmail } from '@/lib/email';
+import {
+  sendEmail,
+  buildPassengerEmailHTML,
+  getLogoCidAttachment,
+  parseExtraEmailAttachments,
+} from '@/lib/email';
 import { generateQuotationPDF } from '@/lib/pdf-generator';
 
 export async function POST(req: NextRequest) {
@@ -13,7 +18,16 @@ export async function POST(req: NextRequest) {
     if (!auth) return jsonError('Unauthorized', 401);
 
     const body = await req.json();
-    const { quotationId, email: overrideEmail } = body;
+    const {
+      quotationId,
+      email: overrideEmail,
+      cc,
+      bcc,
+      subject: customSubject,
+      bodyText,
+      extraAttachments,
+      includeDocumentPdf = true,
+    } = body;
 
     if (!quotationId) {
       return jsonError('quotationId parameter is required', 400);
@@ -58,16 +72,24 @@ export async function POST(req: NextRequest) {
       address: customer?.address || '',
     };
 
-    let pdfBuffer: Buffer | null = null;
-    try {
-      const doc = await generateQuotationPDF(quotation, company, custForPdf);
-      if (doc) {
-        const arrayBuffer = doc.output('arraybuffer');
-        pdfBuffer = Buffer.from(arrayBuffer);
+    const attachments: any[] = [];
+    if (includeDocumentPdf) {
+      try {
+        const doc = await generateQuotationPDF(quotation, company, custForPdf);
+        if (doc) {
+          const arrayBuffer = doc.output('arraybuffer');
+          attachments.push({
+            filename: `${quotation.quotationNumber || 'Quotation'}.pdf`,
+            content: Buffer.from(arrayBuffer),
+            contentType: 'application/pdf',
+          });
+        }
+      } catch (pdfErr: any) {
+        console.error(`[EMAIL] Failed to generate PDF for quotation ${quotation.quotationNumber}:`, pdfErr?.message);
       }
-    } catch (pdfErr: any) {
-      console.error(`[EMAIL] Failed to generate PDF for quotation ${quotation.quotationNumber}:`, pdfErr?.message);
     }
+
+    attachments.push(...parseExtraEmailAttachments(extraAttachments));
 
     const companyName = company?.name || 'Season Travels';
     const currency = quotation.currency || company?.defaultCurrency || 'SEK';
@@ -76,7 +98,9 @@ export async function POST(req: NextRequest) {
       maximumFractionDigits: 2,
     });
 
-    const html = `
+    const html = bodyText
+      ? buildPassengerEmailHTML(bodyText)
+      : `
       <div style="font-family: Arial, sans-serif; color: #1e293b; max-width: 600px; margin: 0 auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 12px;">
         <h2 style="color: #0284c7; margin: 0 0 12px;">Flight Quotation ${quotation.quotationNumber}</h2>
         <p style="font-size: 14px; line-height: 1.6;">Dear ${custForPdf.displayName},</p>
@@ -93,19 +117,17 @@ export async function POST(req: NextRequest) {
       </div>
     `;
 
+    if (bodyText) {
+      attachments.push(getLogoCidAttachment());
+    }
+
     const sendRes = await sendEmail({
       to: recipientEmail,
-      subject: `Quotation ${quotation.quotationNumber} - ${companyName}`,
+      cc: cc ? String(cc).trim() : undefined,
+      bcc: bcc ? String(bcc).trim() : undefined,
+      subject: (customSubject && String(customSubject).trim()) || `Quotation ${quotation.quotationNumber} - ${companyName}`,
       html,
-      attachments: pdfBuffer
-        ? [
-            {
-              filename: `${quotation.quotationNumber || 'Quotation'}.pdf`,
-              content: pdfBuffer,
-              contentType: 'application/pdf',
-            },
-          ]
-        : [],
+      attachments,
     });
 
     if (!sendRes.success) {

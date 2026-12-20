@@ -10,6 +10,7 @@ import { CountryFlag } from '@/components/ui/CountryFlag';
 import { fetchApi, getCachedData, hasCachedApiData, withBasePath } from '@/lib/client-api';
 import { generateQuotationPDF, extractPNR } from '@/lib/pdf-generator';
 import { getAirlineLogoUrl, getCompanyInvoicePrefix } from '@/lib/countries';
+import { EmailComposerModal, EmailComposePayload } from '@/components/email/EmailComposerModal';
 import {
   FileText,
   Plus,
@@ -193,26 +194,33 @@ function QuotationsContent() {
   };
 
   const [sendingEmail, setSendingEmail] = useState(false);
+  const [emailModalQuote, setEmailModalQuote] = useState<any | null>(null);
 
-  const handleSendQuotationEmail = async (q: any) => {
-    const cust = customers.find(
-      (c) => c.customerId === q.customerId || c._id === q.customerId
-    );
-    const defaultEmail = q.customerEmail || cust?.email || '';
-    const recipient = window.prompt(
-      `Enter recipient email for Quotation ${q.quotationNumber}:`,
-      defaultEmail
-    );
-    if (!recipient || !recipient.trim()) return;
+  const handleSendQuotationEmail = (q: any) => {
+    setEmailModalQuote(q);
+  };
+
+  const handleSubmitQuotationEmail = async (payload: EmailComposePayload) => {
+    if (!emailModalQuote?._id) return;
     setSendingEmail(true);
     const res = await fetchApi('/api/quotations/send-email', {
       method: 'POST',
-      body: JSON.stringify({ quotationId: q._id, email: recipient.trim() }),
+      body: JSON.stringify({
+        quotationId: emailModalQuote._id,
+        email: payload.to,
+        cc: payload.cc,
+        bcc: payload.bcc,
+        subject: payload.subject,
+        bodyText: payload.bodyText,
+        includeDocumentPdf: payload.includeDocumentPdf,
+        extraAttachments: payload.extraAttachments,
+      }),
     });
     setSendingEmail(false);
     if (res.success) {
-      setTopNotification(`✓ Quotation ${q.quotationNumber} emailed to ${recipient.trim()}`);
+      setTopNotification(`✓ Quotation ${emailModalQuote.quotationNumber} emailed to ${payload.to}`);
       setTimeout(() => setTopNotification(null), 3500);
+      setEmailModalQuote(null);
     } else {
       alert(res.error || 'Failed to send quotation email');
     }
@@ -940,6 +948,25 @@ function QuotationsContent() {
             </form>
           </div>
         </div>
+      )}
+
+      {emailModalQuote && (
+        <EmailComposerModal
+          open={Boolean(emailModalQuote)}
+          onClose={() => setEmailModalQuote(null)}
+          documentLabel={emailModalQuote.quotationNumber || 'Quotation'}
+          documentFilename={`${emailModalQuote.quotationNumber || 'Quotation'}.pdf`}
+          defaultTo={
+            emailModalQuote.customerEmail ||
+            customers.find(
+              (c) => c.customerId === emailModalQuote.customerId || c._id === emailModalQuote.customerId
+            )?.email ||
+            ''
+          }
+          defaultSubject={`Quotation ${emailModalQuote.quotationNumber} - ${selectedCompany?.name || 'Season Travels'}`}
+          sending={sendingEmail}
+          onSend={handleSubmitQuotationEmail}
+        />
       )}
     </div>
   );
