@@ -46,7 +46,7 @@ export default function InvoicesPage() {
   const [payments, setPayments] = useState<any[]>([]);
   const [vendors, setVendors] = useState<any[]>([]);
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'OUTSTANDING' | 'DUE_TODAY' | 'DUE_30' | 'OVERDUE'>('ALL');
-  const [countryFilter, setCountryFilter] = useState<string>('ALL');
+  const [countryFilter, setCountryFilter] = useState<string>(() => selectedCompany?.country || 'Sweden');
 
   useEffect(() => {
     if (selectedCompany?.country) {
@@ -443,15 +443,6 @@ export default function InvoicesPage() {
 
   useEffect(() => {
     setIsMounted(true);
-    // Instant populate from cache on client mount
-    const cached = getCachedData('/api/invoices?companyId=ALL');
-    if (Array.isArray(cached) && cached.length > 0) {
-      setInvoices(cached);
-      setLoading(false);
-    } else if (Array.isArray(cached?.data) && cached.data.length > 0) {
-      setInvoices(cached.data);
-      setLoading(false);
-    }
     loadInvoices(countryFilter);
   }, [countryFilter, selectedCompany]);
 
