@@ -1969,19 +1969,19 @@ export default function InvoicesPage() {
                           <button
                             type="button"
                             disabled={savingVendorCost}
-                            onClick={() => handleSaveVendorCost(true)}
-                            className="px-4 py-2 border border-amber-300 dark:border-amber-700/60 bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 text-amber-700 dark:text-amber-300 font-semibold text-xs rounded-xl transition cursor-pointer whitespace-nowrap disabled:opacity-50"
-                          >
-                            {savingVendorCost ? 'Saving...' : 'Save Draft'}
-                          </button>
-                          <button
-                            type="button"
-                            disabled={savingVendorCost}
                             onClick={() => handleSaveVendorCost(false)}
                             className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs rounded-xl shadow-sm transition cursor-pointer whitespace-nowrap disabled:opacity-50 flex items-center space-x-1.5"
                           >
                             <CheckCircle2 className="w-3.5 h-3.5" />
-                            <span>{savingVendorCost ? 'Processing...' : 'Paid'}</span>
+                            <span>{savingVendorCost ? 'Processing...' : 'Pay'}</span>
+                          </button>
+                          <button
+                            type="button"
+                            disabled={savingVendorCost}
+                            onClick={() => handleSaveVendorCost(true)}
+                            className="px-4 py-2 border border-amber-300 dark:border-amber-700/60 bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 text-amber-700 dark:text-amber-300 font-semibold text-xs rounded-xl transition cursor-pointer whitespace-nowrap disabled:opacity-50"
+                          >
+                            {savingVendorCost ? 'Saving...' : 'Save Draft'}
                           </button>
                         </div>
                       </div>
