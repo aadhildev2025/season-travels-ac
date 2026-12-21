@@ -76,12 +76,18 @@ export async function POST(req: NextRequest) {
     const company = await Company.findById(companyId);
     if (!company) return jsonError('Company not found', 404);
 
-    // Set refund number to be the same as invoice number if invoiceId provided
+    // Set refund number to be the same as invoice number if invoiceId provided (with unique suffix if multiple refunds exist)
     let refundNumber = '';
     if (invoiceId) {
       const inv = await Invoice.findById(invoiceId);
-      if (inv) {
-        refundNumber = inv.invoiceNumber;
+      if (inv?.invoiceNumber) {
+        let candidate = inv.invoiceNumber;
+        let suffix = 2;
+        while (await RefundNote.exists({ companyId, refundNumber: candidate })) {
+          candidate = `${inv.invoiceNumber}-${suffix}`;
+          suffix++;
+        }
+        refundNumber = candidate;
       }
     }
     if (!refundNumber) {

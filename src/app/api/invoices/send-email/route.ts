@@ -28,6 +28,7 @@ export async function POST(req: NextRequest) {
       bcc,
       subject: customSubject,
       bodyText,
+      bodyHtml,
       extraAttachments,
       includeDocumentPdf = true,
     } = body;
@@ -63,7 +64,7 @@ export async function POST(req: NextRequest) {
       (overrideEmail && overrideEmail.includes('@') ? overrideEmail.trim() : '') ||
       (customer?.email || invoice.customerEmail || '').trim();
 
-    if (overrideEmail !== undefined || bodyText !== undefined || cc !== undefined || bcc !== undefined) {
+    if (overrideEmail !== undefined || bodyText !== undefined || bodyHtml !== undefined || cc !== undefined || bcc !== undefined) {
       if (!recipientEmail || !recipientEmail.includes('@')) {
         return jsonError('Valid recipient email address is required', 400);
       }
@@ -97,13 +98,20 @@ export async function POST(req: NextRequest) {
       attachments.push(...parseExtraEmailAttachments(extraAttachments));
 
       const isPaid = invoice.paymentStatus === 'PAID' || Number(invoice.outstandingAmount) <= 0;
-      const html = bodyText
+      const html = bodyHtml
+        ? `<div style="font-family: Arial, Helvetica, sans-serif; color: #0f172a; max-width: 720px; margin: 0 auto; padding: 20px; background: #ffffff;">
+            <div>${bodyHtml}</div>
+            <div style="margin-top: 20px;">
+              <img src="cid:seasontravels_logo" alt="SEASON TRAVELS" style="height: 32px; width: auto; display: block;" />
+            </div>
+          </div>`
+        : bodyText
         ? buildPassengerEmailHTML(bodyText)
         : isPaid
         ? buildInvoicePaidEmailHTML(invoice, company, custForPdf)
         : buildInvoiceIssuedEmailHTML(invoice, company, custForPdf);
 
-      if (bodyText) {
+      if (bodyText || bodyHtml) {
         attachments.push(getLogoCidAttachment());
       }
 

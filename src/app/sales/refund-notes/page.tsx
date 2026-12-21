@@ -487,6 +487,8 @@ export default function RefundNotesPage() {
                       })()}
                     </div>
                     <div>
+                      <div className="text-slate-500 uppercase text-[10px] font-bold">Booking Ref</div>
+                      <div className="font-mono font-bold text-slate-900 mt-1 mb-3">{getBookingRef(selectedNote)}</div>
                       <div className="text-slate-500 uppercase text-[10px] font-bold">Refund Reason</div>
                       <div className="text-slate-800 mt-1">{selectedNote.refundReason || '-'}</div>
                     </div>
@@ -536,9 +538,6 @@ export default function RefundNotesPage() {
                   <th className="p-4">Customer</th>
                   <th className="p-4">Refund Date</th>
                   <th className="p-4">Booking Ref</th>
-                  <th className="p-4 text-right">Original Amount</th>
-                  <th className="p-4 text-right">Refund Amount</th>
-                  <th className="p-4 text-right">Refund Fee</th>
                   <th className="p-4 text-right">Net Refund</th>
                   <th className="p-4 text-center">Status</th>
                   <th className="p-4 text-right">Actions</th>
@@ -547,11 +546,11 @@ export default function RefundNotesPage() {
               <tbody className="divide-y divide-slate-200/60 dark:divide-slate-800/50">
                 {loading ? (
                   <tr>
-                    <td colSpan={10} className="p-8 text-center text-slate-400">Loading refund notes...</td>
+                    <td colSpan={7} className="p-8 text-center text-slate-400">Loading refund notes...</td>
                   </tr>
                 ) : filteredRefundNotes.length === 0 ? (
                   <tr>
-                    <td colSpan={10} className="p-8 text-center text-slate-400 italic">No refund notes recorded.</td>
+                    <td colSpan={7} className="p-8 text-center text-slate-400 italic">No refund notes recorded.</td>
                   </tr>
                 ) : (
                   filteredRefundNotes.map((rn) => (
@@ -567,9 +566,6 @@ export default function RefundNotesPage() {
                       </td>
                       <td className="p-4 font-bold text-slate-900 dark:text-slate-100">{rn.refundDate}</td>
                       <td className="p-4 text-slate-600 dark:text-slate-300 truncate max-w-[180px] font-mono">{getBookingRef(rn)}</td>
-                      <td className="p-4 text-right font-mono text-slate-500 dark:text-slate-400">{rn.currency} {Number(rn.originalAmount).toLocaleString()}</td>
-                      <td className="p-4 text-right font-mono text-slate-900 dark:text-slate-100">{rn.currency} {Number(rn.refundAmount).toLocaleString()}</td>
-                      <td className="p-4 text-right font-mono text-red-500">{rn.currency} {Number(rn.refundFee).toLocaleString()}</td>
                       <td className="p-4 text-right font-mono font-bold text-amber-600 dark:text-amber-400">{rn.currency} {Number(rn.netRefundAmount).toLocaleString()}</td>
                       <td className="p-4 text-center">
                         <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold ${

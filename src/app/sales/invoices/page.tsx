@@ -11,7 +11,7 @@ import { generateInvoicePDF, extractPNR } from '@/lib/pdf-generator';
 import { exportToExcel } from '@/lib/excel-export';
 import { createZipBlob, triggerBlobDownload } from '@/lib/zip-export';
 import { getAirlineLogoUrl } from '@/lib/countries';
-import { EmailComposerModal, EmailComposePayload } from '@/components/email/EmailComposerModal';
+import { InlineEmailComposer, InlineEmailComposePayload } from '@/components/email/InlineEmailComposer';
 import {
   Receipt,
   DollarSign,
@@ -546,25 +546,30 @@ export default function InvoicesPage() {
     setRecording(false);
   };
 
-  const [emailModalInvoice, setEmailModalInvoice] = useState<any | null>(null);
+  const [emailMode, setEmailMode] = useState(false);
 
-  const handleEmailPDF = (inv: any) => {
-    setEmailModalInvoice(inv);
+  useEffect(() => {
+    setEmailMode(false);
+  }, [viewInvoice?._id]);
+
+  const handleEmailPDF = (_inv: any) => {
+    setEmailMode(true);
   };
 
-  const handleSubmitInvoiceEmail = async (payload: EmailComposePayload) => {
-    if (!emailModalInvoice?._id) return;
-    setSendingEmailId(emailModalInvoice._id);
+  const handleSubmitInvoiceEmail = async (payload: InlineEmailComposePayload) => {
+    if (!viewInvoice?._id) return;
+    setSendingEmailId(viewInvoice._id);
     try {
       const res = await fetchApi('/api/invoices/send-email', {
         method: 'POST',
         body: JSON.stringify({
-          invoiceId: emailModalInvoice._id,
+          invoiceId: viewInvoice._id,
           email: payload.to,
           cc: payload.cc,
           bcc: payload.bcc,
           subject: payload.subject,
           bodyText: payload.bodyText,
+          bodyHtml: payload.bodyHtml,
           includeDocumentPdf: payload.includeDocumentPdf,
           extraAttachments: payload.extraAttachments,
         }),
@@ -1349,6 +1354,30 @@ export default function InvoicesPage() {
 
                 {/* Independent Scrollable Document & Summary Area */}
                 <div className="flex-1 overflow-y-auto space-y-4 pr-1">
+                {emailMode ? (
+                  <InlineEmailComposer
+                    documentLabel={viewInvoice.invoiceNumber || 'Invoice'}
+                    documentFilename={`${viewInvoice.invoiceNumber || 'Invoice'}.pdf`}
+                    defaultTo={(() => {
+                      const cust = customers.find(
+                        (c) =>
+                          c.customerId === viewInvoice.customerId ||
+                          c._id === viewInvoice.customerId ||
+                          (viewInvoice.customerName &&
+                            (c.displayName === viewInvoice.customerName || c.fullName === viewInvoice.customerName))
+                      );
+                      const isValid = (e?: string) => Boolean(e && e.includes('@') && e !== 'customer@season.local');
+                      if (isValid(cust?.email)) return cust.email;
+                      if (isValid(viewInvoice.customerEmail)) return viewInvoice.customerEmail;
+                      return '';
+                    })()}
+                    defaultSubject={`Receipt / Invoice ${viewInvoice.invoiceNumber} - ${selectedCompany?.name || 'Season Travels'}`}
+                    sending={sendingEmailId === viewInvoice._id}
+                    onBack={() => setEmailMode(false)}
+                    onSend={handleSubmitInvoiceEmail}
+                  />
+                ) : (
+                <>
 
                 {/* Payments Received Banner (as in reference image) */}
                 {(() => {
@@ -2050,6 +2079,8 @@ export default function InvoicesPage() {
                     </p>
                   )}
                 </div>
+                </>
+                )}
                 </div>
               </div>
             </div>
@@ -2499,31 +2530,6 @@ export default function InvoicesPage() {
                 </form>
               </div>
             </div>
-          )}
-
-          {emailModalInvoice && (
-            <EmailComposerModal
-              open={Boolean(emailModalInvoice)}
-              onClose={() => setEmailModalInvoice(null)}
-              documentLabel={emailModalInvoice.invoiceNumber || 'Invoice'}
-              documentFilename={`${emailModalInvoice.invoiceNumber || 'Invoice'}.pdf`}
-              defaultTo={(() => {
-                const cust = customers.find(
-                  (c) =>
-                    c.customerId === emailModalInvoice.customerId ||
-                    c._id === emailModalInvoice.customerId ||
-                    (emailModalInvoice.customerName &&
-                      (c.displayName === emailModalInvoice.customerName || c.fullName === emailModalInvoice.customerName))
-                );
-                const isValid = (e?: string) => Boolean(e && e.includes('@') && e !== 'customer@season.local');
-                if (isValid(cust?.email)) return cust.email;
-                if (isValid(emailModalInvoice.customerEmail)) return emailModalInvoice.customerEmail;
-                return '';
-              })()}
-              defaultSubject={`Receipt / Invoice ${emailModalInvoice.invoiceNumber} - ${selectedCompany?.name || 'Season Travels'}`}
-              sending={sendingEmailId === emailModalInvoice._id}
-              onSend={handleSubmitInvoiceEmail}
-            />
           )}
         </main>
       </div>

@@ -1944,6 +1944,9 @@ export async function generateRefundNotePDF(
   doc.setTextColor(80, 80, 80);
   doc.text(`Date: ${refundNote.refundDate || '-'}`, 196, 34, { align: 'right' });
   doc.text(`Status: ${refundNote.status || 'REFUNDED'}`, 196, 39, { align: 'right' });
+  if (refundNote.bookingReference || refundNote.bookingRef) {
+    doc.text(`Booking Ref: ${refundNote.bookingReference || refundNote.bookingRef}`, 196, 44, { align: 'right' });
+  }
 
   doc.setDrawColor(226, 232, 240);
   doc.line(14, 52, 196, 52);
@@ -2038,6 +2041,9 @@ export async function generateCreditNotePDF(
   doc.setTextColor(80, 80, 80);
   doc.text(`Issue Date: ${creditNote.issueDate || '-'}`, 196, 34, { align: 'right' });
   doc.text(`Status: ${creditNote.status || 'ISSUED'}`, 196, 39, { align: 'right' });
+  if (creditNote.bookingReference || creditNote.bookingRef) {
+    doc.text(`Booking Ref: ${creditNote.bookingReference || creditNote.bookingRef}`, 196, 44, { align: 'right' });
+  }
 
   doc.setDrawColor(226, 232, 240);
   doc.line(14, 52, 196, 52);

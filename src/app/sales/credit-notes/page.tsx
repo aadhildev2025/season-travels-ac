@@ -472,6 +472,8 @@ export default function CreditNotesPage() {
                       })()}
                     </div>
                     <div>
+                      <div className="text-slate-500 uppercase text-[10px] font-bold">Booking Ref</div>
+                      <div className="font-mono font-bold text-slate-900 mt-1 mb-3">{getBookingRef(selectedNote)}</div>
                       <div className="text-slate-500 uppercase text-[10px] font-bold">Reason / Details</div>
                       <div className="text-slate-800 mt-1">{selectedNote.reason || '-'}</div>
                     </div>
@@ -518,7 +520,6 @@ export default function CreditNotesPage() {
                     <th className="p-4">Issue Date</th>
                     <th className="p-4">Booking Ref</th>
                     <th className="p-4 text-right">Amount</th>
-                    <th className="p-4 text-right">Remaining</th>
                     <th className="p-4 text-center">Status</th>
                     <th className="p-4 text-right">Actions</th>
                   </tr>
@@ -526,11 +527,11 @@ export default function CreditNotesPage() {
                 <tbody className="divide-y divide-slate-200/60 dark:divide-slate-800/50">
                   {loading ? (
                     <tr>
-                      <td colSpan={8} className="p-8 text-center text-slate-400">Loading credit notes...</td>
+                      <td colSpan={7} className="p-8 text-center text-slate-400">Loading credit notes...</td>
                     </tr>
                   ) : filteredCreditNotes.length === 0 ? (
                     <tr>
-                      <td colSpan={8} className="p-8 text-center text-slate-400 italic">No credit notes issued.</td>
+                      <td colSpan={7} className="p-8 text-center text-slate-400 italic">No credit notes issued.</td>
                     </tr>
                   ) : (
                     filteredCreditNotes.map((cn) => (
@@ -547,7 +548,6 @@ export default function CreditNotesPage() {
                         <td className="p-4 font-bold text-slate-900 dark:text-slate-100">{cn.issueDate}</td>
                         <td className="p-4 text-slate-600 dark:text-slate-300 truncate max-w-[220px] font-mono">{getBookingRef(cn)}</td>
                         <td className="p-4 text-right font-mono font-bold text-slate-900 dark:text-slate-100">{cn.currency} {Number(cn.amount).toLocaleString()}</td>
-                        <td className="p-4 text-right font-mono text-emerald-600 dark:text-emerald-400">{cn.currency} {Number(cn.remainingAmount ?? cn.amount).toLocaleString()}</td>
                         <td className="p-4 text-center">
                           <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold ${
                             cn.status === 'DRAFT'
