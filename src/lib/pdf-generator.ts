@@ -1970,11 +1970,18 @@ export async function generateRefundNotePDF(
   doc.text(reasonLines, 110, 65);
 
   const cur = refundNote.currency || company?.defaultCurrency || 'SEK';
+  const refundItemsRows = Array.isArray(refundNote.items) && refundNote.items.length > 0
+    ? refundNote.items.map((it: any) => [
+        it.description || '-',
+        `${cur} ${Number(it.amount || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}`,
+      ])
+    : [];
   autoTable(doc, {
     startY: 88,
     margin: { left: 14, right: 14 },
     head: [['Description', 'Amount']],
     body: [
+      ...refundItemsRows,
       ['Original Ticket / Invoice Amount', `${cur} ${Number(refundNote.originalAmount || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}`],
       ['Gross Refund Amount', `${cur} ${Number(refundNote.refundAmount || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}`],
       ['Cancellation / Refund Fee', `(-) ${cur} ${Number(refundNote.refundFee || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}`],
@@ -2057,11 +2064,18 @@ export async function generateCreditNotePDF(
   doc.text(reasonLines, 110, 65);
 
   const cur = creditNote.currency || company?.defaultCurrency || 'SEK';
+  const cnItemRows = Array.isArray(creditNote.items) && creditNote.items.length > 0
+    ? creditNote.items.map((it: any) => [
+        it.description || '-',
+        `${cur} ${Number(it.amount || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}`,
+      ])
+    : [];
   autoTable(doc, {
     startY: 88,
     margin: { left: 14, right: 14 },
     head: [['Description', 'Amount']],
     body: [
+      ...cnItemRows,
       ['Credit Amount', `${cur} ${Number(creditNote.amount || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}`],
       ['Used Amount', `${cur} ${Number(creditNote.usedAmount || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}`],
       ['Remaining Credit Balance', `${cur} ${Number(creditNote.remainingAmount ?? creditNote.amount ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}`],

@@ -118,6 +118,30 @@ export function prefetchApi(url: string) {
   fetchApi(url).catch(() => {});
 }
 
+/** Read the current auth token from localStorage (client only). */
+export function getToken(): string | null {
+  if (typeof window === 'undefined') return null;
+  return localStorage.getItem('token');
+}
+
+/**
+ * Decode a JWT payload client-side to check expiry without needing a JWT library.
+ * Returns true if the token is expired or malformed.
+ */
+export function isTokenExpired(token: string): boolean {
+  try {
+    const payloadPart = token.split('.')[1];
+    if (!payloadPart) return true;
+    const decoded = atob(payloadPart.replace(/-/g, '+').replace(/_/g, '/'));
+    const payload = JSON.parse(decoded);
+    const exp = payload?.exp;
+    if (!exp) return true;
+    return Date.now() >= exp * 1000;
+  } catch {
+    return true;
+  }
+}
+
 export async function fetchApi<T = any>(
   url: string,
   options: RequestInit = {}
@@ -207,6 +231,22 @@ async function executeRequest(url: string, options: RequestInit, method: string)
         return {
           success: false,
           error: `Server responded with status ${response.status}: ${text.slice(0, 100)}`,
+        };
+      }
+
+      // Handle 401 Unauthorized: clear the stale/invalid token and notify
+      // listeners so the app can redirect to login instead of staying stuck.
+      if (response.status === 401) {
+        if (typeof window !== 'undefined') {
+          localStorage.removeItem('token');
+          try {
+            window.dispatchEvent(new Event('auth:unauthorized'));
+          } catch {}
+        }
+        return {
+          success: false,
+          error: result?.error || 'Unauthorized. Please sign in again.',
+          unauthorized: true,
         };
       }
 

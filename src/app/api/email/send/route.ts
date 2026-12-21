@@ -1,7 +1,7 @@
 import { NextRequest } from 'next/server';
-import nodemailer from 'nodemailer';
 import { verifyApiAuth, jsonError, jsonSuccess } from '@/lib/auth';
 import { recordAuditLog } from '@/lib/audit';
+import { sendEmail } from '@/lib/email';
 
 export async function POST(req: NextRequest) {
   try {
@@ -15,55 +15,46 @@ export async function POST(req: NextRequest) {
       return jsonError('toEmail, subject, and htmlContent are required.', 400);
     }
 
-    const host = process.env.SMTP_HOST || 'smtp.ethereal.email';
-    const port = parseInt(process.env.SMTP_PORT || '587');
-    const user = process.env.SMTP_USER || '';
-    const pass = process.env.SMTP_PASSWORD || '';
-    const from = process.env.SMTP_FROM || 'Season Travels System <no-reply@seasontravels.com>';
+    const attachments =
+      attachmentName && attachmentBase64
+        ? [
+            {
+              filename: attachmentName,
+              content: Buffer.from(
+                String(attachmentBase64).replace(/^data:[^;]+;base64,/, ''),
+                'base64'
+              ),
+              contentType: 'application/pdf',
+            },
+          ]
+        : undefined;
 
-    // Configure Nodemailer Transporter
-    const transporter = nodemailer.createTransport({
-      host,
-      port,
-      secure: port === 465,
-      auth: user && pass ? { user, pass } : undefined,
+    const sendRes = await sendEmail({
+      to: String(toEmail).trim(),
+      subject: String(subject).trim(),
+      html: String(htmlContent),
+      attachments,
     });
 
-    const mailOptions: any = {
-      from,
-      to: toEmail,
-      subject,
-      html: htmlContent,
-    };
-
-    if (attachmentName && attachmentBase64) {
-      mailOptions.attachments = [
-        {
-          filename: attachmentName,
-          content: Buffer.from(attachmentBase64, 'base64'),
-        },
-      ];
+    if (!sendRes.success) {
+      return jsonError(sendRes.error || 'Failed to send email', 500);
     }
 
-    let info;
     try {
-      info = await transporter.sendMail(mailOptions);
-    } catch (sendErr: any) {
-      console.warn('Nodemailer dispatch fallback simulation:', sendErr.message);
-      info = { messageId: `mock-msg-${Date.now()}` };
+      await recordAuditLog({
+        userId: auth.userId,
+        userName: auth.email,
+        companyId,
+        action: 'SEND_EMAIL',
+        module: 'COMMUNICATION',
+        newValues: { toEmail, subject, attachmentName },
+      });
+    } catch {
+      // ignore audit failure
     }
 
-    await recordAuditLog({
-      userId: auth.userId,
-      userName: auth.email,
-      companyId,
-      action: 'SEND_EMAIL',
-      module: 'COMMUNICATION',
-      newValues: { toEmail, subject, attachmentName },
-    });
-
-    return jsonSuccess({ message: 'Email sent successfully!', messageId: info.messageId });
+    return jsonSuccess({ message: 'Email sent successfully!' });
   } catch (error: any) {
-    return jsonError(error.message, 500);
+    return jsonError(error.message || 'Failed to send email', 500);
   }
 }

@@ -417,6 +417,8 @@ export interface ICreditNote {
   remainingAmount: number;
   baseAmount: number;
   reason: string;
+  bookingReference?: string;
+  items?: { description: string; amount: number }[];
   status: 'DRAFT' | 'ISSUED' | 'PARTIALLY_USED' | 'FULLY_USED' | 'CANCELLED';
   createdBy: string;
   createdAt?: string;
@@ -443,7 +445,9 @@ export interface IRefundNote {
   baseRefundAmount: number;
   baseRefundFee: number;
   refundReason: string;
-  status: 'PENDING' | 'PROCESSING' | 'APPROVED' | 'REFUNDED' | 'REJECTED' | 'CANCELLED';
+  bookingReference?: string;
+  items?: { description: string; amount: number }[];
+  status: 'DRAFT' | 'PENDING' | 'PROCESSING' | 'APPROVED' | 'REFUNDED' | 'REJECTED' | 'CANCELLED';
   createdBy: string;
   createdAt?: string;
   updatedAt?: string;

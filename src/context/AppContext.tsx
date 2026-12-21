@@ -2,7 +2,7 @@
 
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { ICompany, IFinancialYear, IUser } from '@/types';
-import { fetchApi, getCachedData, prefetchApi, withBasePath } from '@/lib/client-api';
+import { fetchApi, getCachedData, getToken, isTokenExpired, prefetchApi, withBasePath } from '@/lib/client-api';
 
 interface AppContextType {
   user: IUser | null;
@@ -103,6 +103,18 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     if (!user) {
       setIsLoading(true);
     }
+
+    // If there's no token, or it's expired/malformed, skip the backend call
+    // entirely so the backend never sees an unnecessary 401.
+    const token = getToken();
+    if (!token || isTokenExpired(token)) {
+      localStorage.removeItem('token');
+      setUser(null);
+      localStorage.removeItem('cached_user');
+      setIsLoading(false);
+      return;
+    }
+
     const res = await fetchApi('/api/auth/me');
     if (res.success && res.user) {
       setUser(res.user);
@@ -232,6 +244,25 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     } catch {}
 
     refreshData();
+  }, []);
+
+  // Global handler: on any 401 Unauthorized API response, clear the bad token,
+  // reset the user session and redirect to login so the page never stays stuck
+  // in a loading state with an invalid/expired token.
+  useEffect(() => {
+    const handleUnauthorized = () => {
+      localStorage.removeItem('token');
+      setUser(null);
+      setIsLoading(false);
+      if (
+        typeof window !== 'undefined' &&
+        window.location.pathname !== withBasePath('/login')
+      ) {
+        window.location.href = withBasePath('/login');
+      }
+    };
+    window.addEventListener('auth:unauthorized', handleUnauthorized);
+    return () => window.removeEventListener('auth:unauthorized', handleUnauthorized);
   }, []);
 
   return (

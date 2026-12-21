@@ -49,6 +49,8 @@ export async function POST(req: NextRequest) {
       exchangeRate = 1,
       amount,
       reason,
+      items = [],
+      status = 'DRAFT',
     } = body;
 
     if (!companyId || !financialYearId || !customerId || !invoiceId || !amount || !reason) {
@@ -100,6 +102,7 @@ export async function POST(req: NextRequest) {
       financialYearId,
       customerId,
       invoiceId,
+      bookingReference: invoiceId ? (await Invoice.findById(invoiceId))?.bookingReference || '' : '',
       issueDate: issueDate || new Date().toISOString().split('T')[0],
       currency,
       exchangeRate: numRate,
@@ -109,7 +112,12 @@ export async function POST(req: NextRequest) {
       remainingAmount: numAmount,
       baseAmount: numAmount * numRate,
       reason,
-      status: 'ISSUED',
+      items: Array.isArray(items)
+        ? items
+            .filter((it: any) => String(it?.description || '').trim())
+            .map((it: any) => ({ description: String(it.description).trim(), amount: Number(it.amount) || 0 }))
+        : [],
+      status,
       createdBy: auth.userId,
     });
 
@@ -159,6 +167,68 @@ export async function POST(req: NextRequest) {
     });
 
     return jsonSuccess(creditNote, 201);
+  } catch (error: any) {
+    return jsonError(error.message, 500);
+  }
+}
+
+export async function PUT(req: NextRequest) {
+  try {
+    const auth = verifyApiAuth(req);
+    if (!auth) return jsonError('Unauthorized', 401);
+
+    const body = await req.json();
+    const { id, reason, amount, items, status } = body;
+    if (!id) return jsonError('Credit Note id is required', 400);
+
+    await connectToDatabase();
+    const cn = await CreditNote.findById(id);
+    if (!cn) return jsonError('Credit note not found', 404);
+    if (!hasCompanyAccess(auth, cn.companyId)) {
+      return jsonError('Forbidden: No access to company', 403);
+    }
+
+    const nextAmount = amount !== undefined ? Number(amount) || 0 : Number(cn.amount || 0);
+    const cleanedItems = Array.isArray(items)
+      ? items
+          .filter((it: any) => String(it?.description || '').trim())
+          .map((it: any) => ({ description: String(it.description).trim(), amount: Number(it.amount) || 0 }))
+      : undefined;
+
+    if (cleanedItems && cleanedItems.length > 0) {
+      const itemsSum = cleanedItems.reduce((s: number, it: any) => s + it.amount, 0);
+      if (itemsSum > nextAmount + 0.01) {
+        return jsonError(
+          `Sum of items (${itemsSum.toFixed(2)}) cannot exceed Credit Note total (${nextAmount.toFixed(2)})`,
+          400
+        );
+      }
+    }
+
+    const usedAmt = Number(cn.usedAmount || 0);
+    const nextRemaining = Math.max(0, nextAmount - usedAmt);
+    const numRate = Number(cn.exchangeRate || 1);
+
+    const updated = await CreditNote.findByIdAndUpdate(
+      id,
+      {
+        $set: {
+          ...(reason !== undefined ? { reason: String(reason).trim() } : {}),
+          ...(amount !== undefined
+            ? {
+                amount: nextAmount,
+                remainingAmount: nextRemaining,
+                baseAmount: nextAmount * numRate,
+              }
+            : {}),
+          ...(cleanedItems !== undefined ? { items: cleanedItems } : {}),
+          ...(status !== undefined ? { status } : {}),
+        },
+      },
+      { new: true }
+    );
+
+    return jsonSuccess(updated);
   } catch (error: any) {
     return jsonError(error.message, 500);
   }

@@ -10,7 +10,6 @@ import { CountryFlag } from '@/components/ui/CountryFlag';
 import { fetchApi, getCachedData, hasCachedApiData, withBasePath } from '@/lib/client-api';
 import { generateQuotationPDF, extractPNR } from '@/lib/pdf-generator';
 import { getAirlineLogoUrl, getCompanyInvoicePrefix } from '@/lib/countries';
-import { EmailComposerModal, EmailComposePayload } from '@/components/email/EmailComposerModal';
 import {
   FileText,
   Plus,
@@ -194,35 +193,33 @@ function QuotationsContent() {
   };
 
   const [sendingEmail, setSendingEmail] = useState(false);
-  const [emailModalQuote, setEmailModalQuote] = useState<any | null>(null);
 
-  const handleSendQuotationEmail = (q: any) => {
-    setEmailModalQuote(q);
-  };
-
-  const handleSubmitQuotationEmail = async (payload: EmailComposePayload) => {
-    if (!emailModalQuote?._id) return;
+  const handleSendQuotationEmail = async (q: any) => {
+    const cust = customers.find(
+      (c) =>
+        c.customerId === q.customerId ||
+        c._id === q.customerId ||
+        (q.customerName && (c.displayName === q.customerName || c.fullName === q.customerName))
+    );
+    const isValid = (e?: string) => Boolean(e && e.includes('@') && e !== 'customer@season.local');
+    const defaultEmail = isValid(cust?.email) ? cust.email : isValid(q.customerEmail) ? q.customerEmail : '';
+    const recipient = window.prompt(
+      `Enter recipient email for Quotation ${q.quotationNumber}:`,
+      defaultEmail
+    );
+    if (!recipient || !recipient.trim()) return;
     setSendingEmail(true);
     const res = await fetchApi('/api/quotations/send-email', {
       method: 'POST',
-      body: JSON.stringify({
-        quotationId: emailModalQuote._id,
-        email: payload.to,
-        cc: payload.cc,
-        bcc: payload.bcc,
-        subject: payload.subject,
-        bodyText: payload.bodyText,
-        includeDocumentPdf: payload.includeDocumentPdf,
-        extraAttachments: payload.extraAttachments,
-      }),
+      body: JSON.stringify({ quotationId: q._id, email: recipient.trim() }),
     });
     setSendingEmail(false);
     if (res.success) {
-      setTopNotification(`✓ Quotation ${emailModalQuote.quotationNumber} emailed to ${payload.to}`);
+      setTopNotification(`✓ Quotation ${q.quotationNumber} emailed to ${recipient.trim()}`);
       setTimeout(() => setTopNotification(null), 3500);
-      return { success: true };
+    } else {
+      alert(res.error || 'Failed to send quotation email');
     }
-    return { success: false, error: res.error || 'Failed to send quotation email' };
   };
 
   const handleShareQuotation = (q: any) => {
@@ -947,31 +944,6 @@ function QuotationsContent() {
             </form>
           </div>
         </div>
-      )}
-
-      {emailModalQuote && (
-        <EmailComposerModal
-          open={Boolean(emailModalQuote)}
-          onClose={() => setEmailModalQuote(null)}
-          documentLabel={emailModalQuote.quotationNumber || 'Quotation'}
-          documentFilename={`${emailModalQuote.quotationNumber || 'Quotation'}.pdf`}
-          defaultTo={(() => {
-            const cust = customers.find(
-              (c) =>
-                c.customerId === emailModalQuote.customerId ||
-                c._id === emailModalQuote.customerId ||
-                (emailModalQuote.customerName &&
-                  (c.displayName === emailModalQuote.customerName || c.fullName === emailModalQuote.customerName))
-            );
-            const isValid = (e?: string) => Boolean(e && e.includes('@') && e !== 'customer@season.local');
-            if (isValid(cust?.email)) return cust.email;
-            if (isValid(emailModalQuote.customerEmail)) return emailModalQuote.customerEmail;
-            return '';
-          })()}
-          defaultSubject={`Quotation ${emailModalQuote.quotationNumber} - ${selectedCompany?.name || 'Season Travels'}`}
-          sending={sendingEmail}
-          onSend={handleSubmitQuotationEmail}
-        />
       )}
     </div>
   );

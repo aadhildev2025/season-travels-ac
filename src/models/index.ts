@@ -425,6 +425,7 @@ const CreditNoteSchema = new Schema<ICreditNote>({
   financialYearId: { type: String, required: true, index: true },
   customerId: { type: String, required: true, index: true },
   invoiceId: { type: String, required: true, index: true },
+  bookingReference: { type: String, default: '' },
   issueDate: { type: String, required: true, index: true },
   currency: { type: String, required: true },
   exchangeRate: { type: Number, required: true, default: 1 },
@@ -434,7 +435,16 @@ const CreditNoteSchema = new Schema<ICreditNote>({
   remainingAmount: { type: Number, required: true },
   baseAmount: { type: Number, required: true },
   reason: { type: String, required: true },
-  status: { type: String, enum: ['DRAFT', 'ISSUED', 'PARTIALLY_USED', 'FULLY_USED', 'CANCELLED'], default: 'ISSUED' },
+  items: {
+    type: [
+      {
+        description: { type: String, required: true },
+        amount: { type: Number, required: true, default: 0 },
+      },
+    ],
+    default: [],
+  },
+  status: { type: String, enum: ['DRAFT', 'ISSUED', 'PARTIALLY_USED', 'FULLY_USED', 'CANCELLED'], default: 'DRAFT' },
   createdBy: { type: String, required: true },
 }, { timestamps: true });
 
@@ -460,7 +470,17 @@ const RefundNoteSchema = new Schema<IRefundNote>({
   baseRefundAmount: { type: Number, required: true },
   baseRefundFee: { type: Number, required: true, default: 0 },
   refundReason: { type: String, required: true },
-  status: { type: String, enum: ['PENDING', 'PROCESSING', 'APPROVED', 'REFUNDED', 'REJECTED', 'CANCELLED'], default: 'REFUNDED' },
+  items: {
+    type: [
+      {
+        description: { type: String, required: true },
+        amount: { type: Number, required: true, default: 0 },
+      },
+    ],
+    default: [],
+  },
+  status: { type: String, enum: ['DRAFT', 'PENDING', 'PROCESSING', 'APPROVED', 'REFUNDED', 'REJECTED', 'CANCELLED'], default: 'DRAFT' },
+  bookingReference: { type: String, default: '' },
   createdBy: { type: String, required: true },
 }, { timestamps: true });
 
