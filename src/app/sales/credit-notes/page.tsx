@@ -329,6 +329,7 @@ export default function CreditNotesPage() {
       setSelectedNote(res.data);
       setEditModalOpen(false);
       await loadCreditNotes();
+      await handleDownloadPDF(res.data);
     } else {
       setEditError(res.error || 'Failed to update credit note');
     }
@@ -566,19 +567,29 @@ export default function CreditNotesPage() {
                         </td>
                         <td className="p-3 text-right font-mono text-slate-500">1</td>
                         <td className="p-3">
-                          <input
-                            type="number"
-                            step="0.01"
-                            min="0"
-                            placeholder="0.00"
-                            value={item.amount}
-                            onChange={(e) => {
-                              const next = [...editItems];
-                              next[idx] = { ...next[idx], amount: e.target.value };
-                              setEditItems(next);
-                            }}
-                            className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl font-mono text-right text-xs"
-                          />
+                          {(() => {
+                            const otherTotal = editItems.reduce((sum, it, i) => (i === idx ? sum : sum + Number(it.amount || 0)), 0);
+                            const maxAllowed = Math.max(0, Number(editAmount || 0) - otherTotal);
+                            return (
+                              <input
+                                type="number"
+                                step="0.01"
+                                min="0"
+                                max={maxAllowed}
+                                placeholder="0.00"
+                                value={item.amount}
+                                onChange={(e) => {
+                                  const raw = e.target.value;
+                                  const num = Number(raw);
+                                  const nextVal = raw === '' ? '' : Number.isFinite(num) && num > maxAllowed ? String(maxAllowed) : raw;
+                                  const next = [...editItems];
+                                  next[idx] = { ...next[idx], amount: nextVal };
+                                  setEditItems(next);
+                                }}
+                                className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl font-mono text-right text-xs"
+                              />
+                            );
+                          })()}
                         </td>
                         <td className="p-3 text-right font-mono font-bold text-slate-900 dark:text-white">
                           {Number(item.amount || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}

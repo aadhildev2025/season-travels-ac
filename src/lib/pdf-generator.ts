@@ -2080,12 +2080,16 @@ export async function generateCreditNotePDF(
     startY: 88,
     margin: { left: 14, right: 14 },
     head: [['Description', 'Amount']],
-    body: [
-      ...cnItemRows,
-      ['Credit Amount', `${cur} ${Number(creditNote.amount || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}`],
-      ['Used Amount', `${cur} ${Number(creditNote.usedAmount || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}`],
-      ['Remaining Credit Balance', `${cur} ${Number(creditNote.remainingAmount ?? creditNote.amount ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}`],
-    ],
+    body: cnItemRows.length > 0
+      ? [
+          ...cnItemRows,
+          ['Remaining Balance', `${cur} ${Number(creditNote.remainingAmount ?? creditNote.amount ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}`],
+        ]
+      : [
+          ['Credit Amount', `${cur} ${Number(creditNote.amount || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}`],
+          ['Used Amount', `${cur} ${Number(creditNote.usedAmount || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}`],
+          ['Remaining Credit Balance', `${cur} ${Number(creditNote.remainingAmount ?? creditNote.amount ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}`],
+        ],
     theme: 'striped',
     headStyles: { fillColor: [59, 61, 57], textColor: [255, 255, 255], fontSize: 8.5 },
     styles: { fontSize: 9 },
