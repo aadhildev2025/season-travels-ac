@@ -425,6 +425,8 @@ const CreditNoteSchema = new Schema<ICreditNote>({
   financialYearId: { type: String, required: true, index: true },
   customerId: { type: String, required: true, index: true },
   invoiceId: { type: String, required: true, index: true },
+  passengerInvoiceId: { type: String, default: '' },
+  passengerInvoiceNumber: { type: String, default: '' },
   bookingReference: { type: String, default: '' },
   issueDate: { type: String, required: true, index: true },
   currency: { type: String, required: true },
@@ -444,7 +446,7 @@ const CreditNoteSchema = new Schema<ICreditNote>({
     ],
     default: [],
   },
-  status: { type: String, enum: ['DRAFT', 'ISSUED', 'PARTIALLY_USED', 'FULLY_USED', 'CANCELLED'], default: 'DRAFT' },
+  status: { type: String, enum: ['DRAFT', 'ISSUED', 'PARTIALLY_USED', 'FULLY_USED', 'REFUNDED', 'CANCELLED'], default: 'DRAFT' },
   createdBy: { type: String, required: true },
 }, { timestamps: true });
 

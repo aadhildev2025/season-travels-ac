@@ -123,7 +123,6 @@ export function Sidebar() {
         { label: 'Invoices', href: '/sales/invoices' },
         { label: 'Payments', href: '/sales/payments' },
         { label: 'Credit Notes', href: '/sales/credit-notes' },
-        { label: 'Refund Notes', href: '/sales/refund-notes' },
       ],
     },
     {

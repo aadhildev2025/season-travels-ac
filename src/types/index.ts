@@ -418,8 +418,10 @@ export interface ICreditNote {
   baseAmount: number;
   reason: string;
   bookingReference?: string;
+  passengerInvoiceId?: string;
+  passengerInvoiceNumber?: string;
   items?: { description: string; amount: number }[];
-  status: 'DRAFT' | 'ISSUED' | 'PARTIALLY_USED' | 'FULLY_USED' | 'CANCELLED';
+  status: 'DRAFT' | 'ISSUED' | 'PARTIALLY_USED' | 'FULLY_USED' | 'REFUNDED' | 'CANCELLED';
   createdBy: string;
   createdAt?: string;
   updatedAt?: string;

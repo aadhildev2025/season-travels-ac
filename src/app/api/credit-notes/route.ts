@@ -178,7 +178,18 @@ export async function PUT(req: NextRequest) {
     if (!auth) return jsonError('Unauthorized', 401);
 
     const body = await req.json();
-    const { id, reason, amount, items, status } = body;
+    const id = body.id || body._id;
+    const {
+      reason,
+      amount,
+      items,
+      status,
+      passengerInvoiceId,
+      passengerInvoiceNumber,
+      bookingReference,
+      customerId,
+      refunded,
+    } = body;
     if (!id) return jsonError('Credit Note id is required', 400);
 
     await connectToDatabase();
@@ -205,8 +216,9 @@ export async function PUT(req: NextRequest) {
       }
     }
 
-    const usedAmt = Number(cn.usedAmount || 0);
-    const nextRemaining = Math.max(0, nextAmount - usedAmt);
+    const usedAmt = refunded ? nextAmount : Number(cn.usedAmount || 0);
+    const nextRemaining = refunded ? 0 : Math.max(0, nextAmount - usedAmt);
+    const nextStatus = refunded ? 'REFUNDED' : status;
     const numRate = Number(cn.exchangeRate || 1);
 
     const updated = await CreditNote.findByIdAndUpdate(
@@ -214,15 +226,20 @@ export async function PUT(req: NextRequest) {
       {
         $set: {
           ...(reason !== undefined ? { reason: String(reason).trim() } : {}),
-          ...(amount !== undefined
+          ...(passengerInvoiceId !== undefined ? { passengerInvoiceId: String(passengerInvoiceId) } : {}),
+          ...(passengerInvoiceNumber !== undefined ? { passengerInvoiceNumber: String(passengerInvoiceNumber) } : {}),
+          ...(bookingReference !== undefined ? { bookingReference: String(bookingReference) } : {}),
+          ...(customerId !== undefined && String(customerId).trim() ? { customerId: String(customerId).trim() } : {}),
+          ...(amount !== undefined || refunded
             ? {
                 amount: nextAmount,
+                usedAmount: usedAmt,
                 remainingAmount: nextRemaining,
                 baseAmount: nextAmount * numRate,
               }
             : {}),
           ...(cleanedItems !== undefined ? { items: cleanedItems } : {}),
-          ...(status !== undefined ? { status } : {}),
+          ...(nextStatus !== undefined ? { status: nextStatus } : {}),
         },
       },
       { new: true }

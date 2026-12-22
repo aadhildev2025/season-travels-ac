@@ -587,6 +587,42 @@ export default function InvoicesPage() {
     }
   };
 
+  const [convertingCreditId, setConvertingCreditId] = useState<string | null>(null);
+
+  const handleConvertToCreditNote = async (inv: any) => {
+    if (!inv?._id || !selectedCompany?._id || !selectedFY?._id) return;
+    setConvertingCreditId(inv._id);
+    try {
+      const res = await fetchApi('/api/credit-notes', {
+        method: 'POST',
+        body: JSON.stringify({
+          companyId: selectedCompany._id,
+          financialYearId: selectedFY._id,
+          customerId: inv.customerId,
+          invoiceId: inv._id,
+          amount: Number(inv.totalAmount) || 0,
+          currency: inv.currency || selectedCompany.defaultCurrency,
+          exchangeRate: Number(inv.exchangeRate) || 1,
+          reason: `Credit Note from ${inv.invoiceNumber}`,
+          status: 'DRAFT',
+        }),
+      });
+      if (res.success) {
+        setNotification(`✓ Converted ${inv.invoiceNumber} to Credit Note (${res.data?.creditNoteNumber || 'Draft'})!`);
+        setTimeout(() => setNotification(''), 5000);
+        await loadInvoices();
+      } else {
+        setNotification(`Error: ${res.error || 'Failed to convert to credit note'}`);
+        setTimeout(() => setNotification(''), 5000);
+      }
+    } catch (err: any) {
+      setNotification(`Error: ${err.message}`);
+      setTimeout(() => setNotification(''), 5000);
+    } finally {
+      setConvertingCreditId(null);
+    }
+  };
+
   const handleShareInvoice = (inv: any) => {
     if (typeof window !== 'undefined') {
       const shareUrl = `${window.location.origin}${withBasePath(`/sales/invoices?id=${inv._id}`)}`;
@@ -1289,6 +1325,20 @@ export default function InvoicesPage() {
                         <Mail className="w-3 h-3 text-sky-500" />
                       )}
                       <span>Send Email</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => handleConvertToCreditNote(viewInvoice)}
+                      disabled={convertingCreditId === viewInvoice._id}
+                      className="px-2.5 py-1 border border-indigo-200 dark:border-indigo-800 bg-indigo-50 dark:bg-indigo-950/50 hover:bg-indigo-100 text-indigo-700 dark:text-indigo-300 font-semibold text-[11px] rounded-xl flex items-center space-x-1 transition cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                    >
+                      {convertingCreditId === viewInvoice._id ? (
+                        <Loader2 className="w-3 h-3 animate-spin" />
+                      ) : (
+                        <Receipt className="w-3 h-3" />
+                      )}
+                      <span>Credit Note</span>
                     </button>
 
                     <button
@@ -2078,6 +2128,26 @@ export default function InvoicesPage() {
                       No attachments uploaded yet. Supported formats: JPG, PNG, PDF.
                     </p>
                   )}
+                </div>
+
+                {/* Bottom Action: Convert Invoice to Credit Note */}
+                <div className="glass-card p-4 rounded-2xl border border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                  <div className="text-xs text-slate-600 dark:text-slate-400">
+                    Need to issue a credit note for <span className="font-mono font-bold text-slate-900 dark:text-white">{viewInvoice.invoiceNumber}</span>?
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleConvertToCreditNote(viewInvoice)}
+                    disabled={convertingCreditId === viewInvoice._id}
+                    className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs rounded-xl shadow-sm transition inline-flex items-center space-x-1.5 cursor-pointer disabled:opacity-50"
+                  >
+                    {convertingCreditId === viewInvoice._id ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <Receipt className="w-3.5 h-3.5" />
+                    )}
+                    <span>{convertingCreditId === viewInvoice._id ? 'Converting...' : 'Credit Note'}</span>
+                  </button>
                 </div>
                 </>
                 )}
