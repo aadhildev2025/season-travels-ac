@@ -1274,7 +1274,7 @@ export default function InvoicesPage() {
               {/* Right Column: Zoho-Style Invoice Preview & Actions Panel */}
               <div className="flex-1 min-w-0 flex flex-col gap-4 lg:h-full">
                 {/* Top Action Bar (Fixed at Top) */}
-                <div className="shrink-0 bg-white dark:bg-slate-950 px-3.5 py-2.5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex items-center justify-between gap-2 overflow-x-auto">
+                <div className="shrink-0 bg-white dark:bg-slate-950 px-3.5 py-2.5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5 shrink-0">
                     <h2 className="text-base font-black font-mono text-slate-900 dark:text-white whitespace-nowrap">
                       {viewInvoice.invoiceNumber}
@@ -1292,7 +1292,7 @@ export default function InvoicesPage() {
                   </div>
 
                   {/* Actions Right Buttons */}
-                  <div className="flex items-center gap-1.5 shrink-0">
+                  <div className="flex flex-wrap items-center gap-1.5">
                     <button
                       type="button"
                       onClick={() => router.push(`/sales/quotations/new?mode=invoice&invoiceId=${viewInvoice._id}`)}

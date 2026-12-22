@@ -386,7 +386,264 @@ export default function CreditNotesPage() {
             </div>
           </div>
 
-          {selectedNote ? (
+          {selectedNote && editModalOpen ? (
+            <form onSubmit={handleSaveEdit} className="space-y-6">
+              {editError && <div className="p-3 bg-red-500/10 border border-red-500/30 text-red-500 text-xs rounded-xl">{editError}</div>}
+
+              {/* Card 1: CUSTOMER & CREDIT NOTE DETAILS (Matching Quote Form) */}
+              <div className="glass-card p-6 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-5">
+                <div className="flex items-center justify-between">
+                  <div className="text-xs font-bold uppercase tracking-wider text-sky-600 dark:text-sky-400">
+                    Customer &amp; Credit Note Details
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setEditModalOpen(false)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold cursor-pointer"
+                  >
+                    <ArrowLeft className="w-3.5 h-3.5" />
+                    <span>Back to Summary</span>
+                  </button>
+                </div>
+
+                <div className="max-w-md space-y-4">
+                  <div className="relative">
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                      Enter Invoice Number (SVE-...) *
+                    </label>
+                    <div className="relative">
+                      <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
+                      <input
+                        type="text"
+                        placeholder="Type invoice # (e.g. SVE-1001)..."
+                        value={editInvoiceQuery}
+                        onChange={(e) => handleEditInvoiceInput(e.target.value)}
+                        className="w-full pl-9 pr-3 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-mono"
+                      />
+                    </div>
+                    {editMatchingInvoices.length > 0 && (!editPassengerInv || editPassengerInv.invoiceNumber !== editInvoiceQuery.trim()) && (
+                      <div className="absolute left-0 right-0 mt-1 max-h-44 overflow-y-auto bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-xl z-20 divide-y divide-slate-100 dark:divide-slate-800">
+                        {editMatchingInvoices.map((inv) => (
+                          <button
+                            key={inv._id}
+                            type="button"
+                            onClick={() => {
+                              setEditPassengerInv(inv);
+                              setEditInvoiceQuery(inv.invoiceNumber || '');
+                            }}
+                            className="w-full text-left px-3 py-2 hover:bg-sky-50 dark:hover:bg-sky-950/40 text-xs cursor-pointer flex items-center justify-between"
+                          >
+                            <div>
+                              <div className="font-bold text-slate-900 dark:text-white">{inv.invoiceNumber}</div>
+                              <div className="text-[10px] text-slate-500">
+                                {inv.customerName || getCustomerName(inv.customerId)} {inv.bookingReference ? `• PNR: ${inv.bookingReference}` : ''}
+                              </div>
+                            </div>
+                            <span className="font-mono font-bold text-sky-600">{inv.currency} {Number(inv.paidAmount ?? inv.totalAmount ?? 0).toLocaleString()}</span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Credit Note Number *</label>
+                    <input
+                      type="text"
+                      readOnly
+                      value={selectedNote.creditNoteNumber || ''}
+                      className="w-full px-3 py-2.5 bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-mono font-bold"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Booking Reference / PNR</label>
+                    <input
+                      type="text"
+                      readOnly
+                      value={editPassengerInv?.bookingReference || selectedNote.bookingReference || '—'}
+                      className="w-full px-3 py-2.5 bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-mono"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Customer Name</label>
+                      <input
+                        type="text"
+                        readOnly
+                        value={editPassengerInv ? (editPassengerInv.customerName || getCustomerName(editPassengerInv.customerId)) : getCustomerName(selectedNote.customerId)}
+                        className="w-full px-3 py-2.5 bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Invoice Date</label>
+                      <input
+                        type="text"
+                        readOnly
+                        value={editPassengerInv?.invoiceDate || selectedNote.issueDate || '—'}
+                        className="w-full px-3 py-2.5 bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-mono"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Paid Amount</label>
+                      <input
+                        type="text"
+                        readOnly
+                        value={editPassengerInv ? `${editPassengerInv.currency} ${Number(editPassengerInv.paidAmount ?? editPassengerInv.totalAmount ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}` : `${selectedNote.currency} ${Number(selectedNote.amount || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}`}
+                        className="w-full px-3 py-2.5 bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 rounded-xl text-xs font-mono font-bold text-emerald-700 dark:text-emerald-300"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Credit Total ({selectedNote.currency}) *</label>
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        value={editAmount}
+                        onChange={(e) => setEditAmount(Number(e.target.value))}
+                        className="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-mono font-bold"
+                        required
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Status</label>
+                      <select
+                        value={editStatus}
+                        onChange={(e) => setEditStatus(e.target.value as 'DRAFT' | 'ISSUED' | 'REFUNDED')}
+                        className="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold"
+                      >
+                        <option value="DRAFT">DRAFT</option>
+                        <option value="ISSUED">ISSUED</option>
+                        <option value="REFUNDED">REFUNDED</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Subject / Reason</label>
+                    <input
+                      type="text"
+                      value={editReason}
+                      onChange={(e) => setEditReason(e.target.value)}
+                      placeholder="e.g. Refund / Fare adjustment"
+                      className="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Card 2: ITEM DETAILS TABLE (Matching Quote Form) */}
+              <div className="glass-card rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+                <table className="w-full text-xs">
+                  <thead className="bg-slate-50 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 text-slate-500 uppercase text-[10px] tracking-wider">
+                    <tr>
+                      <th className="p-3.5 text-left">Item Details</th>
+                      <th className="p-3.5 text-right w-24">Quantity</th>
+                      <th className="p-3.5 text-right w-36">Rate ({selectedNote.currency})</th>
+                      <th className="p-3.5 text-right w-36">Amount</th>
+                      <th className="p-3.5 w-10"></th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+                    {editItems.map((item, idx) => (
+                      <tr key={idx}>
+                        <td className="p-3">
+                          <input
+                            type="text"
+                            placeholder="Type item name or description (e.g. Ticket Refund, Service Fee)..."
+                            value={item.description}
+                            onChange={(e) => {
+                              const next = [...editItems];
+                              next[idx] = { ...next[idx], description: e.target.value };
+                              setEditItems(next);
+                            }}
+                            className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs"
+                          />
+                        </td>
+                        <td className="p-3 text-right font-mono text-slate-500">1</td>
+                        <td className="p-3">
+                          <input
+                            type="number"
+                            step="0.01"
+                            min="0"
+                            placeholder="0.00"
+                            value={item.amount}
+                            onChange={(e) => {
+                              const next = [...editItems];
+                              next[idx] = { ...next[idx], amount: e.target.value };
+                              setEditItems(next);
+                            }}
+                            className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl font-mono text-right text-xs"
+                          />
+                        </td>
+                        <td className="p-3 text-right font-mono font-bold text-slate-900 dark:text-white">
+                          {Number(item.amount || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                        </td>
+                        <td className="p-3 text-center">
+                          <button
+                            type="button"
+                            onClick={() => setEditItems(editItems.filter((_, i) => i !== idx))}
+                            className="p-1.5 text-slate-400 hover:text-red-500 cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+
+                <div className="p-4 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setEditItems([...editItems, { description: '', amount: '' }])}
+                      className="px-3.5 py-1.5 rounded-xl bg-sky-50 dark:bg-sky-950/50 text-sky-600 dark:text-sky-400 border border-sky-200 dark:border-sky-800 text-xs font-semibold flex items-center gap-1 cursor-pointer"
+                    >
+                      <Plus className="w-3.5 h-3.5" /> Add Item
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditItems([{ description: '', amount: '' }])}
+                      className="px-3.5 py-1.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-800 text-xs font-semibold flex items-center gap-1 cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" /> Clear
+                    </button>
+                  </div>
+
+                  <div className="flex items-center gap-4 text-xs">
+                    <span className="text-slate-600 dark:text-slate-400">
+                      Items Total: <span className="font-mono font-bold text-slate-900 dark:text-white">{selectedNote.currency} {editItems.reduce((s, it) => s + Number(it.amount || 0), 0).toFixed(2)}</span>
+                    </span>
+                    <div className="px-4 py-1.5 rounded-xl bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800 font-bold text-slate-900 dark:text-white">
+                      Credit Total: <span className="font-mono text-sky-600 dark:text-sky-400">{selectedNote.currency} {Number(editAmount || 0).toFixed(2)}</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setEditModalOpen(false)}
+                  className="px-5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 text-xs font-semibold cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={editSaving}
+                  className="px-5 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-600 text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+                >
+                  {editSaving ? 'Saving...' : 'Save Credit Note'}
+                </button>
+              </div>
+            </form>
+          ) : selectedNote ? (
             <div className="flex flex-col lg:flex-row gap-5 items-stretch lg:h-[calc(100vh-210px)]">
               {/* Left Column: All Credit Notes List */}
               <div className="w-full lg:w-64 glass-card rounded-2xl overflow-hidden shrink-0 flex flex-col max-h-[380px] lg:max-h-none lg:h-full shadow-sm border border-slate-200 dark:border-slate-800">
@@ -502,240 +759,6 @@ export default function CreditNotesPage() {
                   </div>
                 </div>
 
-                {editModalOpen ? (
-                  <form onSubmit={handleSaveEdit} className="bg-white dark:bg-slate-950 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm p-6 space-y-6">
-                    <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-4">
-                      <div className="flex items-center gap-3">
-                        <button
-                          type="button"
-                          onClick={() => setEditModalOpen(false)}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold cursor-pointer"
-                        >
-                          <ArrowLeft className="w-3.5 h-3.5" />
-                          <span>Back to Summary</span>
-                        </button>
-                        <div>
-                          <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                            Edit Credit Note — {selectedNote.creditNoteNumber}
-                          </h3>
-                          <p className="text-[11px] text-slate-500">Enter passenger invoice number to load booking & payment details, then divide items below.</p>
-                        </div>
-                      </div>
-                    </div>
-
-                    {editError && <div className="p-3 bg-red-500/10 border border-red-500/30 text-red-500 text-xs rounded-xl">{editError}</div>}
-
-                    {/* Passenger Invoice Lookup Section (Quote-style header) */}
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      <div className="relative">
-                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                          Passenger Invoice Number
-                        </label>
-                        <div className="relative">
-                          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
-                          <input
-                            type="text"
-                            placeholder="Enter invoice # (e.g. SVE-1001)..."
-                            value={editInvoiceQuery}
-                            onChange={(e) => handleEditInvoiceInput(e.target.value)}
-                            className="w-full pl-9 pr-3 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-mono"
-                          />
-                        </div>
-                        {editMatchingInvoices.length > 0 && (!editPassengerInv || editPassengerInv.invoiceNumber !== editInvoiceQuery.trim()) && (
-                          <div className="absolute left-0 right-0 mt-1 max-h-44 overflow-y-auto bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-xl z-20 divide-y divide-slate-100 dark:divide-slate-800">
-                            {editMatchingInvoices.map((inv) => (
-                              <button
-                                key={inv._id}
-                                type="button"
-                                onClick={() => {
-                                  setEditPassengerInv(inv);
-                                  setEditInvoiceQuery(inv.invoiceNumber || '');
-                                }}
-                                className="w-full text-left px-3 py-2 hover:bg-sky-50 dark:hover:bg-sky-950/40 text-xs cursor-pointer flex items-center justify-between"
-                              >
-                                <div>
-                                  <div className="font-bold text-slate-900 dark:text-white">{inv.invoiceNumber}</div>
-                                  <div className="text-[10px] text-slate-500">
-                                    {inv.customerName || getCustomerName(inv.customerId)} {inv.bookingReference ? `• PNR: ${inv.bookingReference}` : ''}
-                                  </div>
-                                </div>
-                                <span className="font-mono font-bold text-sky-600">{inv.currency} {Number(inv.paidAmount ?? inv.totalAmount ?? 0).toLocaleString()}</span>
-                              </button>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-
-                      <div className="grid grid-cols-2 gap-3">
-                        <div>
-                          <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Credit Total ({selectedNote.currency})</label>
-                          <input
-                            type="number"
-                            step="0.01"
-                            min="0"
-                            value={editAmount}
-                            onChange={(e) => setEditAmount(Number(e.target.value))}
-                            className="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-mono font-bold"
-                            required
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Status</label>
-                          <select
-                            value={editStatus}
-                            onChange={(e) => setEditStatus(e.target.value as 'DRAFT' | 'ISSUED' | 'REFUNDED')}
-                            className="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold"
-                          >
-                            <option value="DRAFT">DRAFT</option>
-                            <option value="ISSUED">ISSUED</option>
-                            <option value="REFUNDED">REFUNDED</option>
-                          </select>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Auto-populated Passenger Invoice Details */}
-                    {editPassengerInv && (
-                      <div className="p-4 rounded-xl bg-sky-50/70 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800/60 grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs">
-                        <div>
-                          <div className="text-[10px] font-bold uppercase text-slate-500">Customer Name</div>
-                          <div className="font-bold text-slate-900 dark:text-white mt-0.5">
-                            {editPassengerInv.customerName || getCustomerName(editPassengerInv.customerId)}
-                          </div>
-                        </div>
-                        <div>
-                          <div className="text-[10px] font-bold uppercase text-slate-500">PNR / Booking Ref</div>
-                          <div className="font-mono font-bold text-sky-700 dark:text-sky-300 mt-0.5">
-                            {editPassengerInv.bookingReference || '—'}
-                          </div>
-                        </div>
-                        <div>
-                          <div className="text-[10px] font-bold uppercase text-slate-500">Invoice Date</div>
-                          <div className="font-mono font-semibold text-slate-800 dark:text-slate-200 mt-0.5">
-                            {editPassengerInv.invoiceDate || '—'}
-                          </div>
-                        </div>
-                        <div>
-                          <div className="text-[10px] font-bold uppercase text-slate-500">Invoice Total</div>
-                          <div className="font-mono font-bold text-slate-900 dark:text-white mt-0.5">
-                            {editPassengerInv.currency} {Number(editPassengerInv.totalAmount || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                          </div>
-                        </div>
-                        <div>
-                          <div className="text-[10px] font-bold uppercase text-slate-500">Paid Amount</div>
-                          <div className="font-mono font-bold text-emerald-600 dark:text-emerald-400 mt-0.5">
-                            {editPassengerInv.currency} {Number(editPassengerInv.paidAmount || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                          </div>
-                        </div>
-                      </div>
-                    )}
-
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Reason / Notes</label>
-                      <input
-                        type="text"
-                        value={editReason}
-                        onChange={(e) => setEditReason(e.target.value)}
-                        placeholder="e.g. Airline refund / fare adjustment"
-                        className="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs"
-                      />
-                    </div>
-
-                    {/* Quote-style Line Items Table */}
-                    <div className="space-y-3">
-                      <div className="flex items-center justify-between">
-                        <div className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">
-                          Item Breakdown (Within {selectedNote.currency} {Number(editAmount || 0).toFixed(2)})
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => setEditItems([...editItems, { description: '', amount: '' }])}
-                          className="px-3 py-1.5 rounded-xl bg-sky-50 dark:bg-sky-950/50 text-sky-600 dark:text-sky-400 border border-sky-200 dark:border-sky-800 text-xs font-semibold flex items-center gap-1 cursor-pointer"
-                        >
-                          <Plus className="w-3.5 h-3.5" /> Add Item
-                        </button>
-                      </div>
-
-                      <div className="border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
-                        <table className="w-full text-xs">
-                          <thead className="bg-slate-100 dark:bg-slate-900 text-slate-600 dark:text-slate-400 uppercase text-[10px]">
-                            <tr>
-                              <th className="p-2.5 text-left">Item / Description</th>
-                              <th className="p-2.5 text-right w-40">Amount ({selectedNote.currency})</th>
-                              <th className="p-2.5 w-12"></th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
-                            {editItems.map((item, idx) => (
-                              <tr key={idx}>
-                                <td className="p-2">
-                                  <input
-                                    type="text"
-                                    placeholder="Item name or description (e.g. Ticket Refund, Service Fee)"
-                                    value={item.description}
-                                    onChange={(e) => {
-                                      const next = [...editItems];
-                                      next[idx] = { ...next[idx], description: e.target.value };
-                                      setEditItems(next);
-                                    }}
-                                    className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-xs"
-                                  />
-                                </td>
-                                <td className="p-2">
-                                  <input
-                                    type="number"
-                                    step="0.01"
-                                    min="0"
-                                    placeholder="0.00"
-                                    value={item.amount}
-                                    onChange={(e) => {
-                                      const next = [...editItems];
-                                      next[idx] = { ...next[idx], amount: e.target.value };
-                                      setEditItems(next);
-                                    }}
-                                    className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg font-mono text-right text-xs"
-                                  />
-                                </td>
-                                <td className="p-2 text-center">
-                                  <button
-                                    type="button"
-                                    onClick={() => setEditItems(editItems.filter((_, i) => i !== idx))}
-                                    className="p-1.5 text-slate-400 hover:text-red-500 cursor-pointer"
-                                  >
-                                    <Trash2 className="w-3.5 h-3.5" />
-                                  </button>
-                                </td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-
-                      <div className="flex justify-end text-xs font-mono text-slate-600 dark:text-slate-400">
-                        Items Total: <span className="font-bold text-slate-900 dark:text-white ml-1">{selectedNote.currency} {editItems.reduce((s, it) => s + Number(it.amount || 0), 0).toFixed(2)}</span>
-                        <span className="mx-1">/</span>
-                        <span>{Number(editAmount || 0).toFixed(2)}</span>
-                      </div>
-                    </div>
-
-                    <div className="flex justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
-                      <button
-                        type="button"
-                        onClick={() => setEditModalOpen(false)}
-                        className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 text-xs font-semibold cursor-pointer"
-                      >
-                        Cancel
-                      </button>
-                      <button
-                        type="submit"
-                        disabled={editSaving}
-                        className="px-5 py-2 rounded-xl bg-sky-500 hover:bg-sky-600 text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
-                      >
-                        {editSaving ? 'Saving...' : 'Save Credit Note'}
-                      </button>
-                    </div>
-                  </form>
-                ) : (
                 <div className="bg-white text-slate-900 rounded-2xl border border-slate-200 shadow-lg p-8 space-y-6">
                   <div className="flex justify-between items-start border-b border-slate-200 pb-6">
                     <div className="text-xs text-slate-600 space-y-0.5">
@@ -812,7 +835,6 @@ export default function CreditNotesPage() {
                     </div>
                   </div>
                 </div>
-                )}
               </div>
             </div>
           ) : (
