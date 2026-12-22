@@ -75,17 +75,20 @@ Baggage Split Rules
 
 * 46 KG Baggage Split Flexibility: You may split the 46 kg across multiple bags (e.g 26 kg + 20 kg)
 
+Visa
 *Just make sure you have obtained an approved Electronic Travel Authorisation (ETA) VISA if you are travelling to a country that requires.
+
+Passport Information
 
 *Please ensure that your passport is valid and meets the required validity period for your travel dates to avoid any travel complications.
 
 THANK YOU FOR CONTACTING US.
 
 Ticketing Team
-+46 737887845   SWEDEN & DENMARK
-+39 0599127871  ITALY
++46 737887845 SWEDEN & DENMARK
++39 0599127871 ITALY
 
-Njalsgade 21F, 2  S 2300
+Njalsgade 21F, 2 S 2300
 Copenhagen, Denmark
 www.seasontravels.com`;
 
@@ -98,37 +101,35 @@ function escapeHtml(str: string): string {
 
 export function buildPassengerEmailHTML(bodyText: string): string {
   const lines = String(bodyText || DEFAULT_PASSENGER_EMAIL_BODY).split('\n');
+  let inPurpleFooter = false;
   const formattedLines = lines
     .map((raw) => {
       const trimmed = raw.trim();
       if (!trimmed) return '<div style="height: 12px;"></div>';
 
-      const escaped = escapeHtml(raw)
-        .replace(/(\+46\s?737887845)/g, '<a href="tel:+46737887845" style="color: #1d4ed8; text-decoration: underline;">$1</a>')
-        .replace(/(\+39\s?0599127871)/g, '<a href="tel:+390599127871" style="color: #1d4ed8; text-decoration: underline;">$1</a>')
-        .replace(/(www\.seasontravels\.com)/gi, '<a href="https://www.seasontravels.com" style="color: #1d4ed8; text-decoration: underline;">$1</a>')
-        .replace(/(Njalsgade 21F)/g, '<a href="https://maps.google.com/?q=Njalsgade+21F+Copenhagen" style="color: #1d4ed8; text-decoration: underline;">$1</a>');
+      if (/^THANK YOU FOR CONTACTING US/i.test(trimmed)) {
+        inPurpleFooter = true;
+      }
 
-      if (/^Dear\s+/i.test(trimmed)) {
-        return `<div style="font-weight: 700; font-size: 14px; color: #0f172a; margin-bottom: 4px;">${escaped}</div>`;
+      const escaped = escapeHtml(raw)
+        .replace(/(\+46\s?737887845)/g, '<a href="tel:+46737887845" style="color: #4c1d95; text-decoration: underline;">$1</a>')
+        .replace(/(\+39\s?0599127871)/g, '<a href="tel:+390599127871" style="color: #4c1d95; text-decoration: underline;">$1</a>')
+        .replace(/(www\.seasontravels\.com)/gi, '<a href="https://www.seasontravels.com" style="color: #4c1d95; text-decoration: underline;">$1</a>')
+        .replace(/(Njalsgade 21F)/g, '<a href="https://maps.google.com/?q=Njalsgade+21F+Copenhagen" style="color: #4c1d95; text-decoration: underline;">$1</a>');
+
+      if (/^Dear\s+Passenger!?$/i.test(trimmed)) {
+        return `<div style="font-weight: 700; font-size: 14px; color: #0f172a; margin-bottom: 4px;"><strong>${escaped}</strong></div>`;
       }
-      if (/^Online check-in|^You will receive/i.test(trimmed)) {
-        return `<div style="font-weight: 700; font-size: 13.5px; color: #0f172a;">${escaped}</div>`;
-      }
-      if (/^Baggage Split Rules/i.test(trimmed)) {
-        return `<div style="font-weight: 700; font-size: 13.5px; color: #0f172a; margin-top: 6px; padding-left: 12px;">${escaped}</div>`;
+      if (/^(Baggage Split Rules|Visa|Passport Information)$/i.test(trimmed)) {
+        return `<div style="font-weight: 700; font-size: 13.5px; color: #0f172a; margin-top: 6px;"><strong>${escaped}</strong></div>`;
       }
       if (/^THANK YOU FOR CONTACTING US/i.test(trimmed)) {
-        return `<div style="font-weight: 700; font-size: 13.5px; color: #1e1b4b; text-transform: uppercase; margin-top: 10px; margin-bottom: 6px;">${escaped}</div>`;
+        return `<div style="font-weight: 700; font-size: 13.5px; color: #4c1d95; text-transform: uppercase; margin-top: 10px; margin-bottom: 6px;">${escaped}</div>`;
       }
-      const boldPrefix = escaped.replace(
-        /^(\*\s*\d+\s*KG\s*Baggage Split Flexibility:)/i,
-        '<strong>$1</strong>'
-      );
-      if (/^\*(Just make sure|Please ensure)/i.test(trimmed)) {
-        return `<div style="font-weight: 700; font-size: 12.5px; color: #0f172a; margin: 4px 0;">${boldPrefix}</div>`;
+      if (inPurpleFooter) {
+        return `<div style="font-size: 12.5px; color: #4c1d95; line-height: 1.55;">${escaped}</div>`;
       }
-      return `<div style="font-size: 12.5px; color: #1e293b; line-height: 1.55;">${boldPrefix}</div>`;
+      return `<div style="font-size: 12.5px; color: #1e293b; line-height: 1.55;">${escaped}</div>`;
     })
     .join('');
 

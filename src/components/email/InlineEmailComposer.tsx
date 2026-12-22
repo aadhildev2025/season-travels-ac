@@ -46,14 +46,26 @@ interface InlineEmailComposerProps {
 }
 
 function templateToInitialHtml(text: string): string {
+  let inPurpleFooter = false;
   return text
     .split('\n')
     .map((line) => {
-      if (!line.trim()) return '<div><br></div>';
+      const trimmed = line.trim();
+      if (!trimmed) return '<div><br></div>';
       const safe = line
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;');
+      if (/^THANK YOU FOR CONTACTING US/i.test(trimmed)) {
+        inPurpleFooter = true;
+        return `<div style="color: #4c1d95; font-weight: 700;">${safe}</div>`;
+      }
+      if (inPurpleFooter) {
+        return `<div style="color: #4c1d95;">${safe}</div>`;
+      }
+      if (/^(Dear Passenger!?|Baggage Split Rules|Visa|Passport Information)$/i.test(trimmed)) {
+        return `<div><strong>${safe}</strong></div>`;
+      }
       return `<div>${safe}</div>`;
     })
     .join('');
@@ -90,6 +102,7 @@ export function InlineEmailComposer({
   const [error, setError] = useState('');
   const [selectedColor, setSelectedColor] = useState('#0f172a');
   const [selectedFont, setSelectedFont] = useState('Arial');
+  const [fontSize, setFontSize] = useState(3);
 
   const editorRef = useRef<HTMLDivElement | null>(null);
 
@@ -369,6 +382,39 @@ export function InlineEmailComposer({
                   </option>
                 ))}
               </select>
+
+              {/* Font Size Decrease / Increase */}
+              <div className="inline-flex items-center border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-900 overflow-hidden">
+                <button
+                  type="button"
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    const next = Math.max(1, fontSize - 1);
+                    setFontSize(next);
+                    execFormat('fontSize', String(next));
+                  }}
+                  title="Decrease Font Size"
+                  className="px-2 py-1 text-[11px] font-bold hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 cursor-pointer"
+                >
+                  A-
+                </button>
+                <span className="px-1.5 text-[10px] font-mono text-slate-500 border-x border-slate-200 dark:border-slate-700">
+                  {fontSize}
+                </span>
+                <button
+                  type="button"
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    const next = Math.min(7, fontSize + 1);
+                    setFontSize(next);
+                    execFormat('fontSize', String(next));
+                  }}
+                  title="Increase Font Size"
+                  className="px-2 py-1 text-[11px] font-bold hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 cursor-pointer"
+                >
+                  A+
+                </button>
+              </div>
 
               <div className="h-4 w-px bg-slate-200 dark:bg-slate-700 mx-0.5" />
 

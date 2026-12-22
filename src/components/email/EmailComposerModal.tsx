@@ -16,17 +16,20 @@ Baggage Split Rules
 
 * 46 KG Baggage Split Flexibility: You may split the 46 kg across multiple bags (e.g 26 kg + 20 kg)
 
+Visa
 *Just make sure you have obtained an approved Electronic Travel Authorisation (ETA) VISA if you are travelling to a country that requires.
+
+Passport Information
 
 *Please ensure that your passport is valid and meets the required validity period for your travel dates to avoid any travel complications.
 
 THANK YOU FOR CONTACTING US.
 
 Ticketing Team
-+46 737887845   SWEDEN & DENMARK
-+39 0599127871  ITALY
++46 737887845 SWEDEN & DENMARK
++39 0599127871 ITALY
 
-Njalsgade 21F, 2  S 2300
+Njalsgade 21F, 2 S 2300
 Copenhagen, Denmark
 www.seasontravels.com`;
 
