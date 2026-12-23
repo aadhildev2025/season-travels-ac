@@ -613,11 +613,11 @@ export default function CreditNotesPage() {
                     </div>
                   </div>
 
-                  {/* Credit Note Amount, Currency & Status */}
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  {/* Credit Note Amount & Status */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                        Credit Note Amount *
+                        Credit Note Amount ({formCurrency}) *
                       </label>
                       <input
                         type="number"
@@ -629,22 +629,6 @@ export default function CreditNotesPage() {
                         placeholder="0.00"
                         className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-mono font-bold"
                       />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                        Currency *
-                      </label>
-                      <select
-                        value={formCurrency}
-                        onChange={(e) => setFormCurrency(e.target.value)}
-                        className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold"
-                      >
-                        <option value="SEK">SEK</option>
-                        <option value="DKK">DKK</option>
-                        <option value="EUR">EUR</option>
-                        <option value="USD">USD</option>
-                        <option value="GBP">GBP</option>
-                      </select>
                     </div>
                     <div>
                       <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
@@ -763,9 +747,11 @@ export default function CreditNotesPage() {
                                       <div className="font-bold text-slate-900 dark:text-white">{ci.name || ci.title}</div>
                                       {ci.description && <div className="text-[10px] text-slate-500 truncate max-w-xs">{ci.description}</div>}
                                     </div>
-                                    <span className="font-mono font-semibold text-sky-600">
-                                      {Number(ci.rate ?? ci.sellingPrice ?? ci.price ?? 0).toLocaleString()}
-                                    </span>
+                                    {Number(ci.rate ?? ci.sellingPrice ?? ci.price ?? 0) > 0 && (
+                                      <span className="font-mono font-semibold text-sky-600">
+                                        {Number(ci.rate ?? ci.sellingPrice ?? ci.price ?? 0).toLocaleString()}
+                                      </span>
+                                    )}
                                   </button>
                                 ))}
                               </div>
