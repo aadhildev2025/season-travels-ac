@@ -455,7 +455,7 @@ export async function generateInvoicePDF(
     body: tableData,
     theme: 'plain',
     headStyles: {
-      fillColor: [59, 61, 57],
+      fillColor: [15, 23, 42],
       textColor: [255, 255, 255],
       font: 'helvetica',
       fontStyle: 'normal',
@@ -946,7 +946,7 @@ export async function generateBillPDF(bill: any, company?: any, options?: { down
     body: tableData,
     theme: 'plain',
     headStyles: {
-      fillColor: [61, 61, 61],
+      fillColor: [15, 23, 42],
       textColor: [255, 255, 255],
       fontSize: 8.5,
       fontStyle: 'bold',
@@ -1353,7 +1353,7 @@ export async function generateQuotationPDF(quotation: any, company: any, custome
     body: tableData,
     theme: 'plain',
     headStyles: {
-      fillColor: [59, 61, 57],
+      fillColor: [15, 23, 42],
       textColor: [255, 255, 255],
       font: 'helvetica',
       fontStyle: 'normal',
@@ -1991,7 +1991,7 @@ export async function generateRefundNotePDF(
       ['Net Refund Amount', `${cur} ${Number(refundNote.netRefundAmount || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}`],
     ],
     theme: 'striped',
-    headStyles: { fillColor: [59, 61, 57], textColor: [255, 255, 255], fontSize: 8.5 },
+    headStyles: { fillColor: [15, 23, 42], textColor: [255, 255, 255], fontSize: 8.5 },
     styles: { fontSize: 9 },
     columnStyles: { 1: { halign: 'right', fontStyle: 'bold' } },
   });
@@ -2170,7 +2170,7 @@ export async function generateCreditNotePDF(
     body: tableBody,
     theme: 'plain',
     headStyles: {
-      fillColor: [59, 61, 57],
+      fillColor: [15, 23, 42],
       textColor: [255, 255, 255],
       fontSize: 8,
       fontStyle: 'normal',
