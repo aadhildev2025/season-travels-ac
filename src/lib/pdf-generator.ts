@@ -2244,7 +2244,7 @@ export async function generateCreditNotePDF(
   if (usedAmt > 0) {
     doc.setFont('helvetica', 'normal');
     doc.setTextColor(80, 80, 80);
-    doc.text('Used / Deducted', 145, nextSumY, { align: 'right' });
+    doc.text('Deduct', 145, nextSumY, { align: 'right' });
     doc.setTextColor(220, 38, 38);
     doc.text(`(-) ${usedAmt.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, 194, nextSumY, { align: 'right' });
     nextSumY += 7;

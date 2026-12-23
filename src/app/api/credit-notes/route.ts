@@ -80,7 +80,12 @@ export async function POST(req: NextRequest) {
     const company = await Company.findById(companyId);
     if (!company) return jsonError('Company not found', 404);
 
-    const prefix = company.prefixes?.creditNote || 'CN';
+    const rawPrefix = String(company.prefixes?.creditNote || 'CN').trim();
+    const isSweden =
+      String(company.code || '').toUpperCase() === 'SE' ||
+      String(company.country || '').toLowerCase().includes('sweden') ||
+      rawPrefix.toUpperCase().startsWith('SE');
+    const prefix = isSweden ? rawPrefix.replace(/^(SVE|SE)/i, 'SV') : rawPrefix;
     const existingCNs = await CreditNote.find({ companyId }, { creditNoteNumber: 1 }).lean();
     let maxNum = (company.startingNumbers?.creditNote || 1000) - 1;
     existingCNs.forEach((cn) => {

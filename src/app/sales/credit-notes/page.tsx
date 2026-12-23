@@ -886,7 +886,7 @@ export default function CreditNotesPage() {
 
                   <div className="flex flex-wrap items-center gap-4 text-xs">
                     <span className="text-slate-600 dark:text-slate-400">
-                      Deducted:{' '}
+                      Deduct:{' '}
                       <span className="font-mono font-bold text-rose-600 dark:text-rose-400">
                         {formCurrency} {formItemsTotal.toFixed(2)}
                       </span>
