@@ -60,7 +60,9 @@ export default function CreditNotesPage() {
   const [formCurrency, setFormCurrency] = useState('SEK');
   const [formAmount, setFormAmount] = useState<number>(0);
   const [formStatus, setFormStatus] = useState<'DRAFT' | 'ISSUED' | 'REFUNDED'>('DRAFT');
+  const [formPaymentMethod, setFormPaymentMethod] = useState('Bank Transfer');
   const [formReason, setFormReason] = useState('');
+  const [formNote, setFormNote] = useState('');
   const [formItems, setFormItems] = useState<CreditNoteLineItem[]>([
     { title: '', description: '', quantity: 1, rate: '' },
   ]);
@@ -188,7 +190,9 @@ export default function CreditNotesPage() {
     setFormCurrency(selectedCompany?.defaultCurrency || 'SEK');
     setFormAmount(0);
     setFormStatus('DRAFT');
+    setFormPaymentMethod('Bank Transfer');
     setFormReason('');
+    setFormNote('');
     setFormItems([{ title: '', description: '', quantity: 1, rate: '' }]);
     setFormError('');
   };
@@ -214,7 +218,9 @@ export default function CreditNotesPage() {
     setFormCurrency(cn.currency || selectedCompany?.defaultCurrency || 'SEK');
     setFormAmount(Number(cn.amount || 0));
     setFormStatus(cn.status === 'ISSUED' ? 'ISSUED' : cn.status === 'REFUNDED' ? 'REFUNDED' : 'DRAFT');
+    setFormPaymentMethod(cn.paymentMethod || 'Bank Transfer');
     setFormReason(cn.reason || '');
+    setFormNote(cn.note || '');
     setFormItems(
       Array.isArray(cn.items) && cn.items.length > 0
         ? cn.items.map((it: any) => ({
@@ -345,6 +351,8 @@ export default function CreditNotesPage() {
           amount: creditTotal,
           currency: formCurrency || selectedCompany.defaultCurrency,
           reason: formReason.trim() || 'Credit Note',
+          paymentMethod: formPaymentMethod || 'Bank Transfer',
+          note: formNote.trim(),
           status: formStatus,
           items: cleanedItems,
         }),
@@ -361,6 +369,8 @@ export default function CreditNotesPage() {
           issueDate: formIssueDate,
           amount: creditTotal,
           reason: formReason.trim() || 'Credit Note',
+          paymentMethod: formPaymentMethod || 'Bank Transfer',
+          note: formNote.trim(),
           status: formStatus,
           items: cleanedItems,
         }),
@@ -372,7 +382,6 @@ export default function CreditNotesPage() {
       setSelectedNote(res.data);
       setFormMode(null);
       await loadCreditNotes();
-      await handleDownloadPDF(res.data);
     } else {
       setFormError(res.error || 'Failed to save credit note.');
     }
@@ -646,16 +655,47 @@ export default function CreditNotesPage() {
                     </div>
                   </div>
 
-                  {/* Subject / Reason */}
+                  {/* Payment Method & Subject / Reason */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                        Payment Method
+                      </label>
+                      <select
+                        value={formPaymentMethod}
+                        onChange={(e) => setFormPaymentMethod(e.target.value)}
+                        className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold"
+                      >
+                        <option value="Bank Transfer">Bank Transfer</option>
+                        <option value="Card">Card</option>
+                        <option value="Swish">Swish</option>
+                        <option value="Cash">Cash</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                        Subject / Reason
+                      </label>
+                      <input
+                        type="text"
+                        value={formReason}
+                        onChange={(e) => setFormReason(e.target.value)}
+                        placeholder="e.g. Refund / Fare adjustment"
+                        className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Note (Printed on PDF) */}
                   <div>
                     <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                      Subject / Reason
+                      Note (Printed on Credit Note PDF)
                     </label>
-                    <input
-                      type="text"
-                      value={formReason}
-                      onChange={(e) => setFormReason(e.target.value)}
-                      placeholder="e.g. Refund / Fare adjustment"
+                    <textarea
+                      rows={2}
+                      value={formNote}
+                      onChange={(e) => setFormNote(e.target.value)}
+                      placeholder="Optional note to display on the Credit Note PDF..."
                       className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs"
                     />
                   </div>
@@ -1056,6 +1096,8 @@ export default function CreditNotesPage() {
                     <div>
                       <div className="text-slate-500 uppercase text-[10px] font-bold">Booking Ref</div>
                       <div className="font-mono font-bold text-slate-900 mt-1 mb-3">{getBookingRef(selectedNote)}</div>
+                      <div className="text-slate-500 uppercase text-[10px] font-bold">Payment Method</div>
+                      <div className="font-semibold text-slate-900 mt-1 mb-3">{selectedNote.paymentMethod || 'Bank Transfer'}</div>
                       <div className="text-slate-500 uppercase text-[10px] font-bold">Reason / Subject</div>
                       <div className="text-slate-800 mt-1">{selectedNote.reason || '-'}</div>
                     </div>
@@ -1096,6 +1138,13 @@ export default function CreditNotesPage() {
                       </div>
                     </div>
                   </div>
+
+                  {selectedNote.note && (
+                    <div className="border-t border-slate-200 pt-4 text-xs">
+                      <div className="text-slate-500 uppercase text-[10px] font-bold">Note</div>
+                      <div className="text-slate-800 mt-1 whitespace-pre-wrap">{selectedNote.note}</div>
+                    </div>
+                  )}
                 </div>
               </div>
             </div>

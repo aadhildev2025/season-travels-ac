@@ -2119,6 +2119,7 @@ export async function generateCreditNotePDF(
     { label: 'INVOICE DATE :', val: invDate },
     { label: 'CREDIT NOTE DATE :', val: cnDate },
     ...(bRef ? [{ label: 'BOOKING REF :', val: bRef }] : []),
+    { label: 'PAYMENT METHOD :', val: creditNote.paymentMethod || 'Bank Transfer' },
     { label: 'STATUS :', val: creditNote.status || 'DRAFT' },
   ];
 
@@ -2126,14 +2127,14 @@ export async function generateCreditNotePDF(
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(8);
     doc.setTextColor(100, 100, 100);
-    doc.text(m.label, 128, rightY);
+    doc.text(m.label, 124, rightY);
     doc.setFont('helvetica', 'bold');
     doc.setTextColor(15, 23, 42);
     doc.text(String(m.val), 196, rightY, { align: 'right' });
     rightY += 5;
   });
 
-  const tableStartY = Math.max(leftY + subjLines.length * 4 + 6, rightY + 6, 94);
+  const tableStartY = Math.max(leftY + subjLines.length * 4 + 6, rightY + 6, 96);
   const rawItems = Array.isArray(creditNote.items) ? creditNote.items : [];
   const tableBody =
     rawItems.length > 0
@@ -2182,9 +2183,14 @@ export async function generateCreditNotePDF(
     },
     columnStyles: {
       0: { cellWidth: 'auto' },
-      1: { halign: 'right', cellWidth: 22 },
+      1: { halign: 'right', cellWidth: 26 },
       2: { halign: 'right', cellWidth: 28 },
-      3: { halign: 'right', cellWidth: 30, fontStyle: 'bold' },
+      3: { halign: 'right', cellWidth: 32, fontStyle: 'bold' },
+    },
+    didParseCell: (data: any) => {
+      if (data.section === 'head' && data.column.index > 0) {
+        data.cell.styles.halign = 'right';
+      }
     },
   });
 
@@ -2195,7 +2201,7 @@ export async function generateCreditNotePDF(
   doc.text('Credit Total', 135, finalY);
   doc.setFont('helvetica', 'bold');
   doc.setTextColor(15, 23, 42);
-  doc.text(`${cur} ${Number(creditNote.amount || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}`, 196, finalY, { align: 'right' });
+  doc.text(`${cur} ${Number(creditNote.amount || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}`, 194, finalY, { align: 'right' });
 
   doc.setFillColor(241, 245, 249);
   doc.rect(132, finalY + 3.5, 64, 8, 'F');
@@ -2203,6 +2209,26 @@ export async function generateCreditNotePDF(
   doc.setFontSize(9);
   doc.text('Remaining Balance', 135, finalY + 9);
   doc.text(`${cur} ${remBal.toLocaleString(undefined, { minimumFractionDigits: 2 })}`, 194, finalY + 9, { align: 'right' });
+
+  const noteText = String(creditNote.note || '').trim();
+  if (noteText) {
+    const noteY = finalY + 20;
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8);
+    doc.setTextColor(100, 100, 100);
+    doc.text('NOTE :', 14, noteY);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8.5);
+    doc.setTextColor(30, 41, 59);
+    const noteLines = doc.splitTextToSize(noteText, 182);
+    doc.text(noteLines, 14, noteY + 4.5);
+  }
+
+  // Footer Website
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8);
+  doc.setTextColor(120, 120, 120);
+  doc.text('www.seasontravels.com', 105, 286, { align: 'center' });
 
   if (options?.download !== false) {
     doc.save(`${creditNote.creditNoteNumber || 'CreditNote'}.pdf`);

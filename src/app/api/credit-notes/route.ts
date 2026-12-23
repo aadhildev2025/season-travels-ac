@@ -49,6 +49,8 @@ export async function POST(req: NextRequest) {
       exchangeRate = 1,
       amount,
       reason,
+      paymentMethod = 'Bank Transfer',
+      note = '',
       items = [],
       status = 'DRAFT',
       passengerInvoiceId,
@@ -119,6 +121,8 @@ export async function POST(req: NextRequest) {
       remainingAmount: numAmount,
       baseAmount: numAmount * numRate,
       reason: reason || 'Credit Note',
+      paymentMethod: paymentMethod || 'Bank Transfer',
+      note: String(note || ''),
       items: Array.isArray(items)
         ? items
             .filter((it: any) => String(it?.title || it?.description || '').trim() || Number(it?.amount) > 0)
@@ -194,6 +198,8 @@ export async function PUT(req: NextRequest) {
     const id = body.id || body._id;
     const {
       reason,
+      paymentMethod,
+      note,
       amount,
       items,
       status,
@@ -246,6 +252,8 @@ export async function PUT(req: NextRequest) {
       {
         $set: {
           ...(reason !== undefined ? { reason: String(reason).trim() } : {}),
+          ...(paymentMethod !== undefined ? { paymentMethod: String(paymentMethod).trim() || 'Bank Transfer' } : {}),
+          ...(note !== undefined ? { note: String(note) } : {}),
           ...(issueDate !== undefined && String(issueDate).trim() ? { issueDate: String(issueDate).trim() } : {}),
           ...(passengerInvoiceId !== undefined ? { passengerInvoiceId: String(passengerInvoiceId) } : {}),
           ...(passengerInvoiceNumber !== undefined ? { passengerInvoiceNumber: String(passengerInvoiceNumber) } : {}),
