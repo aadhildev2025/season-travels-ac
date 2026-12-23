@@ -47,6 +47,7 @@ export async function POST(req: NextRequest) {
       customerId,
       invoiceId,
       issueDate,
+      refundDate = '',
       currency,
       exchangeRate = 1,
       amount,
@@ -102,6 +103,20 @@ export async function POST(req: NextRequest) {
 
     const numAmount = Number(amount);
     const numRate = Number(exchangeRate) || 1;
+    const cleanedPostItems = Array.isArray(items)
+      ? items
+          .filter((it: any) => String(it?.title || it?.description || '').trim() || Number(it?.amount) > 0)
+          .map((it: any) => ({
+            title: String(it.title || '').trim(),
+            description: String(it.description || it.title || '').trim() || 'Item',
+            quantity: Number(it.quantity) || 1,
+            rate: Number(it.rate ?? it.amount) || 0,
+            amount: Number(it.amount) || 0,
+          }))
+      : [];
+    const postItemsSum = cleanedPostItems.reduce((s: number, it: any) => s + it.amount, 0);
+    const initialUsed = status === 'REFUNDED' ? numAmount : Math.min(numAmount, postItemsSum);
+    const initialRemaining = Math.max(0, numAmount - initialUsed);
 
     const creditNote = await CreditNote.create({
       creditNoteNumber,
@@ -115,27 +130,18 @@ export async function POST(req: NextRequest) {
         bookingReference ||
         (invoiceId ? (await Invoice.findById(invoiceId))?.bookingReference || '' : ''),
       issueDate: issueDate || new Date().toISOString().split('T')[0],
+      refundDate: String(refundDate || ''),
       currency,
       exchangeRate: numRate,
       baseCurrency: company.defaultCurrency,
       amount: numAmount,
-      usedAmount: 0,
-      remainingAmount: numAmount,
+      usedAmount: initialUsed,
+      remainingAmount: initialRemaining,
       baseAmount: numAmount * numRate,
       reason: reason || 'Credit Note',
-      paymentMethod: paymentMethod || 'Bank Transfer',
+      paymentMethod: 'Bank Transfer',
       note: String(note || ''),
-      items: Array.isArray(items)
-        ? items
-            .filter((it: any) => String(it?.title || it?.description || '').trim() || Number(it?.amount) > 0)
-            .map((it: any) => ({
-              title: String(it.title || '').trim(),
-              description: String(it.description || it.title || '').trim() || 'Item',
-              quantity: Number(it.quantity) || 1,
-              rate: Number(it.rate ?? it.amount) || 0,
-              amount: Number(it.amount) || 0,
-            }))
-        : [],
+      items: cleanedPostItems,
       status,
       createdBy: auth.userId,
     });
@@ -210,6 +216,7 @@ export async function PUT(req: NextRequest) {
       bookingReference,
       customerId,
       issueDate,
+      refundDate,
       refunded,
     } = body;
     if (!id) return jsonError('Credit Note id is required', 400);
@@ -244,7 +251,12 @@ export async function PUT(req: NextRequest) {
       }
     }
 
-    const usedAmt = refunded ? nextAmount : Number(cn.usedAmount || 0);
+    const itemsSum = cleanedItems !== undefined
+      ? cleanedItems.reduce((s: number, it: any) => s + it.amount, 0)
+      : Array.isArray(cn.items)
+      ? cn.items.reduce((s: number, it: any) => s + (Number(it.amount) || 0), 0)
+      : Number(cn.usedAmount || 0);
+    const usedAmt = refunded ? nextAmount : Math.min(nextAmount, itemsSum);
     const nextRemaining = refunded ? 0 : Math.max(0, nextAmount - usedAmt);
     const nextStatus = refunded ? 'REFUNDED' : status;
     const numRate = Number(cn.exchangeRate || 1);
@@ -254,14 +266,15 @@ export async function PUT(req: NextRequest) {
       {
         $set: {
           ...(reason !== undefined ? { reason: String(reason).trim() } : {}),
-          ...(paymentMethod !== undefined ? { paymentMethod: String(paymentMethod).trim() || 'Bank Transfer' } : {}),
+          ...(paymentMethod !== undefined ? { paymentMethod: 'Bank Transfer' } : {}),
           ...(note !== undefined ? { note: String(note) } : {}),
           ...(issueDate !== undefined && String(issueDate).trim() ? { issueDate: String(issueDate).trim() } : {}),
+          ...(refundDate !== undefined ? { refundDate: String(refundDate).trim() } : {}),
           ...(passengerInvoiceId !== undefined ? { passengerInvoiceId: String(passengerInvoiceId) } : {}),
           ...(passengerInvoiceNumber !== undefined ? { passengerInvoiceNumber: String(passengerInvoiceNumber) } : {}),
           ...(bookingReference !== undefined ? { bookingReference: String(bookingReference) } : {}),
           ...(customerId !== undefined && String(customerId).trim() ? { customerId: String(customerId).trim() } : {}),
-          ...(amount !== undefined || refunded
+          ...(amount !== undefined || cleanedItems !== undefined || refunded
             ? {
                 amount: nextAmount,
                 usedAmount: usedAmt,

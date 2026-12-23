@@ -65,7 +65,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
       }
     } else {
       let clean = invoiceNumber.trim();
-      clean = clean.replace(new RegExp(`^(${prefix}|SVE|DK|IT|LK|SE-INV|DK-INV|IT-INV|LK-INV|INV)[-_ ]*`, 'i'), '').trim();
+      clean = clean.replace(new RegExp(`^(${prefix}|SV|SVE|DK|IT|LK|SE-INV|DK-INV|IT-INV|LK-INV|INV)[-_ ]*`, 'i'), '').trim();
       invoiceNumber = `${prefix}-${clean}`;
     }
 

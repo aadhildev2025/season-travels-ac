@@ -356,19 +356,19 @@ export function findAirlinePreset(input: string) {
 
 /**
  * Resolves standard invoice number prefix for a company based on country/code:
- * Sweden -> "SVE"
+ * Sweden -> "SV"
  * Denmark -> "DK"
  * Italy -> "IT"
  * Sri Lanka -> "LK"
  */
 export function getCompanyInvoicePrefix(company?: { code?: string; country?: string; prefixes?: { invoice?: string } } | null): string {
-  if (!company) return 'SVE';
+  if (!company) return 'SV';
   const code = (company.code || '').toUpperCase();
   const country = (company.country || '').toLowerCase();
   const rawPrefix = (company.prefixes?.invoice || '').toUpperCase();
 
-  if (code === 'SE' || country.includes('sweden') || rawPrefix.startsWith('SE') || rawPrefix.startsWith('SVE')) {
-    return 'SVE';
+  if (code === 'SE' || country.includes('sweden') || rawPrefix.startsWith('SE') || rawPrefix.startsWith('SV')) {
+    return 'SV';
   }
   if (code === 'DK' || country.includes('denmark') || rawPrefix.startsWith('DK')) {
     return 'DK';

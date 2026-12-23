@@ -409,6 +409,7 @@ export interface ICreditNote {
   customerId: string;
   invoiceId: string;
   issueDate: string;
+  refundDate?: string;
   currency: string;
   exchangeRate: number;
   baseCurrency: string;

@@ -56,6 +56,7 @@ export default function CreditNotesPage() {
   const [formInvoiceQuery, setFormInvoiceQuery] = useState('');
   const [formInvoiceObj, setFormInvoiceObj] = useState<any | null>(null);
   const [formIssueDate, setFormIssueDate] = useState(() => new Date().toISOString().split('T')[0]);
+  const [formRefundDate, setFormRefundDate] = useState('');
   const [formBookingRef, setFormBookingRef] = useState('');
   const [formCurrency, setFormCurrency] = useState('SEK');
   const [formAmount, setFormAmount] = useState<number>(0);
@@ -186,6 +187,7 @@ export default function CreditNotesPage() {
     setFormInvoiceQuery('');
     setFormInvoiceObj(null);
     setFormIssueDate(new Date().toISOString().split('T')[0]);
+    setFormRefundDate('');
     setFormBookingRef('');
     setFormCurrency(selectedCompany?.defaultCurrency || 'SEK');
     setFormAmount(0);
@@ -214,6 +216,7 @@ export default function CreditNotesPage() {
     setFormInvoiceObj(linkedInv);
     setFormInvoiceQuery(cn.passengerInvoiceNumber || linkedInv?.invoiceNumber || '');
     setFormIssueDate(cn.issueDate || new Date().toISOString().split('T')[0]);
+    setFormRefundDate(cn.refundDate || '');
     setFormBookingRef(cn.bookingReference || linkedInv?.bookingReference || '');
     setFormCurrency(cn.currency || selectedCompany?.defaultCurrency || 'SEK');
     setFormAmount(Number(cn.amount || 0));
@@ -348,10 +351,11 @@ export default function CreditNotesPage() {
           passengerInvoiceNumber: formInvoiceObj?.invoiceNumber || formInvoiceQuery.trim() || '',
           bookingReference: formBookingRef.trim(),
           issueDate: formIssueDate,
+          refundDate: formRefundDate,
           amount: creditTotal,
           currency: formCurrency || selectedCompany.defaultCurrency,
           reason: formReason.trim() || 'Credit Note',
-          paymentMethod: formPaymentMethod || 'Bank Transfer',
+          paymentMethod: 'Bank Transfer',
           note: formNote.trim(),
           status: formStatus,
           items: cleanedItems,
@@ -367,9 +371,10 @@ export default function CreditNotesPage() {
           passengerInvoiceNumber: formInvoiceObj?.invoiceNumber || formInvoiceQuery.trim() || '',
           bookingReference: formBookingRef.trim(),
           issueDate: formIssueDate,
+          refundDate: formRefundDate,
           amount: creditTotal,
           reason: formReason.trim() || 'Credit Note',
-          paymentMethod: formPaymentMethod || 'Bank Transfer',
+          paymentMethod: 'Bank Transfer',
           note: formNote.trim(),
           status: formStatus,
           items: cleanedItems,
@@ -546,11 +551,11 @@ export default function CreditNotesPage() {
                   {/* Invoice Number Search */}
                   <div className="relative">
                     <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                      Invoice Number (SVE-...)
+                      Invoice Number (SV-...)
                     </label>
                     <input
                       type="text"
-                      placeholder="Enter invoice number (e.g. SVE-1003)..."
+                      placeholder="Enter invoice number (e.g. SV-1003)..."
                       value={formInvoiceQuery}
                       onChange={(e) => handleFormInvoiceInput(e.target.value)}
                       className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-mono font-bold"
@@ -595,19 +600,8 @@ export default function CreditNotesPage() {
                     />
                   </div>
 
-                  {/* Invoice Date & Credit Note Date */}
+                  {/* Credit Note Date & Refund Date */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                        Invoice Date
-                      </label>
-                      <input
-                        type="text"
-                        readOnly
-                        value={formInvoiceObj?.invoiceDate || '—'}
-                        className="w-full px-3.5 py-2.5 bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-mono"
-                      />
-                    </div>
                     <div>
                       <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                         Credit Note Date *
@@ -617,6 +611,17 @@ export default function CreditNotesPage() {
                         required
                         value={formIssueDate}
                         onChange={(e) => setFormIssueDate(e.target.value)}
+                        className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-mono"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                        Refund Date
+                      </label>
+                      <input
+                        type="date"
+                        value={formRefundDate}
+                        onChange={(e) => setFormRefundDate(e.target.value)}
                         className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-mono"
                       />
                     </div>
@@ -661,16 +666,12 @@ export default function CreditNotesPage() {
                       <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                         Payment Method
                       </label>
-                      <select
-                        value={formPaymentMethod}
-                        onChange={(e) => setFormPaymentMethod(e.target.value)}
-                        className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold"
-                      >
-                        <option value="Bank Transfer">Bank Transfer</option>
-                        <option value="Card">Card</option>
-                        <option value="Swish">Swish</option>
-                        <option value="Cash">Cash</option>
-                      </select>
+                      <input
+                        type="text"
+                        readOnly
+                        value="Bank Transfer"
+                        className="w-full px-3.5 py-2.5 bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-200"
+                      />
                     </div>
                     <div>
                       <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
@@ -883,11 +884,17 @@ export default function CreditNotesPage() {
                     </button>
                   </div>
 
-                  <div className="flex items-center gap-4 text-xs">
+                  <div className="flex flex-wrap items-center gap-4 text-xs">
                     <span className="text-slate-600 dark:text-slate-400">
-                      Subtotal:{' '}
-                      <span className="font-mono font-bold text-slate-900 dark:text-white">
+                      Deducted:{' '}
+                      <span className="font-mono font-bold text-rose-600 dark:text-rose-400">
                         {formCurrency} {formItemsTotal.toFixed(2)}
+                      </span>
+                    </span>
+                    <span className="text-slate-600 dark:text-slate-400">
+                      Remaining:{' '}
+                      <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                        {formCurrency} {Math.max(0, Number(formAmount || 0) - formItemsTotal).toFixed(2)}
                       </span>
                     </span>
                     <div className="px-4 py-1.5 rounded-xl bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800 font-bold text-slate-900 dark:text-white">
@@ -1070,6 +1077,12 @@ export default function CreditNotesPage() {
                         <span className="text-slate-500">Credit Note Date: </span>
                         <span className="font-bold">{selectedNote.issueDate}</span>
                       </div>
+                      {selectedNote.refundDate && (
+                        <div>
+                          <span className="text-slate-500">Refund Date: </span>
+                          <span className="font-bold">{selectedNote.refundDate}</span>
+                        </div>
+                      )}
                       <div>
                         <span className="text-slate-500">Status: </span>
                         <span className="font-bold">{selectedNote.status}</span>

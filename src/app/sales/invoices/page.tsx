@@ -820,7 +820,7 @@ export default function InvoicesPage() {
     'Sri Lanka': 'LKR',
   };
   const countryPrefixMap: Record<string, string> = {
-    Sweden: 'SVE-',
+    Sweden: 'SV-',
     Denmark: 'DK-',
     Italy: 'IT-',
     'Sri Lanka': 'LK-',
@@ -1130,7 +1130,7 @@ export default function InvoicesPage() {
           <div className="flex flex-wrap items-center gap-2">
             {[
               { id: 'ALL', label: 'All Countries', prefix: 'ALL', country: 'All' },
-              { id: 'Sweden', label: 'Sweden', prefix: 'SVE', code: 'SE', country: 'Sweden' },
+              { id: 'Sweden', label: 'Sweden', prefix: 'SV', code: 'SE', country: 'Sweden' },
               { id: 'Denmark', label: 'Denmark', prefix: 'DK', code: 'DK', country: 'Denmark' },
               { id: 'Italy', label: 'Italy', prefix: 'IT', code: 'IT', country: 'Italy' },
               { id: 'Sri Lanka', label: 'Sri Lanka', prefix: 'LK', code: 'LK', country: 'Sri Lanka' },

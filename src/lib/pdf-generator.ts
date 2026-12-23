@@ -2047,10 +2047,10 @@ export async function generateCreditNotePDF(
     });
   }
 
-  // Header Right: CREDIT NOTE, CREDIT NOTE NO & Remaining Balance
+  // Header Right: CREDIT NOTE, CREDIT NOTE NO & Remaining Balance (matching Receipt/Invoice PDF)
   const headerRightY = useLetterhead ? Math.max(14, contentTopMargin - 26) : 21;
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(24);
+  doc.setFontSize(26);
   doc.setTextColor(14, 56, 122);
   doc.text('CREDIT NOTE', 196, headerRightY, { align: 'right' });
 
@@ -2068,7 +2068,7 @@ export async function generateCreditNotePDF(
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(10.5);
   doc.setTextColor(15, 23, 42);
-  doc.text(`${cur} ${remBal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, 196, headerRightY + 18, { align: 'right' });
+  doc.text(`${cur}${remBal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, 196, headerRightY + 18, { align: 'right' });
 
   // Middle Section: Bill To (Left) & Meta (Right)
   let leftY = useLetterhead ? contentTopMargin : 54;
@@ -2109,36 +2109,36 @@ export async function generateCreditNotePDF(
 
   const linkedInv = options?.invoice;
   const invNo = creditNote.passengerInvoiceNumber || linkedInv?.invoiceNumber || '-';
-  const invDate = linkedInv?.invoiceDate || '-';
   const cnDate = creditNote.issueDate || '-';
-  const bRef = creditNote.bookingReference || creditNote.bookingRef || linkedInv?.bookingReference || '';
+  const refDate = creditNote.refundDate || '';
+  const bRef = creditNote.bookingReference || creditNote.bookingRef || linkedInv?.bookingReference || '-';
 
   let rightY = useLetterhead ? contentTopMargin : 54;
   const metaRows = [
+    { label: 'CUSTOMER ID :', val: customer?.customerId || creditNote.customerId || '-' },
+    { label: 'DATE :', val: cnDate },
+    ...(refDate ? [{ label: 'REFUND DATE :', val: refDate }] : []),
     { label: 'INVOICE NO :', val: invNo },
-    { label: 'INVOICE DATE :', val: invDate },
-    { label: 'CREDIT NOTE DATE :', val: cnDate },
-    ...(bRef ? [{ label: 'BOOKING REF :', val: bRef }] : []),
-    { label: 'PAYMENT METHOD :', val: creditNote.paymentMethod || 'Bank Transfer' },
+    { label: 'BOOKING RF. :', val: bRef },
     { label: 'STATUS :', val: creditNote.status || 'DRAFT' },
   ];
 
   metaRows.forEach((m) => {
-    doc.setFont('helvetica', 'bold');
+    doc.setFont('helvetica', 'normal');
     doc.setFontSize(8);
     doc.setTextColor(100, 100, 100);
-    doc.text(m.label, 124, rightY);
-    doc.setFont('helvetica', 'bold');
+    doc.text(m.label, 128, rightY);
+    doc.setFont('helvetica', 'normal');
     doc.setTextColor(15, 23, 42);
     doc.text(String(m.val), 196, rightY, { align: 'right' });
     rightY += 5;
   });
 
-  const tableStartY = Math.max(leftY + subjLines.length * 4 + 6, rightY + 6, 96);
+  const tableStartY = Math.max(leftY + subjLines.length * 4 + 6, rightY + 6, 94);
   const rawItems = Array.isArray(creditNote.items) ? creditNote.items : [];
   const tableBody =
     rawItems.length > 0
-      ? rawItems.map((it: any) => {
+      ? rawItems.map((it: any, idx: number) => {
           const title = String(it.title || '').trim();
           const desc = String(it.description || '').trim();
           const label = title && desc && title !== desc ? `${title}\n${desc}` : title || desc || '-';
@@ -2146,16 +2146,18 @@ export async function generateCreditNotePDF(
           const rate = Number(it.rate ?? it.amount) || 0;
           const amt = Number(it.amount) || qty * rate;
           return [
-            label,
-            String(qty),
+            String(idx + 1),
+            label.toUpperCase(),
+            qty.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
             rate.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
             amt.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
           ];
         })
       : [
           [
-            String(creditNote.reason || 'Credit Note'),
             '1',
+            String(creditNote.reason || 'CREDIT NOTE').toUpperCase(),
+            '1.00',
             Number(creditNote.amount || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
             Number(creditNote.amount || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
           ],
@@ -2164,71 +2166,103 @@ export async function generateCreditNotePDF(
   autoTable(doc, {
     startY: tableStartY,
     margin: { left: 14, right: 14 },
-    head: [['ITEM DETAILS', 'QUANTITY', 'RATE', 'AMOUNT']],
+    head: [['#', 'BOOKING & DESCRIPTION', 'QTY', 'RATE', 'AMOUNT']],
     body: tableBody,
     theme: 'plain',
     headStyles: {
-      fillColor: [15, 23, 42],
+      fillColor: [59, 61, 57],
       textColor: [255, 255, 255],
       fontSize: 8,
-      fontStyle: 'bold',
-      cellPadding: { top: 3, bottom: 3, left: 4, right: 4 },
+      fontStyle: 'normal',
+      cellPadding: { top: 2.5, bottom: 2.5, left: 3, right: 3 },
     },
     styles: {
       fontSize: 8.5,
       textColor: [15, 23, 42],
-      cellPadding: { top: 3.5, bottom: 3.5, left: 4, right: 4 },
-      lineColor: [226, 232, 240],
-      lineWidth: 0.2,
+      cellPadding: { top: 3.5, bottom: 3.5, left: 3, right: 3 },
     },
     columnStyles: {
-      0: { cellWidth: 'auto' },
-      1: { halign: 'right', cellWidth: 26 },
-      2: { halign: 'right', cellWidth: 28 },
-      3: { halign: 'right', cellWidth: 32, fontStyle: 'bold' },
+      0: { cellWidth: 10, halign: 'center' },
+      1: { cellWidth: 'auto', fontStyle: 'bold' },
+      2: { halign: 'right', cellWidth: 20 },
+      3: { halign: 'right', cellWidth: 28 },
+      4: { halign: 'right', cellWidth: 30 },
     },
     didParseCell: (data: any) => {
-      if (data.section === 'head' && data.column.index > 0) {
+      if (data.section === 'head' && data.column.index >= 2) {
         data.cell.styles.halign = 'right';
       }
     },
   });
 
-  const finalY = ((doc as any).lastAutoTable?.finalY || tableStartY + 25) + 8;
-  doc.setFont('helvetica', 'normal');
+  const tableEndY = ((doc as any).lastAutoTable?.finalY || tableStartY + 25) + 4;
+  doc.setDrawColor(220, 220, 220);
+  doc.setLineWidth(0.3);
+  doc.line(14, tableEndY, 196, tableEndY);
+
+  const summaryY = tableEndY + 8;
+
+  // Left: Notes + Bank Transfer
+  doc.setFont('helvetica', 'bold');
   doc.setFontSize(8.5);
-  doc.setTextColor(90, 90, 90);
-  doc.text('Credit Total', 135, finalY);
-  doc.setFont('helvetica', 'bold');
   doc.setTextColor(15, 23, 42);
-  doc.text(`${cur} ${Number(creditNote.amount || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}`, 194, finalY, { align: 'right' });
+  doc.text('Notes', 14, summaryY);
 
-  doc.setFillColor(241, 245, 249);
-  doc.rect(132, finalY + 3.5, 64, 8, 'F');
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(9);
-  doc.text('Remaining Balance', 135, finalY + 9);
-  doc.text(`${cur} ${remBal.toLocaleString(undefined, { minimumFractionDigits: 2 })}`, 194, finalY + 9, { align: 'right' });
-
-  const noteText = String(creditNote.note || '').trim();
-  if (noteText) {
-    const noteY = finalY + 20;
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(8);
-    doc.setTextColor(100, 100, 100);
-    doc.text('NOTE :', 14, noteY);
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(8.5);
-    doc.setTextColor(30, 41, 59);
-    const noteLines = doc.splitTextToSize(noteText, 182);
-    doc.text(noteLines, 14, noteY + 4.5);
-  }
-
-  // Footer Website
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8);
+  doc.setTextColor(80, 80, 80);
+  const noteLines: string[] = [];
+  if (String(creditNote.note || '').trim()) {
+    noteLines.push(...doc.splitTextToSize(String(creditNote.note).trim(), 92));
+  }
+  noteLines.push(creditNote.paymentMethod || 'Bank Transfer');
+  doc.text(noteLines, 14, summaryY + 5);
+
+  // Right: Sub Total, Used/Items Deduction, Remaining Balance
+  const totalAmt = Number(creditNote.amount || 0);
+  const usedAmt = Number(creditNote.usedAmount || 0);
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8.5);
+  doc.setTextColor(80, 80, 80);
+  doc.text('Sub Total', 145, summaryY, { align: 'right' });
+  doc.setFont('helvetica', 'normal');
+  doc.setTextColor(15, 23, 42);
+  doc.text(totalAmt.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }), 194, summaryY, { align: 'right' });
+
+  doc.setFontSize(7);
   doc.setTextColor(120, 120, 120);
-  doc.text('www.seasontravels.com', 105, 286, { align: 'center' });
+  doc.text('(Tax Inclusive)', 145, summaryY + 4, { align: 'right' });
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(8.5);
+  doc.setTextColor(15, 23, 42);
+  doc.text('Total', 145, summaryY + 10, { align: 'right' });
+  doc.text(`${cur}${totalAmt.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, 194, summaryY + 10, { align: 'right' });
+
+  let nextSumY = summaryY + 16;
+  if (usedAmt > 0) {
+    doc.setFont('helvetica', 'normal');
+    doc.setTextColor(80, 80, 80);
+    doc.text('Used / Deducted', 145, nextSumY, { align: 'right' });
+    doc.setTextColor(220, 38, 38);
+    doc.text(`(-) ${usedAmt.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, 194, nextSumY, { align: 'right' });
+    nextSumY += 7;
+  }
+
+  doc.setFillColor(245, 246, 248);
+  doc.rect(108, nextSumY, 88, 10, 'F');
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(9.5);
+  doc.setTextColor(15, 23, 42);
+  doc.text('Remaining Balance', 145, nextSumY + 6.5, { align: 'right' });
+  doc.text(`${cur}${remBal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, 194, nextSumY + 6.5, { align: 'right' });
+
+  // Footer Website (slightly bigger)
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(10.5);
+  doc.setTextColor(70, 80, 95);
+  doc.text('www.seasontravels.com', 105, 285, { align: 'center' });
 
   if (options?.download !== false) {
     doc.save(`${creditNote.creditNoteNumber || 'CreditNote'}.pdf`);

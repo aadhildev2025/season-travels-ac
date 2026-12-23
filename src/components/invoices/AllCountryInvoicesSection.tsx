@@ -53,7 +53,7 @@ interface InvoiceItem {
 
 const COUNTRIES = [
   { id: 'ALL', label: 'All Countries', prefix: 'ALL', code: 'ALL', country: 'All' },
-  { id: 'Sweden', label: 'Sweden', prefix: 'SVE', code: 'SE', country: 'Sweden' },
+  { id: 'Sweden', label: 'Sweden', prefix: 'SV', code: 'SE', country: 'Sweden' },
   { id: 'Denmark', label: 'Denmark', prefix: 'DK', code: 'DK', country: 'Denmark' },
   { id: 'Italy', label: 'Italy', prefix: 'IT', code: 'IT', country: 'Italy' },
   { id: 'Sri Lanka', label: 'Sri Lanka', prefix: 'LK', code: 'LK', country: 'Sri Lanka' },
@@ -172,7 +172,7 @@ export function AllCountryInvoicesSection() {
       const code = (inv.companyCode || '').toUpperCase();
       const num = (inv.invoiceNumber || '').toUpperCase();
 
-      if (code === 'SE' || c.includes('sweden') || num.startsWith('SVE')) counts.Sweden++;
+      if (code === 'SE' || c.includes('sweden') || num.startsWith('SV')) counts.Sweden++;
       else if (code === 'DK' || c.includes('denmark') || num.startsWith('DK')) counts.Denmark++;
       else if (code === 'IT' || c.includes('italy') || num.startsWith('IT')) counts.Italy++;
       else if (code === 'LK' || c.includes('sri lanka') || num.startsWith('LK')) counts['Sri Lanka']++;
@@ -189,7 +189,7 @@ export function AllCountryInvoicesSection() {
         const code = (inv.companyCode || '').toUpperCase();
         const num = (inv.invoiceNumber || '').toUpperCase();
 
-        if (selectedCountry === 'Sweden' && !(code === 'SE' || c.includes('sweden') || num.startsWith('SVE'))) {
+        if (selectedCountry === 'Sweden' && !(code === 'SE' || c.includes('sweden') || num.startsWith('SV'))) {
           return false;
         }
         if (selectedCountry === 'Denmark' && !(code === 'DK' || c.includes('denmark') || num.startsWith('DK'))) {

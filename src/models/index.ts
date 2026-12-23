@@ -429,6 +429,7 @@ const CreditNoteSchema = new Schema<ICreditNote>({
   passengerInvoiceNumber: { type: String, default: '' },
   bookingReference: { type: String, default: '' },
   issueDate: { type: String, required: true, index: true },
+  refundDate: { type: String, default: '' },
   currency: { type: String, required: true },
   exchangeRate: { type: Number, required: true, default: 1 },
   baseCurrency: { type: String, required: true },
