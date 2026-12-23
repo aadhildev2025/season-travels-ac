@@ -69,10 +69,16 @@ export default function CompaniesPage() {
   const [clearingTestData, setClearingTestData] = useState(false);
   const [clearTestMsg, setClearTestMsg] = useState<string | null>(null);
 
-  const handleClearTestData = async () => {
+  const handleClearTestData = async (scope: 'current' | 'all' = 'all') => {
+    const targetCompanyId = scope === 'current' && selectedCompany?._id ? selectedCompany._id : 'ALL';
+    const targetLabel =
+      scope === 'current' && selectedCompany?.name
+        ? `the ${selectedCompany.name} branch`
+        : 'ALL branches';
+
     if (
       !confirm(
-        'Are you sure you want to permanently clear ALL Quotations, Invoices, Vendor Bills, Payments, Refund Notes, Credit Notes, Expenses, and Tickets? Customers, Vendors, Items, Users, and Settings will NOT be deleted.'
+        `Are you sure you want to permanently clear Quotations, Invoices, Vendor Bills, Payments, Refund Notes, Credit Notes, Expenses, and Tickets in ${targetLabel}? Customers, Vendors, Items, Users, and Settings will NOT be deleted.`
       )
     ) {
       return;
@@ -81,10 +87,18 @@ export default function CompaniesPage() {
     setClearTestMsg(null);
     clearApiCache();
     try {
-      const res = await fetchApi('/api/admin/clear-test-data', { method: 'POST' });
+      const res = await fetchApi('/api/admin/clear-test-data', {
+        method: 'POST',
+        body: JSON.stringify({ companyId: targetCompanyId }),
+      });
       if (res.success) {
         clearApiCache();
-        setClearTestMsg('✓ All Quotations, Invoices, Bills, Refund Notes, Credit Notes, Payments, and Expenses have been cleared.');
+        if (typeof refreshData === 'function') {
+          await refreshData();
+        }
+        setClearTestMsg(
+          `✓ All Quotations, Invoices, Bills, Refund Notes, Credit Notes, Payments, and Expenses have been cleared for ${targetLabel}.`
+        );
       } else {
         alert(res.error || 'Failed to clear test data');
       }
@@ -1317,15 +1331,28 @@ export default function CompaniesPage() {
                       Clear all Quotations, Invoices, Vendor Bills, Payments, Refund Notes, Credit Notes, Expenses, and Tickets. Customers, Vendors, Items, Users, and Settings are preserved.
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    disabled={clearingTestData}
-                    onClick={handleClearTestData}
-                    className="px-4 py-2.5 bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white text-xs font-bold rounded-xl flex items-center space-x-2 shadow-sm transition cursor-pointer shrink-0"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                    <span>{clearingTestData ? 'Clearing...' : 'Clear All Test Data'}</span>
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    {selectedCompany?._id && (
+                      <button
+                        type="button"
+                        disabled={clearingTestData}
+                        onClick={() => handleClearTestData('current')}
+                        className="px-4 py-2.5 bg-amber-600 hover:bg-amber-700 disabled:opacity-50 text-white text-xs font-bold rounded-xl flex items-center space-x-2 shadow-sm transition cursor-pointer shrink-0"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>{clearingTestData ? 'Clearing...' : `Clear ${selectedCompany.name || 'This Branch'}`}</span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      disabled={clearingTestData}
+                      onClick={() => handleClearTestData('all')}
+                      className="px-4 py-2.5 bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white text-xs font-bold rounded-xl flex items-center space-x-2 shadow-sm transition cursor-pointer shrink-0"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>{clearingTestData ? 'Clearing...' : 'Clear All Branches'}</span>
+                    </button>
+                  </div>
                 </div>
                 {clearTestMsg && (
                   <div className="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
