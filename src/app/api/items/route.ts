@@ -4,6 +4,8 @@ import { Item } from '@/models';
 import { verifyApiAuth, jsonError, jsonSuccess } from '@/lib/auth';
 import { recordAuditLog } from '@/lib/audit';
 
+export const dynamic = 'force-dynamic';
+
 export async function GET(req: NextRequest) {
   try {
     const auth = verifyApiAuth(req);

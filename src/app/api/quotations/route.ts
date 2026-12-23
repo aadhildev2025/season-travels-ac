@@ -5,6 +5,8 @@ import { Quotation, Company, FinancialYear, Customer, Invoice, Item, Payment } f
 import { verifyApiAuth, hasCompanyAccess, jsonError, jsonSuccess } from '@/lib/auth';
 import { recordAuditLog } from '@/lib/audit';
 
+export const dynamic = 'force-dynamic';
+
 export async function GET(req: NextRequest) {
   try {
     const auth = verifyApiAuth(req);

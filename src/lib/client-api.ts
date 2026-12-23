@@ -207,10 +207,16 @@ async function executeRequest(url: string, options: RequestInit, method: string)
       }
 
       const apiBase = (process.env.NEXT_PUBLIC_API_URL || '').replace(/\/$/, '');
-      const requestUrl = (apiBase && url.startsWith('/')) ? `${apiBase}${url}` : url;
+      const isSameOriginApp =
+        typeof window !== 'undefined' &&
+        (window.location.hostname === 'localhost' ||
+          window.location.hostname === '127.0.0.1' ||
+          window.location.hostname.endsWith('.vercel.app'));
+      const requestUrl = !isSameOriginApp && apiBase && url.startsWith('/') ? `${apiBase}${url}` : url;
 
       const response = await fetch(requestUrl, {
         ...options,
+        cache: 'no-store',
         headers,
         signal: options.signal ?? controller?.signal,
       });

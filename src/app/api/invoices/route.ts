@@ -7,6 +7,8 @@ import { recordAuditLog } from '@/lib/audit';
 import { getCompanyInvoicePrefix } from '@/lib/countries';
 import { buildBillItemsFromInvoice } from '@/lib/bill-items';
 
+export const dynamic = 'force-dynamic';
+
 export async function GET(req: NextRequest) {
   try {
     const auth = verifyApiAuth(req);

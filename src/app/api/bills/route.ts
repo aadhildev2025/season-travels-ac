@@ -5,6 +5,8 @@ import { verifyApiAuth, jsonError, jsonSuccess } from '@/lib/auth';
 import { recordAuditLog } from '@/lib/audit';
 import { buildBillItemsFromInvoice, isGenericBillItems } from '@/lib/bill-items';
 
+export const dynamic = 'force-dynamic';
+
 export async function GET(req: NextRequest) {
   try {
     const auth = verifyApiAuth(req);
