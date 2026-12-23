@@ -440,7 +440,10 @@ const CreditNoteSchema = new Schema<ICreditNote>({
   items: {
     type: [
       {
+        title: { type: String, default: '' },
         description: { type: String, required: true },
+        quantity: { type: Number, default: 1 },
+        rate: { type: Number, default: 0 },
         amount: { type: Number, required: true, default: 0 },
       },
     ],
@@ -475,7 +478,10 @@ const RefundNoteSchema = new Schema<IRefundNote>({
   items: {
     type: [
       {
+        title: { type: String, default: '' },
         description: { type: String, required: true },
+        quantity: { type: Number, default: 1 },
+        rate: { type: Number, default: 0 },
         amount: { type: Number, required: true, default: 0 },
       },
     ],

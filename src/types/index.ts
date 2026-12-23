@@ -420,7 +420,7 @@ export interface ICreditNote {
   bookingReference?: string;
   passengerInvoiceId?: string;
   passengerInvoiceNumber?: string;
-  items?: { description: string; amount: number }[];
+  items?: { title?: string; description: string; quantity?: number; rate?: number; amount: number }[];
   status: 'DRAFT' | 'ISSUED' | 'PARTIALLY_USED' | 'FULLY_USED' | 'REFUNDED' | 'CANCELLED';
   createdBy: string;
   createdAt?: string;

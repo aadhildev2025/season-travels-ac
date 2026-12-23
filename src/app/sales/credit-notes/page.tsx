@@ -8,6 +8,13 @@ import { fetchApi, getCachedData, hasCachedApiData } from '@/lib/client-api';
 import { ArrowLeft, Download, Edit, FileMinus, Mail, Plus, RotateCcw, Search, Trash2, X } from 'lucide-react';
 import { SEASON_TRAVELS_LOGO_BASE64 } from '@/lib/pdf-assets';
 
+interface CreditNoteLineItem {
+  title: string;
+  description: string;
+  quantity: number;
+  rate: string;
+}
+
 export default function CreditNotesPage() {
   const { selectedCompany, selectedFY } = useApp();
 
@@ -26,6 +33,7 @@ export default function CreditNotesPage() {
   });
   const [invoices, setInvoices] = useState<any[]>([]);
   const [customers, setCustomers] = useState<any[]>([]);
+  const [catalogItems, setCatalogItems] = useState<any[]>([]);
   const [loading, setLoading] = useState<boolean>(() => {
     if (typeof window !== 'undefined' && selectedCompany?._id) {
       const fyQuery = selectedFY?._id ? `&financialYearId=${selectedFY._id}` : '';
@@ -36,58 +44,29 @@ export default function CreditNotesPage() {
 
   const [tableSearch, setTableSearch] = useState('');
   const [selectedNote, setSelectedNote] = useState<any | null>(null);
-  const [modalOpen, setModalOpen] = useState(false);
-
-  const [lookupQuery, setLookupQuery] = useState('');
-  const [customerId, setCustomerId] = useState('');
-  const [customerLabel, setCustomerLabel] = useState('');
-  const [invoiceId, setInvoiceId] = useState('');
-  const [amount, setAmount] = useState<number>(0);
-  const [reason, setReason] = useState('');
-  const [saving, setSaving] = useState(false);
   const [sendingEmail, setSendingEmail] = useState(false);
-  const [error, setError] = useState('');
-
-  const [editModalOpen, setEditModalOpen] = useState(false);
-  const [editReason, setEditReason] = useState('');
-  const [editAmount, setEditAmount] = useState<number>(0);
-  const [editStatus, setEditStatus] = useState<'DRAFT' | 'ISSUED' | 'REFUNDED'>('DRAFT');
-  const [editItems, setEditItems] = useState<{ description: string; amount: string }[]>([]);
-  const [editInvoiceQuery, setEditInvoiceQuery] = useState('');
-  const [editPassengerInv, setEditPassengerInv] = useState<any | null>(null);
-  const [editSaving, setEditSaving] = useState(false);
-  const [editError, setEditError] = useState('');
   const [refunding, setRefunding] = useState(false);
 
-  const handleDownloadPDF = async (cn: any) => {
-    const details = getCustomerDetails(cn.customerId, cn.invoiceId);
-    const { generateCreditNotePDF } = await import('@/lib/pdf-generator');
-    await generateCreditNotePDF(cn, selectedCompany, {
-      displayName: details.name,
-      fullName: details.name,
-      email: details.email,
-      mobile: details.mobile,
-      address: details.address,
-    });
-  };
-
-  const handleSendEmail = async (cn: any) => {
-    const cust = customers.find((c) => c.customerId === cn.customerId || c._id === cn.customerId);
-    const defaultEmail = cust?.email || '';
-    const recipient = prompt('Send Credit Note PDF to customer email:', defaultEmail);
-    if (!recipient || !recipient.includes('@')) return;
-    setSendingEmail(true);
-    const res = await fetchApi('/api/credit-notes/send-email', {
-      method: 'POST',
-      body: JSON.stringify({ creditNoteId: cn._id, email: recipient.trim() }),
-    });
-    setSendingEmail(false);
-    if (res.success) {
-      alert(`✓ Credit Note sent to ${recipient.trim()}`);
-    } else {
-      alert(res.error || 'Failed to send email');
-    }
-  };
+  // Unified Quote-style Create / Edit Form State
+  const [formMode, setFormMode] = useState<'create' | 'edit' | null>(null);
+  const [editingNoteId, setEditingNoteId] = useState<string>('');
+  const [formCustomerQuery, setFormCustomerQuery] = useState('');
+  const [formCustomerId, setFormCustomerId] = useState('');
+  const [formCustomerObj, setFormCustomerObj] = useState<any | null>(null);
+  const [formInvoiceQuery, setFormInvoiceQuery] = useState('');
+  const [formInvoiceObj, setFormInvoiceObj] = useState<any | null>(null);
+  const [formIssueDate, setFormIssueDate] = useState(() => new Date().toISOString().split('T')[0]);
+  const [formBookingRef, setFormBookingRef] = useState('');
+  const [formCurrency, setFormCurrency] = useState('SEK');
+  const [formAmount, setFormAmount] = useState<number>(0);
+  const [formStatus, setFormStatus] = useState<'DRAFT' | 'ISSUED' | 'REFUNDED'>('DRAFT');
+  const [formReason, setFormReason] = useState('');
+  const [formItems, setFormItems] = useState<CreditNoteLineItem[]>([
+    { title: '', description: '', quantity: 1, rate: '' },
+  ]);
+  const [activeItemRow, setActiveItemRow] = useState<number | null>(null);
+  const [formSaving, setFormSaving] = useState(false);
+  const [formError, setFormError] = useState('');
 
   const loadCreditNotes = async () => {
     const url = getCreditNotesUrl();
@@ -95,10 +74,11 @@ export default function CreditNotesPage() {
     if (!hasCachedApiData(url)) {
       setLoading(true);
     }
-    const [cnRes, invRes, custRes] = await Promise.all([
+    const [cnRes, invRes, custRes, itemRes] = await Promise.all([
       fetchApi(url),
       fetchApi(`/api/invoices?companyId=${selectedCompany._id}`),
       fetchApi(`/api/customers?companyId=${selectedCompany._id}&limit=500`),
+      fetchApi(`/api/items?companyId=${selectedCompany._id}`),
     ]);
     if (cnRes.success) {
       setCreditNotes(cnRes.data || []);
@@ -109,12 +89,26 @@ export default function CreditNotesPage() {
     if (custRes.success) {
       setCustomers(custRes.data?.customers || []);
     }
+    if (itemRes.success) {
+      setCatalogItems(Array.isArray(itemRes.data) ? itemRes.data : itemRes.data?.items || []);
+    }
     setLoading(false);
   };
 
   useEffect(() => {
     loadCreditNotes();
   }, [selectedCompany, selectedFY]);
+
+  const getLinkedInvoice = (cn: any) => {
+    return (
+      invoices.find(
+        (i: any) =>
+          (cn.passengerInvoiceId && i._id === cn.passengerInvoiceId) ||
+          (cn.passengerInvoiceNumber && i.invoiceNumber === cn.passengerInvoiceNumber) ||
+          (cn.invoiceId && (i._id === cn.invoiceId || i.invoiceNumber === cn.invoiceId))
+      ) || null
+    );
+  };
 
   const getCustomerDetails = (cid: string, invId?: string) => {
     const norm = String(cid || '').trim().toUpperCase();
@@ -139,78 +133,249 @@ export default function CreditNotesPage() {
 
   const getCustomerName = (cid: string, invId?: string) => getCustomerDetails(cid, invId).name;
 
-  const openModal = () => {
-    setLookupQuery('');
-    setCustomerId('');
-    setCustomerLabel('');
-    setInvoiceId('');
-    setAmount(0);
-    setReason('');
-    setError('');
-    setModalOpen(true);
-    if (selectedCompany?._id) {
-      fetchApi(`/api/invoices?companyId=${selectedCompany._id}`).then((res) => {
-        if (res.success && Array.isArray(res.data)) setInvoices(res.data);
-      });
+  const getBookingRef = (cn: any) => {
+    if (cn.bookingReference || cn.bookingRef) return cn.bookingReference || cn.bookingRef;
+    const inv = getLinkedInvoice(cn);
+    return inv?.bookingReference || inv?.bookingRef || '—';
+  };
+
+  const handleDownloadPDF = async (cn: any) => {
+    const details = getCustomerDetails(cn.customerId, cn.passengerInvoiceId || cn.invoiceId);
+    const linkedInv = getLinkedInvoice(cn);
+    const { generateCreditNotePDF } = await import('@/lib/pdf-generator');
+    await generateCreditNotePDF(
+      cn,
+      selectedCompany,
+      {
+        displayName: details.name,
+        fullName: details.name,
+        email: details.email,
+        mobile: details.mobile,
+        address: details.address,
+      },
+      { invoice: linkedInv }
+    );
+  };
+
+  const handleSendEmail = async (cn: any) => {
+    const cust = customers.find((c) => c.customerId === cn.customerId || c._id === cn.customerId);
+    const defaultEmail = cust?.email || '';
+    const recipient = prompt('Send Credit Note PDF to customer email:', defaultEmail);
+    if (!recipient || !recipient.includes('@')) return;
+    setSendingEmail(true);
+    const res = await fetchApi('/api/credit-notes/send-email', {
+      method: 'POST',
+      body: JSON.stringify({ creditNoteId: cn._id, email: recipient.trim() }),
+    });
+    setSendingEmail(false);
+    if (res.success) {
+      alert(`✓ Credit Note sent to ${recipient.trim()}`);
+    } else {
+      alert(res.error || 'Failed to send email');
     }
   };
 
-  const matchingInvoices = lookupQuery.trim()
+  const openCreateForm = () => {
+    setFormMode('create');
+    setEditingNoteId('');
+    setFormCustomerQuery('');
+    setFormCustomerId('');
+    setFormCustomerObj(null);
+    setFormInvoiceQuery('');
+    setFormInvoiceObj(null);
+    setFormIssueDate(new Date().toISOString().split('T')[0]);
+    setFormBookingRef('');
+    setFormCurrency(selectedCompany?.defaultCurrency || 'SEK');
+    setFormAmount(0);
+    setFormStatus('DRAFT');
+    setFormReason('');
+    setFormItems([{ title: '', description: '', quantity: 1, rate: '' }]);
+    setFormError('');
+  };
+
+  const openEditForm = (cn: any) => {
+    const linkedInv = getLinkedInvoice(cn);
+    const custObj =
+      customers.find(
+        (c) =>
+          c.customerId === cn.customerId ||
+          c._id === cn.customerId ||
+          String(c.customerId || '').toUpperCase() === String(cn.customerId || '').toUpperCase()
+      ) || null;
+    setFormMode('edit');
+    setEditingNoteId(cn._id);
+    setFormCustomerId(cn.customerId || '');
+    setFormCustomerObj(custObj);
+    setFormCustomerQuery(custObj ? custObj.displayName || custObj.fullName : getCustomerName(cn.customerId));
+    setFormInvoiceObj(linkedInv);
+    setFormInvoiceQuery(cn.passengerInvoiceNumber || linkedInv?.invoiceNumber || '');
+    setFormIssueDate(cn.issueDate || new Date().toISOString().split('T')[0]);
+    setFormBookingRef(cn.bookingReference || linkedInv?.bookingReference || '');
+    setFormCurrency(cn.currency || selectedCompany?.defaultCurrency || 'SEK');
+    setFormAmount(Number(cn.amount || 0));
+    setFormStatus(cn.status === 'ISSUED' ? 'ISSUED' : cn.status === 'REFUNDED' ? 'REFUNDED' : 'DRAFT');
+    setFormReason(cn.reason || '');
+    setFormItems(
+      Array.isArray(cn.items) && cn.items.length > 0
+        ? cn.items.map((it: any) => ({
+            title: it.title || it.description || '',
+            description: it.description && it.description !== it.title ? it.description : '',
+            quantity: Number(it.quantity) || 1,
+            rate: String(it.rate ?? it.amount ?? ''),
+          }))
+        : [{ title: '', description: '', quantity: 1, rate: '' }]
+    );
+    setFormError('');
+  };
+
+  const handleSelectFormInvoice = (inv: any) => {
+    setFormInvoiceObj(inv);
+    setFormInvoiceQuery(inv.invoiceNumber || '');
+    setFormBookingRef(inv.bookingReference || formBookingRef);
+    setFormCurrency(inv.currency || formCurrency);
+    if (formMode === 'create' && (!formAmount || formAmount === 0)) {
+      setFormAmount(Number(inv.paidAmount ?? inv.totalAmount ?? 0));
+    }
+    if (inv.customerId) {
+      setFormCustomerId(inv.customerId);
+      const cust = customers.find((c) => c.customerId === inv.customerId || c._id === inv.customerId) || null;
+      setFormCustomerObj(cust);
+      setFormCustomerQuery(cust ? cust.displayName || cust.fullName : inv.customerName || inv.customerId);
+    }
+  };
+
+  const handleFormInvoiceInput = (val: string) => {
+    setFormInvoiceQuery(val);
+    const trimmed = val.trim().toLowerCase();
+    if (!trimmed) {
+      setFormInvoiceObj(null);
+      return;
+    }
+    const exact = invoices.find((i: any) => String(i.invoiceNumber || '').trim().toLowerCase() === trimmed);
+    if (exact) {
+      handleSelectFormInvoice(exact);
+    }
+  };
+
+  const matchingCustomers = formCustomerQuery.trim()
+    ? customers
+        .filter((c) => {
+          const q = formCustomerQuery.trim().toLowerCase();
+          return (
+            String(c.displayName || '').toLowerCase().includes(q) ||
+            String(c.fullName || '').toLowerCase().includes(q) ||
+            String(c.companyName || '').toLowerCase().includes(q) ||
+            String(c.email || '').toLowerCase().includes(q) ||
+            String(c.mobile || c.phone || '').toLowerCase().includes(q) ||
+            String(c.customerId || '').toLowerCase().includes(q)
+          );
+        })
+        .slice(0, 6)
+    : [];
+
+  const matchingInvoices = formInvoiceQuery.trim()
     ? invoices
         .filter((inv) => {
-          const q = lookupQuery.trim().toLowerCase();
-          const cName = String(inv.customerName || getCustomerName(inv.customerId) || '').toLowerCase();
+          if (formCustomerId && inv.customerId !== formCustomerId) {
+            // still allow searching by exact invoice number across all customers
+            const q = formInvoiceQuery.trim().toLowerCase();
+            return String(inv.invoiceNumber || '').toLowerCase().includes(q);
+          }
+          const q = formInvoiceQuery.trim().toLowerCase();
           return (
             String(inv.invoiceNumber || '').toLowerCase().includes(q) ||
             String(inv.bookingReference || '').toLowerCase().includes(q) ||
-            String(inv.pnr || '').toLowerCase().includes(q) ||
-            String(inv.customerId || '').toLowerCase().includes(q) ||
-            String(inv.subject || '').toLowerCase().includes(q) ||
-            cName.includes(q)
+            String(inv.customerName || '').toLowerCase().includes(q)
           );
         })
-        .slice(0, 8)
+        .slice(0, 6)
     : [];
 
-  const handleSelectInvoice = (inv: any) => {
-    const cName = inv.customerName || getCustomerName(inv.customerId);
-    setCustomerId(inv.customerId || '');
-    setCustomerLabel(`${cName} (${inv.invoiceNumber})`);
-    setInvoiceId(inv._id || '');
-    setAmount(Number(inv.totalAmount) || 0);
-    setLookupQuery('');
-  };
+  const computeRowAmount = (it: CreditNoteLineItem) => (Number(it.quantity) || 1) * (Number(it.rate) || 0);
+  const formItemsTotal = formItems.reduce((sum, it) => sum + computeRowAmount(it), 0);
 
-  const handleCreate = async (e: React.FormEvent) => {
+  const handleSaveForm = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError('');
+    setFormError('');
     if (!selectedCompany?._id || !selectedFY?._id) return;
-    if (!customerId.trim()) {
-      setError('Please search and select a customer/invoice or enter a Customer ID.');
+    if (!formCustomerId.trim()) {
+      setFormError('Please search and select a customer or enter an invoice number.');
+      return;
+    }
+    const creditTotal = Number(formAmount || 0);
+    if (creditTotal <= 0) {
+      setFormError('Please enter a valid Credit Note amount greater than 0.');
       return;
     }
 
-    setSaving(true);
-    const res = await fetchApi('/api/credit-notes', {
-      method: 'POST',
-      body: JSON.stringify({
-        companyId: selectedCompany._id,
-        financialYearId: selectedFY._id,
-        customerId: customerId.trim(),
-        invoiceId: invoiceId || undefined,
-        amount: Number(amount),
-        currency: selectedCompany.defaultCurrency,
-        reason,
-      }),
-    });
+    const cleanedItems = formItems
+      .map((it) => {
+        const qty = Number(it.quantity) || 1;
+        const rate = Number(it.rate) || 0;
+        return {
+          title: it.title.trim(),
+          description: it.description.trim() || it.title.trim(),
+          quantity: qty,
+          rate,
+          amount: qty * rate,
+        };
+      })
+      .filter((it) => it.title || it.description || it.amount > 0);
 
-    if (res.success) {
-      setModalOpen(false);
-      loadCreditNotes();
-    } else {
-      setError(res.error || 'Failed to issue credit note.');
+    const itemsSum = cleanedItems.reduce((s, it) => s + it.amount, 0);
+    if (itemsSum > creditTotal + 0.001) {
+      setFormError(`Items total (${itemsSum.toFixed(2)}) cannot exceed Credit Note amount (${creditTotal.toFixed(2)}).`);
+      return;
     }
-    setSaving(false);
+
+    setFormSaving(true);
+    let res: any;
+    if (formMode === 'create') {
+      res = await fetchApi('/api/credit-notes', {
+        method: 'POST',
+        body: JSON.stringify({
+          companyId: selectedCompany._id,
+          financialYearId: selectedFY._id,
+          customerId: formCustomerId.trim(),
+          invoiceId: formInvoiceObj?._id || 'MANUAL',
+          passengerInvoiceId: formInvoiceObj?._id || '',
+          passengerInvoiceNumber: formInvoiceObj?.invoiceNumber || formInvoiceQuery.trim() || '',
+          bookingReference: formBookingRef.trim(),
+          issueDate: formIssueDate,
+          amount: creditTotal,
+          currency: formCurrency || selectedCompany.defaultCurrency,
+          reason: formReason.trim() || 'Credit Note',
+          status: formStatus,
+          items: cleanedItems,
+        }),
+      });
+    } else {
+      res = await fetchApi('/api/credit-notes', {
+        method: 'PUT',
+        body: JSON.stringify({
+          id: editingNoteId,
+          customerId: formCustomerId.trim(),
+          passengerInvoiceId: formInvoiceObj?._id || selectedNote?.passengerInvoiceId || '',
+          passengerInvoiceNumber: formInvoiceObj?.invoiceNumber || formInvoiceQuery.trim() || '',
+          bookingReference: formBookingRef.trim(),
+          issueDate: formIssueDate,
+          amount: creditTotal,
+          reason: formReason.trim() || 'Credit Note',
+          status: formStatus,
+          items: cleanedItems,
+        }),
+      });
+    }
+    setFormSaving(false);
+
+    if (res.success && res.data) {
+      setSelectedNote(res.data);
+      setFormMode(null);
+      await loadCreditNotes();
+      await handleDownloadPDF(res.data);
+    } else {
+      setFormError(res.error || 'Failed to save credit note.');
+    }
   };
 
   const handleDeleteCreditNote = async (cn: any) => {
@@ -223,60 +388,6 @@ export default function CreditNotesPage() {
       alert(res.error || 'Failed to remove credit note');
     }
   };
-
-  const getBookingRef = (cn: any) => {
-    if (cn.bookingReference || cn.bookingRef) return cn.bookingReference || cn.bookingRef;
-    const inv = invoices.find((i: any) => i._id === cn.invoiceId || i.invoiceNumber === cn.invoiceId || i.invoiceId === cn.invoiceId);
-    return inv?.bookingReference || inv?.bookingRef || '—';
-  };
-
-  const openEditModal = (cn: any) => {
-    setEditReason(cn.reason || '');
-    setEditAmount(Number(cn.amount || 0));
-    setEditStatus(cn.status === 'ISSUED' ? 'ISSUED' : cn.status === 'REFUNDED' ? 'REFUNDED' : 'DRAFT');
-    setEditItems(
-      Array.isArray(cn.items) && cn.items.length > 0
-        ? cn.items.map((it: any) => ({ description: it.description || '', amount: String(it.amount ?? '') }))
-        : [{ description: '', amount: '' }]
-    );
-    const linkedInv =
-      invoices.find(
-        (i: any) =>
-          (cn.passengerInvoiceId && i._id === cn.passengerInvoiceId) ||
-          (cn.passengerInvoiceNumber && i.invoiceNumber === cn.passengerInvoiceNumber) ||
-          (cn.invoiceId && i._id === cn.invoiceId)
-      ) || null;
-    setEditPassengerInv(linkedInv);
-    setEditInvoiceQuery(cn.passengerInvoiceNumber || linkedInv?.invoiceNumber || '');
-    setEditError('');
-    setEditModalOpen(true);
-  };
-
-  const handleEditInvoiceInput = (val: string) => {
-    setEditInvoiceQuery(val);
-    const trimmed = val.trim().toLowerCase();
-    if (!trimmed) {
-      setEditPassengerInv(null);
-      return;
-    }
-    const exact = invoices.find((i: any) => String(i.invoiceNumber || '').trim().toLowerCase() === trimmed);
-    if (exact) {
-      setEditPassengerInv(exact);
-    }
-  };
-
-  const editMatchingInvoices = editInvoiceQuery.trim()
-    ? invoices
-        .filter((inv) => {
-          const q = editInvoiceQuery.trim().toLowerCase();
-          return (
-            String(inv.invoiceNumber || '').toLowerCase().includes(q) ||
-            String(inv.bookingReference || '').toLowerCase().includes(q) ||
-            String(inv.customerName || '').toLowerCase().includes(q)
-          );
-        })
-        .slice(0, 6)
-    : [];
 
   const handleRefundCreditNote = async (cn: any) => {
     if (!cn?._id) return;
@@ -294,44 +405,6 @@ export default function CreditNotesPage() {
       await loadCreditNotes();
     } else {
       alert(res.error || 'Failed to mark credit note as refunded');
-    }
-  };
-
-  const handleSaveEdit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!selectedNote?._id) return;
-    const cleanedItems = editItems
-      .map((it) => ({ description: it.description.trim(), amount: Number(it.amount || 0) }))
-      .filter((it) => it.description || it.amount > 0);
-    const itemsTotal = cleanedItems.reduce((sum, it) => sum + (Number.isFinite(it.amount) ? it.amount : 0), 0);
-    if (itemsTotal > Number(editAmount || 0) + 0.001) {
-      setEditError(`Line items total (${itemsTotal.toFixed(2)}) cannot exceed credit total (${Number(editAmount || 0).toFixed(2)})`);
-      return;
-    }
-    setEditSaving(true);
-    setEditError('');
-    const res = await fetchApi('/api/credit-notes', {
-      method: 'PUT',
-      body: JSON.stringify({
-        id: selectedNote._id,
-        reason: editReason,
-        amount: Number(editAmount || 0),
-        status: editStatus,
-        items: cleanedItems,
-        passengerInvoiceId: editPassengerInv?._id || selectedNote.passengerInvoiceId || '',
-        passengerInvoiceNumber: editPassengerInv?.invoiceNumber || editInvoiceQuery.trim() || '',
-        bookingReference: editPassengerInv?.bookingReference || selectedNote.bookingReference || '',
-        ...(editPassengerInv?.customerId ? { customerId: editPassengerInv.customerId } : {}),
-      }),
-    });
-    setEditSaving(false);
-    if (res.success) {
-      setSelectedNote(res.data);
-      setEditModalOpen(false);
-      await loadCreditNotes();
-      await handleDownloadPDF(res.data);
-    } else {
-      setEditError(res.error || 'Failed to update credit note');
     }
   };
 
@@ -361,37 +434,45 @@ export default function CreditNotesPage() {
                 <span>Credit Note Management</span>
               </h1>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                Draft credit notes against invoices and manage customer balance adjustments
+                Create and manage credit notes against invoices and customer balance adjustments
               </p>
             </div>
 
-            <button
-              onClick={openModal}
-              className="px-4 py-2 bg-sky-500 hover:bg-sky-600 active:bg-sky-700 text-white font-semibold text-xs rounded-xl flex items-center space-x-1.5 shadow-sm shadow-sky-500/20 transition cursor-pointer"
-            >
-              <Plus className="w-4 h-4" />
-              <span>Draft Credit Note</span>
-            </button>
+            {formMode === null && (
+              <button
+                onClick={openCreateForm}
+                className="px-4 py-2 bg-sky-500 hover:bg-sky-600 active:bg-sky-700 text-white font-semibold text-xs rounded-xl flex items-center space-x-1.5 shadow-sm shadow-sky-500/20 transition cursor-pointer"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Add Credit Note</span>
+              </button>
+            )}
           </div>
 
-          <div className="bg-white dark:bg-slate-950 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
-            <div className="relative max-w-md">
-              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-              <input
-                type="text"
-                placeholder="Search credit notes by customer name, ID, credit #, or reason..."
-                value={tableSearch}
-                onChange={(e) => setTableSearch(e.target.value)}
-                className="w-full pl-10 pr-4 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-sky-500/40"
-              />
+          {formMode === null && (
+            <div className="bg-white dark:bg-slate-950 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+              <div className="relative max-w-md">
+                <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                <input
+                  type="text"
+                  placeholder="Search credit notes by customer name, ID, credit #, or reason..."
+                  value={tableSearch}
+                  onChange={(e) => setTableSearch(e.target.value)}
+                  className="w-full pl-10 pr-4 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-sky-500/40"
+                />
+              </div>
             </div>
-          </div>
+          )}
 
-          {selectedNote && editModalOpen ? (
-            <form onSubmit={handleSaveEdit} className="space-y-6">
-              {editError && <div className="p-3 bg-red-500/10 border border-red-500/30 text-red-500 text-xs rounded-xl">{editError}</div>}
+          {formMode !== null ? (
+            <form onSubmit={handleSaveForm} className="space-y-6">
+              {formError && (
+                <div className="p-3 bg-red-500/10 border border-red-500/30 text-red-500 text-xs rounded-xl">
+                  {formError}
+                </div>
+              )}
 
-              {/* Card 1: CUSTOMER & CREDIT NOTE DETAILS (Matching Quote Form) */}
+              {/* Card 1: CUSTOMER & CREDIT NOTE DETAILS (Matching Quote/Invoice Form) */}
               <div className="glass-card p-6 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-5">
                 <div className="flex items-center justify-between">
                   <div className="text-xs font-bold uppercase tracking-wider text-sky-600 dark:text-sky-400">
@@ -399,123 +480,180 @@ export default function CreditNotesPage() {
                   </div>
                   <button
                     type="button"
-                    onClick={() => setEditModalOpen(false)}
+                    onClick={() => setFormMode(null)}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold cursor-pointer"
                   >
                     <ArrowLeft className="w-3.5 h-3.5" />
-                    <span>Back to Summary</span>
+                    <span>Back</span>
                   </button>
                 </div>
 
-                <div className="max-w-md space-y-4">
+                <div className="max-w-xl space-y-4">
+                  {/* Search Existing Customer */}
                   <div className="relative">
                     <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                      Enter Invoice Number (SVE-...) *
+                      Search Existing Customer *
                     </label>
-                    <div className="relative">
-                      <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
-                      <input
-                        type="text"
-                        placeholder="Type invoice # (e.g. SVE-1001)..."
-                        value={editInvoiceQuery}
-                        onChange={(e) => handleEditInvoiceInput(e.target.value)}
-                        className="w-full pl-9 pr-3 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-mono"
-                      />
-                    </div>
-                    {editMatchingInvoices.length > 0 && (!editPassengerInv || editPassengerInv.invoiceNumber !== editInvoiceQuery.trim()) && (
-                      <div className="absolute left-0 right-0 mt-1 max-h-44 overflow-y-auto bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-xl z-20 divide-y divide-slate-100 dark:divide-slate-800">
-                        {editMatchingInvoices.map((inv) => (
-                          <button
-                            key={inv._id}
-                            type="button"
-                            onClick={() => {
-                              setEditPassengerInv(inv);
-                              setEditInvoiceQuery(inv.invoiceNumber || '');
-                            }}
-                            className="w-full text-left px-3 py-2 hover:bg-sky-50 dark:hover:bg-sky-950/40 text-xs cursor-pointer flex items-center justify-between"
-                          >
-                            <div>
-                              <div className="font-bold text-slate-900 dark:text-white">{inv.invoiceNumber}</div>
-                              <div className="text-[10px] text-slate-500">
-                                {inv.customerName || getCustomerName(inv.customerId)} {inv.bookingReference ? `• PNR: ${inv.bookingReference}` : ''}
+                    <input
+                      type="text"
+                      placeholder="Type customer name, company, email or phone..."
+                      value={formCustomerQuery}
+                      onChange={(e) => {
+                        setFormCustomerQuery(e.target.value);
+                        if (!e.target.value.trim()) {
+                          setFormCustomerId('');
+                          setFormCustomerObj(null);
+                        }
+                      }}
+                      className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs"
+                    />
+                    {matchingCustomers.length > 0 &&
+                      (!formCustomerObj ||
+                        (formCustomerObj.displayName || formCustomerObj.fullName) !== formCustomerQuery.trim()) && (
+                        <div className="absolute left-0 right-0 mt-1 max-h-44 overflow-y-auto bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-xl z-20 divide-y divide-slate-100 dark:divide-slate-800">
+                          {matchingCustomers.map((c) => (
+                            <button
+                              key={c._id}
+                              type="button"
+                              onClick={() => {
+                                setFormCustomerObj(c);
+                                setFormCustomerId(c.customerId || c._id);
+                                setFormCustomerQuery(c.displayName || c.fullName);
+                              }}
+                              className="w-full text-left px-3 py-2 hover:bg-sky-50 dark:hover:bg-sky-950/40 text-xs cursor-pointer flex items-center justify-between"
+                            >
+                              <div>
+                                <div className="font-bold text-slate-900 dark:text-white">{c.displayName || c.fullName}</div>
+                                <div className="text-[10px] text-slate-500">
+                                  {c.customerId} {c.email ? `• ${c.email}` : ''}
+                                </div>
                               </div>
-                            </div>
-                            <span className="font-mono font-bold text-sky-600">{inv.currency} {Number(inv.paidAmount ?? inv.totalAmount ?? 0).toLocaleString()}</span>
-                          </button>
-                        ))}
-                      </div>
-                    )}
+                            </button>
+                          ))}
+                        </div>
+                      )}
                   </div>
 
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Credit Note Number *</label>
+                  {/* Invoice Number Search */}
+                  <div className="relative">
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                      Invoice Number (SVE-...)
+                    </label>
                     <input
                       type="text"
-                      readOnly
-                      value={selectedNote.creditNoteNumber || ''}
-                      className="w-full px-3 py-2.5 bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-mono font-bold"
+                      placeholder="Enter invoice number (e.g. SVE-1003)..."
+                      value={formInvoiceQuery}
+                      onChange={(e) => handleFormInvoiceInput(e.target.value)}
+                      className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-mono font-bold"
+                    />
+                    {matchingInvoices.length > 0 &&
+                      (!formInvoiceObj || formInvoiceObj.invoiceNumber !== formInvoiceQuery.trim()) && (
+                        <div className="absolute left-0 right-0 mt-1 max-h-44 overflow-y-auto bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-xl z-20 divide-y divide-slate-100 dark:divide-slate-800">
+                          {matchingInvoices.map((inv) => (
+                            <button
+                              key={inv._id}
+                              type="button"
+                              onClick={() => handleSelectFormInvoice(inv)}
+                              className="w-full text-left px-3 py-2 hover:bg-sky-50 dark:hover:bg-sky-950/40 text-xs cursor-pointer flex items-center justify-between"
+                            >
+                              <div>
+                                <div className="font-bold text-slate-900 dark:text-white">{inv.invoiceNumber}</div>
+                                <div className="text-[10px] text-slate-500">
+                                  {inv.customerName || getCustomerName(inv.customerId)} • {inv.invoiceDate}
+                                  {inv.bookingReference ? ` • PNR: ${inv.bookingReference}` : ''}
+                                </div>
+                              </div>
+                              <span className="font-mono font-bold text-sky-600">
+                                {inv.currency} {Number(inv.paidAmount ?? inv.totalAmount ?? 0).toLocaleString()}
+                              </span>
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                  </div>
+
+                  {/* Booking Reference / PNR */}
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                      Booking Reference / PNR
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="E.G. YMFMSY, XZHFM5, PNR..."
+                      value={formBookingRef}
+                      onChange={(e) => setFormBookingRef(e.target.value)}
+                      className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-mono"
                     />
                   </div>
 
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Booking Reference / PNR</label>
-                    <input
-                      type="text"
-                      readOnly
-                      value={editPassengerInv?.bookingReference || selectedNote.bookingReference || '—'}
-                      className="w-full px-3 py-2.5 bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-mono"
-                    />
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Customer Name</label>
-                      <input
-                        type="text"
-                        readOnly
-                        value={editPassengerInv ? (editPassengerInv.customerName || getCustomerName(editPassengerInv.customerId)) : getCustomerName(selectedNote.customerId)}
-                        className="w-full px-3 py-2.5 bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Invoice Date</label>
-                      <input
-                        type="text"
-                        readOnly
-                        value={editPassengerInv?.invoiceDate || selectedNote.issueDate || '—'}
-                        className="w-full px-3 py-2.5 bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-mono"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Paid Amount</label>
-                      <input
-                        type="text"
-                        readOnly
-                        value={editPassengerInv ? `${editPassengerInv.currency} ${Number(editPassengerInv.paidAmount ?? editPassengerInv.totalAmount ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}` : `${selectedNote.currency} ${Number(selectedNote.amount || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}`}
-                        className="w-full px-3 py-2.5 bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 rounded-xl text-xs font-mono font-bold text-emerald-700 dark:text-emerald-300"
-                      />
-                    </div>
-                  </div>
-
+                  {/* Invoice Date & Credit Note Date */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Credit Total ({selectedNote.currency}) *</label>
+                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                        Invoice Date
+                      </label>
+                      <input
+                        type="text"
+                        readOnly
+                        value={formInvoiceObj?.invoiceDate || '—'}
+                        className="w-full px-3.5 py-2.5 bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-mono"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                        Credit Note Date *
+                      </label>
+                      <input
+                        type="date"
+                        required
+                        value={formIssueDate}
+                        onChange={(e) => setFormIssueDate(e.target.value)}
+                        className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-mono"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Credit Note Amount, Currency & Status */}
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                        Credit Note Amount *
+                      </label>
                       <input
                         type="number"
                         step="0.01"
                         min="0"
-                        value={editAmount}
-                        onChange={(e) => setEditAmount(Number(e.target.value))}
-                        className="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-mono font-bold"
                         required
+                        value={formAmount || ''}
+                        onChange={(e) => setFormAmount(Number(e.target.value) || 0)}
+                        placeholder="0.00"
+                        className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-mono font-bold"
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Status</label>
+                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                        Currency *
+                      </label>
                       <select
-                        value={editStatus}
-                        onChange={(e) => setEditStatus(e.target.value as 'DRAFT' | 'ISSUED' | 'REFUNDED')}
-                        className="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold"
+                        value={formCurrency}
+                        onChange={(e) => setFormCurrency(e.target.value)}
+                        className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold"
+                      >
+                        <option value="SEK">SEK</option>
+                        <option value="DKK">DKK</option>
+                        <option value="EUR">EUR</option>
+                        <option value="USD">USD</option>
+                        <option value="GBP">GBP</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                        Status
+                      </label>
+                      <select
+                        value={formStatus}
+                        onChange={(e) => setFormStatus(e.target.value as 'DRAFT' | 'ISSUED' | 'REFUNDED')}
+                        className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold"
                       >
                         <option value="DRAFT">DRAFT</option>
                         <option value="ISSUED">ISSUED</option>
@@ -524,87 +662,180 @@ export default function CreditNotesPage() {
                     </div>
                   </div>
 
+                  {/* Subject / Reason */}
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Subject / Reason</label>
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                      Subject / Reason
+                    </label>
                     <input
                       type="text"
-                      value={editReason}
-                      onChange={(e) => setEditReason(e.target.value)}
+                      value={formReason}
+                      onChange={(e) => setFormReason(e.target.value)}
                       placeholder="e.g. Refund / Fare adjustment"
-                      className="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs"
+                      className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs"
                     />
                   </div>
                 </div>
               </div>
 
-              {/* Card 2: ITEM DETAILS TABLE (Matching Quote Form) */}
-              <div className="glass-card rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+              {/* Card 2: CREDIT NOTE ITEMS & OPTIONS (Matching Quote/Invoice Item Table) */}
+              <div className="glass-card rounded-2xl border border-slate-200 dark:border-slate-800 overflow-visible">
+                <div className="px-6 pt-5 pb-3 border-b border-slate-200 dark:border-slate-800">
+                  <div className="text-xs font-bold uppercase tracking-wider text-sky-600 dark:text-sky-400">
+                    Credit Note Items &amp; Options
+                  </div>
+                  <p className="text-[11px] text-slate-500 mt-0.5">
+                    Search catalog items or enter product names and amounts within the Credit Note total ({formCurrency} {Number(formAmount || 0).toFixed(2)}).
+                  </p>
+                </div>
+
                 <table className="w-full text-xs">
                   <thead className="bg-slate-50 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 text-slate-500 uppercase text-[10px] tracking-wider">
                     <tr>
                       <th className="p-3.5 text-left">Item Details</th>
                       <th className="p-3.5 text-right w-24">Quantity</th>
-                      <th className="p-3.5 text-right w-36">Rate ({selectedNote.currency})</th>
+                      <th className="p-3.5 text-right w-36">Rate ({formCurrency})</th>
                       <th className="p-3.5 text-right w-36">Amount</th>
                       <th className="p-3.5 w-10"></th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
-                    {editItems.map((item, idx) => (
-                      <tr key={idx}>
-                        <td className="p-3">
-                          <input
-                            type="text"
-                            placeholder="Type item name or description (e.g. Ticket Refund, Service Fee)..."
-                            value={item.description}
-                            onChange={(e) => {
-                              const next = [...editItems];
-                              next[idx] = { ...next[idx], description: e.target.value };
-                              setEditItems(next);
-                            }}
-                            className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs"
-                          />
-                        </td>
-                        <td className="p-3 text-right font-mono text-slate-500">1</td>
-                        <td className="p-3">
-                          {(() => {
-                            const otherTotal = editItems.reduce((sum, it, i) => (i === idx ? sum : sum + Number(it.amount || 0)), 0);
-                            const maxAllowed = Math.max(0, Number(editAmount || 0) - otherTotal);
-                            return (
-                              <input
-                                type="number"
-                                step="0.01"
-                                min="0"
-                                max={maxAllowed}
-                                placeholder="0.00"
-                                value={item.amount}
-                                onChange={(e) => {
-                                  const raw = e.target.value;
-                                  const num = Number(raw);
-                                  const nextVal = raw === '' ? '' : Number.isFinite(num) && num > maxAllowed ? String(maxAllowed) : raw;
-                                  const next = [...editItems];
-                                  next[idx] = { ...next[idx], amount: nextVal };
-                                  setEditItems(next);
-                                }}
-                                className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl font-mono text-right text-xs"
-                              />
-                            );
-                          })()}
-                        </td>
-                        <td className="p-3 text-right font-mono font-bold text-slate-900 dark:text-white">
-                          {Number(item.amount || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                        </td>
-                        <td className="p-3 text-center">
-                          <button
-                            type="button"
-                            onClick={() => setEditItems(editItems.filter((_, i) => i !== idx))}
-                            className="p-1.5 text-slate-400 hover:text-red-500 cursor-pointer"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
+                    {formItems.map((item, idx) => {
+                      const otherTotal = formItems.reduce((sum, it, i) => (i === idx ? sum : sum + computeRowAmount(it)), 0);
+                      const qty = Number(item.quantity) || 1;
+                      const maxRowAmount = Math.max(0, Number(formAmount || 0) - otherTotal);
+                      const maxRate = qty > 0 ? maxRowAmount / qty : 0;
+
+                      const itemMatches =
+                        activeItemRow === idx && item.title.trim()
+                          ? catalogItems
+                              .filter((ci) => {
+                                const q = item.title.trim().toLowerCase();
+                                return (
+                                  String(ci.name || ci.title || '').toLowerCase().includes(q) ||
+                                  String(ci.description || '').toLowerCase().includes(q)
+                                );
+                              })
+                              .slice(0, 6)
+                          : activeItemRow === idx
+                          ? catalogItems.slice(0, 6)
+                          : [];
+
+                      return (
+                        <tr key={idx} className="align-top">
+                          <td className="p-3 space-y-2 relative">
+                            <input
+                              type="text"
+                              placeholder="TYPE OR CLICK TO SELECT AN ITEM."
+                              value={item.title}
+                              onFocus={() => setActiveItemRow(idx)}
+                              onBlur={() => setTimeout(() => setActiveItemRow((prev) => (prev === idx ? null : prev)), 150)}
+                              onChange={(e) => {
+                                const next = [...formItems];
+                                next[idx] = { ...next[idx], title: e.target.value };
+                                setFormItems(next);
+                              }}
+                              className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold"
+                            />
+                            {itemMatches.length > 0 && (
+                              <div className="absolute left-3 right-3 top-12 max-h-44 overflow-y-auto bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-xl z-30 divide-y divide-slate-100 dark:divide-slate-800">
+                                {itemMatches.map((ci) => (
+                                  <button
+                                    key={ci._id}
+                                    type="button"
+                                    onMouseDown={(e) => {
+                                      e.preventDefault();
+                                      const suggestedRate = Number(ci.rate ?? ci.sellingPrice ?? ci.price ?? 0);
+                                      const clampedRate = Math.min(suggestedRate, maxRate);
+                                      const next = [...formItems];
+                                      next[idx] = {
+                                        ...next[idx],
+                                        title: ci.name || ci.title || '',
+                                        description: ci.description || '',
+                                        rate: clampedRate > 0 ? String(clampedRate) : next[idx].rate,
+                                      };
+                                      setFormItems(next);
+                                      setActiveItemRow(null);
+                                    }}
+                                    className="w-full text-left px-3 py-2 hover:bg-sky-50 dark:hover:bg-sky-950/40 text-xs cursor-pointer flex items-center justify-between"
+                                  >
+                                    <div>
+                                      <div className="font-bold text-slate-900 dark:text-white">{ci.name || ci.title}</div>
+                                      {ci.description && <div className="text-[10px] text-slate-500 truncate max-w-xs">{ci.description}</div>}
+                                    </div>
+                                    <span className="font-mono font-semibold text-sky-600">
+                                      {Number(ci.rate ?? ci.sellingPrice ?? ci.price ?? 0).toLocaleString()}
+                                    </span>
+                                  </button>
+                                ))}
+                              </div>
+                            )}
+                            <textarea
+                              rows={2}
+                              placeholder="Item description or details..."
+                              value={item.description}
+                              onChange={(e) => {
+                                const next = [...formItems];
+                                next[idx] = { ...next[idx], description: e.target.value };
+                                setFormItems(next);
+                              }}
+                              className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs"
+                            />
+                          </td>
+                          <td className="p-3">
+                            <input
+                              type="number"
+                              min="1"
+                              value={item.quantity}
+                              onChange={(e) => {
+                                const newQty = Math.max(1, Number(e.target.value) || 1);
+                                const next = [...formItems];
+                                const curRate = Number(next[idx].rate) || 0;
+                                const allowedRate = newQty * curRate > maxRowAmount ? maxRowAmount / newQty : curRate;
+                                next[idx] = {
+                                  ...next[idx],
+                                  quantity: newQty,
+                                  rate: next[idx].rate === '' ? '' : String(Number(allowedRate.toFixed(2))),
+                                };
+                                setFormItems(next);
+                              }}
+                              className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl font-mono text-right text-xs"
+                            />
+                          </td>
+                          <td className="p-3">
+                            <input
+                              type="number"
+                              step="0.01"
+                              min="0"
+                              max={maxRate}
+                              placeholder="0.00"
+                              value={item.rate}
+                              onChange={(e) => {
+                                const raw = e.target.value;
+                                const num = Number(raw);
+                                const nextVal = raw === '' ? '' : Number.isFinite(num) && num > maxRate ? String(Number(maxRate.toFixed(2))) : raw;
+                                const next = [...formItems];
+                                next[idx] = { ...next[idx], rate: nextVal };
+                                setFormItems(next);
+                              }}
+                              className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl font-mono text-right text-xs"
+                            />
+                          </td>
+                          <td className="p-3 text-right font-mono font-bold text-slate-900 dark:text-white pt-5">
+                            {computeRowAmount(item).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                          </td>
+                          <td className="p-3 text-center pt-4">
+                            <button
+                              type="button"
+                              onClick={() => setFormItems(formItems.filter((_, i) => i !== idx))}
+                              className="p-1.5 text-slate-400 hover:text-red-500 cursor-pointer"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
 
@@ -612,14 +843,14 @@ export default function CreditNotesPage() {
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
-                      onClick={() => setEditItems([...editItems, { description: '', amount: '' }])}
+                      onClick={() => setFormItems([...formItems, { title: '', description: '', quantity: 1, rate: '' }])}
                       className="px-3.5 py-1.5 rounded-xl bg-sky-50 dark:bg-sky-950/50 text-sky-600 dark:text-sky-400 border border-sky-200 dark:border-sky-800 text-xs font-semibold flex items-center gap-1 cursor-pointer"
                     >
                       <Plus className="w-3.5 h-3.5" /> Add Item
                     </button>
                     <button
                       type="button"
-                      onClick={() => setEditItems([{ description: '', amount: '' }])}
+                      onClick={() => setFormItems([{ title: '', description: '', quantity: 1, rate: '' }])}
                       className="px-3.5 py-1.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-800 text-xs font-semibold flex items-center gap-1 cursor-pointer"
                     >
                       <Trash2 className="w-3.5 h-3.5" /> Clear
@@ -628,10 +859,16 @@ export default function CreditNotesPage() {
 
                   <div className="flex items-center gap-4 text-xs">
                     <span className="text-slate-600 dark:text-slate-400">
-                      Items Total: <span className="font-mono font-bold text-slate-900 dark:text-white">{selectedNote.currency} {editItems.reduce((s, it) => s + Number(it.amount || 0), 0).toFixed(2)}</span>
+                      Subtotal:{' '}
+                      <span className="font-mono font-bold text-slate-900 dark:text-white">
+                        {formCurrency} {formItemsTotal.toFixed(2)}
+                      </span>
                     </span>
                     <div className="px-4 py-1.5 rounded-xl bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800 font-bold text-slate-900 dark:text-white">
-                      Credit Total: <span className="font-mono text-sky-600 dark:text-sky-400">{selectedNote.currency} {Number(editAmount || 0).toFixed(2)}</span>
+                      Credit Total:{' '}
+                      <span className="font-mono text-sky-600 dark:text-sky-400">
+                        {formCurrency} {Number(formAmount || 0).toFixed(2)}
+                      </span>
                     </div>
                   </div>
                 </div>
@@ -640,17 +877,17 @@ export default function CreditNotesPage() {
               <div className="flex justify-end gap-2">
                 <button
                   type="button"
-                  onClick={() => setEditModalOpen(false)}
+                  onClick={() => setFormMode(null)}
                   className="px-5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 text-xs font-semibold cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  disabled={editSaving}
+                  disabled={formSaving}
                   className="px-5 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-600 text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
                 >
-                  {editSaving ? 'Saving...' : 'Save Credit Note'}
+                  {formSaving ? 'Saving...' : 'Save Credit Note'}
                 </button>
               </div>
             </form>
@@ -708,7 +945,7 @@ export default function CreditNotesPage() {
 
               {/* Right Column: Detail View */}
               <div className="flex-1 min-w-0 flex flex-col gap-4">
-                <div className="bg-white dark:bg-slate-950 px-4 py-3 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex items-center justify-between">
+                <div className="bg-white dark:bg-slate-950 px-4 py-3 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2.5">
                     <h2 className="text-base font-black font-mono text-slate-900 dark:text-white">
                       {selectedNote.creditNoteNumber}
@@ -717,10 +954,10 @@ export default function CreditNotesPage() {
                       {selectedNote.status}
                     </span>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
-                      onClick={() => openEditModal(selectedNote)}
+                      onClick={() => openEditForm(selectedNote)}
                       className="px-2.5 py-1.5 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 rounded-xl text-[11px] font-semibold flex items-center space-x-1 cursor-pointer transition"
                     >
                       <Edit className="w-3.5 h-3.5 text-indigo-500" />
@@ -786,18 +1023,39 @@ export default function CreditNotesPage() {
                       {selectedCompany?.phone && <div>{selectedCompany.phone}</div>}
                     </div>
                     <div className="text-right text-xs font-mono space-y-1">
-                      <div className="text-2xl font-light text-slate-900 font-sans">Credit Note</div>
+                      <div className="text-2xl font-bold text-sky-900 font-sans">CREDIT NOTE</div>
                       <div className="text-xs font-mono font-bold text-indigo-600">{selectedNote.creditNoteNumber}</div>
-                      <div><span className="text-slate-500">Issue Date: </span><span className="font-bold">{selectedNote.issueDate}</span></div>
-                      <div><span className="text-slate-500">Status: </span><span className="font-bold">{selectedNote.status}</span></div>
+                      {(() => {
+                        const inv = getLinkedInvoice(selectedNote);
+                        return (
+                          <>
+                            <div>
+                              <span className="text-slate-500">Invoice No: </span>
+                              <span className="font-bold">{selectedNote.passengerInvoiceNumber || inv?.invoiceNumber || '—'}</span>
+                            </div>
+                            <div>
+                              <span className="text-slate-500">Invoice Date: </span>
+                              <span className="font-bold">{inv?.invoiceDate || '—'}</span>
+                            </div>
+                          </>
+                        );
+                      })()}
+                      <div>
+                        <span className="text-slate-500">Credit Note Date: </span>
+                        <span className="font-bold">{selectedNote.issueDate}</span>
+                      </div>
+                      <div>
+                        <span className="text-slate-500">Status: </span>
+                        <span className="font-bold">{selectedNote.status}</span>
+                      </div>
                     </div>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 text-xs">
                     <div>
-                      <div className="text-slate-500 uppercase text-[10px] font-bold">Customer</div>
+                      <div className="text-slate-500 uppercase text-[10px] font-bold">Bill To</div>
                       {(() => {
-                        const c = getCustomerDetails(selectedNote.customerId, selectedNote.invoiceId);
+                        const c = getCustomerDetails(selectedNote.customerId, selectedNote.passengerInvoiceId || selectedNote.invoiceId);
                         return (
                           <div className="mt-1 space-y-0.5">
                             <div className="font-bold text-sm text-slate-900">{c.name}</div>
@@ -812,18 +1070,25 @@ export default function CreditNotesPage() {
                     <div>
                       <div className="text-slate-500 uppercase text-[10px] font-bold">Booking Ref</div>
                       <div className="font-mono font-bold text-slate-900 mt-1 mb-3">{getBookingRef(selectedNote)}</div>
-                      <div className="text-slate-500 uppercase text-[10px] font-bold">Reason / Details</div>
+                      <div className="text-slate-500 uppercase text-[10px] font-bold">Reason / Subject</div>
                       <div className="text-slate-800 mt-1">{selectedNote.reason || '-'}</div>
                     </div>
                   </div>
 
                   {Array.isArray(selectedNote.items) && selectedNote.items.length > 0 && (
                     <div className="border-t border-slate-200 pt-4 space-y-1.5 text-xs">
-                      <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Item Breakdown</div>
+                      <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Item Details</div>
                       {selectedNote.items.map((it: any, idx: number) => (
-                        <div key={idx} className="flex justify-between text-slate-700">
-                          <span>{it.description || 'Item'}</span>
-                          <span className="font-mono font-semibold">{selectedNote.currency} {Number(it.amount || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+                        <div key={idx} className="flex justify-between text-slate-700 py-1 border-b border-slate-100">
+                          <div>
+                            <div className="font-semibold text-slate-900">{it.title || it.description || 'Item'}</div>
+                            {it.description && it.description !== it.title && (
+                              <div className="text-[11px] text-slate-500">{it.description}</div>
+                            )}
+                          </div>
+                          <span className="font-mono font-semibold">
+                            {selectedNote.currency} {Number(it.amount || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                          </span>
                         </div>
                       ))}
                     </div>
@@ -833,15 +1098,15 @@ export default function CreditNotesPage() {
                     <div className="w-full max-w-xs space-y-2 text-xs">
                       <div className="flex justify-between">
                         <span className="text-slate-600">Credit Amount</span>
-                        <span className="font-mono font-bold">{selectedNote.currency} {Number(selectedNote.amount).toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span className="text-slate-600">Used Amount</span>
-                        <span className="font-mono">{selectedNote.currency} {Number(selectedNote.usedAmount || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+                        <span className="font-mono font-bold">
+                          {selectedNote.currency} {Number(selectedNote.amount).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                        </span>
                       </div>
                       <div className="flex justify-between p-2.5 bg-slate-100 rounded-lg font-bold">
                         <span>Remaining Balance</span>
-                        <span className="font-mono">{selectedNote.currency} {Number(selectedNote.remainingAmount ?? selectedNote.amount).toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+                        <span className="font-mono">
+                          {selectedNote.currency} {Number(selectedNote.remainingAmount ?? selectedNote.amount).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                        </span>
                       </div>
                     </div>
                   </div>
@@ -890,6 +1155,8 @@ export default function CreditNotesPage() {
                           <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold ${
                             cn.status === 'DRAFT'
                               ? 'bg-amber-100 dark:bg-amber-500/20 text-amber-700 dark:text-amber-300'
+                              : cn.status === 'REFUNDED'
+                              ? 'bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300'
                               : 'bg-indigo-100 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-400'
                           }`}>
                             {cn.status || 'DRAFT'}
@@ -899,8 +1166,8 @@ export default function CreditNotesPage() {
                           <button
                             type="button"
                             onClick={() => handleDeleteCreditNote(cn)}
-                            className="p-1.5 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg transition cursor-pointer"
-                            title="Remove Credit Note"
+                            className="p-1.5 text-slate-400 hover:text-red-500 hover:bg-red-500/10 rounded-lg transition cursor-pointer"
+                            title="Delete Credit Note"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
@@ -910,112 +1177,6 @@ export default function CreditNotesPage() {
                   )}
                 </tbody>
               </table>
-            </div>
-          )}
-
-          {modalOpen && (
-            <div className="fixed inset-0 bg-slate-950/70 backdrop-blur flex items-center justify-center p-4 z-50">
-              <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 w-full max-w-md space-y-4 shadow-2xl">
-                <div className="flex justify-between items-center">
-                  <h3 className="text-base font-bold text-slate-900 dark:text-white">Draft Credit Note</h3>
-                  <button onClick={() => setModalOpen(false)} className="text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer">
-                    <X className="w-5 h-5" />
-                  </button>
-                </div>
-
-                {error && <div className="p-3 bg-red-500/10 border border-red-500/30 text-red-500 text-xs rounded-xl">{error}</div>}
-
-                <form onSubmit={handleCreate} className="space-y-3">
-                  <div className="relative">
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                      Search Invoice, Customer Name, or PNR
-                    </label>
-                    <div className="relative">
-                      <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
-                      <input
-                        type="text"
-                        placeholder="Type customer name, invoice # (e.g. SVE-1023), or PNR..."
-                        value={lookupQuery}
-                        onChange={(e) => setLookupQuery(e.target.value)}
-                        className="w-full pl-9 pr-3 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs text-slate-800 dark:text-slate-100"
-                      />
-                    </div>
-                    {matchingInvoices.length > 0 && (
-                      <div className="absolute left-0 right-0 mt-1 max-h-48 overflow-y-auto bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-xl z-20 divide-y divide-slate-100 dark:divide-slate-800">
-                        {matchingInvoices.map((inv) => (
-                          <button
-                            key={inv._id}
-                            type="button"
-                            onClick={() => handleSelectInvoice(inv)}
-                            className="w-full text-left px-3 py-2 hover:bg-sky-50 dark:hover:bg-sky-950/40 text-xs cursor-pointer transition flex items-center justify-between gap-2"
-                          >
-                            <div className="min-w-0">
-                              <div className="font-bold text-slate-900 dark:text-white truncate">
-                                {inv.customerName || getCustomerName(inv.customerId)}
-                              </div>
-                              <div className="text-[10px] font-mono text-sky-600 dark:text-sky-400">
-                                {inv.invoiceNumber} {inv.bookingReference ? `• ${inv.bookingReference}` : ''}
-                              </div>
-                            </div>
-                            <span className="font-mono font-bold text-slate-700 dark:text-slate-300 shrink-0">
-                              {inv.currency} {Number(inv.totalAmount).toLocaleString()}
-                            </span>
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                    {customerLabel && (
-                      <div className="mt-1.5 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
-                        Selected: {customerLabel}
-                      </div>
-                    )}
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Customer ID *</label>
-                    <input
-                      type="text"
-                      required
-                      placeholder="Auto-filled from search or enter Customer ID"
-                      value={customerId}
-                      onChange={(e) => setCustomerId(e.target.value)}
-                      className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-slate-800 dark:text-slate-100"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Credit Amount ({selectedCompany?.defaultCurrency}) *</label>
-                    <input
-                      type="number"
-                      required
-                      step="any"
-                      value={amount}
-                      onChange={(e) => setAmount(parseFloat(e.target.value) || 0)}
-                      className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-indigo-600 dark:text-indigo-400 font-mono font-bold"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Reason *</label>
-                    <textarea
-                      required
-                      rows={2}
-                      placeholder="e.g. Fare adjustment or itinerary change credit"
-                      value={reason}
-                      onChange={(e) => setReason(e.target.value)}
-                      className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-slate-800 dark:text-slate-100"
-                    />
-                  </div>
-
-                  <button
-                    type="submit"
-                    disabled={saving}
-                    className="w-full py-2.5 bg-sky-500 hover:bg-sky-600 active:bg-sky-700 text-white font-semibold text-xs rounded-xl shadow-sm shadow-sky-500/20 mt-2 transition cursor-pointer disabled:opacity-50"
-                  >
-                    {saving ? 'Saving...' : 'Save as Draft'}
-                  </button>
-                </form>
-              </div>
             </div>
           )}
         </main>

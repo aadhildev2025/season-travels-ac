@@ -2006,95 +2006,203 @@ export async function generateCreditNotePDF(
   creditNote: any,
   company?: any,
   customer?: any,
-  options?: { download?: boolean }
+  options?: { download?: boolean; invoice?: any }
 ) {
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
-  const logo = company?.pdfSettings?.customLogoUrl || SEASON_TRAVELS_LOGO_BASE64;
-  try {
-    doc.addImage(logo, getPdfImageFormat(logo), 14, 14, 56, 9.1);
-  } catch {
-    // ignore logo error
+  const cur = creditNote.currency || company?.defaultCurrency || 'SEK';
+  const pdfSettings = company?.pdfSettings || {};
+  const useLetterhead = Boolean(pdfSettings.letterheadUrl && pdfSettings.useLetterhead !== false);
+  const contentTopMargin = Number(pdfSettings.contentTopMargin) || 58;
+
+  if (useLetterhead && pdfSettings.letterheadUrl) {
+    try {
+      const isPng = pdfSettings.letterheadUrl.startsWith('data:image/png') || pdfSettings.letterheadUrl.toLowerCase().endsWith('.png');
+      doc.addImage(pdfSettings.letterheadUrl, isPng ? 'PNG' : 'JPEG', 0, 0, 210, 297);
+    } catch {
+      // ignore letterhead error
+    }
+  } else {
+    const logo = pdfSettings.customLogoUrl || SEASON_TRAVELS_LOGO_BASE64;
+    try {
+      doc.addImage(logo, getPdfImageFormat(logo), 14, 12, 56, 9.1);
+    } catch {
+      // ignore logo error
+    }
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.5);
+    doc.setTextColor(60, 60, 60);
+    const companyLines = [
+      company?.tagline || 'Sweden,Denmark,Italy,UAE and Sri Lanka',
+      company?.address || 'Njalsgade 21F, 2 Copenhagen S 2300',
+      company?.email || 'eu@seasontravels.com',
+      `${company?.phone || '+46 737887845'} ${company?.altPhone || '+39 0599127871'}`.trim(),
+    ];
+    let compY = 26;
+    companyLines.forEach((line) => {
+      if (line) {
+        doc.text(line, 14, compY);
+        compY += 3.8;
+      }
+    });
   }
 
+  // Header Right: CREDIT NOTE, CREDIT NOTE NO & Remaining Balance
+  const headerRightY = useLetterhead ? Math.max(14, contentTopMargin - 26) : 21;
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(10);
+  doc.setFontSize(24);
+  doc.setTextColor(14, 56, 122);
+  doc.text('CREDIT NOTE', 196, headerRightY, { align: 'right' });
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(9.5);
   doc.setTextColor(15, 23, 42);
-  doc.text((company?.name || 'SEASON TRAVELS').toUpperCase(), 14, 30);
+  doc.text(`CREDIT NOTE NO : ${creditNote.creditNoteNumber || '-'}`, 196, headerRightY + 6.5, { align: 'right' });
+
+  const remBal = Number(creditNote.remainingAmount ?? creditNote.amount ?? 0);
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8);
   doc.setTextColor(90, 90, 90);
-  let cy = 34.5;
-  if (company?.address) { doc.text(company.address, 14, cy); cy += 4; }
-  if (company?.email) { doc.text(company.email, 14, cy); cy += 4; }
-  if (company?.phone) { doc.text(company.phone, 14, cy); }
+  doc.text('Remaining Balance', 196, headerRightY + 13, { align: 'right' });
 
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(20);
-  doc.setTextColor(79, 70, 229);
-  doc.text('CREDIT NOTE', 196, 22, { align: 'right' });
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(10);
+  doc.setFontSize(10.5);
   doc.setTextColor(15, 23, 42);
-  doc.text(`# ${creditNote.creditNoteNumber || '-'}`, 196, 28, { align: 'right' });
+  doc.text(`${cur} ${remBal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, 196, headerRightY + 18, { align: 'right' });
+
+  // Middle Section: Bill To (Left) & Meta (Right)
+  let leftY = useLetterhead ? contentTopMargin : 54;
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8.5);
-  doc.setTextColor(80, 80, 80);
-  doc.text(`Issue Date: ${creditNote.issueDate || '-'}`, 196, 34, { align: 'right' });
-  doc.text(`Status: ${creditNote.status || 'ISSUED'}`, 196, 39, { align: 'right' });
-  if (creditNote.bookingReference || creditNote.bookingRef) {
-    doc.text(`Booking Ref: ${creditNote.bookingReference || creditNote.bookingRef}`, 196, 44, { align: 'right' });
+  doc.setTextColor(100, 100, 100);
+  doc.text('Bill To', 14, leftY);
+
+  leftY += 4.5;
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(9.5);
+  doc.setTextColor(15, 23, 42);
+  const rawCustName = customer?.displayName || customer?.fullName || creditNote.customerName || creditNote.customerId || 'Customer';
+  doc.text(String(rawCustName).toUpperCase(), 14, leftY);
+
+  leftY += 4.5;
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8.5);
+  doc.setTextColor(40, 40, 40);
+  if (customer?.email && !String(customer.email).includes('.local')) {
+    doc.text(customer.email, 14, leftY);
+    leftY += 4;
+  }
+  if (customer?.mobile && customer.mobile !== 'N/A') {
+    doc.text(customer.mobile, 14, leftY);
+    leftY += 4;
   }
 
-  doc.setDrawColor(226, 232, 240);
-  doc.line(14, 52, 196, 52);
-
+  leftY = Math.max(leftY + 2, 74);
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(8);
-  doc.setTextColor(100, 116, 139);
-  doc.text('CUSTOMER', 14, 60);
-  doc.setFontSize(10);
-  doc.setTextColor(15, 23, 42);
-  doc.text(customer?.displayName || customer?.fullName || creditNote.customerName || creditNote.customerId || '-', 14, 65);
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8);
+  doc.setFontSize(8.5);
   doc.setTextColor(90, 90, 90);
-  doc.text(`ID: ${creditNote.customerId || '-'}`, 14, 70);
-  if (customer?.email) doc.text(customer.email, 14, 74.5);
-
-  doc.setFont('helvetica', 'bold');
-  doc.setTextColor(100, 116, 139);
-  doc.text('REASON', 110, 60);
-  doc.setFont('helvetica', 'normal');
+  doc.text('SUBJECT :', 14, leftY);
+  leftY += 4.2;
   doc.setTextColor(15, 23, 42);
-  const reasonLines = doc.splitTextToSize(String(creditNote.reason || '-'), 84);
-  doc.text(reasonLines, 110, 65);
+  const subjLines = doc.splitTextToSize(String(creditNote.reason || 'CREDIT NOTE').toUpperCase(), 92);
+  doc.text(subjLines, 14, leftY);
 
-  const cur = creditNote.currency || company?.defaultCurrency || 'SEK';
-  const cnItemRows = Array.isArray(creditNote.items) && creditNote.items.length > 0
-    ? creditNote.items.map((it: any) => [
-        it.description || '-',
-        `${cur} ${Number(it.amount || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}`,
-      ])
-    : [];
-  autoTable(doc, {
-    startY: 88,
-    margin: { left: 14, right: 14 },
-    head: [['Description', 'Amount']],
-    body: cnItemRows.length > 0
-      ? [
-          ...cnItemRows,
-          ['Remaining Balance', `${cur} ${Number(creditNote.remainingAmount ?? creditNote.amount ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}`],
-        ]
-      : [
-          ['Credit Amount', `${cur} ${Number(creditNote.amount || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}`],
-          ['Used Amount', `${cur} ${Number(creditNote.usedAmount || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}`],
-          ['Remaining Credit Balance', `${cur} ${Number(creditNote.remainingAmount ?? creditNote.amount ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}`],
-        ],
-    theme: 'striped',
-    headStyles: { fillColor: [59, 61, 57], textColor: [255, 255, 255], fontSize: 8.5 },
-    styles: { fontSize: 9 },
-    columnStyles: { 1: { halign: 'right', fontStyle: 'bold' } },
+  const linkedInv = options?.invoice;
+  const invNo = creditNote.passengerInvoiceNumber || linkedInv?.invoiceNumber || '-';
+  const invDate = linkedInv?.invoiceDate || '-';
+  const cnDate = creditNote.issueDate || '-';
+  const bRef = creditNote.bookingReference || creditNote.bookingRef || linkedInv?.bookingReference || '';
+
+  let rightY = useLetterhead ? contentTopMargin : 54;
+  const metaRows = [
+    { label: 'INVOICE NO :', val: invNo },
+    { label: 'INVOICE DATE :', val: invDate },
+    { label: 'CREDIT NOTE DATE :', val: cnDate },
+    ...(bRef ? [{ label: 'BOOKING REF :', val: bRef }] : []),
+    { label: 'STATUS :', val: creditNote.status || 'DRAFT' },
+  ];
+
+  metaRows.forEach((m) => {
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8);
+    doc.setTextColor(100, 100, 100);
+    doc.text(m.label, 128, rightY);
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(15, 23, 42);
+    doc.text(String(m.val), 196, rightY, { align: 'right' });
+    rightY += 5;
   });
+
+  const tableStartY = Math.max(leftY + subjLines.length * 4 + 6, rightY + 6, 94);
+  const rawItems = Array.isArray(creditNote.items) ? creditNote.items : [];
+  const tableBody =
+    rawItems.length > 0
+      ? rawItems.map((it: any) => {
+          const title = String(it.title || '').trim();
+          const desc = String(it.description || '').trim();
+          const label = title && desc && title !== desc ? `${title}\n${desc}` : title || desc || '-';
+          const qty = Number(it.quantity) || 1;
+          const rate = Number(it.rate ?? it.amount) || 0;
+          const amt = Number(it.amount) || qty * rate;
+          return [
+            label,
+            String(qty),
+            rate.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+            amt.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+          ];
+        })
+      : [
+          [
+            String(creditNote.reason || 'Credit Note'),
+            '1',
+            Number(creditNote.amount || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+            Number(creditNote.amount || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+          ],
+        ];
+
+  autoTable(doc, {
+    startY: tableStartY,
+    margin: { left: 14, right: 14 },
+    head: [['ITEM DETAILS', 'QUANTITY', 'RATE', 'AMOUNT']],
+    body: tableBody,
+    theme: 'plain',
+    headStyles: {
+      fillColor: [15, 23, 42],
+      textColor: [255, 255, 255],
+      fontSize: 8,
+      fontStyle: 'bold',
+      cellPadding: { top: 3, bottom: 3, left: 4, right: 4 },
+    },
+    styles: {
+      fontSize: 8.5,
+      textColor: [15, 23, 42],
+      cellPadding: { top: 3.5, bottom: 3.5, left: 4, right: 4 },
+      lineColor: [226, 232, 240],
+      lineWidth: 0.2,
+    },
+    columnStyles: {
+      0: { cellWidth: 'auto' },
+      1: { halign: 'right', cellWidth: 22 },
+      2: { halign: 'right', cellWidth: 28 },
+      3: { halign: 'right', cellWidth: 30, fontStyle: 'bold' },
+    },
+  });
+
+  const finalY = ((doc as any).lastAutoTable?.finalY || tableStartY + 25) + 8;
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8.5);
+  doc.setTextColor(90, 90, 90);
+  doc.text('Credit Total', 135, finalY);
+  doc.setFont('helvetica', 'bold');
+  doc.setTextColor(15, 23, 42);
+  doc.text(`${cur} ${Number(creditNote.amount || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}`, 196, finalY, { align: 'right' });
+
+  doc.setFillColor(241, 245, 249);
+  doc.rect(132, finalY + 3.5, 64, 8, 'F');
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(9);
+  doc.text('Remaining Balance', 135, finalY + 9);
+  doc.text(`${cur} ${remBal.toLocaleString(undefined, { minimumFractionDigits: 2 })}`, 194, finalY + 9, { align: 'right' });
 
   if (options?.download !== false) {
     doc.save(`${creditNote.creditNoteNumber || 'CreditNote'}.pdf`);

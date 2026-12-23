@@ -51,9 +51,12 @@ export async function POST(req: NextRequest) {
       reason,
       items = [],
       status = 'DRAFT',
+      passengerInvoiceId,
+      passengerInvoiceNumber,
+      bookingReference,
     } = body;
 
-    if (!companyId || !financialYearId || !customerId || !invoiceId || !amount || !reason) {
+    if (!companyId || !financialYearId || !customerId || !amount) {
       return jsonError('Missing required credit note fields', 400);
     }
 
@@ -101,8 +104,12 @@ export async function POST(req: NextRequest) {
       companyId,
       financialYearId,
       customerId,
-      invoiceId,
-      bookingReference: invoiceId ? (await Invoice.findById(invoiceId))?.bookingReference || '' : '',
+      invoiceId: invoiceId || passengerInvoiceId || 'MANUAL',
+      passengerInvoiceId: passengerInvoiceId || '',
+      passengerInvoiceNumber: passengerInvoiceNumber || '',
+      bookingReference:
+        bookingReference ||
+        (invoiceId ? (await Invoice.findById(invoiceId))?.bookingReference || '' : ''),
       issueDate: issueDate || new Date().toISOString().split('T')[0],
       currency,
       exchangeRate: numRate,
@@ -111,11 +118,17 @@ export async function POST(req: NextRequest) {
       usedAmount: 0,
       remainingAmount: numAmount,
       baseAmount: numAmount * numRate,
-      reason,
+      reason: reason || 'Credit Note',
       items: Array.isArray(items)
         ? items
-            .filter((it: any) => String(it?.description || '').trim())
-            .map((it: any) => ({ description: String(it.description).trim(), amount: Number(it.amount) || 0 }))
+            .filter((it: any) => String(it?.title || it?.description || '').trim() || Number(it?.amount) > 0)
+            .map((it: any) => ({
+              title: String(it.title || '').trim(),
+              description: String(it.description || it.title || '').trim() || 'Item',
+              quantity: Number(it.quantity) || 1,
+              rate: Number(it.rate ?? it.amount) || 0,
+              amount: Number(it.amount) || 0,
+            }))
         : [],
       status,
       createdBy: auth.userId,
@@ -188,6 +201,7 @@ export async function PUT(req: NextRequest) {
       passengerInvoiceNumber,
       bookingReference,
       customerId,
+      issueDate,
       refunded,
     } = body;
     if (!id) return jsonError('Credit Note id is required', 400);
@@ -202,8 +216,14 @@ export async function PUT(req: NextRequest) {
     const nextAmount = amount !== undefined ? Number(amount) || 0 : Number(cn.amount || 0);
     const cleanedItems = Array.isArray(items)
       ? items
-          .filter((it: any) => String(it?.description || '').trim())
-          .map((it: any) => ({ description: String(it.description).trim(), amount: Number(it.amount) || 0 }))
+          .filter((it: any) => String(it?.title || it?.description || '').trim() || Number(it?.amount) > 0)
+          .map((it: any) => ({
+            title: String(it.title || '').trim(),
+            description: String(it.description || it.title || '').trim() || 'Item',
+            quantity: Number(it.quantity) || 1,
+            rate: Number(it.rate ?? it.amount) || 0,
+            amount: Number(it.amount) || 0,
+          }))
       : undefined;
 
     if (cleanedItems && cleanedItems.length > 0) {
@@ -226,6 +246,7 @@ export async function PUT(req: NextRequest) {
       {
         $set: {
           ...(reason !== undefined ? { reason: String(reason).trim() } : {}),
+          ...(issueDate !== undefined && String(issueDate).trim() ? { issueDate: String(issueDate).trim() } : {}),
           ...(passengerInvoiceId !== undefined ? { passengerInvoiceId: String(passengerInvoiceId) } : {}),
           ...(passengerInvoiceNumber !== undefined ? { passengerInvoiceNumber: String(passengerInvoiceNumber) } : {}),
           ...(bookingReference !== undefined ? { bookingReference: String(bookingReference) } : {}),
