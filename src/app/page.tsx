@@ -7,7 +7,7 @@ import { Header } from '@/components/layout/Header';
 import { Sidebar } from '@/components/layout/Sidebar';
 import { CountryFlag } from '@/components/ui/CountryFlag';
 import { fetchApi, getCachedData, hasCachedApiData } from '@/lib/client-api';
-import { getAirlineLogoUrl } from '@/lib/countries';
+import { getAirlineLogoUrl, findAirlineByIata } from '@/lib/countries';
 import { exportToExcel } from '@/lib/excel-export';
 import {
   DollarSign,
@@ -600,6 +600,7 @@ export default function DashboardPage() {
                         displayTickets.map((t: any) => {
                           const logoSrc =
                             t.logoUrl || (/^[A-Z]{2}$/.test(String(t.label || '')) ? getAirlineLogoUrl(t.label) : '');
+                          const airlineName = findAirlineByIata(t.label)?.name || t.label;
                           return (
                             <div
                               key={t.label}
@@ -607,19 +608,24 @@ export default function DashboardPage() {
                             >
                               <div className="flex items-center gap-2 min-w-0">
                                 {logoSrc ? (
-                                  <img
-                                    src={logoSrc}
-                                    alt={t.label}
-                                    title={t.label}
-                                    className="w-5 h-5 rounded object-contain bg-white border border-slate-200 dark:border-slate-700 p-0.5 shrink-0"
-                                  />
+                                  <>
+                                    <img
+                                      src={logoSrc}
+                                      alt={airlineName}
+                                      title={airlineName}
+                                      className="w-5 h-5 rounded object-contain bg-white border border-slate-200 dark:border-slate-700 p-0.5 shrink-0"
+                                    />
+                                    <span className="font-semibold text-slate-800 dark:text-slate-200 truncate">
+                                      {airlineName}
+                                    </span>
+                                  </>
                                 ) : (
                                   <span className="px-2 py-0.5 rounded bg-sky-100 dark:bg-sky-500/20 text-sky-700 dark:text-sky-300 font-mono font-bold text-[10px]">
-                                    {t.label}
+                                    {airlineName}
                                   </span>
                                 )}
                               </div>
-                              <span className="font-mono font-bold text-slate-900 dark:text-slate-100 text-xs">
+                              <span className="font-mono font-bold text-slate-900 dark:text-slate-100 text-xs shrink-0 ml-2">
                                 {t.count}
                               </span>
                             </div>
@@ -658,6 +664,7 @@ export default function DashboardPage() {
                             {displayTickets.map((t: any) => {
                               const logoSrc =
                                 t.logoUrl || (/^[A-Z]{2}$/.test(String(t.label || '')) ? getAirlineLogoUrl(t.label) : '');
+                              const airlineName = findAirlineByIata(t.label)?.name || t.label;
                               return (
                                 <div
                                   key={t.label}
@@ -665,19 +672,24 @@ export default function DashboardPage() {
                                 >
                                   <div className="flex items-center gap-2 min-w-0">
                                     {logoSrc ? (
-                                      <img
-                                        src={logoSrc}
-                                        alt={t.label}
-                                        title={t.label}
-                                        className="w-6 h-6 rounded-md object-contain bg-white border border-slate-200 dark:border-slate-700 p-0.5 shrink-0"
-                                      />
+                                      <>
+                                        <img
+                                          src={logoSrc}
+                                          alt={airlineName}
+                                          title={airlineName}
+                                          className="w-6 h-6 rounded-md object-contain bg-white border border-slate-200 dark:border-slate-700 p-0.5 shrink-0"
+                                        />
+                                        <span className="font-semibold text-slate-800 dark:text-slate-200 truncate">
+                                          {airlineName}
+                                        </span>
+                                      </>
                                     ) : (
                                       <span className="px-2 py-0.5 rounded bg-sky-100 dark:bg-sky-500/20 text-sky-700 dark:text-sky-300 font-mono font-bold text-[11px]">
-                                        {t.label}
+                                        {airlineName}
                                       </span>
                                     )}
                                   </div>
-                                  <span className="font-mono font-bold text-slate-900 dark:text-slate-100 text-xs">
+                                  <span className="font-mono font-bold text-slate-900 dark:text-slate-100 text-xs shrink-0 ml-2">
                                     {t.count}
                                   </span>
                                 </div>
