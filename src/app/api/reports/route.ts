@@ -231,9 +231,13 @@ export async function GET(req: NextRequest) {
         const mm = String(d.getMonth() + 1).padStart(2, '0');
         const prefix = `${yyyy}-${mm}`;
         const label = d.toLocaleString('default', { month: 'short', year: '2-digit' });
-        const monthRefundsAmt = refundNotes
-          .filter((r: any) => r.refundDate?.startsWith(prefix))
-          .reduce((acc, r: any) => acc + (Number(r.netRefundAmount ?? r.refundAmount) || 0), 0);
+        const monthRefundsAmt =
+          refundNotes
+            .filter((r: any) => r.refundDate?.startsWith(prefix))
+            .reduce((acc, r: any) => acc + (Number(r.netRefundAmount ?? r.refundAmount) || 0), 0) +
+          creditNotes
+            .filter((cn: any) => (cn.refundDate || cn.issueDate || '').startsWith(prefix))
+            .reduce((acc, cn: any) => acc + cnRefundInBase(cn), 0);
         const monthRevenue = Math.max(
           0,
           invoices
@@ -256,6 +260,12 @@ export async function GET(req: NextRequest) {
             date: r.refundDate || '',
             amount: -(Number(r.netRefundAmount ?? r.refundAmount) || 0),
           })),
+          ...creditNotes
+            .filter((cn: any) => cnRefundInBase(cn) > 0)
+            .map((cn: any) => ({
+              date: cn.refundDate || cn.issueDate || '',
+              amount: -cnRefundInBase(cn),
+            })),
         ],
         cashIncome: [
           ...payments
@@ -265,6 +275,12 @@ export async function GET(req: NextRequest) {
             date: r.refundDate || '',
             amount: -(Number(r.netRefundAmount ?? r.refundAmount) || 0),
           })),
+          ...creditNotes
+            .filter((cn: any) => cnRefundInBase(cn) > 0)
+            .map((cn: any) => ({
+              date: cn.refundDate || cn.issueDate || '',
+              amount: -cnRefundInBase(cn),
+            })),
         ],
         accrualExpenses: [
           ...expenses.map((e: any) => ({
@@ -323,9 +339,10 @@ export async function GET(req: NextRequest) {
 
     // 2. PROFIT & LOSS REPORT (Section 37)
     if (reportType === 'pnl') {
-      const [invoices, refundNotes, expenses, bills] = await Promise.all([
+      const [invoices, refundNotes, creditNotes, expenses, bills] = await Promise.all([
         Invoice.find({ ...baseFilter, paymentStatus: { $nin: ['CANCELLED', 'CREDIT'] } }),
         RefundNote.find({ ...baseFilter, status: { $ne: 'CANCELLED' } }),
+        CreditNote.find({ ...baseFilter, status: { $ne: 'CANCELLED' } }),
         Expense.find({ ...baseFilter }),
         Bill.find({ companyId, status: { $ne: 'VOID' } }).select('totalAmount paidAmount vendorName status').lean(),
       ]);
@@ -335,7 +352,14 @@ export async function GET(req: NextRequest) {
       const totalRevenue = ticketSalesRevenue + serviceFeesRevenue;
 
       const vendorTicketCost = 0;
-      const refundCosts = refundNotes.reduce((acc, r) => acc + (Number(r.netRefundAmount ?? r.refundAmount) || 0), 0);
+      const refundCosts =
+        refundNotes.reduce((acc, r) => acc + (Number(r.netRefundAmount ?? r.refundAmount) || 0), 0) +
+        creditNotes.reduce((acc, cn: any) => {
+          const refAmt =
+            Number(cn.refundedAmount) ||
+            (cn.status === 'REFUNDED' ? Math.max(0, (Number(cn.amount) || 0) - (Number(cn.usedAmount) || 0)) : 0);
+          return acc + refAmt * (Number(cn.exchangeRate) || 1);
+        }, 0);
       const totalDirectCosts = refundCosts;
 
       const grossProfit = totalRevenue - totalDirectCosts;
