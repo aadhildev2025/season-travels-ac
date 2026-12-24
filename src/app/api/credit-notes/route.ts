@@ -29,7 +29,12 @@ export async function GET(req: NextRequest) {
     }
 
     const creditNotes = await CreditNote.find(query).sort({ createdAt: -1 }).lean();
-    return jsonSuccess(creditNotes);
+    const normalized = creditNotes.map((cn: any) => ({
+      ...cn,
+      creditNoteNumber: String(cn.creditNoteNumber || '').replace(/-/g, ''),
+      ...(cn.passengerInvoiceNumber ? { passengerInvoiceNumber: String(cn.passengerInvoiceNumber).replace(/-/g, '') } : {}),
+    }));
+    return jsonSuccess(normalized);
   } catch (error: any) {
     return jsonError(error.message, 500);
   }
@@ -85,7 +90,7 @@ export async function POST(req: NextRequest) {
       String(company.code || '').toUpperCase() === 'SE' ||
       String(company.country || '').toLowerCase().includes('sweden') ||
       rawPrefix.toUpperCase().startsWith('SE');
-    const prefix = isSweden ? rawPrefix.replace(/^(SVE|SE)/i, 'SV') : rawPrefix;
+    const prefix = (isSweden ? rawPrefix.replace(/^(SVE|SE)/i, 'SV') : rawPrefix).replace(/-/g, '');
     const existingCNs = await CreditNote.find({ companyId }, { creditNoteNumber: 1 }).lean();
     let maxNum = (company.startingNumbers?.creditNote || 1000) - 1;
     existingCNs.forEach((cn) => {

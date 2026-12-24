@@ -98,6 +98,7 @@ export async function GET(req: NextRequest) {
 
     const enrichedQuotations = quotations.map((q: any) => ({
       ...q,
+      quotationNumber: String(q.quotationNumber || '').replace(/-/g, ''),
       items: Array.isArray(q.items)
         ? q.items.map((it: any) => {
             const key = (it.airlineName || it.itemName || '').trim().toUpperCase();
@@ -196,7 +197,7 @@ export async function POST(req: NextRequest) {
         quotationNumber = `${prefix}${nextNum}`;
       }
     } else {
-      quotationNumber = quotationNumber.replace(/^[A-Z]{2}-QT-/i, 'QT-');
+      quotationNumber = quotationNumber.replace(/^[A-Z]{2}-QT-/i, 'QT').replace(/-/g, '');
     }
 
     const numRate = Number(exchangeRate) || 1;
@@ -339,7 +340,7 @@ export async function PUT(req: NextRequest) {
         customerEmail: customerEmail !== undefined ? customerEmail : existing.customerEmail,
         customerMobile: customerMobile !== undefined ? customerMobile : existing.customerMobile,
         referenceNumber: referenceNumber !== undefined ? referenceNumber : existing.referenceNumber,
-        quotationNumber: quotationNumber ? quotationNumber.replace(/^[A-Z]{2}-QT-/i, 'QT-') : existing.quotationNumber,
+        quotationNumber: quotationNumber ? quotationNumber.replace(/^[A-Z]{2}-QT-/i, 'QT').replace(/-/g, '') : String(existing.quotationNumber || '').replace(/-/g, ''),
         salesperson: salesperson !== undefined ? salesperson : existing.salesperson,
         subject: subject !== undefined ? subject : existing.subject,
         quotationDate: quotationDate || existing.quotationDate,

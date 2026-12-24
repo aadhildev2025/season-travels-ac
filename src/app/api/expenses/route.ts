@@ -28,8 +28,12 @@ export async function GET(req: NextRequest) {
       query.financialYearId = financialYearId;
     }
 
-    const expenses = await Expense.find(query).sort({ createdAt: -1 });
-    return jsonSuccess(expenses);
+    const expenses = await Expense.find(query).sort({ createdAt: -1 }).lean();
+    const normalizedExpenses = expenses.map((ex: any) => ({
+      ...ex,
+      expenseNumber: String(ex.expenseNumber || '').replace(/-/g, ''),
+    }));
+    return jsonSuccess(normalizedExpenses);
   } catch (error: any) {
     return jsonError(error.message, 500);
   }

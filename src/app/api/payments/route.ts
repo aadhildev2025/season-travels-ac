@@ -29,7 +29,11 @@ export async function GET(req: NextRequest) {
     }
 
     const payments = await Payment.find(query).sort({ createdAt: -1 }).lean();
-    return jsonSuccess(payments);
+    const normalizedPayments = payments.map((p: any) => ({
+      ...p,
+      paymentNumber: String(p.paymentNumber || '').replace(/-/g, ''),
+    }));
+    return jsonSuccess(normalizedPayments);
   } catch (error: any) {
     return jsonError(error.message, 500);
   }

@@ -906,9 +906,9 @@ function QuotationsContent() {
                         <strong className="font-mono text-emerald-600 dark:text-emerald-400">
                           {(() => {
                             const raw = invoiceNumInput.trim();
-                            if (!raw) return `${companyPrefix}-...`;
+                            if (!raw) return `${companyPrefix}...`;
                             const clean = raw.replace(new RegExp(`^(${companyPrefix})[-_ ]*`, 'i'), '').trim();
-                            return `${companyPrefix}-${clean || '...'}`;
+                            return `${companyPrefix}${clean || '...'}`;
                           })()}
                         </strong>
                       </p>

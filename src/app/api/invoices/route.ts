@@ -142,6 +142,7 @@ export async function GET(req: NextRequest) {
         : [];
       return {
         ...inv,
+        invoiceNumber: String(inv.invoiceNumber || '').replace(/-/g, ''),
         items: hydratedItems,
         customerName: custName,
         companyName: comp?.name || '',

@@ -822,10 +822,10 @@ export default function InvoicesPage() {
     'Sri Lanka': 'LKR',
   };
   const countryPrefixMap: Record<string, string> = {
-    Sweden: 'SV-',
-    Denmark: 'DK-',
-    Italy: 'IT-',
-    'Sri Lanka': 'LK-',
+    Sweden: 'SV',
+    Denmark: 'DK',
+    Italy: 'IT',
+    'Sri Lanka': 'LK',
   };
   const countryInvoices =
     countryFilter && countryFilter !== 'ALL'

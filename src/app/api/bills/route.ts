@@ -124,7 +124,12 @@ export async function GET(req: NextRequest) {
       });
     }
 
-    return jsonSuccess(bills);
+    const normalizedBills = bills.map((b: any) => ({
+      ...b,
+      billNumber: String(b.billNumber || '').replace(/-/g, ''),
+      ...(b.orderNumber ? { orderNumber: String(b.orderNumber).replace(/-/g, '') } : {}),
+    }));
+    return jsonSuccess(normalizedBills);
   } catch (error: any) {
     return jsonError(error.message, 500);
   }
