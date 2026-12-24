@@ -61,6 +61,7 @@ export default function DashboardPage() {
   });
   const [companyInvoices, setCompanyInvoices] = useState<any[]>([]);
   const [ticketsExpanded, setTicketsExpanded] = useState(false);
+  const [ticketPeriod, setTicketPeriod] = useState<'WEEK' | 'MONTH' | 'YEAR'>('MONTH');
 
   useEffect(() => {
     if (!ticketsExpanded) return;
@@ -465,179 +466,229 @@ export default function DashboardPage() {
             </div>
 
             {/* Top Selling Tickets */}
-            <div className="glass-card p-6 rounded-2xl space-y-4">
-              <div className="flex items-center justify-between">
-                <h2 className="text-sm font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">
-                  Top Selling Tickets
-                </h2>
-                <button
-                  type="button"
-                  onClick={() => setTicketsExpanded(true)}
-                  title="Expand Top Selling Tickets"
-                  className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400 hover:text-sky-600 transition cursor-pointer"
-                >
-                  <Maximize2 className="w-3.5 h-3.5" />
-                </button>
-              </div>
-              <div className="space-y-2.5 max-h-64 overflow-y-auto">
-                {(() => {
-                  const sourceInvoices =
-                    companyInvoices.length > 0
-                      ? companyInvoices
-                      : Array.isArray(metrics?.recentInvoices)
-                      ? metrics.recentInvoices
-                      : [];
-                  const ticketMap = new Map<string, { label: string; count: number; logoUrl: string }>();
-                  const nonAirlineWords = new Set(['TO', 'IN', 'ON', 'AT', 'BY', 'OF', 'OR', 'NO', 'ID', 'KG', 'AD', 'CH']);
-                  sourceInvoices.forEach((inv: any) => {
-                    let lastAirline = '';
-                    const invItems = Array.isArray(inv.items) ? inv.items : [];
-                    invItems.forEach((it: any) => {
-                      const qty = Number(it.quantity) || 1;
-                      const rawTitle = String(
-                        it.airlineName ||
-                          it.itemName ||
-                          it.title ||
-                          (it.passengerName && it.passengerName !== 'Passenger' ? it.passengerName : '') ||
-                          it.description ||
-                          ''
-                      ).trim();
-                      const explicitCode = String(it.airlineCode || '').trim().toUpperCase();
-                      const firstToken = rawTitle.split(/\s+/)[0]?.toUpperCase() || '';
-                      const hasCodeInTitle = /^[A-Z]{2}$/.test(firstToken) && !nonAirlineWords.has(firstToken);
-                      const detectedCode =
-                        explicitCode && /^[A-Z0-9]{2}$/.test(explicitCode)
-                          ? explicitCode
-                          : hasCodeInTitle
-                          ? firstToken
-                          : '';
+            <div className="glass-card p-5 rounded-2xl space-y-3">
+              {(() => {
+                const now = new Date();
+                const todayStr = now.toISOString().split('T')[0];
+                const weekAgo = new Date(now.getTime() - 6 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+                const monthPrefix = todayStr.slice(0, 7);
+                const yearPrefix = todayStr.slice(0, 4);
 
-                      let key = '';
-                      if (detectedCode) {
-                        lastAirline = detectedCode;
-                        key = detectedCode;
-                      } else if (
-                        lastAirline &&
-                        /^(child|infant|infad|inf|chd|adult|adl|pax|passenger|baggage)/i.test(rawTitle)
-                      ) {
-                        key = lastAirline;
-                      } else if (lastAirline && !rawTitle) {
-                        key = lastAirline;
-                      } else {
-                        key = rawTitle ? rawTitle.split('\n')[0].slice(0, 24).toUpperCase() : 'ITEM';
-                      }
+                const allInv =
+                  companyInvoices.length > 0
+                    ? companyInvoices
+                    : Array.isArray(metrics?.recentInvoices)
+                    ? metrics.recentInvoices
+                    : [];
 
-                      const itemLogo =
-                        String(it.imageUrl || it.logoUrl || '').trim() ||
-                        (detectedCode ? getAirlineLogoUrl(detectedCode) : /^[A-Z]{2}$/.test(key) ? getAirlineLogoUrl(key) : '');
+                const sourceInvoices = allInv.filter((inv: any) => {
+                  const d = String(inv.invoiceDate || '');
+                  if (!d) return true;
+                  if (ticketPeriod === 'WEEK') return d >= weekAgo && d <= todayStr;
+                  if (ticketPeriod === 'MONTH') return d.startsWith(monthPrefix);
+                  return d.startsWith(yearPrefix);
+                });
 
-                      const existing = ticketMap.get(key);
-                      if (existing) {
-                        existing.count += qty;
-                        if (!existing.logoUrl && itemLogo) existing.logoUrl = itemLogo;
-                      } else {
-                        ticketMap.set(key, { label: key, count: qty, logoUrl: itemLogo });
-                      }
-                    });
+                const ticketMap = new Map<string, { label: string; count: number; logoUrl: string }>();
+                const nonAirlineWords = new Set(['TO', 'IN', 'ON', 'AT', 'BY', 'OF', 'OR', 'NO', 'ID', 'KG', 'AD', 'CH']);
+                const excludedNonTickets = /^(visa|hotel|refund|insurance|service|fee|transfer|baggage)/i;
+
+                sourceInvoices.forEach((inv: any) => {
+                  let lastAirline = '';
+                  const invItems = Array.isArray(inv.items) ? inv.items : [];
+                  invItems.forEach((it: any) => {
+                    const qty = Number(it.quantity) || 1;
+                    const rawTitle = String(
+                      it.airlineName ||
+                        it.itemName ||
+                        it.title ||
+                        (it.passengerName && it.passengerName !== 'Passenger' ? it.passengerName : '') ||
+                        it.description ||
+                        ''
+                    ).trim();
+
+                    if (excludedNonTickets.test(rawTitle)) return;
+
+                    const explicitCode = String(it.airlineCode || '').trim().toUpperCase();
+                    const firstToken = rawTitle.split(/\s+/)[0]?.toUpperCase() || '';
+                    const hasCodeInTitle = /^[A-Z]{2}$/.test(firstToken) && !nonAirlineWords.has(firstToken);
+                    const detectedCode =
+                      explicitCode && /^[A-Z0-9]{2}$/.test(explicitCode)
+                        ? explicitCode
+                        : hasCodeInTitle
+                        ? firstToken
+                        : '';
+
+                    let key = '';
+                    if (detectedCode) {
+                      lastAirline = detectedCode;
+                      key = detectedCode;
+                    } else if (
+                      lastAirline &&
+                      /^(child|infant|infad|inf|chd|adult|adl|pax|passenger)/i.test(rawTitle)
+                    ) {
+                      key = lastAirline;
+                    } else if (lastAirline && !rawTitle) {
+                      key = lastAirline;
+                    } else {
+                      return;
+                    }
+
+                    const itemLogo =
+                      String(it.imageUrl || it.logoUrl || '').trim() ||
+                      getAirlineLogoUrl(key);
+
+                    if (!itemLogo) return;
+
+                    const existing = ticketMap.get(key);
+                    if (existing) {
+                      existing.count += qty;
+                      if (!existing.logoUrl && itemLogo) existing.logoUrl = itemLogo;
+                    } else {
+                      ticketMap.set(key, { label: key, count: qty, logoUrl: itemLogo });
+                    }
                   });
-                  const computedTickets = Array.from(ticketMap.values()).sort((a, b) => b.count - a.count);
-                  const displayTickets =
-                    computedTickets.length > 0 ? computedTickets : metrics?.topSellingTickets || [];
+                });
 
-                  if (displayTickets.length === 0) {
-                    return (
-                      <div className="text-xs text-slate-400 italic py-4">No ticket sales recorded for this company.</div>
-                    );
-                  }
-                  return (
-                    <>
-                      {displayTickets.map((t: any) => {
-                        const logoSrc =
-                          t.logoUrl || (/^[A-Z]{2}$/.test(String(t.label || '')) ? getAirlineLogoUrl(t.label) : '');
-                        return (
-                          <div
-                            key={t.label}
-                            className="p-3 bg-slate-50 dark:bg-slate-950/60 rounded-xl border border-slate-200 dark:border-slate-800 flex justify-between items-center text-xs"
-                          >
-                            <div className="flex items-center gap-2.5 min-w-0">
-                              {logoSrc ? (
-                                <img
-                                  src={logoSrc}
-                                  alt={t.label}
-                                  title={t.label}
-                                  className="w-8 h-8 rounded-lg object-contain bg-white border border-slate-200 dark:border-slate-700 p-0.5 shrink-0"
-                                />
-                              ) : (
-                                <span className="px-2.5 py-1 rounded-lg bg-sky-100 dark:bg-sky-500/20 text-sky-700 dark:text-sky-300 font-mono font-bold text-xs">
-                                  {t.label}
-                                </span>
-                              )}
-                            </div>
-                            <span className="font-mono font-bold text-slate-900 dark:text-slate-100 text-sm">
-                              {t.count}
-                            </span>
-                          </div>
-                        );
-                      })}
+                const displayTickets = Array.from(ticketMap.values()).sort((a, b) => b.count - a.count);
+                const totalTicketSelling = displayTickets.reduce((s, t) => s + t.count, 0);
 
-                      {ticketsExpanded && (
-                        <div
-                          onClick={() => setTicketsExpanded(false)}
-                          className="fixed inset-0 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4 z-50"
+                return (
+                  <>
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <h2 className="text-sm font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">
+                          Top Selling Tickets
+                        </h2>
+                        <div className="text-[11px] font-semibold text-sky-600 dark:text-sky-400">
+                          Total Ticket Selling: <span className="font-mono font-bold">{totalTicketSelling}</span>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <div className="inline-flex rounded-lg bg-slate-100 dark:bg-slate-900 p-0.5 border border-slate-200 dark:border-slate-800 text-[10px] font-bold">
+                          {(['WEEK', 'MONTH', 'YEAR'] as const).map((p) => (
+                            <button
+                              key={p}
+                              type="button"
+                              onClick={() => setTicketPeriod(p)}
+                              className={`px-2 py-1 rounded-md transition cursor-pointer ${
+                                ticketPeriod === p
+                                  ? 'bg-sky-500 text-white shadow-sm'
+                                  : 'text-slate-500 hover:text-slate-800 dark:hover:text-white'
+                              }`}
+                            >
+                              {p === 'WEEK' ? 'Week' : p === 'MONTH' ? 'Month' : 'Year'}
+                            </button>
+                          ))}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setTicketsExpanded(true)}
+                          title="Expand Top Selling Tickets"
+                          className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400 hover:text-sky-600 transition cursor-pointer"
                         >
-                          <div
-                            onClick={(e) => e.stopPropagation()}
-                            className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-xs max-h-[75vh] flex flex-col shadow-2xl overflow-hidden"
-                          >
-                            <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between shrink-0">
+                          <Maximize2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="space-y-1.5 max-h-60 overflow-y-auto">
+                      {displayTickets.length === 0 ? (
+                        <div className="text-xs text-slate-400 italic py-4">No ticket sales recorded for this period.</div>
+                      ) : (
+                        displayTickets.map((t: any) => {
+                          const logoSrc =
+                            t.logoUrl || (/^[A-Z]{2}$/.test(String(t.label || '')) ? getAirlineLogoUrl(t.label) : '');
+                          return (
+                            <div
+                              key={t.label}
+                              className="px-2.5 py-2 bg-slate-50 dark:bg-slate-950/60 rounded-xl border border-slate-200 dark:border-slate-800 flex justify-between items-center text-xs"
+                            >
+                              <div className="flex items-center gap-2 min-w-0">
+                                {logoSrc ? (
+                                  <img
+                                    src={logoSrc}
+                                    alt={t.label}
+                                    title={t.label}
+                                    className="w-6 h-6 rounded-md object-contain bg-white border border-slate-200 dark:border-slate-700 p-0.5 shrink-0"
+                                  />
+                                ) : (
+                                  <span className="px-2 py-0.5 rounded bg-sky-100 dark:bg-sky-500/20 text-sky-700 dark:text-sky-300 font-mono font-bold text-[11px]">
+                                    {t.label}
+                                  </span>
+                                )}
+                              </div>
+                              <span className="font-mono font-bold text-slate-900 dark:text-slate-100 text-xs">
+                                {t.count}
+                              </span>
+                            </div>
+                          );
+                        })
+                      )}
+                    </div>
+
+                    {ticketsExpanded && (
+                      <div
+                        onClick={() => setTicketsExpanded(false)}
+                        className="fixed inset-0 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4 z-50"
+                      >
+                        <div
+                          onClick={(e) => e.stopPropagation()}
+                          className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-xs max-h-[75vh] flex flex-col shadow-2xl overflow-hidden"
+                        >
+                          <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between shrink-0">
+                            <div>
                               <h3 className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider">
-                                Top Selling Tickets ({displayTickets.length})
+                                Top Selling Tickets ({ticketPeriod})
                               </h3>
-                              <button
-                                type="button"
-                                onClick={() => setTicketsExpanded(false)}
-                                className="p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-                              >
-                                <X className="w-4 h-4" />
-                              </button>
+                              <div className="text-[11px] font-semibold text-sky-600 dark:text-sky-400">
+                                Total: <span className="font-mono font-bold">{totalTicketSelling}</span>
+                              </div>
                             </div>
-                            <div className="p-3 flex-1 min-h-0 overflow-y-auto overscroll-contain space-y-2">
-                              {displayTickets.map((t: any) => {
-                                const logoSrc =
-                                  t.logoUrl || (/^[A-Z]{2}$/.test(String(t.label || '')) ? getAirlineLogoUrl(t.label) : '');
-                                return (
-                                  <div
-                                    key={t.label}
-                                    className="p-2.5 bg-slate-50 dark:bg-slate-950/60 rounded-xl border border-slate-200 dark:border-slate-800 flex justify-between items-center text-xs"
-                                  >
-                                    <div className="flex items-center gap-2 min-w-0">
-                                      {logoSrc ? (
-                                        <img
-                                          src={logoSrc}
-                                          alt={t.label}
-                                          title={t.label}
-                                          className="w-7 h-7 rounded-lg object-contain bg-white border border-slate-200 dark:border-slate-700 p-0.5 shrink-0"
-                                        />
-                                      ) : (
-                                        <span className="px-2 py-0.5 rounded-lg bg-sky-100 dark:bg-sky-500/20 text-sky-700 dark:text-sky-300 font-mono font-bold text-[11px]">
-                                          {t.label}
-                                        </span>
-                                      )}
-                                    </div>
-                                    <span className="font-mono font-bold text-slate-900 dark:text-slate-100 text-sm">
-                                      {t.count}
-                                    </span>
+                            <button
+                              type="button"
+                              onClick={() => setTicketsExpanded(false)}
+                              className="p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                            >
+                              <X className="w-4 h-4" />
+                            </button>
+                          </div>
+                          <div className="p-3 flex-1 min-h-0 overflow-y-auto overscroll-contain space-y-1.5">
+                            {displayTickets.map((t: any) => {
+                              const logoSrc =
+                                t.logoUrl || (/^[A-Z]{2}$/.test(String(t.label || '')) ? getAirlineLogoUrl(t.label) : '');
+                              return (
+                                <div
+                                  key={t.label}
+                                  className="px-2.5 py-2 bg-slate-50 dark:bg-slate-950/60 rounded-xl border border-slate-200 dark:border-slate-800 flex justify-between items-center text-xs"
+                                >
+                                  <div className="flex items-center gap-2 min-w-0">
+                                    {logoSrc ? (
+                                      <img
+                                        src={logoSrc}
+                                        alt={t.label}
+                                        title={t.label}
+                                        className="w-6 h-6 rounded-md object-contain bg-white border border-slate-200 dark:border-slate-700 p-0.5 shrink-0"
+                                      />
+                                    ) : (
+                                      <span className="px-2 py-0.5 rounded bg-sky-100 dark:bg-sky-500/20 text-sky-700 dark:text-sky-300 font-mono font-bold text-[11px]">
+                                        {t.label}
+                                      </span>
+                                    )}
                                   </div>
-                                );
-                              })}
-                            </div>
+                                  <span className="font-mono font-bold text-slate-900 dark:text-slate-100 text-xs">
+                                    {t.count}
+                                  </span>
+                                </div>
+                              );
+                            })}
                           </div>
                         </div>
-                      )}
-                    </>
-                  );
-                })()}
-              </div>
+                      </div>
+                    )}
+                  </>
+                );
+              })()}
             </div>
           </div>
 

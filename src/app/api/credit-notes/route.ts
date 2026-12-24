@@ -310,6 +310,16 @@ export async function PUT(req: NextRequest) {
       { new: true }
     );
 
+    const linkedInvIds = Array.from(
+      new Set([cn.invoiceId, cn.passengerInvoiceId].filter((v) => v && v !== 'MANUAL'))
+    );
+    if (linkedInvIds.length > 0 && (refunded || undoRefund || status !== undefined)) {
+      await Invoice.updateMany(
+        { _id: { $in: linkedInvIds } },
+        { $set: { paymentStatus: isCurrentlyRefunded ? 'REFUNDED' : 'CREDIT' } }
+      );
+    }
+
     return jsonSuccess(updated);
   } catch (error: any) {
     return jsonError(error.message, 500);

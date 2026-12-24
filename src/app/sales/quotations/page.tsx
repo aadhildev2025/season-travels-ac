@@ -9,6 +9,7 @@ import { Sidebar } from '@/components/layout/Sidebar';
 import { CountryFlag } from '@/components/ui/CountryFlag';
 import { fetchApi, getCachedData, hasCachedApiData, withBasePath } from '@/lib/client-api';
 import { generateQuotationPDF, extractPNR } from '@/lib/pdf-generator';
+import { createZipBlob, triggerBlobDownload } from '@/lib/zip-export';
 import { getAirlineLogoUrl, getCompanyInvoicePrefix } from '@/lib/countries';
 import {
   FileText,
@@ -72,6 +73,8 @@ function QuotationsContent() {
   const [updatingStatusId, setUpdatingStatusId] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [selectedQuote, setSelectedQuote] = useState<any | null>(null);
+  const [selectedQuoteIds, setSelectedQuoteIds] = useState<string[]>([]);
+  const [bulkBusy, setBulkBusy] = useState(false);
   const [topNotification, setTopNotification] = useState<string | null>(null);
   const [invoiceNumInput, setInvoiceNumInput] = useState('');
   const [convertModalQuote, setConvertModalQuote] = useState<any | null>(null);
@@ -302,13 +305,92 @@ function QuotationsContent() {
               </p>
             </div>
 
-            <Link
-              href="/sales/quotations/new"
-              className="px-4 py-2 bg-sky-500 hover:bg-sky-600 active:bg-sky-700 text-white font-semibold text-xs rounded-xl flex items-center space-x-2 shadow-sm shadow-sky-500/20 transition self-start sm:self-auto cursor-pointer"
-            >
-              <Plus className="w-4 h-4" />
-              <span>Add Quotation</span>
-            </Link>
+            <div className="flex items-center gap-1.5 flex-wrap self-start sm:self-auto">
+              {!selectedQuote && selectedQuoteIds.length > 0 && (
+                <>
+                  <button
+                    type="button"
+                    disabled={bulkBusy}
+                    onClick={async () => {
+                      const selected = filteredQuotations.filter((q) => selectedQuoteIds.includes(q._id));
+                      if (selected.length === 0 || !selectedCompany) return;
+                      setBulkBusy(true);
+                      try {
+                        for (const q of selected) {
+                          const cust = customers.find((c) => c.customerId === q.customerId || c._id === q.customerId);
+                          const doc = await generateQuotationPDF(q, selectedCompany, cust || { displayName: q.customerName || q.customerId });
+                          doc.save(`${q.quotationNumber || 'Quotation'}.pdf`);
+                        }
+                      } finally {
+                        setBulkBusy(false);
+                      }
+                    }}
+                    className="px-3 py-2 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-xs font-semibold rounded-xl flex items-center space-x-1.5 transition shadow-sm cursor-pointer whitespace-nowrap"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>{bulkBusy ? 'Preparing...' : `Download 1 PDF (${selectedQuoteIds.length})`}</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={bulkBusy}
+                    onClick={async () => {
+                      const selected = filteredQuotations.filter((q) => selectedQuoteIds.includes(q._id));
+                      if (selected.length === 0 || !selectedCompany) return;
+                      setBulkBusy(true);
+                      try {
+                        const entries: { name: string; data: Uint8Array }[] = [];
+                        for (const q of selected) {
+                          const cust = customers.find((c) => c.customerId === q.customerId || c._id === q.customerId);
+                          const doc = await generateQuotationPDF(
+                            q,
+                            selectedCompany,
+                            cust || { displayName: q.customerName || q.customerId }
+                          );
+                          entries.push({
+                            name: `${q.quotationNumber || q._id}.pdf`,
+                            data: new Uint8Array(doc.output('arraybuffer')),
+                          });
+                        }
+                        const zipBlob = createZipBlob(entries);
+                        triggerBlobDownload(zipBlob, `Quotations-${new Date().toISOString().split('T')[0]}.zip`);
+                      } finally {
+                        setBulkBusy(false);
+                      }
+                    }}
+                    className="px-3 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-semibold rounded-xl flex items-center space-x-1.5 transition shadow-sm cursor-pointer whitespace-nowrap"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>{bulkBusy ? 'Preparing...' : `Download ZIP (${selectedQuoteIds.length})`}</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={bulkBusy}
+                    onClick={async () => {
+                      if (!confirm(`Delete ${selectedQuoteIds.length} selected quotation(s)?`)) return;
+                      setBulkBusy(true);
+                      try {
+                        await Promise.all(selectedQuoteIds.map((id) => fetchApi(`/api/quotations?id=${id}`, { method: 'DELETE' })));
+                        setSelectedQuoteIds([]);
+                        await loadQuotations();
+                      } finally {
+                        setBulkBusy(false);
+                      }
+                    }}
+                    className="px-3 py-2 bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white text-xs font-semibold rounded-xl flex items-center space-x-1.5 transition shadow-sm cursor-pointer whitespace-nowrap"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Delete ({selectedQuoteIds.length})</span>
+                  </button>
+                </>
+              )}
+              <Link
+                href="/sales/quotations/new"
+                className="px-4 py-2 bg-sky-500 hover:bg-sky-600 active:bg-sky-700 text-white font-semibold text-xs rounded-xl flex items-center space-x-2 shadow-sm shadow-sky-500/20 transition cursor-pointer"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Add Quotation</span>
+              </Link>
+            </div>
           </div>
 
           {/* Search Filter */}
@@ -748,6 +830,16 @@ function QuotationsContent() {
                 <table className="w-full text-left text-xs text-slate-700 dark:text-slate-300">
                   <thead className="bg-slate-100/80 dark:bg-slate-950/80 text-slate-600 dark:text-slate-400 uppercase text-[10px] tracking-wider border-b border-slate-200 dark:border-slate-800">
                     <tr>
+                      <th className="p-4 w-10" onClick={(e) => e.stopPropagation()}>
+                        <input
+                          type="checkbox"
+                          checked={filteredQuotations.length > 0 && filteredQuotations.every((q) => selectedQuoteIds.includes(q._id))}
+                          onChange={(e) =>
+                            setSelectedQuoteIds(e.target.checked ? filteredQuotations.map((q) => q._id) : [])
+                          }
+                          className="rounded border-slate-300 cursor-pointer"
+                        />
+                      </th>
                       <th className="p-4">Date</th>
                       <th className="p-4">Quote Number</th>
                       <th className="p-4">Invoice #</th>
@@ -759,13 +851,13 @@ function QuotationsContent() {
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800/50">
                     {loading ? (
                       <tr>
-                        <td colSpan={6} className="p-8 text-center text-slate-400 dark:text-slate-500">
+                        <td colSpan={7} className="p-8 text-center text-slate-400 dark:text-slate-500">
                           Loading quotations...
                         </td>
                       </tr>
                     ) : filteredQuotations.length === 0 ? (
                       <tr>
-                        <td colSpan={6} className="p-8 text-center text-slate-400 dark:text-slate-500 italic">
+                        <td colSpan={7} className="p-8 text-center text-slate-400 dark:text-slate-500 italic">
                           {search
                             ? `No quotations matching "${search}"`
                             : 'No quotations created yet. Click "Add Quotation" above to create one.'}
@@ -789,6 +881,18 @@ function QuotationsContent() {
                             onClick={() => setSelectedQuote(q)}
                             className="hover:bg-sky-50/60 dark:hover:bg-slate-800/50 transition cursor-pointer group"
                           >
+                            <td className="p-4" onClick={(e) => e.stopPropagation()}>
+                              <input
+                                type="checkbox"
+                                checked={selectedQuoteIds.includes(q._id)}
+                                onChange={(e) =>
+                                  setSelectedQuoteIds((prev) =>
+                                    e.target.checked ? [...prev, q._id] : prev.filter((id) => id !== q._id)
+                                  )
+                                }
+                                className="rounded border-slate-300 cursor-pointer"
+                              />
+                            </td>
                             <td className="p-4 font-bold text-slate-900 dark:text-slate-100 whitespace-nowrap">
                               {q.quotationDate}
                             </td>
