@@ -149,6 +149,52 @@ export async function GET(req: NextRequest) {
       const recentQuotations = quotations.slice(-5).reverse();
       const recentPayments = payments.slice(-5).reverse();
 
+      // Compute Top Selling Tickets across all invoices
+      const ticketMap = new Map<string, { label: string; count: number; amount: number }>();
+      const nonAirlineWords = new Set(['TO', 'IN', 'ON', 'AT', 'BY', 'OF', 'OR', 'NO', 'ID', 'KG', 'AD', 'CH']);
+      invoices.forEach((inv: any) => {
+        let lastAirline = '';
+        const invItems = Array.isArray(inv.items) ? inv.items : [];
+        invItems.forEach((it: any) => {
+          const qty = Number(it.quantity) || 1;
+          const lineAmt = Number(it.total ?? it.unitPrice ?? it.rate ?? 0) * (it.total !== undefined ? 1 : qty);
+          const rawTitle = String(it.passengerName || it.airlineName || it.description || '').trim();
+          const explicitCode = String(it.airlineCode || '').trim().toUpperCase();
+          const firstToken = rawTitle.split(/\s+/)[0]?.toUpperCase() || '';
+          const hasCodeInTitle = /^[A-Z]{2}$/.test(firstToken) && !nonAirlineWords.has(firstToken);
+          const detectedCode =
+            explicitCode && /^[A-Z0-9]{2}$/.test(explicitCode)
+              ? explicitCode
+              : hasCodeInTitle
+              ? firstToken
+              : '';
+
+          let key = '';
+          if (detectedCode) {
+            lastAirline = detectedCode;
+            key = detectedCode;
+          } else if (
+            lastAirline &&
+            /^(child|infant|infad|inf|chd|adult|adl|pax|passenger|baggage)/i.test(rawTitle)
+          ) {
+            key = lastAirline;
+          } else if (lastAirline && !rawTitle) {
+            key = lastAirline;
+          } else {
+            key = rawTitle ? rawTitle.split('\n')[0].slice(0, 24).toUpperCase() : 'ITEM';
+          }
+
+          const existing = ticketMap.get(key);
+          if (existing) {
+            existing.count += qty;
+            existing.amount += lineAmt;
+          } else {
+            ticketMap.set(key, { label: key, count: qty, amount: lineAmt });
+          }
+        });
+      });
+      const topSellingTickets = Array.from(ticketMap.values()).sort((a, b) => b.count - a.count);
+
       // Build last-6-months revenue line chart data
       const monthlyChartData: { month: string; revenue: number; profit: number }[] = [];
       for (let i = 5; i >= 0; i--) {
@@ -243,6 +289,7 @@ export async function GET(req: NextRequest) {
         recentInvoices,
         recentQuotations,
         recentPayments,
+        topSellingTickets,
         monthlyChartData,
         analytics,
       });
