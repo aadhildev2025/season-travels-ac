@@ -573,43 +573,43 @@ export default function DashboardPage() {
 
                       {ticketsExpanded && (
                         <div className="fixed inset-0 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4 z-50">
-                          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-2xl max-h-[85vh] flex flex-col shadow-2xl overflow-hidden">
-                            <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-                              <h3 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wider">
+                          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-xs max-h-[80vh] flex flex-col shadow-2xl overflow-hidden">
+                            <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                              <h3 className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider">
                                 Top Selling Tickets ({displayTickets.length})
                               </h3>
                               <button
                                 type="button"
                                 onClick={() => setTicketsExpanded(false)}
-                                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                                className="p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
                               >
                                 <X className="w-4 h-4" />
                               </button>
                             </div>
-                            <div className="p-5 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div className="p-3 overflow-y-auto space-y-2">
                               {displayTickets.map((t: any) => {
                                 const logoSrc =
                                   t.logoUrl || (/^[A-Z]{2}$/.test(String(t.label || '')) ? getAirlineLogoUrl(t.label) : '');
                                 return (
                                   <div
                                     key={t.label}
-                                    className="p-3.5 bg-slate-50 dark:bg-slate-950/60 rounded-xl border border-slate-200 dark:border-slate-800 flex justify-between items-center text-xs"
+                                    className="p-2.5 bg-slate-50 dark:bg-slate-950/60 rounded-xl border border-slate-200 dark:border-slate-800 flex justify-between items-center text-xs"
                                   >
-                                    <div className="flex items-center gap-2.5 min-w-0">
+                                    <div className="flex items-center gap-2 min-w-0">
                                       {logoSrc ? (
                                         <img
                                           src={logoSrc}
                                           alt={t.label}
                                           title={t.label}
-                                          className="w-9 h-9 rounded-lg object-contain bg-white border border-slate-200 dark:border-slate-700 p-0.5 shrink-0"
+                                          className="w-7 h-7 rounded-lg object-contain bg-white border border-slate-200 dark:border-slate-700 p-0.5 shrink-0"
                                         />
                                       ) : (
-                                        <span className="px-2.5 py-1 rounded-lg bg-sky-100 dark:bg-sky-500/20 text-sky-700 dark:text-sky-300 font-mono font-bold text-xs">
+                                        <span className="px-2 py-0.5 rounded-lg bg-sky-100 dark:bg-sky-500/20 text-sky-700 dark:text-sky-300 font-mono font-bold text-[11px]">
                                           {t.label}
                                         </span>
                                       )}
                                     </div>
-                                    <span className="font-mono font-bold text-slate-900 dark:text-slate-100 text-base">
+                                    <span className="font-mono font-bold text-slate-900 dark:text-slate-100 text-sm">
                                       {t.count}
                                     </span>
                                   </div>
