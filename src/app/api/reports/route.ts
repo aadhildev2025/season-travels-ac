@@ -67,7 +67,9 @@ export async function GET(req: NextRequest) {
           .select('invoiceNumber invoiceDate totalAmount baseTotalAmount vendorCostTotal profitTotal outstandingAmount baseOutstandingAmount paidAmount basePaidAmount currency exchangeRate paymentStatus')
           .lean(),
         Payment.find({ ...baseFilter }).select('amount baseAmount baseCurrency entityType currency exchangeRate paymentDate').lean(),
-        CreditNote.find({ ...baseFilter, status: { $ne: 'CANCELLED' } }).select('amount').lean(),
+        CreditNote.find({ ...baseFilter, status: { $ne: 'CANCELLED' } })
+          .select('amount usedAmount refundedAmount status refundDate issueDate currency exchangeRate')
+          .lean(),
         RefundNote.find({ ...baseFilter, status: { $ne: 'CANCELLED' } })
           .select('refundDate refundAmount refundFee netRefundAmount')
           .lean(),
