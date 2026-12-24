@@ -100,10 +100,10 @@ export async function POST(req: NextRequest) {
       }
     });
     let nextNum = maxNum + 1;
-    let creditNoteNumber = `${prefix}-${nextNum}`;
+    let creditNoteNumber = `${prefix}${nextNum}`;
     while (await CreditNote.exists({ companyId, creditNoteNumber })) {
       nextNum++;
-      creditNoteNumber = `${prefix}-${nextNum}`;
+      creditNoteNumber = `${prefix}${nextNum}`;
     }
 
     const numAmount = Number(amount);

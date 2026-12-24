@@ -92,10 +92,10 @@ export async function POST(req: NextRequest) {
       }
     });
     let nextNum = maxNum + 1;
-    let paymentNumber = `${prefix}-${nextNum}`;
+    let paymentNumber = `${prefix}${nextNum}`;
     while (await Payment.exists({ companyId, paymentNumber })) {
       nextNum++;
-      paymentNumber = `${prefix}-${nextNum}`;
+      paymentNumber = `${prefix}${nextNum}`;
     }
 
     const numAmount = Number(amount);

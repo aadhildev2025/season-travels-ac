@@ -106,10 +106,10 @@ export async function POST(req: NextRequest) {
         }
       });
       let nextNum = maxNum + 1;
-      refundNumber = `${prefix}-${nextNum}`;
+      refundNumber = `${prefix}${nextNum}`;
       while (await RefundNote.exists({ companyId, refundNumber })) {
         nextNum++;
-        refundNumber = `${prefix}-${nextNum}`;
+        refundNumber = `${prefix}${nextNum}`;
       }
     }
 

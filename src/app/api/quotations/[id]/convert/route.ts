@@ -58,15 +58,15 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
       });
       let nextNum = maxNum + 1;
       const formattedNum = nextNum < 1000 ? String(nextNum).padStart(4, '0') : String(nextNum);
-      invoiceNumber = `${prefix}-${formattedNum}`;
+      invoiceNumber = `${prefix}${formattedNum}`;
       while (await Invoice.exists({ companyId: effectiveCompanyId, invoiceNumber })) {
         nextNum++;
-        invoiceNumber = `${prefix}-${nextNum < 1000 ? String(nextNum).padStart(4, '0') : nextNum}`;
+        invoiceNumber = `${prefix}${nextNum < 1000 ? String(nextNum).padStart(4, '0') : nextNum}`;
       }
     } else {
       let clean = invoiceNumber.trim();
       clean = clean.replace(new RegExp(`^(${prefix}|SV|SVE|DK|IT|LK|SE-INV|DK-INV|IT-INV|LK-INV|INV)[-_ ]*`, 'i'), '').trim();
-      invoiceNumber = `${prefix}-${clean}`;
+      invoiceNumber = `${prefix}${clean}`;
     }
 
     // Check for duplicate invoiceNumber

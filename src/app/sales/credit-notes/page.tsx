@@ -651,7 +651,7 @@ export default function CreditNotesPage() {
                     </label>
                     <input
                       type="text"
-                      placeholder="Enter invoice number (e.g. SV-1003)..."
+                      placeholder="Enter invoice number (e.g. SV1003)..."
                       value={formInvoiceQuery}
                       onChange={(e) => handleFormInvoiceInput(e.target.value)}
                       className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-mono font-bold"
@@ -756,31 +756,17 @@ export default function CreditNotesPage() {
                     </div>
                   </div>
 
-                  {/* Payment Method & Subject / Reason */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                        Payment Method
-                      </label>
-                      <input
-                        type="text"
-                        readOnly
-                        value="Bank Transfer"
-                        className="w-full px-3.5 py-2.5 bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-200"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                        Original Order No
-                      </label>
-                      <input
-                        type="text"
-                        value={formReason}
-                        onChange={(e) => setFormReason(e.target.value)}
-                        placeholder="e.g. SV-1001"
-                        className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-mono"
-                      />
-                    </div>
+                  {/* Payment Method */}
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                      Payment Method
+                    </label>
+                    <input
+                      type="text"
+                      readOnly
+                      value="Bank Transfer"
+                      className="w-full px-3.5 py-2.5 bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-200"
+                    />
                   </div>
 
                   {/* Note (Printed on PDF) */}
@@ -1209,9 +1195,7 @@ export default function CreditNotesPage() {
                       <div className="text-slate-500 uppercase text-[10px] font-bold">Booking Ref</div>
                       <div className="font-mono font-bold text-slate-900 mt-1 mb-3">{getBookingRef(selectedNote)}</div>
                       <div className="text-slate-500 uppercase text-[10px] font-bold">Payment Method</div>
-                      <div className="font-semibold text-slate-900 mt-1 mb-3">{selectedNote.paymentMethod || 'Bank Transfer'}</div>
-                      <div className="text-slate-500 uppercase text-[10px] font-bold">Original Order No</div>
-                      <div className="text-slate-800 font-mono mt-1">{selectedNote.reason || '-'}</div>
+                      <div className="font-semibold text-slate-900 mt-1">{selectedNote.paymentMethod || 'Bank Transfer'}</div>
                     </div>
                   </div>
 
@@ -1376,7 +1360,6 @@ export default function CreditNotesPage() {
                             <td className="p-4 font-mono text-slate-700 dark:text-slate-200 whitespace-nowrap">{orderNo}</td>
                             <td className="p-4">
                               <div className="font-semibold text-slate-900 dark:text-slate-100">{getCustomerName(cn.customerId)}</div>
-                              <div className="text-[10px] font-mono text-slate-400">{cn.customerId}</div>
                             </td>
                             <td className="p-4 text-right font-mono font-bold text-slate-900 dark:text-slate-100 whitespace-nowrap">
                               {cn.currency} {Number(cn.amount).toLocaleString()}

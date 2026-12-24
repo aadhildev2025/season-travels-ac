@@ -54,10 +54,10 @@ export async function GET(req: NextRequest) {
       });
       let nextNum = maxNum + 1;
       const formattedNum = nextNum < 1000 ? String(nextNum).padStart(4, '0') : String(nextNum);
-      let invoiceNumber = `${prefix}-${formattedNum}`;
+      let invoiceNumber = `${prefix}${formattedNum}`;
       while (await Invoice.exists({ companyId, invoiceNumber })) {
         nextNum++;
-        invoiceNumber = `${prefix}-${nextNum < 1000 ? String(nextNum).padStart(4, '0') : nextNum}`;
+        invoiceNumber = `${prefix}${nextNum < 1000 ? String(nextNum).padStart(4, '0') : nextNum}`;
       }
       return jsonSuccess({ invoiceNumber });
     }
@@ -240,10 +240,10 @@ export async function POST(req: NextRequest) {
     } else {
       let nextNum = maxNum + 1;
       const formattedNum = nextNum < 1000 ? String(nextNum).padStart(4, '0') : String(nextNum);
-      invoiceNumber = `${prefix}-${formattedNum}`;
+      invoiceNumber = `${prefix}${formattedNum}`;
       while (await Invoice.exists({ companyId, invoiceNumber })) {
         nextNum++;
-        invoiceNumber = `${prefix}-${nextNum < 1000 ? String(nextNum).padStart(4, '0') : nextNum}`;
+        invoiceNumber = `${prefix}${nextNum < 1000 ? String(nextNum).padStart(4, '0') : nextNum}`;
       }
     }
 
@@ -617,7 +617,7 @@ export async function PUT(req: NextRequest) {
 
     if (finalVendorId && batchAmount > 0) {
       const suffix = incomingItems.length > 0 && existingVendorItems.length > 0 ? `-${existingVendorItems.length + 1}` : '';
-      const billNumber = (vendorBillNumber || '').trim() || `BILL-${invoice.invoiceNumber}${suffix}`;
+      const billNumber = (vendorBillNumber || '').trim() || `BILL${invoice.invoiceNumber}${suffix}`;
       const orderRef = suffix ? `${invoice.invoiceNumber}${suffix}` : invoice.invoiceNumber;
 
       const catalogDocs = await Item.find({ companyId: invoice.companyId }).lean();

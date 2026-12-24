@@ -2103,16 +2103,6 @@ export async function generateCreditNotePDF(
   const refDate = creditNote.refundDate || '';
   const bRef = creditNote.bookingReference || creditNote.bookingRef || linkedInv?.bookingReference || '-';
 
-  leftY = Math.max(leftY + 2, 74);
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(8.5);
-  doc.setTextColor(90, 90, 90);
-  doc.text('ORIGINAL ORDER NO :', 14, leftY);
-  leftY += 4.2;
-  doc.setTextColor(15, 23, 42);
-  const subjLines = doc.splitTextToSize(String(creditNote.reason || invNo || '-').toUpperCase(), 92);
-  doc.text(subjLines, 14, leftY);
-
   let rightY = useLetterhead ? contentTopMargin : 54;
   const metaRows = [
     { label: 'CUSTOMER ID :', val: customer?.customerId || creditNote.customerId || '-' },
@@ -2134,7 +2124,7 @@ export async function generateCreditNotePDF(
     rightY += 5;
   });
 
-  const tableStartY = Math.max(leftY + subjLines.length * 4 + 6, rightY + 6, 94);
+  const tableStartY = Math.max(leftY + 6, rightY + 6, 94);
   const rawItems = Array.isArray(creditNote.items) ? creditNote.items : [];
   const tableBody =
     rawItems.length > 0
@@ -2147,7 +2137,7 @@ export async function generateCreditNotePDF(
           const amt = Number(it.amount) || qty * rate;
           return [
             String(idx + 1),
-            label.toUpperCase(),
+            label,
             qty.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
             rate.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
             amt.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
@@ -2156,7 +2146,7 @@ export async function generateCreditNotePDF(
       : [
           [
             '1',
-            String(creditNote.reason || 'CREDIT NOTE').toUpperCase(),
+            String(creditNote.reason || 'Credit Note'),
             '1.00',
             Number(creditNote.amount || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
             Number(creditNote.amount || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
@@ -2183,7 +2173,7 @@ export async function generateCreditNotePDF(
     },
     columnStyles: {
       0: { cellWidth: 10, halign: 'center' },
-      1: { cellWidth: 'auto', fontStyle: 'bold' },
+      1: { cellWidth: 'auto', fontStyle: 'normal' },
       2: { halign: 'right', cellWidth: 20 },
       3: { halign: 'right', cellWidth: 28 },
       4: { halign: 'right', cellWidth: 30 },
