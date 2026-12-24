@@ -61,7 +61,7 @@ export default function DashboardPage() {
   });
   const [companyInvoices, setCompanyInvoices] = useState<any[]>([]);
   const [ticketsExpanded, setTicketsExpanded] = useState(false);
-  const [ticketPeriod, setTicketPeriod] = useState<'WEEK' | 'MONTH' | 'YEAR'>('MONTH');
+  const [ticketPeriod, setTicketPeriod] = useState<'WEEK' | 'MONTH' | 'YEAR'>('WEEK');
 
   useEffect(() => {
     if (!ticketsExpanded) return;
