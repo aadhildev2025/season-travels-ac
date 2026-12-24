@@ -537,16 +537,18 @@ export default function DashboardPage() {
                         className="p-3 bg-slate-50 dark:bg-slate-950/60 rounded-xl border border-slate-200 dark:border-slate-800 flex justify-between items-center text-xs"
                       >
                         <div className="flex items-center gap-2.5 min-w-0">
-                          {logoSrc && (
+                          {logoSrc ? (
                             <img
                               src={logoSrc}
                               alt={t.label}
-                              className="w-7 h-7 rounded-lg object-contain bg-white border border-slate-200 dark:border-slate-700 p-0.5 shrink-0"
+                              title={t.label}
+                              className="w-8 h-8 rounded-lg object-contain bg-white border border-slate-200 dark:border-slate-700 p-0.5 shrink-0"
                             />
+                          ) : (
+                            <span className="px-2.5 py-1 rounded-lg bg-sky-100 dark:bg-sky-500/20 text-sky-700 dark:text-sky-300 font-mono font-bold text-xs">
+                              {t.label}
+                            </span>
                           )}
-                          <span className="px-2.5 py-1 rounded-lg bg-sky-100 dark:bg-sky-500/20 text-sky-700 dark:text-sky-300 font-mono font-bold text-xs">
-                            {t.label}
-                          </span>
                         </div>
                         <span className="font-mono font-bold text-slate-900 dark:text-slate-100 text-sm">
                           {t.count}
