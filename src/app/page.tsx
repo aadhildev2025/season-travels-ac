@@ -23,6 +23,7 @@ import {
   RefreshCw,
   Search,
   Download,
+  Maximize2,
   X,
 } from 'lucide-react';
 import {
@@ -59,6 +60,7 @@ export default function DashboardPage() {
     return null;
   });
   const [companyInvoices, setCompanyInvoices] = useState<any[]>([]);
+  const [ticketsExpanded, setTicketsExpanded] = useState(false);
   const [iePeriod, setIePeriod] = useState<'THIS_FY' | 'PREV_FY' | 'LAST_12' | 'LAST_6'>('THIS_FY');
   const [ieBasis, setIeBasis] = useState<'ACCRUAL' | 'CASH'>('ACCRUAL');
   const [expPeriod, setExpPeriod] = useState<'THIS_FY' | 'THIS_Q' | 'THIS_M' | 'PREV_FY' | 'PREV_Q' | 'PREV_M' | 'LAST_6' | 'LAST_12'>('THIS_FY');
@@ -455,9 +457,19 @@ export default function DashboardPage() {
 
             {/* Top Selling Tickets */}
             <div className="glass-card p-6 rounded-2xl space-y-4">
-              <h2 className="text-sm font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">
-                Top Selling Tickets
-              </h2>
+              <div className="flex items-center justify-between">
+                <h2 className="text-sm font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">
+                  Top Selling Tickets
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => setTicketsExpanded(true)}
+                  title="Expand Top Selling Tickets"
+                  className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400 hover:text-sky-600 transition cursor-pointer"
+                >
+                  <Maximize2 className="w-3.5 h-3.5" />
+                </button>
+              </div>
               <div className="space-y-2.5 max-h-64 overflow-y-auto">
                 {(() => {
                   const sourceInvoices =
@@ -528,34 +540,87 @@ export default function DashboardPage() {
                       <div className="text-xs text-slate-400 italic py-4">No ticket sales recorded for this company.</div>
                     );
                   }
-                  return displayTickets.map((t: any) => {
-                    const logoSrc =
-                      t.logoUrl || (/^[A-Z]{2}$/.test(String(t.label || '')) ? getAirlineLogoUrl(t.label) : '');
-                    return (
-                      <div
-                        key={t.label}
-                        className="p-3 bg-slate-50 dark:bg-slate-950/60 rounded-xl border border-slate-200 dark:border-slate-800 flex justify-between items-center text-xs"
-                      >
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          {logoSrc ? (
-                            <img
-                              src={logoSrc}
-                              alt={t.label}
-                              title={t.label}
-                              className="w-8 h-8 rounded-lg object-contain bg-white border border-slate-200 dark:border-slate-700 p-0.5 shrink-0"
-                            />
-                          ) : (
-                            <span className="px-2.5 py-1 rounded-lg bg-sky-100 dark:bg-sky-500/20 text-sky-700 dark:text-sky-300 font-mono font-bold text-xs">
-                              {t.label}
+                  return (
+                    <>
+                      {displayTickets.map((t: any) => {
+                        const logoSrc =
+                          t.logoUrl || (/^[A-Z]{2}$/.test(String(t.label || '')) ? getAirlineLogoUrl(t.label) : '');
+                        return (
+                          <div
+                            key={t.label}
+                            className="p-3 bg-slate-50 dark:bg-slate-950/60 rounded-xl border border-slate-200 dark:border-slate-800 flex justify-between items-center text-xs"
+                          >
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              {logoSrc ? (
+                                <img
+                                  src={logoSrc}
+                                  alt={t.label}
+                                  title={t.label}
+                                  className="w-8 h-8 rounded-lg object-contain bg-white border border-slate-200 dark:border-slate-700 p-0.5 shrink-0"
+                                />
+                              ) : (
+                                <span className="px-2.5 py-1 rounded-lg bg-sky-100 dark:bg-sky-500/20 text-sky-700 dark:text-sky-300 font-mono font-bold text-xs">
+                                  {t.label}
+                                </span>
+                              )}
+                            </div>
+                            <span className="font-mono font-bold text-slate-900 dark:text-slate-100 text-sm">
+                              {t.count}
                             </span>
-                          )}
+                          </div>
+                        );
+                      })}
+
+                      {ticketsExpanded && (
+                        <div className="fixed inset-0 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+                          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-2xl max-h-[85vh] flex flex-col shadow-2xl overflow-hidden">
+                            <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                              <h3 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wider">
+                                Top Selling Tickets ({displayTickets.length})
+                              </h3>
+                              <button
+                                type="button"
+                                onClick={() => setTicketsExpanded(false)}
+                                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                              >
+                                <X className="w-4 h-4" />
+                              </button>
+                            </div>
+                            <div className="p-5 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-3">
+                              {displayTickets.map((t: any) => {
+                                const logoSrc =
+                                  t.logoUrl || (/^[A-Z]{2}$/.test(String(t.label || '')) ? getAirlineLogoUrl(t.label) : '');
+                                return (
+                                  <div
+                                    key={t.label}
+                                    className="p-3.5 bg-slate-50 dark:bg-slate-950/60 rounded-xl border border-slate-200 dark:border-slate-800 flex justify-between items-center text-xs"
+                                  >
+                                    <div className="flex items-center gap-2.5 min-w-0">
+                                      {logoSrc ? (
+                                        <img
+                                          src={logoSrc}
+                                          alt={t.label}
+                                          title={t.label}
+                                          className="w-9 h-9 rounded-lg object-contain bg-white border border-slate-200 dark:border-slate-700 p-0.5 shrink-0"
+                                        />
+                                      ) : (
+                                        <span className="px-2.5 py-1 rounded-lg bg-sky-100 dark:bg-sky-500/20 text-sky-700 dark:text-sky-300 font-mono font-bold text-xs">
+                                          {t.label}
+                                        </span>
+                                      )}
+                                    </div>
+                                    <span className="font-mono font-bold text-slate-900 dark:text-slate-100 text-base">
+                                      {t.count}
+                                    </span>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          </div>
                         </div>
-                        <span className="font-mono font-bold text-slate-900 dark:text-slate-100 text-sm">
-                          {t.count}
-                        </span>
-                      </div>
-                    );
-                  });
+                      )}
+                    </>
+                  );
                 })()}
               </div>
             </div>
