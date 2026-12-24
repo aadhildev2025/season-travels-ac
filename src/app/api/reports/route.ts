@@ -63,7 +63,7 @@ export async function GET(req: NextRequest) {
         customersCount,
         vendorsCount
       ] = await Promise.all([
-        Invoice.find({ ...baseFilter, paymentStatus: { $nin: ['CANCELLED', 'CREDIT'] } })
+        Invoice.find({ ...baseFilter, paymentStatus: { $ne: 'CANCELLED' } })
           .select('invoiceNumber invoiceDate totalAmount baseTotalAmount vendorCostTotal profitTotal outstandingAmount baseOutstandingAmount paidAmount basePaidAmount currency exchangeRate paymentStatus')
           .lean(),
         Payment.find({ ...baseFilter }).select('amount baseAmount baseCurrency entityType currency exchangeRate paymentDate').lean(),
@@ -342,7 +342,7 @@ export async function GET(req: NextRequest) {
     // 2. PROFIT & LOSS REPORT (Section 37)
     if (reportType === 'pnl') {
       const [invoices, refundNotes, creditNotes, expenses, bills] = await Promise.all([
-        Invoice.find({ ...baseFilter, paymentStatus: { $nin: ['CANCELLED', 'CREDIT'] } }),
+        Invoice.find({ ...baseFilter, paymentStatus: { $ne: 'CANCELLED' } }),
         RefundNote.find({ ...baseFilter, status: { $ne: 'CANCELLED' } }),
         CreditNote.find({ ...baseFilter, status: { $ne: 'CANCELLED' } }),
         Expense.find({ ...baseFilter }),

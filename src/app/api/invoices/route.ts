@@ -420,11 +420,14 @@ export async function PUT(req: NextRequest) {
       const paidAmt = Number(invoice.paidAmount || 0);
       const nextOutstanding = Math.max(0, nextTotal - paidAmt);
       const nextPaymentStatus =
-        nextOutstanding <= 0
+        invoice.paymentStatus === 'CREDIT'
+          ? 'CREDIT'
+          : nextOutstanding <= 0
           ? 'PAID'
           : paidAmt > 0
           ? 'PARTIALLY_PAID'
           : body.paymentStatus || invoice.paymentStatus || 'ISSUED';
+      const invRate = Number(body.exchangeRate ?? invoice.exchangeRate) || 1;
 
       const updatedInvoice = await Invoice.findByIdAndUpdate(
         id,
