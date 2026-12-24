@@ -120,8 +120,9 @@ export async function POST(req: NextRequest) {
           }))
       : [];
     const postItemsSum = cleanedPostItems.reduce((s: number, it: any) => s + it.amount, 0);
-    const initialUsed = status === 'REFUNDED' ? numAmount : Math.min(numAmount, postItemsSum);
-    const initialRemaining = Math.max(0, numAmount - initialUsed);
+    const initialUsed = Math.min(numAmount, postItemsSum);
+    const initialRefunded = status === 'REFUNDED' ? Math.max(0, numAmount - initialUsed) : 0;
+    const initialRemaining = status === 'REFUNDED' ? 0 : Math.max(0, numAmount - initialUsed);
 
     const creditNote = await CreditNote.create({
       creditNoteNumber,
@@ -141,6 +142,7 @@ export async function POST(req: NextRequest) {
       baseCurrency: company.defaultCurrency,
       amount: numAmount,
       usedAmount: initialUsed,
+      refundedAmount: initialRefunded,
       remainingAmount: initialRemaining,
       baseAmount: numAmount * numRate,
       reason: reason || 'Credit Note',
@@ -223,6 +225,7 @@ export async function PUT(req: NextRequest) {
       issueDate,
       refundDate,
       refunded,
+      undoRefund,
     } = body;
     if (!id) return jsonError('Credit Note id is required', 400);
 
@@ -261,9 +264,16 @@ export async function PUT(req: NextRequest) {
       : Array.isArray(cn.items)
       ? cn.items.reduce((s: number, it: any) => s + (Number(it.amount) || 0), 0)
       : Number(cn.usedAmount || 0);
-    const usedAmt = refunded ? nextAmount : Math.min(nextAmount, itemsSum);
-    const nextRemaining = refunded ? 0 : Math.max(0, nextAmount - usedAmt);
-    const nextStatus = refunded ? 'REFUNDED' : status;
+    const usedAmt = Math.min(nextAmount, itemsSum);
+    const isCurrentlyRefunded = undoRefund ? false : refunded ? true : (status !== undefined ? status === 'REFUNDED' : cn.status === 'REFUNDED');
+    const refundedAmt = isCurrentlyRefunded ? Math.max(0, nextAmount - usedAmt) : 0;
+    const nextRemaining = isCurrentlyRefunded ? 0 : Math.max(0, nextAmount - usedAmt);
+    const nextStatus = undoRefund ? 'ISSUED' : refunded ? 'REFUNDED' : status;
+    const nextRefundDate = undoRefund
+      ? ''
+      : refunded && !cn.refundDate && refundDate === undefined
+      ? new Date().toISOString().split('T')[0]
+      : refundDate;
     const numRate = Number(cn.exchangeRate || 1);
 
     const updated = await CreditNote.findByIdAndUpdate(
@@ -274,15 +284,16 @@ export async function PUT(req: NextRequest) {
           ...(paymentMethod !== undefined ? { paymentMethod: 'Bank Transfer' } : {}),
           ...(note !== undefined ? { note: String(note) } : {}),
           ...(issueDate !== undefined && String(issueDate).trim() ? { issueDate: String(issueDate).trim() } : {}),
-          ...(refundDate !== undefined ? { refundDate: String(refundDate).trim() } : {}),
+          ...(nextRefundDate !== undefined ? { refundDate: String(nextRefundDate).trim() } : {}),
           ...(passengerInvoiceId !== undefined ? { passengerInvoiceId: String(passengerInvoiceId) } : {}),
           ...(passengerInvoiceNumber !== undefined ? { passengerInvoiceNumber: String(passengerInvoiceNumber) } : {}),
           ...(bookingReference !== undefined ? { bookingReference: String(bookingReference) } : {}),
           ...(customerId !== undefined && String(customerId).trim() ? { customerId: String(customerId).trim() } : {}),
-          ...(amount !== undefined || cleanedItems !== undefined || refunded
+          ...(amount !== undefined || cleanedItems !== undefined || refunded || undoRefund || status !== undefined
             ? {
                 amount: nextAmount,
                 usedAmount: usedAmt,
+                refundedAmount: refundedAmt,
                 remainingAmount: nextRemaining,
                 baseAmount: nextAmount * numRate,
               }

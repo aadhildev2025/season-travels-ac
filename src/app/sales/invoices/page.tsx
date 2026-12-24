@@ -600,10 +600,12 @@ export default function InvoicesPage() {
           financialYearId: selectedFY._id,
           customerId: inv.customerId,
           invoiceId: inv._id,
+          passengerInvoiceId: inv._id,
+          passengerInvoiceNumber: inv.invoiceNumber,
           amount: Number(inv.totalAmount) || 0,
           currency: inv.currency || selectedCompany.defaultCurrency,
           exchangeRate: Number(inv.exchangeRate) || 1,
-          reason: `Credit Note from ${inv.invoiceNumber}`,
+          reason: inv.invoiceNumber || '',
           status: 'DRAFT',
         }),
       });

@@ -435,6 +435,7 @@ const CreditNoteSchema = new Schema<ICreditNote>({
   baseCurrency: { type: String, required: true },
   amount: { type: Number, required: true },
   usedAmount: { type: Number, required: true, default: 0 },
+  refundedAmount: { type: Number, default: 0 },
   remainingAmount: { type: Number, required: true },
   baseAmount: { type: Number, required: true },
   reason: { type: String, required: true },

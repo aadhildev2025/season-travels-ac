@@ -415,6 +415,7 @@ export interface ICreditNote {
   baseCurrency: string;
   amount: number;
   usedAmount: number;
+  refundedAmount?: number;
   remainingAmount: number;
   baseAmount: number;
   reason: string;

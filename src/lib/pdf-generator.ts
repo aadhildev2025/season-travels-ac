@@ -2097,28 +2097,28 @@ export async function generateCreditNotePDF(
     leftY += 4;
   }
 
-  leftY = Math.max(leftY + 2, 74);
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(8.5);
-  doc.setTextColor(90, 90, 90);
-  doc.text('SUBJECT :', 14, leftY);
-  leftY += 4.2;
-  doc.setTextColor(15, 23, 42);
-  const subjLines = doc.splitTextToSize(String(creditNote.reason || 'CREDIT NOTE').toUpperCase(), 92);
-  doc.text(subjLines, 14, leftY);
-
   const linkedInv = options?.invoice;
   const invNo = creditNote.passengerInvoiceNumber || linkedInv?.invoiceNumber || '-';
   const cnDate = creditNote.issueDate || '-';
   const refDate = creditNote.refundDate || '';
   const bRef = creditNote.bookingReference || creditNote.bookingRef || linkedInv?.bookingReference || '-';
 
+  leftY = Math.max(leftY + 2, 74);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(8.5);
+  doc.setTextColor(90, 90, 90);
+  doc.text('ORIGINAL ORDER NO :', 14, leftY);
+  leftY += 4.2;
+  doc.setTextColor(15, 23, 42);
+  const subjLines = doc.splitTextToSize(String(creditNote.reason || invNo || '-').toUpperCase(), 92);
+  doc.text(subjLines, 14, leftY);
+
   let rightY = useLetterhead ? contentTopMargin : 54;
   const metaRows = [
     { label: 'CUSTOMER ID :', val: customer?.customerId || creditNote.customerId || '-' },
     { label: 'DATE :', val: cnDate },
     ...(refDate ? [{ label: 'REFUND DATE :', val: refDate }] : []),
-    { label: 'INVOICE NO :', val: invNo },
+    { label: 'ORDER NO :', val: invNo },
     { label: 'BOOKING RF. :', val: bRef },
     { label: 'STATUS :', val: creditNote.status || 'DRAFT' },
   ];
@@ -2221,6 +2221,7 @@ export async function generateCreditNotePDF(
   // Right: Sub Total, Used/Items Deduction, Remaining Balance
   const totalAmt = Number(creditNote.amount || 0);
   const usedAmt = Number(creditNote.usedAmount || 0);
+  const refundedAmt = Number(creditNote.refundedAmount || (creditNote.status === 'REFUNDED' ? Math.max(0, totalAmt - usedAmt) : 0));
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8.5);
@@ -2247,6 +2248,14 @@ export async function generateCreditNotePDF(
     doc.text('Deduct', 145, nextSumY, { align: 'right' });
     doc.setTextColor(220, 38, 38);
     doc.text(`(-) ${usedAmt.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, 194, nextSumY, { align: 'right' });
+    nextSumY += 7;
+  }
+  if (refundedAmt > 0) {
+    doc.setFont('helvetica', 'normal');
+    doc.setTextColor(80, 80, 80);
+    doc.text('Refunded', 145, nextSumY, { align: 'right' });
+    doc.setTextColor(5, 150, 105);
+    doc.text(`${cur}${refundedAmt.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, 194, nextSumY, { align: 'right' });
     nextSumY += 7;
   }
 

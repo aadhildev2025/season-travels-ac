@@ -5,7 +5,8 @@ import { useApp } from '@/context/AppContext';
 import { Header } from '@/components/layout/Header';
 import { Sidebar } from '@/components/layout/Sidebar';
 import { fetchApi, getCachedData, hasCachedApiData } from '@/lib/client-api';
-import { ArrowLeft, Download, Edit, FileMinus, Mail, Plus, RotateCcw, Search, Trash2, X } from 'lucide-react';
+import { createZipBlob, triggerBlobDownload } from '@/lib/zip-export';
+import { ArrowLeft, Download, Edit, FileMinus, Mail, Plus, RotateCcw, Search, Trash2, Undo2, X } from 'lucide-react';
 import { SEASON_TRAVELS_LOGO_BASE64 } from '@/lib/pdf-assets';
 
 interface CreditNoteLineItem {
@@ -43,6 +44,8 @@ export default function CreditNotesPage() {
   });
 
   const [tableSearch, setTableSearch] = useState('');
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [bulkBusy, setBulkBusy] = useState(false);
   const [selectedNote, setSelectedNote] = useState<any | null>(null);
   const [sendingEmail, setSendingEmail] = useState(false);
   const [refunding, setRefunding] = useState(false);
@@ -422,6 +425,99 @@ export default function CreditNotesPage() {
     }
   };
 
+  const handleUndoRefundCreditNote = async (cn: any) => {
+    if (!cn?._id) return;
+    setRefunding(true);
+    const res = await fetchApi('/api/credit-notes', {
+      method: 'PUT',
+      body: JSON.stringify({
+        id: cn._id,
+        undoRefund: true,
+      }),
+    });
+    setRefunding(false);
+    if (res.success && res.data) {
+      setSelectedNote(res.data);
+      await loadCreditNotes();
+    } else {
+      alert(res.error || 'Failed to undo refund');
+    }
+  };
+
+  const handleBulkDelete = async () => {
+    if (selectedIds.length === 0) return;
+    if (!confirm(`Delete ${selectedIds.length} selected credit note(s)?`)) return;
+    setBulkBusy(true);
+    try {
+      await Promise.all(selectedIds.map((id) => fetchApi(`/api/credit-notes?id=${id}`, { method: 'DELETE' })));
+      setSelectedIds([]);
+      await loadCreditNotes();
+    } finally {
+      setBulkBusy(false);
+    }
+  };
+
+  const handleBulkExportPDF = async () => {
+    const selected = filteredCreditNotes.filter((cn) => selectedIds.includes(cn._id));
+    if (selected.length === 0) return;
+    setBulkBusy(true);
+    try {
+      const { generateCreditNotePDF } = await import('@/lib/pdf-generator');
+      for (const cn of selected) {
+        const details = getCustomerDetails(cn.customerId, cn.passengerInvoiceId || cn.invoiceId);
+        const linkedInv = getLinkedInvoice(cn);
+        await generateCreditNotePDF(
+          cn,
+          selectedCompany,
+          {
+            displayName: details.name,
+            fullName: details.name,
+            email: details.email,
+            mobile: details.mobile,
+            address: details.address,
+          },
+          { download: true, invoice: linkedInv }
+        );
+      }
+    } finally {
+      setBulkBusy(false);
+    }
+  };
+
+  const handleBulkExportZip = async () => {
+    const selected = filteredCreditNotes.filter((cn) => selectedIds.includes(cn._id));
+    if (selected.length === 0) return;
+    setBulkBusy(true);
+    try {
+      const { generateCreditNotePDF } = await import('@/lib/pdf-generator');
+      const entries: { name: string; data: Uint8Array }[] = [];
+      for (const cn of selected) {
+        const details = getCustomerDetails(cn.customerId, cn.passengerInvoiceId || cn.invoiceId);
+        const linkedInv = getLinkedInvoice(cn);
+        const doc = await generateCreditNotePDF(
+          cn,
+          selectedCompany,
+          {
+            displayName: details.name,
+            fullName: details.name,
+            email: details.email,
+            mobile: details.mobile,
+            address: details.address,
+          },
+          { download: false, invoice: linkedInv }
+        );
+        entries.push({
+          name: `${cn.creditNoteNumber || cn._id}.pdf`,
+          data: new Uint8Array(doc.output('arraybuffer')),
+        });
+      }
+      const zipBlob = createZipBlob(entries);
+      triggerBlobDownload(zipBlob, `CreditNotes-${new Date().toISOString().split('T')[0]}.zip`);
+    } finally {
+      setBulkBusy(false);
+    }
+  };
+
   const filteredCreditNotes = creditNotes.filter((cn) => {
     if (!tableSearch.trim()) return true;
     const q = tableSearch.trim().toLowerCase();
@@ -675,14 +771,14 @@ export default function CreditNotesPage() {
                     </div>
                     <div>
                       <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                        Subject / Reason
+                        Original Order No
                       </label>
                       <input
                         type="text"
                         value={formReason}
                         onChange={(e) => setFormReason(e.target.value)}
-                        placeholder="e.g. Refund / Fare adjustment"
-                        className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs"
+                        placeholder="e.g. SV-1001"
+                        className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-mono"
                       />
                     </div>
                   </div>
@@ -996,15 +1092,27 @@ export default function CreditNotesPage() {
                       <Edit className="w-3.5 h-3.5 text-indigo-500" />
                       <span>Edit</span>
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => handleRefundCreditNote(selectedNote)}
-                      disabled={refunding || Number(selectedNote.remainingAmount ?? selectedNote.amount) === 0}
-                      className="px-2.5 py-1.5 border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/50 hover:bg-emerald-100 text-emerald-700 dark:text-emerald-300 rounded-xl text-[11px] font-semibold flex items-center space-x-1 cursor-pointer transition disabled:opacity-50"
-                    >
-                      <RotateCcw className="w-3.5 h-3.5" />
-                      <span>{refunding ? 'Refunding...' : 'Refund'}</span>
-                    </button>
+                    {selectedNote.status === 'REFUNDED' ? (
+                      <button
+                        type="button"
+                        onClick={() => handleUndoRefundCreditNote(selectedNote)}
+                        disabled={refunding}
+                        className="px-2.5 py-1.5 border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/50 hover:bg-amber-100 text-amber-700 dark:text-amber-300 rounded-xl text-[11px] font-semibold flex items-center space-x-1 cursor-pointer transition disabled:opacity-50"
+                      >
+                        <Undo2 className="w-3.5 h-3.5" />
+                        <span>{refunding ? 'Undoing...' : 'Undo Refund'}</span>
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => handleRefundCreditNote(selectedNote)}
+                        disabled={refunding || Number(selectedNote.remainingAmount ?? selectedNote.amount) === 0}
+                        className="px-2.5 py-1.5 border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/50 hover:bg-emerald-100 text-emerald-700 dark:text-emerald-300 rounded-xl text-[11px] font-semibold flex items-center space-x-1 cursor-pointer transition disabled:opacity-50"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" />
+                        <span>{refunding ? 'Refunding...' : 'Refund'}</span>
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => handleSendEmail(selectedNote)}
@@ -1061,28 +1169,20 @@ export default function CreditNotesPage() {
                       {(() => {
                         const inv = getLinkedInvoice(selectedNote);
                         return (
-                          <>
-                            <div>
-                              <span className="text-slate-500">Invoice No: </span>
-                              <span className="font-bold">{selectedNote.passengerInvoiceNumber || inv?.invoiceNumber || '—'}</span>
-                            </div>
-                            <div>
-                              <span className="text-slate-500">Invoice Date: </span>
-                              <span className="font-bold">{inv?.invoiceDate || '—'}</span>
-                            </div>
-                          </>
+                          <div>
+                            <span className="text-slate-500">Order No: </span>
+                            <span className="font-bold">{selectedNote.passengerInvoiceNumber || inv?.invoiceNumber || '—'}</span>
+                          </div>
                         );
                       })()}
                       <div>
                         <span className="text-slate-500">Credit Note Date: </span>
                         <span className="font-bold">{selectedNote.issueDate}</span>
                       </div>
-                      {selectedNote.refundDate && (
-                        <div>
-                          <span className="text-slate-500">Refund Date: </span>
-                          <span className="font-bold">{selectedNote.refundDate}</span>
-                        </div>
-                      )}
+                      <div>
+                        <span className="text-slate-500">Refund Date: </span>
+                        <span className="font-bold">{selectedNote.refundDate || '—'}</span>
+                      </div>
                       <div>
                         <span className="text-slate-500">Status: </span>
                         <span className="font-bold">{selectedNote.status}</span>
@@ -1111,8 +1211,8 @@ export default function CreditNotesPage() {
                       <div className="font-mono font-bold text-slate-900 mt-1 mb-3">{getBookingRef(selectedNote)}</div>
                       <div className="text-slate-500 uppercase text-[10px] font-bold">Payment Method</div>
                       <div className="font-semibold text-slate-900 mt-1 mb-3">{selectedNote.paymentMethod || 'Bank Transfer'}</div>
-                      <div className="text-slate-500 uppercase text-[10px] font-bold">Reason / Subject</div>
-                      <div className="text-slate-800 mt-1">{selectedNote.reason || '-'}</div>
+                      <div className="text-slate-500 uppercase text-[10px] font-bold">Original Order No</div>
+                      <div className="text-slate-800 font-mono mt-1">{selectedNote.reason || '-'}</div>
                     </div>
                   </div>
 
@@ -1143,6 +1243,22 @@ export default function CreditNotesPage() {
                           {selectedNote.currency} {Number(selectedNote.amount).toLocaleString(undefined, { minimumFractionDigits: 2 })}
                         </span>
                       </div>
+                      {Number(selectedNote.usedAmount || 0) > 0 && (
+                        <div className="flex justify-between text-rose-600">
+                          <span>Deduct</span>
+                          <span className="font-mono font-semibold">
+                            (-) {selectedNote.currency} {Number(selectedNote.usedAmount).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                          </span>
+                        </div>
+                      )}
+                      {Number(selectedNote.refundedAmount || (selectedNote.status === 'REFUNDED' ? Math.max(0, Number(selectedNote.amount || 0) - Number(selectedNote.usedAmount || 0)) : 0)) > 0 && (
+                        <div className="flex justify-between text-emerald-600">
+                          <span>Refunded</span>
+                          <span className="font-mono font-semibold">
+                            {selectedNote.currency} {Number(selectedNote.refundedAmount || Math.max(0, Number(selectedNote.amount || 0) - Number(selectedNote.usedAmount || 0))).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                          </span>
+                        </div>
+                      )}
                       <div className="flex justify-between p-2.5 bg-slate-100 rounded-lg font-bold">
                         <span>Remaining Balance</span>
                         <span className="font-mono">
@@ -1162,69 +1278,141 @@ export default function CreditNotesPage() {
               </div>
             </div>
           ) : (
-            <div className="glass-card rounded-2xl overflow-hidden">
-              <table className="w-full text-left text-xs text-slate-700 dark:text-slate-300">
-                <thead className="bg-slate-100/80 dark:bg-slate-950/80 text-slate-600 dark:text-slate-400 uppercase text-[10px] tracking-wider border-b border-slate-200 dark:border-slate-800">
-                  <tr>
-                    <th className="p-4">Credit Note #</th>
-                    <th className="p-4">Customer</th>
-                    <th className="p-4">Issue Date</th>
-                    <th className="p-4">Booking Ref</th>
-                    <th className="p-4 text-right">Amount</th>
-                    <th className="p-4 text-center">Status</th>
-                    <th className="p-4 text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-200/60 dark:divide-slate-800/50">
-                  {loading ? (
+            <div className="space-y-3">
+              {selectedIds.length > 0 && (
+                <div className="bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800 rounded-2xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <span className="font-bold text-sky-800 dark:text-sky-200">
+                    {selectedIds.length} selected
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={bulkBusy}
+                      onClick={handleBulkExportPDF}
+                      className="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                    >
+                      <Download className="w-3.5 h-3.5 text-sky-500" />
+                      <span>Export PDF</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={bulkBusy}
+                      onClick={handleBulkExportZip}
+                      className="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                    >
+                      <Download className="w-3.5 h-3.5 text-indigo-500" />
+                      <span>Export ZIP</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={bulkBusy}
+                      onClick={handleBulkDelete}
+                      className="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>Delete</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              <div className="glass-card rounded-2xl overflow-x-auto">
+                <table className="w-full text-left text-xs text-slate-700 dark:text-slate-300">
+                  <thead className="bg-slate-100/80 dark:bg-slate-950/80 text-slate-600 dark:text-slate-400 uppercase text-[10px] tracking-wider border-b border-slate-200 dark:border-slate-800">
                     <tr>
-                      <td colSpan={7} className="p-8 text-center text-slate-400">Loading credit notes...</td>
+                      <th className="p-4 w-10" onClick={(e) => e.stopPropagation()}>
+                        <input
+                          type="checkbox"
+                          checked={filteredCreditNotes.length > 0 && selectedIds.length === filteredCreditNotes.length}
+                          onChange={(e) =>
+                            setSelectedIds(e.target.checked ? filteredCreditNotes.map((cn) => cn._id) : [])
+                          }
+                          className="rounded border-slate-300 cursor-pointer"
+                        />
+                      </th>
+                      <th className="p-4">Date</th>
+                      <th className="p-4">CN No</th>
+                      <th className="p-4">Order No</th>
+                      <th className="p-4">Customer Name</th>
+                      <th className="p-4 text-right">Total Amount</th>
+                      <th className="p-4 text-right">Due Balance</th>
+                      <th className="p-4 text-center">Status</th>
+                      <th className="p-4 text-right">Actions</th>
                     </tr>
-                  ) : filteredCreditNotes.length === 0 ? (
-                    <tr>
-                      <td colSpan={7} className="p-8 text-center text-slate-400 italic">No credit notes issued.</td>
-                    </tr>
-                  ) : (
-                    filteredCreditNotes.map((cn) => (
-                      <tr
-                        key={cn._id}
-                        onClick={() => setSelectedNote(cn)}
-                        className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition cursor-pointer"
-                      >
-                        <td className="p-4 font-mono font-bold text-indigo-600 dark:text-indigo-400">{cn.creditNoteNumber}</td>
-                        <td className="p-4">
-                          <div className="font-semibold text-slate-900 dark:text-slate-100">{getCustomerName(cn.customerId)}</div>
-                          <div className="text-[10px] font-mono text-slate-400">{cn.customerId}</div>
-                        </td>
-                        <td className="p-4 font-bold text-slate-900 dark:text-slate-100">{cn.issueDate}</td>
-                        <td className="p-4 text-slate-600 dark:text-slate-300 truncate max-w-[220px] font-mono">{getBookingRef(cn)}</td>
-                        <td className="p-4 text-right font-mono font-bold text-slate-900 dark:text-slate-100">{cn.currency} {Number(cn.amount).toLocaleString()}</td>
-                        <td className="p-4 text-center">
-                          <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold ${
-                            cn.status === 'DRAFT'
-                              ? 'bg-amber-100 dark:bg-amber-500/20 text-amber-700 dark:text-amber-300'
-                              : cn.status === 'REFUNDED'
-                              ? 'bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300'
-                              : 'bg-indigo-100 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-400'
-                          }`}>
-                            {cn.status || 'DRAFT'}
-                          </span>
-                        </td>
-                        <td className="p-4 text-right" onClick={(e) => e.stopPropagation()}>
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteCreditNote(cn)}
-                            className="p-1.5 text-slate-400 hover:text-red-500 hover:bg-red-500/10 rounded-lg transition cursor-pointer"
-                            title="Delete Credit Note"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </td>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200/60 dark:divide-slate-800/50">
+                    {loading ? (
+                      <tr>
+                        <td colSpan={9} className="p-8 text-center text-slate-400">Loading credit notes...</td>
                       </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
+                    ) : filteredCreditNotes.length === 0 ? (
+                      <tr>
+                        <td colSpan={9} className="p-8 text-center text-slate-400 italic">No credit notes issued.</td>
+                      </tr>
+                    ) : (
+                      filteredCreditNotes.map((cn) => {
+                        const linkedInv = getLinkedInvoice(cn);
+                        const orderNo = cn.passengerInvoiceNumber || linkedInv?.invoiceNumber || cn.reason || '—';
+                        const isChecked = selectedIds.includes(cn._id);
+                        return (
+                          <tr
+                            key={cn._id}
+                            onClick={() => setSelectedNote(cn)}
+                            className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition cursor-pointer"
+                          >
+                            <td className="p-4" onClick={(e) => e.stopPropagation()}>
+                              <input
+                                type="checkbox"
+                                checked={isChecked}
+                                onChange={(e) =>
+                                  setSelectedIds((prev) =>
+                                    e.target.checked ? [...prev, cn._id] : prev.filter((id) => id !== cn._id)
+                                  )
+                                }
+                                className="rounded border-slate-300 cursor-pointer"
+                              />
+                            </td>
+                            <td className="p-4 font-bold text-slate-900 dark:text-slate-100 whitespace-nowrap">{cn.issueDate}</td>
+                            <td className="p-4 font-mono font-bold text-indigo-600 dark:text-indigo-400 whitespace-nowrap">{cn.creditNoteNumber}</td>
+                            <td className="p-4 font-mono text-slate-700 dark:text-slate-200 whitespace-nowrap">{orderNo}</td>
+                            <td className="p-4">
+                              <div className="font-semibold text-slate-900 dark:text-slate-100">{getCustomerName(cn.customerId)}</div>
+                              <div className="text-[10px] font-mono text-slate-400">{cn.customerId}</div>
+                            </td>
+                            <td className="p-4 text-right font-mono font-bold text-slate-900 dark:text-slate-100 whitespace-nowrap">
+                              {cn.currency} {Number(cn.amount).toLocaleString()}
+                            </td>
+                            <td className="p-4 text-right font-mono font-bold text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
+                              {cn.currency} {Number(cn.remainingAmount ?? cn.amount).toLocaleString()}
+                            </td>
+                            <td className="p-4 text-center">
+                              <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold ${
+                                cn.status === 'DRAFT'
+                                  ? 'bg-amber-100 dark:bg-amber-500/20 text-amber-700 dark:text-amber-300'
+                                  : cn.status === 'REFUNDED'
+                                  ? 'bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300'
+                                  : 'bg-indigo-100 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-400'
+                              }`}>
+                                {cn.status || 'DRAFT'}
+                              </span>
+                            </td>
+                            <td className="p-4 text-right" onClick={(e) => e.stopPropagation()}>
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteCreditNote(cn)}
+                                className="p-1.5 text-slate-400 hover:text-red-500 hover:bg-red-500/10 rounded-lg transition cursor-pointer"
+                                title="Delete Credit Note"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      })
+                    )}
+                  </tbody>
+                </table>
+              </div>
             </div>
           )}
         </main>
