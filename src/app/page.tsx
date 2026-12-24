@@ -216,7 +216,7 @@ export default function DashboardPage() {
       setLoading(true);
     }
 
-    const res = await fetchApi(url);
+    const res = await fetchApi(url, { cache: 'no-store' });
 
     if (res.success) {
       setMetrics(res.data);

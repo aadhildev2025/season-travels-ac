@@ -158,7 +158,14 @@ export async function GET(req: NextRequest) {
         invItems.forEach((it: any) => {
           const qty = Number(it.quantity) || 1;
           const lineAmt = Number(it.total ?? it.unitPrice ?? it.rate ?? 0) * (it.total !== undefined ? 1 : qty);
-          const rawTitle = String(it.passengerName || it.airlineName || it.description || '').trim();
+          const rawTitle = String(
+            it.airlineName ||
+              it.itemName ||
+              it.title ||
+              (it.passengerName && it.passengerName !== 'Passenger' ? it.passengerName : '') ||
+              it.description ||
+              ''
+          ).trim();
           const explicitCode = String(it.airlineCode || '').trim().toUpperCase();
           const firstToken = rawTitle.split(/\s+/)[0]?.toUpperCase() || '';
           const hasCodeInTitle = /^[A-Z]{2}$/.test(firstToken) && !nonAirlineWords.has(firstToken);

@@ -155,7 +155,7 @@ export async function fetchApi<T = any>(
 
   // Check cache for GET requests
   const now = Date.now();
-  if (method === 'GET') {
+  if (method === 'GET' && options.cache !== 'no-store') {
     let cached = apiCache.get(url);
     if (!cached) {
       const storageEntry = getStorageCache(url);
@@ -271,13 +271,13 @@ async function executeRequest(url: string, options: RequestInit, method: string)
       return { success: false, error: error.message || 'Network request failed' };
     } finally {
       if (timeoutId) clearTimeout(timeoutId);
-      if (method === 'GET') {
+      if (method === 'GET' && options.cache !== 'no-store') {
         inFlightRequests.delete(url);
       }
     }
   })();
 
-  if (method === 'GET') {
+  if (method === 'GET' && options.cache !== 'no-store') {
     inFlightRequests.set(url, requestPromise);
   }
 
