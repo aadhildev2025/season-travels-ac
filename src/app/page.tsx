@@ -574,22 +574,15 @@ export default function DashboardPage() {
                         <span className="text-[11px] font-semibold text-sky-600 dark:text-sky-400 whitespace-nowrap">
                           Total: <span className="font-mono font-bold">{totalTicketSelling}</span>
                         </span>
-                        <div className="inline-flex rounded-lg bg-slate-100 dark:bg-slate-900 p-0.5 border border-slate-200 dark:border-slate-800 text-[10px] font-bold">
-                          {(['WEEK', 'MONTH', 'YEAR'] as const).map((p) => (
-                            <button
-                              key={p}
-                              type="button"
-                              onClick={() => setTicketPeriod(p)}
-                              className={`px-2 py-0.5 rounded-md transition cursor-pointer ${
-                                ticketPeriod === p
-                                  ? 'bg-sky-500 text-white shadow-sm'
-                                  : 'text-slate-500 hover:text-slate-800 dark:hover:text-white'
-                              }`}
-                            >
-                              {p === 'WEEK' ? 'Week' : p === 'MONTH' ? 'Month' : 'Year'}
-                            </button>
-                          ))}
-                        </div>
+                        <select
+                          value={ticketPeriod}
+                          onChange={(e) => setTicketPeriod(e.target.value as 'WEEK' | 'MONTH' | 'YEAR')}
+                          className="bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-2.5 py-1 text-[11px] font-semibold text-slate-700 dark:text-slate-200 focus:outline-none focus:border-sky-500 cursor-pointer"
+                        >
+                          <option value="WEEK">This Week</option>
+                          <option value="MONTH">This Month</option>
+                          <option value="YEAR">This Year</option>
+                        </select>
                       </div>
                     </div>
 
@@ -600,30 +593,23 @@ export default function DashboardPage() {
                         displayTickets.map((t: any) => {
                           const logoSrc =
                             t.logoUrl || (/^[A-Z]{2}$/.test(String(t.label || '')) ? getAirlineLogoUrl(t.label) : '');
-                          const airlineName = findAirlineByIata(t.label)?.name || t.label;
                           return (
                             <div
                               key={t.label}
                               className="px-2.5 py-1.5 bg-slate-50 dark:bg-slate-950/60 rounded-lg border border-slate-200 dark:border-slate-800 flex justify-between items-center text-xs"
                             >
                               <div className="flex items-center gap-2 min-w-0">
-                                {logoSrc ? (
-                                  <>
-                                    <img
-                                      src={logoSrc}
-                                      alt={airlineName}
-                                      title={airlineName}
-                                      className="w-5 h-5 rounded object-contain bg-white border border-slate-200 dark:border-slate-700 p-0.5 shrink-0"
-                                    />
-                                    <span className="font-semibold text-slate-800 dark:text-slate-200 truncate">
-                                      {airlineName}
-                                    </span>
-                                  </>
-                                ) : (
-                                  <span className="px-2 py-0.5 rounded bg-sky-100 dark:bg-sky-500/20 text-sky-700 dark:text-sky-300 font-mono font-bold text-[10px]">
-                                    {airlineName}
-                                  </span>
+                                {logoSrc && (
+                                  <img
+                                    src={logoSrc}
+                                    alt={t.label}
+                                    title={t.label}
+                                    className="w-5 h-5 rounded object-contain bg-white border border-slate-200 dark:border-slate-700 p-0.5 shrink-0"
+                                  />
                                 )}
+                                <span className="font-mono font-bold text-slate-800 dark:text-slate-200">
+                                  {t.label}
+                                </span>
                               </div>
                               <span className="font-mono font-bold text-slate-900 dark:text-slate-100 text-xs shrink-0 ml-2">
                                 {t.count}
@@ -664,30 +650,23 @@ export default function DashboardPage() {
                             {displayTickets.map((t: any) => {
                               const logoSrc =
                                 t.logoUrl || (/^[A-Z]{2}$/.test(String(t.label || '')) ? getAirlineLogoUrl(t.label) : '');
-                              const airlineName = findAirlineByIata(t.label)?.name || t.label;
                               return (
                                 <div
                                   key={t.label}
                                   className="px-2.5 py-2 bg-slate-50 dark:bg-slate-950/60 rounded-xl border border-slate-200 dark:border-slate-800 flex justify-between items-center text-xs"
                                 >
                                   <div className="flex items-center gap-2 min-w-0">
-                                    {logoSrc ? (
-                                      <>
-                                        <img
-                                          src={logoSrc}
-                                          alt={airlineName}
-                                          title={airlineName}
-                                          className="w-6 h-6 rounded-md object-contain bg-white border border-slate-200 dark:border-slate-700 p-0.5 shrink-0"
-                                        />
-                                        <span className="font-semibold text-slate-800 dark:text-slate-200 truncate">
-                                          {airlineName}
-                                        </span>
-                                      </>
-                                    ) : (
-                                      <span className="px-2 py-0.5 rounded bg-sky-100 dark:bg-sky-500/20 text-sky-700 dark:text-sky-300 font-mono font-bold text-[11px]">
-                                        {airlineName}
-                                      </span>
+                                    {logoSrc && (
+                                      <img
+                                        src={logoSrc}
+                                        alt={t.label}
+                                        title={t.label}
+                                        className="w-6 h-6 rounded-md object-contain bg-white border border-slate-200 dark:border-slate-700 p-0.5 shrink-0"
+                                      />
                                     )}
+                                    <span className="font-mono font-bold text-slate-800 dark:text-slate-200">
+                                      {t.label}
+                                    </span>
                                   </div>
                                   <span className="font-mono font-bold text-slate-900 dark:text-slate-100 text-xs shrink-0 ml-2">
                                     {t.count}
