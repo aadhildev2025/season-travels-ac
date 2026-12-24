@@ -1092,7 +1092,16 @@ export default function CreditNotesPage() {
                       <Edit className="w-3.5 h-3.5 text-indigo-500" />
                       <span>Edit</span>
                     </button>
-                    {selectedNote.status === 'REFUNDED' ? (
+                    <button
+                      type="button"
+                      onClick={() => handleRefundCreditNote(selectedNote)}
+                      disabled={refunding || selectedNote.status === 'REFUNDED' || Number(selectedNote.remainingAmount ?? selectedNote.amount) === 0}
+                      className="px-2.5 py-1.5 border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/50 hover:bg-emerald-100 text-emerald-700 dark:text-emerald-300 rounded-xl text-[11px] font-semibold flex items-center space-x-1 cursor-pointer transition disabled:opacity-50"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" />
+                      <span>{refunding && selectedNote.status !== 'REFUNDED' ? 'Refunding...' : 'Refund'}</span>
+                    </button>
+                    {selectedNote.status === 'REFUNDED' && (
                       <button
                         type="button"
                         onClick={() => handleUndoRefundCreditNote(selectedNote)}
@@ -1101,16 +1110,6 @@ export default function CreditNotesPage() {
                       >
                         <Undo2 className="w-3.5 h-3.5" />
                         <span>{refunding ? 'Undoing...' : 'Undo Refund'}</span>
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => handleRefundCreditNote(selectedNote)}
-                        disabled={refunding || Number(selectedNote.remainingAmount ?? selectedNote.amount) === 0}
-                        className="px-2.5 py-1.5 border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/50 hover:bg-emerald-100 text-emerald-700 dark:text-emerald-300 rounded-xl text-[11px] font-semibold flex items-center space-x-1 cursor-pointer transition disabled:opacity-50"
-                      >
-                        <RotateCcw className="w-3.5 h-3.5" />
-                        <span>{refunding ? 'Refunding...' : 'Refund'}</span>
                       </button>
                     )}
                     <button

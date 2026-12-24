@@ -82,16 +82,35 @@ export async function GET(req: NextRequest) {
       const todayInvoices = invoices.filter(i => i.invoiceDate === todayStr);
       const monthInvoices = invoices.filter(i => i.invoiceDate >= monthStartStr);
 
-      const todayRefunds = refundNotes
-        .filter((r: any) => r.refundDate === todayStr)
-        .reduce((acc, r: any) => acc + (Number(r.netRefundAmount ?? r.refundAmount) || 0), 0);
-      const monthRefunds = refundNotes
-        .filter((r: any) => (r.refundDate || '') >= monthStartStr)
-        .reduce((acc, r: any) => acc + (Number(r.netRefundAmount ?? r.refundAmount) || 0), 0);
-      const totalRefunds = refundNotes.reduce(
-        (acc, r: any) => acc + (Number(r.netRefundAmount ?? r.refundAmount) || 0),
-        0
-      );
+      const cnRefundInBase = (cn: any) => {
+        const refAmt =
+          Number(cn.refundedAmount) ||
+          (cn.status === 'REFUNDED' ? Math.max(0, (Number(cn.amount) || 0) - (Number(cn.usedAmount) || 0)) : 0);
+        if (!refAmt) return 0;
+        if (cn.currency === baseCurrency) return refAmt;
+        return Math.round(refAmt * (Number(cn.exchangeRate) || 1) * 100) / 100;
+      };
+
+      const todayRefunds =
+        refundNotes
+          .filter((r: any) => r.refundDate === todayStr)
+          .reduce((acc, r: any) => acc + (Number(r.netRefundAmount ?? r.refundAmount) || 0), 0) +
+        creditNotes
+          .filter((cn: any) => (cn.refundDate || cn.issueDate) === todayStr)
+          .reduce((acc, cn: any) => acc + cnRefundInBase(cn), 0);
+      const monthRefunds =
+        refundNotes
+          .filter((r: any) => (r.refundDate || '') >= monthStartStr)
+          .reduce((acc, r: any) => acc + (Number(r.netRefundAmount ?? r.refundAmount) || 0), 0) +
+        creditNotes
+          .filter((cn: any) => (cn.refundDate || cn.issueDate || '') >= monthStartStr)
+          .reduce((acc, cn: any) => acc + cnRefundInBase(cn), 0);
+      const totalRefunds =
+        refundNotes.reduce(
+          (acc, r: any) => acc + (Number(r.netRefundAmount ?? r.refundAmount) || 0),
+          0
+        ) +
+        creditNotes.reduce((acc, cn: any) => acc + cnRefundInBase(cn), 0);
 
       const invInBase = (i: any, field: 'totalAmount' | 'outstandingAmount' | 'paidAmount') => {
         if (!i) return 0;
