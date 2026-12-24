@@ -7,6 +7,7 @@ import { Header } from '@/components/layout/Header';
 import { Sidebar } from '@/components/layout/Sidebar';
 import { CountryFlag } from '@/components/ui/CountryFlag';
 import { fetchApi, getCachedData, hasCachedApiData } from '@/lib/client-api';
+import { getAirlineLogoUrl } from '@/lib/countries';
 import { exportToExcel } from '@/lib/excel-export';
 import {
   DollarSign,
@@ -465,14 +466,13 @@ export default function DashboardPage() {
                       : Array.isArray(metrics?.recentInvoices)
                       ? metrics.recentInvoices
                       : [];
-                  const ticketMap = new Map<string, { label: string; count: number; amount: number }>();
+                  const ticketMap = new Map<string, { label: string; count: number; logoUrl: string }>();
                   const nonAirlineWords = new Set(['TO', 'IN', 'ON', 'AT', 'BY', 'OF', 'OR', 'NO', 'ID', 'KG', 'AD', 'CH']);
                   sourceInvoices.forEach((inv: any) => {
                     let lastAirline = '';
                     const invItems = Array.isArray(inv.items) ? inv.items : [];
                     invItems.forEach((it: any) => {
                       const qty = Number(it.quantity) || 1;
-                      const lineAmt = Number(it.total ?? it.unitPrice ?? it.rate ?? 0) * (it.total !== undefined ? 1 : qty);
                       const rawTitle = String(
                         it.airlineName ||
                           it.itemName ||
@@ -506,12 +506,16 @@ export default function DashboardPage() {
                         key = rawTitle ? rawTitle.split('\n')[0].slice(0, 24).toUpperCase() : 'ITEM';
                       }
 
+                      const itemLogo =
+                        String(it.imageUrl || it.logoUrl || '').trim() ||
+                        (detectedCode ? getAirlineLogoUrl(detectedCode) : /^[A-Z]{2}$/.test(key) ? getAirlineLogoUrl(key) : '');
+
                       const existing = ticketMap.get(key);
                       if (existing) {
                         existing.count += qty;
-                        existing.amount += lineAmt;
+                        if (!existing.logoUrl && itemLogo) existing.logoUrl = itemLogo;
                       } else {
-                        ticketMap.set(key, { label: key, count: qty, amount: lineAmt });
+                        ticketMap.set(key, { label: key, count: qty, logoUrl: itemLogo });
                       }
                     });
                   });
@@ -524,24 +528,32 @@ export default function DashboardPage() {
                       <div className="text-xs text-slate-400 italic py-4">No ticket sales recorded for this company.</div>
                     );
                   }
-                  return displayTickets.map((t: any) => (
-                    <div
-                      key={t.label}
-                      className="p-3 bg-slate-50 dark:bg-slate-950/60 rounded-xl border border-slate-200 dark:border-slate-800 flex justify-between items-center text-xs"
-                    >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <span className="px-2.5 py-1 rounded-lg bg-sky-100 dark:bg-sky-500/20 text-sky-700 dark:text-sky-300 font-mono font-bold text-xs">
-                          {t.label}
-                        </span>
+                  return displayTickets.map((t: any) => {
+                    const logoSrc =
+                      t.logoUrl || (/^[A-Z]{2}$/.test(String(t.label || '')) ? getAirlineLogoUrl(t.label) : '');
+                    return (
+                      <div
+                        key={t.label}
+                        className="p-3 bg-slate-50 dark:bg-slate-950/60 rounded-xl border border-slate-200 dark:border-slate-800 flex justify-between items-center text-xs"
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          {logoSrc && (
+                            <img
+                              src={logoSrc}
+                              alt={t.label}
+                              className="w-7 h-7 rounded-lg object-contain bg-white border border-slate-200 dark:border-slate-700 p-0.5 shrink-0"
+                            />
+                          )}
+                          <span className="px-2.5 py-1 rounded-lg bg-sky-100 dark:bg-sky-500/20 text-sky-700 dark:text-sky-300 font-mono font-bold text-xs">
+                            {t.label}
+                          </span>
+                        </div>
                         <span className="font-mono font-bold text-slate-900 dark:text-slate-100 text-sm">
                           {t.count}
                         </span>
                       </div>
-                      <div className="text-right font-mono font-semibold text-slate-600 dark:text-slate-300">
-                        {metrics?.currency || selectedCompany?.defaultCurrency || 'SEK'} {Number(t.amount || 0).toLocaleString()}
-                      </div>
-                    </div>
-                  ));
+                    );
+                  });
                 })()}
               </div>
             </div>
