@@ -57,6 +57,7 @@ export default function DashboardPage() {
     }
     return null;
   });
+  const [companyInvoices, setCompanyInvoices] = useState<any[]>([]);
   const [iePeriod, setIePeriod] = useState<'THIS_FY' | 'PREV_FY' | 'LAST_12' | 'LAST_6'>('THIS_FY');
   const [ieBasis, setIeBasis] = useState<'ACCRUAL' | 'CASH'>('ACCRUAL');
   const [expPeriod, setExpPeriod] = useState<'THIS_FY' | 'THIS_Q' | 'THIS_M' | 'PREV_FY' | 'PREV_Q' | 'PREV_M' | 'LAST_6' | 'LAST_12'>('THIS_FY');
@@ -211,15 +212,21 @@ export default function DashboardPage() {
 
   const loadDashboardData = async () => {
     const url = getDashboardUrl();
-    if (!url) return;
+    if (!url || !selectedCompany?._id) return;
     if (!hasCachedApiData(url)) {
       setLoading(true);
     }
 
-    const res = await fetchApi(url, { cache: 'no-store' });
+    const [res, invRes] = await Promise.all([
+      fetchApi(url, { cache: 'no-store' }),
+      fetchApi(`/api/invoices?companyId=${selectedCompany._id}`, { cache: 'no-store' }),
+    ]);
 
     if (res.success) {
       setMetrics(res.data);
+    }
+    if (invRes.success && Array.isArray(invRes.data)) {
+      setCompanyInvoices(invRes.data);
     }
     setLoading(false);
   };
@@ -451,10 +458,73 @@ export default function DashboardPage() {
                 Top Selling Tickets
               </h2>
               <div className="space-y-2.5 max-h-64 overflow-y-auto">
-                {(metrics?.topSellingTickets || []).length === 0 ? (
-                  <div className="text-xs text-slate-400 italic py-4">No ticket sales recorded for this company.</div>
-                ) : (
-                  (metrics.topSellingTickets || []).map((t: any) => (
+                {(() => {
+                  const sourceInvoices =
+                    companyInvoices.length > 0
+                      ? companyInvoices
+                      : Array.isArray(metrics?.recentInvoices)
+                      ? metrics.recentInvoices
+                      : [];
+                  const ticketMap = new Map<string, { label: string; count: number; amount: number }>();
+                  const nonAirlineWords = new Set(['TO', 'IN', 'ON', 'AT', 'BY', 'OF', 'OR', 'NO', 'ID', 'KG', 'AD', 'CH']);
+                  sourceInvoices.forEach((inv: any) => {
+                    let lastAirline = '';
+                    const invItems = Array.isArray(inv.items) ? inv.items : [];
+                    invItems.forEach((it: any) => {
+                      const qty = Number(it.quantity) || 1;
+                      const lineAmt = Number(it.total ?? it.unitPrice ?? it.rate ?? 0) * (it.total !== undefined ? 1 : qty);
+                      const rawTitle = String(
+                        it.airlineName ||
+                          it.itemName ||
+                          it.title ||
+                          (it.passengerName && it.passengerName !== 'Passenger' ? it.passengerName : '') ||
+                          it.description ||
+                          ''
+                      ).trim();
+                      const explicitCode = String(it.airlineCode || '').trim().toUpperCase();
+                      const firstToken = rawTitle.split(/\s+/)[0]?.toUpperCase() || '';
+                      const hasCodeInTitle = /^[A-Z]{2}$/.test(firstToken) && !nonAirlineWords.has(firstToken);
+                      const detectedCode =
+                        explicitCode && /^[A-Z0-9]{2}$/.test(explicitCode)
+                          ? explicitCode
+                          : hasCodeInTitle
+                          ? firstToken
+                          : '';
+
+                      let key = '';
+                      if (detectedCode) {
+                        lastAirline = detectedCode;
+                        key = detectedCode;
+                      } else if (
+                        lastAirline &&
+                        /^(child|infant|infad|inf|chd|adult|adl|pax|passenger|baggage)/i.test(rawTitle)
+                      ) {
+                        key = lastAirline;
+                      } else if (lastAirline && !rawTitle) {
+                        key = lastAirline;
+                      } else {
+                        key = rawTitle ? rawTitle.split('\n')[0].slice(0, 24).toUpperCase() : 'ITEM';
+                      }
+
+                      const existing = ticketMap.get(key);
+                      if (existing) {
+                        existing.count += qty;
+                        existing.amount += lineAmt;
+                      } else {
+                        ticketMap.set(key, { label: key, count: qty, amount: lineAmt });
+                      }
+                    });
+                  });
+                  const computedTickets = Array.from(ticketMap.values()).sort((a, b) => b.count - a.count);
+                  const displayTickets =
+                    computedTickets.length > 0 ? computedTickets : metrics?.topSellingTickets || [];
+
+                  if (displayTickets.length === 0) {
+                    return (
+                      <div className="text-xs text-slate-400 italic py-4">No ticket sales recorded for this company.</div>
+                    );
+                  }
+                  return displayTickets.map((t: any) => (
                     <div
                       key={t.label}
                       className="p-3 bg-slate-50 dark:bg-slate-950/60 rounded-xl border border-slate-200 dark:border-slate-800 flex justify-between items-center text-xs"
@@ -468,11 +538,11 @@ export default function DashboardPage() {
                         </span>
                       </div>
                       <div className="text-right font-mono font-semibold text-slate-600 dark:text-slate-300">
-                        {metrics?.currency || 'SEK'} {Number(t.amount || 0).toLocaleString()}
+                        {metrics?.currency || selectedCompany?.defaultCurrency || 'SEK'} {Number(t.amount || 0).toLocaleString()}
                       </div>
                     </div>
-                  ))
-                )}
+                  ));
+                })()}
               </div>
             </div>
           </div>
