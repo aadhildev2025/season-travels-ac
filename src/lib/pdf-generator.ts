@@ -2126,12 +2126,21 @@ export async function generateCreditNotePDF(
 
   const tableStartY = Math.max(leftY + 6, rightY + 6, 94);
   const rawItems = Array.isArray(creditNote.items) ? creditNote.items : [];
+  const itemMeta: Array<{ title: string; desc: string }> =
+    rawItems.length > 0
+      ? rawItems.map((it: any) => {
+          const title = String(it.title || '').trim();
+          const rawDesc = String(it.description || '').trim();
+          const desc = rawDesc && rawDesc !== title ? rawDesc : '';
+          return { title: title || rawDesc || '-', desc };
+        })
+      : [{ title: String(creditNote.reason || 'Credit Note'), desc: '' }];
+
   const tableBody =
     rawItems.length > 0
       ? rawItems.map((it: any, idx: number) => {
-          const title = String(it.title || '').trim();
-          const desc = String(it.description || '').trim();
-          const label = title && desc && title !== desc ? `${title}\n${desc}` : title || desc || '-';
+          const meta = itemMeta[idx];
+          const label = meta.desc ? `${meta.title}\n${meta.desc}` : meta.title;
           const qty = Number(it.quantity) || 1;
           const rate = Number(it.rate ?? it.amount) || 0;
           const amt = Number(it.amount) || qty * rate;
@@ -2181,6 +2190,32 @@ export async function generateCreditNotePDF(
     didParseCell: (data: any) => {
       if (data.section === 'head' && data.column.index >= 2) {
         data.cell.styles.halign = 'right';
+      }
+      if (data.section === 'body' && data.column.index === 1) {
+        data.cell.text = [''];
+      }
+    },
+    didDrawCell: (data: any) => {
+      if (data.section === 'body' && data.column.index === 1) {
+        const meta = itemMeta[data.row.index];
+        if (!meta) return;
+        const maxWidth = Math.max(20, data.cell.width - 6);
+        let y = data.cell.y + 6.2;
+        if (meta.title) {
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(8.5);
+          doc.setTextColor(15, 23, 42);
+          const titleLines = doc.splitTextToSize(meta.title, maxWidth);
+          doc.text(titleLines, data.cell.x + 3, y);
+          y += titleLines.length * 4;
+        }
+        if (meta.desc) {
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(8.5);
+          doc.setTextColor(51, 65, 85);
+          const descLines = doc.splitTextToSize(meta.desc, maxWidth);
+          doc.text(descLines, data.cell.x + 3, y);
+        }
       }
     },
   });
