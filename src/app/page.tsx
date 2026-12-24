@@ -61,6 +61,15 @@ export default function DashboardPage() {
   });
   const [companyInvoices, setCompanyInvoices] = useState<any[]>([]);
   const [ticketsExpanded, setTicketsExpanded] = useState(false);
+
+  useEffect(() => {
+    if (!ticketsExpanded) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [ticketsExpanded]);
   const [iePeriod, setIePeriod] = useState<'THIS_FY' | 'PREV_FY' | 'LAST_12' | 'LAST_6'>('THIS_FY');
   const [ieBasis, setIeBasis] = useState<'ACCRUAL' | 'CASH'>('ACCRUAL');
   const [expPeriod, setExpPeriod] = useState<'THIS_FY' | 'THIS_Q' | 'THIS_M' | 'PREV_FY' | 'PREV_Q' | 'PREV_M' | 'LAST_6' | 'LAST_12'>('THIS_FY');
@@ -572,9 +581,15 @@ export default function DashboardPage() {
                       })}
 
                       {ticketsExpanded && (
-                        <div className="fixed inset-0 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4 z-50">
-                          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-xs max-h-[80vh] flex flex-col shadow-2xl overflow-hidden">
-                            <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                        <div
+                          onClick={() => setTicketsExpanded(false)}
+                          className="fixed inset-0 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4 z-50"
+                        >
+                          <div
+                            onClick={(e) => e.stopPropagation()}
+                            className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-xs max-h-[75vh] flex flex-col shadow-2xl overflow-hidden"
+                          >
+                            <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between shrink-0">
                               <h3 className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider">
                                 Top Selling Tickets ({displayTickets.length})
                               </h3>
@@ -586,7 +601,7 @@ export default function DashboardPage() {
                                 <X className="w-4 h-4" />
                               </button>
                             </div>
-                            <div className="p-3 overflow-y-auto space-y-2">
+                            <div className="p-3 flex-1 min-h-0 overflow-y-auto overscroll-contain space-y-2">
                               {displayTickets.map((t: any) => {
                                 const logoSrc =
                                   t.logoUrl || (/^[A-Z]{2}$/.test(String(t.label || '')) ? getAirlineLogoUrl(t.label) : '');
