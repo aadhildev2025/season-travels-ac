@@ -454,22 +454,79 @@ export default function DashboardPage() {
                 {(metrics?.recentInvoices || []).length === 0 ? (
                   <div className="text-xs text-slate-400 italic py-4">No recent invoices for this company.</div>
                 ) : (
-                  (metrics.recentInvoices || []).map((inv: any) => (
-                    <div key={inv._id} className="p-3 bg-slate-50 dark:bg-slate-950/60 rounded-xl border border-slate-200 dark:border-slate-800 flex justify-between items-center text-xs">
-                      <div>
-                        <div className="font-bold text-sky-600 dark:text-sky-400">{inv.invoiceNumber}</div>
-                        <div className="text-[10px] text-slate-500 dark:text-slate-400">{inv.invoiceDate}</div>
+                  (metrics.recentInvoices || []).map((inv: any) => {
+                    const itemGroups: { label: string; count: number }[] = [];
+                    const groupMap = new Map<string, number>();
+                    let lastAirline = '';
+                    const nonAirlineWords = new Set(['TO', 'IN', 'ON', 'AT', 'BY', 'OF', 'OR', 'NO', 'ID', 'KG', 'AD', 'CH']);
+                    const itemsList = Array.isArray(inv.items) ? inv.items : [];
+                    itemsList.forEach((it: any) => {
+                      const qty = Number(it.quantity) || 1;
+                      const rawTitle = String(it.passengerName || it.airlineName || it.description || '').trim();
+                      const explicitCode = String(it.airlineCode || '').trim().toUpperCase();
+                      const firstToken = rawTitle.split(/\s+/)[0]?.toUpperCase() || '';
+                      const hasCodeInTitle = /^[A-Z]{2}$/.test(firstToken) && !nonAirlineWords.has(firstToken);
+                      const detectedCode = explicitCode && /^[A-Z0-9]{2}$/.test(explicitCode)
+                        ? explicitCode
+                        : hasCodeInTitle
+                        ? firstToken
+                        : '';
+
+                      let groupKey = '';
+                      if (detectedCode) {
+                        lastAirline = detectedCode;
+                        groupKey = detectedCode;
+                      } else if (
+                        lastAirline &&
+                        /^(child|infant|infad|inf|chd|adult|adl|pax|passenger|baggage)/i.test(rawTitle)
+                      ) {
+                        groupKey = lastAirline;
+                      } else if (lastAirline && !rawTitle) {
+                        groupKey = lastAirline;
+                      } else {
+                        groupKey = rawTitle ? rawTitle.split('\n')[0].slice(0, 18).toUpperCase() : 'ITEM';
+                      }
+
+                      if (!groupMap.has(groupKey)) {
+                        groupMap.set(groupKey, qty);
+                        itemGroups.push({ label: groupKey, count: qty });
+                      } else {
+                        groupMap.set(groupKey, (groupMap.get(groupKey) || 0) + qty);
+                      }
+                    });
+                    itemGroups.forEach((g) => {
+                      g.count = groupMap.get(g.label) || g.count;
+                    });
+
+                    return (
+                      <div key={inv._id} className="p-3 bg-slate-50 dark:bg-slate-950/60 rounded-xl border border-slate-200 dark:border-slate-800 flex justify-between items-center gap-2 text-xs">
+                        <div className="min-w-0">
+                          <div className="font-bold text-sky-600 dark:text-sky-400">{inv.invoiceNumber}</div>
+                          <div className="text-[10px] text-slate-500 dark:text-slate-400">{inv.invoiceDate}</div>
+                          {itemGroups.length > 0 && (
+                            <div className="flex flex-wrap gap-1 mt-1.5">
+                              {itemGroups.map((g) => (
+                                <span
+                                  key={g.label}
+                                  className="px-1.5 py-0.5 rounded bg-sky-100 dark:bg-sky-500/20 text-sky-700 dark:text-sky-300 font-mono text-[10px] font-bold"
+                                >
+                                  {g.count} {g.label}
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                        <div className="text-right shrink-0">
+                          <div className="font-semibold text-slate-900 dark:text-slate-100">{inv.currency} {inv.totalAmount.toLocaleString()}</div>
+                          <span className={`text-[10px] font-mono px-2 py-0.5 rounded font-bold ${
+                            inv.paymentStatus === 'PAID' ? 'bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400' : 'bg-amber-100 dark:bg-amber-500/20 text-amber-700 dark:text-amber-400'
+                          }`}>
+                            {inv.paymentStatus}
+                          </span>
+                        </div>
                       </div>
-                      <div className="text-right">
-                        <div className="font-semibold text-slate-900 dark:text-slate-100">{inv.currency} {inv.totalAmount.toLocaleString()}</div>
-                        <span className={`text-[10px] font-mono px-2 py-0.5 rounded font-bold ${
-                          inv.paymentStatus === 'PAID' ? 'bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400' : 'bg-amber-100 dark:bg-amber-500/20 text-amber-700 dark:text-amber-400'
-                        }`}>
-                          {inv.paymentStatus}
-                        </span>
-                      </div>
-                    </div>
-                  ))
+                    );
+                  })
                 )}
               </div>
             </div>
