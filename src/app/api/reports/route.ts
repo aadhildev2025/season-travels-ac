@@ -340,22 +340,198 @@ export async function GET(req: NextRequest) {
     }
 
     // 2. PROFIT & LOSS REPORT (Section 37)
+    const inDateRange = (rawDate: any) => {
+      if (!startDate && !endDate) return true;
+      const d = String(rawDate || '').slice(0, 10);
+      if (!d) return true;
+      if (startDate && d < startDate) return false;
+      if (endDate && d > endDate) return false;
+      return true;
+    };
+
+    const invBaseAmt = (inv: any, field: 'totalAmount' | 'paidAmount' | 'outstandingAmount' | 'taxAmount' = 'totalAmount') => {
+      if (field === 'totalAmount' && Number(inv.baseTotalAmount) > 0) return Number(inv.baseTotalAmount);
+      if (field === 'paidAmount' && Number(inv.basePaidAmount) > 0) return Number(inv.basePaidAmount);
+      if (field === 'outstandingAmount' && Number(inv.baseOutstandingAmount) > 0) return Number(inv.baseOutstandingAmount);
+      const raw = Number(inv[field]) || 0;
+      const rate = Number(inv.exchangeRate) || 1;
+      return inv.currency && inv.currency !== baseCurrency ? raw * rate : raw;
+    };
+
     if (reportType === 'pnl') {
-      const [invoices, refundNotes, creditNotes, expenses, bills] = await Promise.all([
-        Invoice.find({ ...baseFilter, paymentStatus: { $ne: 'CANCELLED' } }),
-        RefundNote.find({ ...baseFilter, status: { $ne: 'CANCELLED' } }),
-        CreditNote.find({ ...baseFilter, status: { $ne: 'CANCELLED' } }),
-        Expense.find({ ...baseFilter }),
-        Bill.find({ companyId, status: { $ne: 'VOID' } }).select('totalAmount paidAmount vendorName status').lean(),
+      const [allInvoices, allRefundNotes, allCreditNotes, allExpenses, allBills] = await Promise.all([
+        Invoice.find({ ...baseFilter, paymentStatus: { $ne: 'CANCELLED' } }).lean(),
+        RefundNote.find({ ...baseFilter, status: { $ne: 'CANCELLED' } }).lean(),
+        CreditNote.find({ ...baseFilter, status: { $ne: 'CANCELLED' } }).lean(),
+        Expense.find({ ...baseFilter }).lean(),
+        Bill.find({ companyId, status: { $ne: 'VOID' } }).lean(),
       ]);
 
-      const ticketSalesRevenue = invoices.reduce((acc, i) => acc + i.totalAmount, 0);
-      const serviceFeesRevenue = invoices.reduce((acc, i) => acc + i.taxAmount, 0);
+      const invoices = allInvoices.filter((i: any) => inDateRange(i.invoiceDate || i.createdAt));
+      const refundNotes = allRefundNotes.filter((r: any) => inDateRange(r.refundDate || r.createdAt));
+      const creditNotes = allCreditNotes.filter((c: any) => inDateRange(c.refundDate || c.issueDate || c.createdAt));
+      const expenses = allExpenses.filter((e: any) => inDateRange(e.expenseDate || e.date || e.createdAt));
+      const bills = allBills.filter((b: any) => inDateRange(b.billDate || b.createdAt));
+
+      // Categorize Income into AIR TICKETS, HOTELS, REFUND, VISA
+      const airTicketEntries: any[] = [];
+      const hotelEntries: any[] = [];
+      const visaEntries: any[] = [];
+      const refundIncomeEntries: any[] = [];
+
+      let airTicketsTotal = 0;
+      let hotelsTotal = 0;
+      let visaTotal = 0;
+      let refundIncomeTotal = 0;
+
+      invoices.forEach((inv: any) => {
+        const items = Array.isArray(inv.items) ? inv.items : [];
+        const rateConv = inv.currency && inv.currency !== baseCurrency ? Number(inv.exchangeRate) || 1 : 1;
+        let invAirAmt = 0;
+        let hasSplitItems = false;
+
+        items.forEach((it: any) => {
+          const title = String(it.airlineName || it.itemName || it.title || it.description || '').trim();
+          const lineAmt = (Number(it.total ?? (Number(it.unitPrice ?? it.rate ?? 0) * (Number(it.quantity) || 1))) || 0) * rateConv;
+
+          if (/\bhotel\b/i.test(title)) {
+            hasSplitItems = true;
+            hotelsTotal += lineAmt;
+            hotelEntries.push({
+              _id: `${inv._id}-hotel-${hotelEntries.length}`,
+              refNumber: String(inv.invoiceNumber || '').replace(/-/g, ''),
+              date: inv.invoiceDate || '',
+              customerName: inv.customerName || inv.customerId || 'Customer',
+              bookingReference: inv.bookingReference || '-',
+              description: title || 'Hotel',
+              status: inv.paymentStatus || 'UNPAID',
+              amount: lineAmt,
+              totalAmount: Number(inv.totalAmount) || 0,
+              paidAmount: Number(inv.paidAmount) || 0,
+              outstandingAmount: Number(inv.outstandingAmount) || 0,
+              currency: inv.currency || baseCurrency,
+              rawAmount: Number(it.total) || 0,
+              items: [it],
+            });
+          } else if (/\bvisa\b/i.test(title)) {
+            hasSplitItems = true;
+            visaTotal += lineAmt;
+            visaEntries.push({
+              _id: `${inv._id}-visa-${visaEntries.length}`,
+              refNumber: String(inv.invoiceNumber || '').replace(/-/g, ''),
+              date: inv.invoiceDate || '',
+              customerName: inv.customerName || inv.customerId || 'Customer',
+              bookingReference: inv.bookingReference || '-',
+              description: title || 'Visa',
+              status: inv.paymentStatus || 'UNPAID',
+              amount: lineAmt,
+              totalAmount: Number(inv.totalAmount) || 0,
+              paidAmount: Number(inv.paidAmount) || 0,
+              outstandingAmount: Number(inv.outstandingAmount) || 0,
+              currency: inv.currency || baseCurrency,
+              rawAmount: Number(it.total) || 0,
+              items: [it],
+            });
+          } else if (/\brefund\b/i.test(title)) {
+            hasSplitItems = true;
+            refundIncomeTotal += lineAmt;
+            refundIncomeEntries.push({
+              _id: `${inv._id}-refund-${refundIncomeEntries.length}`,
+              refNumber: String(inv.invoiceNumber || '').replace(/-/g, ''),
+              date: inv.invoiceDate || '',
+              customerName: inv.customerName || inv.customerId || 'Customer',
+              bookingReference: inv.bookingReference || '-',
+              description: title || 'Refund',
+              status: inv.paymentStatus || 'UNPAID',
+              amount: lineAmt,
+              totalAmount: Number(inv.totalAmount) || 0,
+              paidAmount: Number(inv.paidAmount) || 0,
+              outstandingAmount: Number(inv.outstandingAmount) || 0,
+              currency: inv.currency || baseCurrency,
+              rawAmount: Number(it.total) || 0,
+              items: [it],
+            });
+          } else {
+            invAirAmt += lineAmt;
+          }
+        });
+
+        const airAmountForInv = hasSplitItems ? invAirAmt : invBaseAmt(inv, 'totalAmount');
+        if (!hasSplitItems || invAirAmt > 0) {
+          airTicketsTotal += airAmountForInv;
+          airTicketEntries.push({
+            _id: String(inv._id),
+            refNumber: String(inv.invoiceNumber || '').replace(/-/g, ''),
+            date: inv.invoiceDate || '',
+            customerName: inv.customerName || inv.customerId || 'Customer',
+            bookingReference: inv.bookingReference || '-',
+            description: items.map((x: any) => x.airlineName || x.itemName || 'Air Ticket').join(', ') || 'Air Ticket',
+            status: inv.paymentStatus || 'UNPAID',
+            amount: airAmountForInv,
+            totalAmount: Number(inv.totalAmount) || 0,
+            paidAmount: Number(inv.paidAmount) || 0,
+            outstandingAmount: Number(inv.outstandingAmount) || 0,
+            currency: inv.currency || baseCurrency,
+            rawAmount: Number(inv.totalAmount) || 0,
+            items,
+          });
+        }
+      });
+
+      // Add Credit Note retained/deducted fees & Refund Note fees into REFUND income
+      creditNotes.forEach((cn: any) => {
+        const usedAmt = Number(cn.usedAmount) || 0;
+        if (usedAmt > 0) {
+          const conv = (Number(cn.exchangeRate) || 1) * usedAmt;
+          refundIncomeTotal += conv;
+          refundIncomeEntries.push({
+            _id: String(cn._id),
+            refNumber: String(cn.creditNoteNumber || '').replace(/-/g, ''),
+            date: cn.refundDate || cn.issueDate || '',
+            customerName: cn.customerName || cn.customerId || 'Customer',
+            bookingReference: cn.bookingReference || cn.invoiceNumber || '-',
+            description: cn.reason || 'Credit Note Deduction / Fee',
+            status: cn.status || 'ISSUED',
+            amount: conv,
+            currency: cn.currency || baseCurrency,
+            rawAmount: usedAmt,
+          });
+        }
+      });
+
+      refundNotes.forEach((rn: any) => {
+        const fee = Number(rn.refundFee) || 0;
+        if (fee > 0) {
+          refundIncomeTotal += fee;
+          refundIncomeEntries.push({
+            _id: String(rn._id),
+            refNumber: String(rn.refundNumber || '').replace(/-/g, ''),
+            date: rn.refundDate || '',
+            customerName: rn.customerName || rn.customerId || 'Customer',
+            bookingReference: rn.bookingReference || '-',
+            description: 'Refund Service Fee',
+            status: rn.status || 'COMPLETED',
+            amount: fee,
+            currency: baseCurrency,
+            rawAmount: fee,
+          });
+        }
+      });
+
+      const incomeCategories = [
+        { key: 'AIR_TICKETS', label: 'AIR TICKETS', amount: airTicketsTotal, count: airTicketEntries.length, entries: airTicketEntries },
+        { key: 'HOTELS', label: 'HOTELS', amount: hotelsTotal, count: hotelEntries.length, entries: hotelEntries },
+        { key: 'REFUND', label: 'REFUND', amount: refundIncomeTotal, count: refundIncomeEntries.length, entries: refundIncomeEntries },
+        { key: 'VISA', label: 'VISA', amount: visaTotal, count: visaEntries.length, entries: visaEntries },
+      ];
+
+      const ticketSalesRevenue = airTicketsTotal;
+      const serviceFeesRevenue = hotelsTotal + refundIncomeTotal + visaTotal;
       const totalRevenue = ticketSalesRevenue + serviceFeesRevenue;
 
       const vendorTicketCost = 0;
       const refundCosts =
-        refundNotes.reduce((acc, r) => acc + (Number(r.netRefundAmount ?? r.refundAmount) || 0), 0) +
+        refundNotes.reduce((acc, r: any) => acc + (Number(r.netRefundAmount ?? r.refundAmount) || 0), 0) +
         creditNotes.reduce((acc, cn: any) => {
           const refAmt =
             Number(cn.refundedAmount) ||
@@ -367,23 +543,65 @@ export async function GET(req: NextRequest) {
       const grossProfit = totalRevenue - totalDirectCosts;
 
       const categoryExpenses: Record<string, number> = {};
+      const vendorDetailsMap = new Map<
+        string,
+        {
+          vendorName: string;
+          vendorId: string;
+          totalAmount: number;
+          paidAmount: number;
+          billCount: number;
+          bills: any[];
+        }
+      >();
       let totalExpenses = 0;
 
-      expenses.forEach(e => {
-        categoryExpenses[e.category] = (categoryExpenses[e.category] || 0) + e.amount;
-        totalExpenses += e.amount;
+      expenses.forEach((e: any) => {
+        const cat = e.category || 'Operating Expense';
+        const amt = Number(e.amount) || 0;
+        categoryExpenses[cat] = (categoryExpenses[cat] || 0) + amt;
+        totalExpenses += amt;
       });
 
-      bills
-        .filter((b: any) => b.status === 'PAID' || Number(b.paidAmount) > 0)
-        .forEach((b: any) => {
-          const cat = `Vendor Bill: ${(b.vendorName || 'Vendor').toUpperCase()}`;
-          const amt = b.status === 'PAID' ? (Number(b.totalAmount) || 0) : (Number(b.paidAmount) || 0);
-          categoryExpenses[cat] = (categoryExpenses[cat] || 0) + amt;
-          totalExpenses += amt;
-        });
+      // All vendors considered as Expenses
+      bills.forEach((b: any) => {
+        const vName = (b.vendorName || 'Vendor').trim();
+        const cat = `Vendor: ${vName}`;
+        const amt = Number(b.totalAmount) || 0;
+        const paid = b.status === 'PAID' ? amt : Number(b.paidAmount) || 0;
+        categoryExpenses[cat] = (categoryExpenses[cat] || 0) + amt;
+        totalExpenses += amt;
 
-      const netProfit = Math.max(0, grossProfit - totalExpenses);
+        const key = vName.toUpperCase();
+        const existing = vendorDetailsMap.get(key) || {
+          vendorName: vName,
+          vendorId: String(b.vendorId || ''),
+          totalAmount: 0,
+          paidAmount: 0,
+          billCount: 0,
+          bills: [] as any[],
+        };
+        existing.totalAmount += amt;
+        existing.paidAmount += paid;
+        existing.billCount += 1;
+        existing.bills.push({
+          _id: String(b._id),
+          billNumber: String(b.billNumber || '').replace(/-/g, ''),
+          orderNumber: String(b.orderNumber || '').replace(/-/g, ''),
+          billDate: b.billDate || '',
+          dueDate: b.dueDate || b.billDate || '',
+          status: b.status || 'OPEN',
+          totalAmount: amt,
+          paidAmount: paid,
+          currency: b.currency || baseCurrency,
+          notes: b.notes || '',
+          items: Array.isArray(b.items) ? b.items : [],
+        });
+        vendorDetailsMap.set(key, existing);
+      });
+
+      const vendorDetails = Array.from(vendorDetailsMap.values()).sort((a, b) => b.totalAmount - a.totalAmount);
+      const netProfit = grossProfit - totalExpenses;
 
       return jsonSuccess({
         currency: baseCurrency,
@@ -391,6 +609,7 @@ export async function GET(req: NextRequest) {
           ticketSales: ticketSalesRevenue,
           serviceFees: serviceFeesRevenue,
           totalRevenue,
+          incomeCategories,
         },
         directCosts: {
           vendorTicketCost,
@@ -400,6 +619,7 @@ export async function GET(req: NextRequest) {
         grossProfit,
         expenses: {
           byCategory: categoryExpenses,
+          vendorDetails,
           totalExpenses,
         },
         netProfit,
@@ -408,29 +628,218 @@ export async function GET(req: NextRequest) {
 
     // 3. SALES BY STAFF REPORT (Section 39)
     if (reportType === 'staff-sales') {
-      const [tickets, invoices, users] = await Promise.all([
-        Ticket.find({ ...baseFilter, status: { $ne: 'CANCELLED' } }),
-        Invoice.find({ ...baseFilter, paymentStatus: { $nin: ['CANCELLED', 'CREDIT'] } }),
-        User.find({}),
+      const [allInvoices, users] = await Promise.all([
+        Invoice.find({ ...baseFilter, paymentStatus: { $nin: ['CANCELLED', 'CREDIT'] } }).lean(),
+        User.find({}).select('name email').lean(),
       ]);
 
-      const userMap = new Map(users.map(u => [u._id.toString(), u.name]));
-      const staffStats: Record<string, { staffName: string; ticketsSold: number; sales: number; vendorCost: number; profit: number }> = {};
-
-      tickets.forEach(tk => {
-        const staffName = userMap.get(tk.createdBy) || 'Staff Member';
-        if (!staffStats[staffName]) {
-          staffStats[staffName] = { staffName, ticketsSold: 0, sales: 0, vendorCost: 0, profit: 0 };
+      const invoices = allInvoices.filter((i: any) => inDateRange(i.invoiceDate || i.createdAt));
+      const userMap = new Map(users.map((u: any) => [String(u._id), u.name || u.email || 'Staff Member']));
+      const staffMap = new Map<
+        string,
+        {
+          staffName: string;
+          invoiceCount: number;
+          ticketsCount: number;
+          totalSales: number;
+          totalProfit: number;
+          invoices: any[];
         }
-        staffStats[staffName].ticketsSold += 1;
-        staffStats[staffName].sales += tk.sellingPrice;
-        staffStats[staffName].vendorCost += tk.vendorCost;
-        staffStats[staffName].profit += tk.profit;
+      >();
+
+      invoices.forEach((inv: any) => {
+        const staffName = String(inv.salesperson || userMap.get(String(inv.createdBy)) || 'Staff Member').trim() || 'Staff Member';
+        const key = staffName.toUpperCase();
+        const items = Array.isArray(inv.items) ? inv.items : [];
+        const ticketsQty = items.reduce((s: number, it: any) => s + (Number(it.quantity) || 1), 0) || 1;
+        const saleAmt = invBaseAmt(inv, 'totalAmount');
+        const profitAmt = Number(inv.profitTotal) > 0 ? Number(inv.profitTotal) : saleAmt - (Number(inv.vendorCostTotal) || 0);
+
+        const existing = staffMap.get(key) || {
+          staffName,
+          invoiceCount: 0,
+          ticketsCount: 0,
+          totalSales: 0,
+          totalProfit: 0,
+          invoices: [],
+        };
+        existing.invoiceCount += 1;
+        existing.ticketsCount += ticketsQty;
+        existing.totalSales += saleAmt;
+        existing.totalProfit += profitAmt;
+        existing.invoices.push({
+          _id: String(inv._id),
+          invoiceNumber: String(inv.invoiceNumber || '').replace(/-/g, ''),
+          invoiceDate: inv.invoiceDate || '',
+          customerName: inv.customerName || inv.customerId || 'Customer',
+          bookingReference: inv.bookingReference || '-',
+          totalAmount: Number(inv.totalAmount) || 0,
+          paidAmount: Number(inv.paidAmount) || 0,
+          outstandingAmount: Number(inv.outstandingAmount) || 0,
+          currency: inv.currency || baseCurrency,
+          paymentStatus: inv.paymentStatus || 'UNPAID',
+          items,
+        });
+        staffMap.set(key, existing);
       });
+
+      const staffSales = Array.from(staffMap.values()).sort((a, b) => b.totalSales - a.totalSales);
 
       return jsonSuccess({
         currency: baseCurrency,
-        staffReport: Object.values(staffStats),
+        staffSales,
+        staffReport: staffSales,
+      });
+    }
+
+    // 4. SALES BY CUSTOMER SUMMARY REPORT
+    if (reportType === 'customer-sales') {
+      const [customers, allInvoices] = await Promise.all([
+        Customer.find({ companyId }).select('customerId displayName fullName email mobile').lean(),
+        Invoice.find({ ...baseFilter, paymentStatus: { $nin: ['CANCELLED', 'CREDIT'] } }).lean(),
+      ]);
+
+      const invoices = allInvoices.filter((i: any) => inDateRange(i.invoiceDate || i.createdAt));
+      const custLookup = new Map<string, any>();
+      customers.forEach((c: any) => {
+        if (c.customerId) custLookup.set(String(c.customerId), c);
+        if (c._id) custLookup.set(String(c._id), c);
+      });
+
+      const custMap = new Map<
+        string,
+        {
+          customerId: string;
+          customerName: string;
+          email: string;
+          mobile: string;
+          invoiceCount: number;
+          totalSales: number;
+          totalPaid: number;
+          balanceDue: number;
+          invoices: any[];
+        }
+      >();
+
+      invoices.forEach((inv: any) => {
+        const custDoc = inv.customerId ? custLookup.get(String(inv.customerId)) : null;
+        const cId = String(custDoc?.customerId || inv.customerId || inv.customerName || 'CUSTOMER');
+        const cName = custDoc?.displayName || custDoc?.fullName || inv.customerName || cId;
+        const saleAmt = invBaseAmt(inv, 'totalAmount');
+        const paidAmt = invBaseAmt(inv, 'paidAmount');
+        const dueAmt = invBaseAmt(inv, 'outstandingAmount');
+
+        const existing = custMap.get(cId) || {
+          customerId: cId,
+          customerName: cName,
+          email: custDoc?.email || inv.customerEmail || '',
+          mobile: custDoc?.mobile || inv.customerMobile || '',
+          invoiceCount: 0,
+          totalSales: 0,
+          totalPaid: 0,
+          balanceDue: 0,
+          invoices: [] as any[],
+        };
+        existing.invoiceCount += 1;
+        existing.totalSales += saleAmt;
+        existing.totalPaid += paidAmt;
+        existing.balanceDue += dueAmt;
+        existing.invoices.push({
+          _id: String(inv._id),
+          invoiceNumber: String(inv.invoiceNumber || '').replace(/-/g, ''),
+          invoiceDate: inv.invoiceDate || '',
+          bookingReference: inv.bookingReference || '-',
+          totalAmount: Number(inv.totalAmount) || 0,
+          paidAmount: Number(inv.paidAmount) || 0,
+          outstandingAmount: Number(inv.outstandingAmount) || 0,
+          currency: inv.currency || baseCurrency,
+          paymentStatus: inv.paymentStatus || 'UNPAID',
+          items: Array.isArray(inv.items) ? inv.items : [],
+        });
+        custMap.set(cId, existing);
+      });
+
+      const customerSales = Array.from(custMap.values()).sort((a, b) => b.totalSales - a.totalSales);
+
+      return jsonSuccess({
+        currency: baseCurrency,
+        customerSales,
+      });
+    }
+
+    // 5. SALES BY ITEM REPORT
+    if (reportType === 'item-sales') {
+      const allInvoices = await Invoice.find({
+        ...baseFilter,
+        paymentStatus: { $nin: ['CANCELLED', 'CREDIT'] },
+      }).lean();
+
+      const invoices = allInvoices.filter((i: any) => inDateRange(i.invoiceDate || i.createdAt));
+      const itemMap = new Map<
+        string,
+        {
+          itemName: string;
+          airlineCode: string;
+          quantitySold: number;
+          invoiceCount: number;
+          totalSales: number;
+          entries: any[];
+          _invIds: Set<string>;
+        }
+      >();
+
+      invoices.forEach((inv: any) => {
+        const items = Array.isArray(inv.items) ? inv.items : [];
+        const rateConv = inv.currency && inv.currency !== baseCurrency ? Number(inv.exchangeRate) || 1 : 1;
+        items.forEach((it: any) => {
+          const itemName = String(it.airlineName || it.itemName || it.title || it.description || 'Item')
+            .split('\n')[0]
+            .trim() || 'Item';
+          const key = itemName.toUpperCase();
+          const qty = Number(it.quantity) || 1;
+          const lineTotal = Number(it.total ?? (Number(it.unitPrice ?? it.rate ?? 0) * qty)) || 0;
+          const unitRate = Number(it.unitPrice ?? it.rate ?? (qty > 0 ? lineTotal / qty : lineTotal)) || 0;
+
+          const existing = itemMap.get(key) || {
+            itemName,
+            airlineCode: String(it.airlineCode || ''),
+            quantitySold: 0,
+            invoiceCount: 0,
+            totalSales: 0,
+            entries: [],
+            _invIds: new Set<string>(),
+          };
+          existing.quantitySold += qty;
+          existing.totalSales += lineTotal * rateConv;
+          existing._invIds.add(String(inv._id));
+          existing.invoiceCount = existing._invIds.size;
+          existing.entries.push({
+            invoiceId: String(inv._id),
+            invoiceNumber: String(inv.invoiceNumber || '').replace(/-/g, ''),
+            invoiceDate: inv.invoiceDate || '',
+            customerName: inv.customerName || inv.customerId || 'Customer',
+            bookingReference: inv.bookingReference || '-',
+            quantity: qty,
+            rate: unitRate,
+            total: lineTotal,
+            totalAmount: Number(inv.totalAmount) || 0,
+            paidAmount: Number(inv.paidAmount) || 0,
+            outstandingAmount: Number(inv.outstandingAmount) || 0,
+            paymentStatus: inv.paymentStatus || 'UNPAID',
+            currency: inv.currency || baseCurrency,
+            items: [it],
+          });
+          itemMap.set(key, existing);
+        });
+      });
+
+      const itemSales = Array.from(itemMap.values())
+        .map(({ _invIds, ...rest }) => rest)
+        .sort((a, b) => b.totalSales - a.totalSales);
+
+      return jsonSuccess({
+        currency: baseCurrency,
+        itemSales,
       });
     }
 

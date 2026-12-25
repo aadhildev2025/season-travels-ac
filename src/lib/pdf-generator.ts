@@ -1890,7 +1890,9 @@ export async function generateReportPDF(reportType: string, reportData: any, com
   doc.line(14, 28, 196, 28);
 
   const titleMap: Record<string, string> = {
-    'staff-sales': 'SALES PERFORMANCE BY STAFF REPORT',
+    'staff-sales': 'SALES BY STAFF REPORT',
+    'customer-sales': 'SALES BY CUSTOMER SUMMARY REPORT',
+    'item-sales': 'SALES BY ITEM REPORT',
     'customer-outstanding': 'CUSTOMER OUTSTANDING BALANCES REPORT',
     'vendor-outstanding': 'VENDOR PAYABLES & LIABILITIES REPORT',
   };
@@ -1909,12 +1911,46 @@ export async function generateReportPDF(reportType: string, reportData: any, com
   doc.text(`Company: ${company?.name}   |   Period: ${fy ? `FY ${fy.yearLabel}` : 'All Financial Years'}   |   Date: ${new Date().toLocaleDateString('en-GB')}`, 20, 46);
 
   if (reportType === 'staff-sales') {
-    const head = [['Staff Member', 'Tickets Sold', `Sales Volume (${currency})`, `Gross Profit (${currency})`]];
-    const body = (reportData.staffSales || []).map((s: any) => [
+    const head = [['Staff Member', 'Invoices', 'Tickets Sold', `Total Sales (${currency})`, `Profit (${currency})`]];
+    const body = (reportData.staffSales || reportData.staffReport || []).map((s: any) => [
       s.staffName,
-      s.ticketsCount,
-      s.totalSales?.toLocaleString(),
-      s.totalProfit?.toLocaleString(),
+      s.invoiceCount ?? 0,
+      s.ticketsCount ?? s.ticketsSold ?? 0,
+      Number(s.totalSales ?? s.sales ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2 }),
+      Number(s.totalProfit ?? s.profit ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2 }),
+    ]);
+    autoTable(doc, {
+      startY: 55,
+      head,
+      body,
+      theme: 'striped',
+      headStyles: { fillColor: [15, 23, 42] },
+      styles: { fontSize: 8.5 },
+    });
+  } else if (reportType === 'customer-sales') {
+    const head = [['Customer', 'Invoices', `Total Sales (${currency})`, `Paid (${currency})`, `Balance (${currency})`]];
+    const body = (reportData.customerSales || []).map((c: any) => [
+      c.customerName,
+      c.invoiceCount ?? 0,
+      Number(c.totalSales ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2 }),
+      Number(c.totalPaid ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2 }),
+      Number(c.balanceDue ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2 }),
+    ]);
+    autoTable(doc, {
+      startY: 55,
+      head,
+      body,
+      theme: 'striped',
+      headStyles: { fillColor: [15, 23, 42] },
+      styles: { fontSize: 8.5 },
+    });
+  } else if (reportType === 'item-sales') {
+    const head = [['Item', 'Qty Sold', 'Invoices', `Total Sales (${currency})`]];
+    const body = (reportData.itemSales || []).map((it: any) => [
+      it.itemName,
+      it.quantitySold ?? 0,
+      it.invoiceCount ?? 0,
+      Number(it.totalSales ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2 }),
     ]);
     autoTable(doc, {
       startY: 55,

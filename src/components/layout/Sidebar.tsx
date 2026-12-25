@@ -26,7 +26,8 @@ import {
 interface NavGroup {
   label: string;
   icon: any;
-  items: { label: string; href: string }[];
+  href?: string;
+  items?: { label: string; href: string }[];
 }
 
 // In-memory cache for open group states across page transitions
@@ -48,7 +49,7 @@ export function Sidebar() {
   // Background idle prefetch of all sidebar routes so clicks feel instant
   useEffect(() => {
     if (!selectedCompany?._id) return;
-    const allRoutes = navGroups.flatMap((g) => g.items.map((i) => i.href));
+    const allRoutes = navGroups.flatMap((g) => (g.href ? [g.href] : (g.items || []).map((i) => i.href)));
     let idx = 0;
     const timer = setInterval(() => {
       if (idx >= allRoutes.length) {
@@ -161,9 +162,7 @@ export function Sidebar() {
     {
       label: 'Reports',
       icon: BarChart3,
-      items: [
-        { label: 'Financial Hub & P&L', href: '/reports' },
-      ],
+      href: '/reports',
     },
     {
       label: 'Communication',
@@ -236,19 +235,47 @@ export function Sidebar() {
           </div>
         </Link>
 
-        {/* Collapsible Groups */}
+        {/* Collapsible Groups & Direct Links */}
         {navGroups.map((group) => {
-          const isGroupActive = group.items.some(
+          const Icon = group.icon;
+
+          if (group.href) {
+            const isDirectActive =
+              activePath === group.href || activePath.startsWith(group.href.split('?')[0]);
+            return (
+              <div key={group.label} className="pt-1">
+                <Link
+                  href={group.href}
+                  prefetch={true}
+                  onMouseEnter={() => prefetchRoute(group.href!)}
+                  onPointerDown={() => handleNavigate(group.href!)}
+                  onClick={() => handleNavigate(group.href!)}
+                  className={`w-full flex items-center justify-between px-3.5 py-2 rounded-xl text-xs font-semibold uppercase tracking-wider transition ${
+                    isDirectActive
+                      ? 'text-sky-400 bg-slate-900/60'
+                      : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900/50'
+                  }`}
+                >
+                  <div className="flex items-center space-x-2.5">
+                    <Icon className="w-4 h-4 text-slate-400" />
+                    <span>{group.label}</span>
+                  </div>
+                </Link>
+              </div>
+            );
+          }
+
+          const items = group.items || [];
+          const isGroupActive = items.some(
             (item) => activePath === item.href || (item.href !== '/' && activePath.startsWith(item.href.split('?')[0]))
           );
           const isOpen = openGroups[group.label] !== undefined ? openGroups[group.label] : isGroupActive;
-          const Icon = group.icon;
 
           return (
             <div key={group.label} className="pt-1">
               <button
                 type="button"
-                onClick={() => toggleGroup(group.label, isOpen, group.items)}
+                onClick={() => toggleGroup(group.label, isOpen, items)}
                 className={`w-full flex items-center justify-between px-3.5 py-2 rounded-xl text-xs font-semibold uppercase tracking-wider transition ${
                   isGroupActive
                     ? 'text-sky-400 bg-slate-900/60'
@@ -274,7 +301,7 @@ export function Sidebar() {
               >
                 <div className="overflow-hidden">
                   <div className="mt-1 ml-4 pl-3 border-l border-slate-800 space-y-1 py-1">
-                    {group.items.map((item) => {
+                    {items.map((item) => {
                       const isActive = activePath === item.href;
 
                       return (
