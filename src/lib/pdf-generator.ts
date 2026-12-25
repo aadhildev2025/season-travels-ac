@@ -1702,15 +1702,16 @@ export async function generatePnLStatementPDF(reportData: any, company: any, fy:
   const totalOperatingExpenses = reportData.expenses?.totalExpenses ?? reportData.totalOperatingExpenses ?? 0;
   const netProfit = reportData.netProfit ?? (grossProfit - totalOperatingExpenses);
 
-  // Logo & Header (use dark/red brand logo or custom company logo so it's visible on white)
+  // Logo & Header (standard 56mm x 9.1mm aspect ratio on white background)
   const logoData = company?.pdfSettings?.customLogoUrl || SEASON_TRAVELS_LOGO_BASE64;
   if (logoData) {
     try {
       const props = doc.getImageProperties(logoData);
-      const ratio = props.width && props.height ? props.width / props.height : 4;
-      const drawH = 14;
-      const drawW = Math.min(62, drawH * ratio);
-      doc.addImage(logoData, 'PNG', 14, 10, drawW, drawH);
+      const ratio = props.width && props.height ? props.width / props.height : (56 / 9.1);
+      const drawW = 56;
+      const drawH = Math.min(16, drawW / ratio);
+      const drawY = 14 - drawH / 2 + 2;
+      doc.addImage(logoData, 'PNG', 14, drawY, drawW, drawH);
     } catch {
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(18);
@@ -1891,10 +1892,11 @@ export async function generateReportPDF(reportType: string, reportData: any, com
   if (logoData) {
     try {
       const props = doc.getImageProperties(logoData);
-      const ratio = props.width && props.height ? props.width / props.height : 4;
-      const drawH = 14;
-      const drawW = Math.min(62, drawH * ratio);
-      doc.addImage(logoData, 'PNG', 14, 10, drawW, drawH);
+      const ratio = props.width && props.height ? props.width / props.height : (56 / 9.1);
+      const drawW = 56;
+      const drawH = Math.min(16, drawW / ratio);
+      const drawY = 14 - drawH / 2 + 2;
+      doc.addImage(logoData, 'PNG', 14, drawY, drawW, drawH);
     } catch {
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(18);
