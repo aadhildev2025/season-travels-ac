@@ -77,9 +77,16 @@ export interface ICompany {
     primaryColor?: string;
     invoiceTitle?: string;
     quotationTitle?: string;
+    billTitle?: string;
+    creditNoteTitle?: string;
     invoiceTerms?: string;
     quotationTerms?: string;
+    billTerms?: string;
+    creditNoteTerms?: string;
     footerNotes?: string;
+    footerMode?: 'DEFAULT' | 'IMAGES' | 'TEXT' | 'IMAGES_TEXT';
+    footerImages?: string[];
+    footerText?: string;
     showBankDetails?: boolean;
     showAirlineLogo?: boolean;
     showPaidStamp?: boolean;

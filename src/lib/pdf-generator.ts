@@ -181,6 +181,106 @@ export function formatFlightItems(rawItems: any[]) {
   });
 }
 
+function drawConfiguredFooter(
+  doc: jsPDF,
+  company: any,
+  variant: 'invoice' | 'quotation' | 'bill' | 'creditNote'
+) {
+  const pdfSettings = company?.pdfSettings || {};
+  const mode: string = pdfSettings.footerMode || 'DEFAULT';
+  const images: string[] = Array.isArray(pdfSettings.footerImages) ? pdfSettings.footerImages.filter(Boolean) : [];
+  const customText: string = String(pdfSettings.footerText || pdfSettings.footerNotes || '').trim();
+
+  if (mode === 'TEXT' || ((mode === 'IMAGES' || mode === 'IMAGES_TEXT') && images.length > 0)) {
+    doc.setDrawColor(215, 220, 228);
+    doc.setLineWidth(0.35);
+    doc.line(14, 268.5, 196, 268.5);
+
+    if (variant === 'invoice' || variant === 'quotation') {
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(7.5);
+      doc.setTextColor(120, 128, 140);
+      doc.text(`Page ${doc.getNumberOfPages()}`, 196, 272.5, { align: 'right' });
+    }
+
+    if ((mode === 'IMAGES' || mode === 'IMAGES_TEXT') && images.length > 0) {
+      const targetH = mode === 'IMAGES_TEXT' && customText ? 8.5 : 11;
+      const gap = 6;
+      const dims = images.map((src) => {
+        try {
+          const p = doc.getImageProperties(src);
+          const ratio = p.width && p.height ? p.width / p.height : 2.5;
+          return { src, w: Math.min(42, targetH * ratio), h: targetH };
+        } catch {
+          return { src, w: 22, h: targetH };
+        }
+      });
+      const totalW = dims.reduce((s, d) => s + d.w, 0) + gap * Math.max(0, dims.length - 1);
+      let curX = Math.max(14, (210 - totalW) / 2);
+      const imgY = mode === 'IMAGES_TEXT' && customText ? 271.5 : 274;
+      dims.forEach((d) => {
+        try {
+          doc.addImage(d.src, 'PNG', curX, imgY, d.w, d.h, undefined, 'NONE');
+        } catch {}
+        curX += d.w + gap;
+      });
+    }
+
+    if ((mode === 'TEXT' || mode === 'IMAGES_TEXT') && customText) {
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8.5);
+      doc.setTextColor(51, 65, 85);
+      const textY = mode === 'IMAGES_TEXT' && images.length > 0 ? 284 : 278;
+      const lines = doc.splitTextToSize(customText, 180).slice(0, 2);
+      doc.text(lines, 105, textY, { align: 'center' });
+    }
+    return;
+  }
+
+  // Default fallback per document type
+  if (variant === 'bill') {
+    doc.setDrawColor(210, 210, 210);
+    doc.setLineWidth(0.35);
+    doc.line(14, 272, 196, 272);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8);
+    doc.setTextColor(30, 41, 59);
+    doc.text('WWW.SEASONTRAVELS.COM', 105, 280, { align: 'center' });
+    return;
+  }
+
+  if (variant === 'creditNote') {
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(10.5);
+    doc.setTextColor(70, 80, 95);
+    doc.text('www.seasontravels.com', 105, 285, { align: 'center' });
+    return;
+  }
+
+  // Default branded strip for Invoice & Quotation
+  doc.setDrawColor(215, 220, 228);
+  doc.setLineWidth(0.35);
+  doc.line(14, 268.5, 196, 268.5);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(7.5);
+  doc.setTextColor(120, 128, 140);
+  doc.text(`Page ${doc.getNumberOfPages()}`, 196, 272.8, { align: 'right' });
+
+  try {
+    const fProps = doc.getImageProperties(SEASON_TRAVELS_FOOTER_BASE64);
+    const fRatio = fProps.width && fProps.height ? fProps.width / fProps.height : (182 / 11.14);
+    const fWidth = 182;
+    const fHeight = Math.min(14.5, fWidth / fRatio);
+    doc.addImage(SEASON_TRAVELS_FOOTER_BASE64, 'PNG', 14, 275, fWidth, fHeight, undefined, 'NONE');
+  } catch {
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8);
+    doc.setTextColor(30, 41, 59);
+    doc.text('6759-456111611  •  Handelsbanken  •  BG 5200-1310', 105, 279, { align: 'center' });
+    doc.text('WWW.SEASONTRAVELS.COM', 105, 284, { align: 'center' });
+  }
+}
+
 export async function generateInvoicePDF(
   invoice: any,
   company: any,
@@ -739,30 +839,7 @@ export async function generateInvoicePDF(
 
   // 7. Footer (Pinned at bottom - only drawn if not using custom pre-designed letterhead)
   if (!useLetterhead) {
-    doc.setDrawColor(215, 220, 228);
-    doc.setLineWidth(0.35);
-    doc.line(14, 268.5, 196, 268.5);
-
-    // Page number
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(7.5);
-    doc.setTextColor(120, 128, 140);
-    doc.text(`Page ${doc.getNumberOfPages()}`, 196, 272.8, { align: 'right' });
-
-    // Official Branded Footer Strip (natural aspect ratio, uncompressed for sharpness)
-    try {
-      const fProps = doc.getImageProperties(SEASON_TRAVELS_FOOTER_BASE64);
-      const fRatio = fProps.width && fProps.height ? fProps.width / fProps.height : (182 / 11.14);
-      const fWidth = 182;
-      const fHeight = Math.min(14.5, fWidth / fRatio);
-      doc.addImage(SEASON_TRAVELS_FOOTER_BASE64, 'PNG', 14, 275, fWidth, fHeight, undefined, 'NONE');
-    } catch {
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(8);
-      doc.setTextColor(30, 41, 59);
-      doc.text('6759-456111611  •  Handelsbanken  •  BG 5200-1310', 105, 279, { align: 'center' });
-      doc.text('WWW.SEASONTRAVELS.COM', 105, 284, { align: 'center' });
-    }
+    drawConfiguredFooter(doc, company, 'invoice');
   }
 
   return doc;
@@ -1096,15 +1173,9 @@ export async function generateBillPDF(bill: any, company?: any, options?: { down
     });
   }
 
-  // Minimal website footer only for Bill PDF
+  // Footer
   if (!useLetterhead) {
-    doc.setDrawColor(210, 210, 210);
-    doc.setLineWidth(0.35);
-    doc.line(14, 272, 196, 272);
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(8);
-    doc.setTextColor(30, 41, 59);
-    doc.text('WWW.SEASONTRAVELS.COM', 105, 280, { align: 'center' });
+    drawConfiguredFooter(doc, company, 'bill');
   }
 
   if (options?.download !== false) {
@@ -1598,31 +1669,7 @@ export async function generateQuotationPDF(quotation: any, company: any, custome
 
   // 8. Footer (Pinned at bottom - only drawn if not using custom pre-designed letterhead)
   if (!qUseLetterhead) {
-    // Top divider line
-    doc.setDrawColor(215, 220, 228);
-    doc.setLineWidth(0.35);
-    doc.line(14, 268.5, 196, 268.5);
-
-    // Page number (right below divider line)
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(7.5);
-    doc.setTextColor(120, 128, 140);
-    doc.text(`Page ${doc.getNumberOfPages()}`, 196, 272.8, { align: 'right' });
-
-    // Official Branded Footer Strip (natural aspect ratio, uncompressed for sharpness)
-    try {
-      const fProps = doc.getImageProperties(SEASON_TRAVELS_FOOTER_BASE64);
-      const fRatio = fProps.width && fProps.height ? fProps.width / fProps.height : (182 / 11.14);
-      const fWidth = 182;
-      const fHeight = Math.min(14.5, fWidth / fRatio);
-      doc.addImage(SEASON_TRAVELS_FOOTER_BASE64, 'PNG', 14, 275, fWidth, fHeight, undefined, 'NONE');
-    } catch {
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(8);
-      doc.setTextColor(30, 41, 59);
-      doc.text('6759-456111611  •  Handelsbanken  •  BG 5200-1310', 105, 279, { align: 'center' });
-      doc.text('WWW.SEASONTRAVELS.COM', 105, 284, { align: 'center' });
-    }
+    drawConfiguredFooter(doc, company, 'quotation');
   }
 
   return doc;
@@ -2417,11 +2464,10 @@ export async function generateCreditNotePDF(
   doc.text('Remaining Balance', 145, nextSumY + 6.5, { align: 'right' });
   doc.text(`${cur}${remBal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, 194, nextSumY + 6.5, { align: 'right' });
 
-  // Footer Website (slightly bigger)
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(10.5);
-  doc.setTextColor(70, 80, 95);
-  doc.text('www.seasontravels.com', 105, 285, { align: 'center' });
+  // Footer
+  if (!useLetterhead) {
+    drawConfiguredFooter(doc, company, 'creditNote');
+  }
 
   if (options?.download !== false) {
     doc.save(`${creditNote.creditNoteNumber || 'CreditNote'}.pdf`);

@@ -124,9 +124,16 @@ export default function CompaniesPage() {
   const [pdfPrimaryColor, setPdfPrimaryColor] = useState('#0284c7');
   const [pdfInvoiceTitle, setPdfInvoiceTitle] = useState('INVOICE');
   const [pdfQuotationTitle, setPdfQuotationTitle] = useState('FLIGHT QUOTATION');
+  const [pdfBillTitle, setPdfBillTitle] = useState('VENDOR BILL');
+  const [pdfCreditNoteTitle, setPdfCreditNoteTitle] = useState('CREDIT NOTE');
   const [pdfInvoiceTerms, setPdfInvoiceTerms] = useState('');
   const [pdfQuotationTerms, setPdfQuotationTerms] = useState('');
+  const [pdfBillTerms, setPdfBillTerms] = useState('');
+  const [pdfCreditNoteTerms, setPdfCreditNoteTerms] = useState('');
   const [pdfFooterNotes, setPdfFooterNotes] = useState('');
+  const [pdfFooterMode, setPdfFooterMode] = useState<'DEFAULT' | 'IMAGES' | 'TEXT' | 'IMAGES_TEXT'>('DEFAULT');
+  const [pdfFooterImages, setPdfFooterImages] = useState<string[]>([]);
+  const [pdfFooterText, setPdfFooterText] = useState('');
   const [pdfShowBankDetails, setPdfShowBankDetails] = useState(true);
   const [pdfShowAirlineLogo, setPdfShowAirlineLogo] = useState(true);
   const [pdfShowPaidStamp, setPdfShowPaidStamp] = useState(true);
@@ -147,7 +154,7 @@ export default function CompaniesPage() {
   const [dragStart, setDragStart] = useState<{mx:number;my:number;lx:number;ly:number} | null>(null);
   const [blockOffsets, setBlockOffsets] = useState<Record<string, { x: number; y: number }>>({});
   const [draggingBlock, setDraggingBlock] = useState<{ id: string; mx: number; my: number; bx: number; by: number } | null>(null);
-  const [pdfPreviewMode, setPdfPreviewMode] = useState<'invoice' | 'quotation'>('invoice');
+  const [pdfPreviewMode, setPdfPreviewMode] = useState<'invoice' | 'quotation' | 'bill' | 'creditNote'>('invoice');
   const pdfCanvasRef = React.useRef<HTMLDivElement>(null);
 
   const startBlockDrag = (id: string, e: React.MouseEvent) => {
@@ -575,9 +582,16 @@ export default function CompaniesPage() {
       const loadedTitle = ps.invoiceTitle;
       setPdfInvoiceTitle(!loadedTitle || loadedTitle === 'TAX INVOICE' ? 'INVOICE' : loadedTitle);
       setPdfQuotationTitle(ps.quotationTitle || 'FLIGHT QUOTATION');
+      setPdfBillTitle(ps.billTitle || 'VENDOR BILL');
+      setPdfCreditNoteTitle(ps.creditNoteTitle || 'CREDIT NOTE');
       setPdfInvoiceTerms(ps.invoiceTerms || selectedCompany.termsAndConditions || '');
       setPdfQuotationTerms(ps.quotationTerms || selectedCompany.termsAndConditions || '');
+      setPdfBillTerms(ps.billTerms || '');
+      setPdfCreditNoteTerms(ps.creditNoteTerms || '');
       setPdfFooterNotes(ps.footerNotes || selectedCompany.footerText || '');
+      setPdfFooterMode(ps.footerMode || 'DEFAULT');
+      setPdfFooterImages(Array.isArray(ps.footerImages) ? ps.footerImages : []);
+      setPdfFooterText(ps.footerText || ps.footerNotes || '');
       setPdfShowBankDetails(ps.showBankDetails !== false);
       setPdfShowAirlineLogo(ps.showAirlineLogo !== false);
       setPdfShowPaidStamp(ps.showPaidStamp !== false);
@@ -679,9 +693,16 @@ export default function CompaniesPage() {
           primaryColor: pdfPrimaryColor,
           invoiceTitle: pdfInvoiceTitle,
           quotationTitle: pdfQuotationTitle,
+          billTitle: pdfBillTitle,
+          creditNoteTitle: pdfCreditNoteTitle,
           invoiceTerms: pdfInvoiceTerms,
           quotationTerms: pdfQuotationTerms,
+          billTerms: pdfBillTerms,
+          creditNoteTerms: pdfCreditNoteTerms,
           footerNotes: pdfFooterNotes,
+          footerMode: pdfFooterMode,
+          footerImages: pdfFooterImages,
+          footerText: pdfFooterText,
           showBankDetails: pdfShowBankDetails,
           showAirlineLogo: pdfShowAirlineLogo,
           showPaidStamp: pdfShowPaidStamp,
@@ -1417,30 +1438,26 @@ export default function CompaniesPage() {
                       Document Preview Mode
                     </label>
                     <div className="grid grid-cols-2 gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setPdfPreviewMode('invoice')}
-                        className={`py-2.5 px-3 rounded-xl text-xs font-bold transition flex items-center justify-center space-x-1.5 ${
-                          pdfPreviewMode === 'invoice'
-                            ? 'bg-sky-500 text-white shadow-md'
-                            : 'bg-slate-100 dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800'
-                        }`}
-                      >
-                        <FileText className="w-3.5 h-3.5" />
-                        <span>Invoice</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setPdfPreviewMode('quotation')}
-                        className={`py-2.5 px-3 rounded-xl text-xs font-bold transition flex items-center justify-center space-x-1.5 ${
-                          pdfPreviewMode === 'quotation'
-                            ? 'bg-sky-500 text-white shadow-md'
-                            : 'bg-slate-100 dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800'
-                        }`}
-                      >
-                        <FileText className="w-3.5 h-3.5" />
-                        <span>Flight Quotation</span>
-                      </button>
+                      {[
+                        { id: 'invoice', label: 'Invoice' },
+                        { id: 'quotation', label: 'Flight Quotation' },
+                        { id: 'bill', label: 'Vendor Bill' },
+                        { id: 'creditNote', label: 'Credit Note' },
+                      ].map((m) => (
+                        <button
+                          key={m.id}
+                          type="button"
+                          onClick={() => setPdfPreviewMode(m.id as any)}
+                          className={`py-2 px-3 rounded-xl text-xs font-bold transition flex items-center justify-center space-x-1.5 cursor-pointer ${
+                            pdfPreviewMode === m.id
+                              ? 'bg-sky-500 text-white shadow-md'
+                              : 'bg-slate-100 dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800'
+                          }`}
+                        >
+                          <FileText className="w-3.5 h-3.5" />
+                          <span>{m.label}</span>
+                        </button>
+                      ))}
                     </div>
                   </div>
 
@@ -1807,6 +1824,30 @@ export default function CompaniesPage() {
                           className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs font-bold"
                         />
                       </div>
+                      <div>
+                        <label className="block text-[10px] font-semibold text-slate-500 uppercase tracking-wider mb-1">
+                          Vendor Bill Title
+                        </label>
+                        <input
+                          type="text"
+                          value={pdfBillTitle}
+                          onChange={(e) => setPdfBillTitle(e.target.value)}
+                          placeholder="VENDOR BILL"
+                          className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs font-bold"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-semibold text-slate-500 uppercase tracking-wider mb-1">
+                          Credit Note Title
+                        </label>
+                        <input
+                          type="text"
+                          value={pdfCreditNoteTitle}
+                          onChange={(e) => setPdfCreditNoteTitle(e.target.value)}
+                          placeholder="CREDIT NOTE"
+                          className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs font-bold"
+                        />
+                      </div>
                     </div>
                   </div>
 
@@ -1888,16 +1929,136 @@ export default function CompaniesPage() {
 
                     <div>
                       <label className="block text-[10px] font-semibold text-slate-500 uppercase tracking-wider mb-1">
-                        Footer Notes
+                        Vendor Bill Terms &amp; Conditions
                       </label>
-                      <input
-                        type="text"
-                        value={pdfFooterNotes}
-                        onChange={(e) => setPdfFooterNotes(e.target.value)}
-                        placeholder="Thank you for choosing Season Travels!"
-                        className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs"
+                      <textarea
+                        rows={3}
+                        value={pdfBillTerms}
+                        onChange={(e) => setPdfBillTerms(e.target.value)}
+                        placeholder="Optional terms for Vendor Bills..."
+                        className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs font-mono leading-relaxed"
                       />
                     </div>
+
+                    <div>
+                      <label className="block text-[10px] font-semibold text-slate-500 uppercase tracking-wider mb-1">
+                        Credit Note Terms &amp; Conditions
+                      </label>
+                      <textarea
+                        rows={3}
+                        value={pdfCreditNoteTerms}
+                        onChange={(e) => setPdfCreditNoteTerms(e.target.value)}
+                        placeholder="Optional terms for Credit Notes..."
+                        className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs font-mono leading-relaxed"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Footer Customization (Images / Logos & Custom Text) */}
+                  <div className="p-5 rounded-2xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
+                    <h3 className="text-xs font-bold text-sky-600 dark:text-sky-400 uppercase tracking-wider">
+                      Footer Customization (Images / Text)
+                    </h3>
+                    <div className="grid grid-cols-2 gap-2">
+                      {[
+                        { id: 'DEFAULT', label: 'Default Branded' },
+                        { id: 'IMAGES', label: 'Logos / Images' },
+                        { id: 'TEXT', label: 'Text Only' },
+                        { id: 'IMAGES_TEXT', label: 'Images + Text' },
+                      ].map((fm) => (
+                        <button
+                          key={fm.id}
+                          type="button"
+                          onClick={() => setPdfFooterMode(fm.id as any)}
+                          className={`py-2 px-2.5 rounded-xl text-[11px] font-bold transition cursor-pointer ${
+                            pdfFooterMode === fm.id
+                              ? 'bg-sky-500 text-white shadow-sm'
+                              : 'bg-slate-100 dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800'
+                          }`}
+                        >
+                          {fm.label}
+                        </button>
+                      ))}
+                    </div>
+
+                    {(pdfFooterMode === 'IMAGES' || pdfFooterMode === 'IMAGES_TEXT') && (
+                      <div className="space-y-2 pt-1">
+                        <label className="block text-[10px] font-semibold text-slate-500 uppercase tracking-wider">
+                          Footer Logos / Images (Upload multiple if needed)
+                        </label>
+                        <label className="flex items-center justify-center w-full py-2.5 px-3 border-2 border-dashed border-sky-400/50 rounded-xl text-xs font-semibold text-sky-600 dark:text-sky-400 hover:bg-sky-50/50 dark:hover:bg-sky-950/20 cursor-pointer transition">
+                          <span>+ Add Footer Logo / Image</span>
+                          <input
+                            type="file"
+                            accept="image/png,image/jpeg,image/webp"
+                            multiple
+                            className="hidden"
+                            onChange={(e) => {
+                              const files = e.target.files;
+                              if (!files) return;
+                              Array.from(files).forEach((file) => {
+                                const reader = new FileReader();
+                                reader.onload = (ev) => {
+                                  const src = ev.target?.result as string;
+                                  if (!src) return;
+                                  const img = new Image();
+                                  img.onload = () => {
+                                    const maxH = 120;
+                                    const scale = Math.min(1, maxH / img.height);
+                                    const canvas = document.createElement('canvas');
+                                    canvas.width = Math.round(img.width * scale);
+                                    canvas.height = Math.round(img.height * scale);
+                                    const ctx = canvas.getContext('2d');
+                                    if (ctx) {
+                                      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                                      setPdfFooterImages((prev) => [...prev, canvas.toDataURL('image/png')]);
+                                    }
+                                  };
+                                  img.src = src;
+                                };
+                                reader.readAsDataURL(file);
+                              });
+                              e.target.value = '';
+                            }}
+                          />
+                        </label>
+                        {pdfFooterImages.length > 0 && (
+                          <div className="flex flex-wrap gap-2 pt-1">
+                            {pdfFooterImages.map((imgUrl, idx) => (
+                              <div key={idx} className="relative group border border-slate-200 dark:border-slate-700 rounded-lg p-1.5 bg-white">
+                                <img src={imgUrl} alt={`Footer ${idx + 1}`} className="h-8 w-auto object-contain" />
+                                <button
+                                  type="button"
+                                  onClick={() => setPdfFooterImages((prev) => prev.filter((_, i) => i !== idx))}
+                                  className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center shadow cursor-pointer"
+                                  title="Remove image"
+                                >
+                                  ×
+                                </button>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {(pdfFooterMode === 'TEXT' || pdfFooterMode === 'IMAGES_TEXT') && (
+                      <div className="pt-1">
+                        <label className="block text-[10px] font-semibold text-slate-500 uppercase tracking-wider mb-1">
+                          Footer Text
+                        </label>
+                        <textarea
+                          rows={2}
+                          value={pdfFooterText}
+                          onChange={(e) => {
+                            setPdfFooterText(e.target.value);
+                            setPdfFooterNotes(e.target.value);
+                          }}
+                          placeholder="www.seasontravels.com | Bank: Handelsbanken ..."
+                          className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs font-mono"
+                        />
+                      </div>
+                    )}
                   </div>
                 </div>
 
@@ -2080,15 +2241,32 @@ export default function CompaniesPage() {
                             <div className="flex items-center justify-end space-x-1 font-mono font-bold text-slate-900 text-sm">
                               <input
                                 type="text"
-                                value={pdfPreviewMode === 'invoice' ? pdfInvoiceTitle : pdfQuotationTitle}
-                                onChange={(e) =>
+                                value={
                                   pdfPreviewMode === 'invoice'
-                                    ? setPdfInvoiceTitle(e.target.value)
-                                    : setPdfQuotationTitle(e.target.value)
+                                    ? pdfInvoiceTitle
+                                    : pdfPreviewMode === 'quotation'
+                                    ? pdfQuotationTitle
+                                    : pdfPreviewMode === 'bill'
+                                    ? pdfBillTitle
+                                    : pdfCreditNoteTitle
                                 }
+                                onChange={(e) => {
+                                  if (pdfPreviewMode === 'invoice') setPdfInvoiceTitle(e.target.value);
+                                  else if (pdfPreviewMode === 'quotation') setPdfQuotationTitle(e.target.value);
+                                  else if (pdfPreviewMode === 'bill') setPdfBillTitle(e.target.value);
+                                  else setPdfCreditNoteTitle(e.target.value);
+                                }}
                                 className="text-right font-mono font-bold text-slate-900 text-sm bg-transparent border-b border-transparent hover:border-slate-300 focus:border-sky-500 focus:outline-none w-44"
                               />
-                              <span>{pdfPreviewMode === 'invoice' ? 'SVE02191' : 'SVE-QT-0042'}</span>
+                              <span>
+                                {pdfPreviewMode === 'invoice'
+                                  ? 'SV1001'
+                                  : pdfPreviewMode === 'quotation'
+                                  ? 'QT1001'
+                                  : pdfPreviewMode === 'bill'
+                                  ? 'BILL1001'
+                                  : 'SVCN1001'}
+                              </span>
                             </div>
                             <div className="text-[11px] font-bold text-slate-500 pt-1">Balance Due</div>
                             <div className="text-base font-black font-mono" style={{ color: pdfPrimaryColor }}>
@@ -2103,7 +2281,13 @@ export default function CompaniesPage() {
                           <div {...getBlockProps('customerInfo', 'Customer Info')} className={`${getBlockProps('customerInfo', 'Customer Info').className} space-y-1 p-1.5 -m-1.5`}>
                             <span className="hidden group-hover:inline-flex items-center absolute -top-5 left-0 bg-sky-600 text-white text-[9px] font-bold px-1.5 py-0.5 rounded shadow whitespace-nowrap">✥ Drag Customer Info</span>
                             <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                              {pdfPreviewMode === 'invoice' ? 'Bill To' : 'Quotation For'}
+                              {pdfPreviewMode === 'invoice'
+                              ? 'Bill To'
+                              : pdfPreviewMode === 'quotation'
+                              ? 'Quotation For'
+                              : pdfPreviewMode === 'bill'
+                              ? 'Bill From'
+                              : 'Credit To'}
                             </div>
                             <div className="font-bold text-sm" style={{ color: pdfPrimaryColor }}>
                               Mesfn Merhawit
@@ -2273,32 +2457,55 @@ export default function CompaniesPage() {
                           </span>
                           <textarea
                             rows={3}
-                            value={pdfPreviewMode === 'invoice' ? pdfInvoiceTerms : pdfQuotationTerms}
-                            onChange={(e) =>
+                            value={
                               pdfPreviewMode === 'invoice'
-                                ? setPdfInvoiceTerms(e.target.value)
-                                : setPdfQuotationTerms(e.target.value)
+                                ? pdfInvoiceTerms
+                                : pdfPreviewMode === 'quotation'
+                                ? pdfQuotationTerms
+                                : pdfPreviewMode === 'bill'
+                                ? pdfBillTerms
+                                : pdfCreditNoteTerms
                             }
+                            onChange={(e) => {
+                              if (pdfPreviewMode === 'invoice') setPdfInvoiceTerms(e.target.value);
+                              else if (pdfPreviewMode === 'quotation') setPdfQuotationTerms(e.target.value);
+                              else if (pdfPreviewMode === 'bill') setPdfBillTerms(e.target.value);
+                              else setPdfCreditNoteTerms(e.target.value);
+                            }}
                             placeholder={
                               pdfPreviewMode === 'invoice'
                                 ? '* Payment due within 14 days of invoice date.\n* All flight tickets are non-refundable unless specified.'
-                                : '* Price quoted is subject to seat availability.\n* Valid until specified expiry date.'
+                                : pdfPreviewMode === 'quotation'
+                                ? '* Price quoted is subject to seat availability.\n* Valid until specified expiry date.'
+                                : 'Optional terms & conditions...'
                             }
                             className="w-full text-[11px] text-slate-500 font-mono leading-relaxed bg-transparent border border-transparent hover:border-slate-300 focus:border-sky-500 rounded p-1 focus:outline-none resize-y"
                           />
                         </div>
 
-                        {/* Footer Notes (Only shown if NOT using custom letterhead footer) */}
+                        {/* Footer Preview (Only shown if NOT using custom letterhead footer) */}
                         {!pdfUseLetterhead ? (
-                          <div {...getBlockProps('footerBlock', 'Footer')} className={`${getBlockProps('footerBlock', 'Footer').className} border-t border-slate-100 pt-3 text-center text-slate-400 text-[11px] p-1.5 -m-1.5`}>
+                          <div {...getBlockProps('footerBlock', 'Footer')} className={`${getBlockProps('footerBlock', 'Footer').className} border-t border-slate-100 pt-3 text-center text-slate-500 text-[11px] p-1.5 -m-1.5 space-y-2`}>
                             <span className="hidden group-hover:inline-flex items-center absolute -top-5 left-1/2 -translate-x-1/2 bg-sky-600 text-white text-[9px] font-bold px-1.5 py-0.5 rounded shadow whitespace-nowrap">✥ Drag Footer</span>
-                            <input
-                              type="text"
-                              value={pdfFooterNotes}
-                              onChange={(e) => setPdfFooterNotes(e.target.value)}
-                              placeholder="Thank you for choosing Season Travels!"
-                              className="w-full text-center text-slate-400 text-[11px] bg-transparent border-b border-transparent hover:border-slate-300 focus:border-sky-500 focus:outline-none"
-                            />
+                            {(pdfFooterMode === 'IMAGES' || pdfFooterMode === 'IMAGES_TEXT') && pdfFooterImages.length > 0 && (
+                              <div className="flex flex-wrap items-center justify-center gap-4">
+                                {pdfFooterImages.map((imgUrl, idx) => (
+                                  <img key={idx} src={imgUrl} alt={`Footer ${idx + 1}`} className="h-7 w-auto object-contain" />
+                                ))}
+                              </div>
+                            )}
+                            {(pdfFooterMode === 'TEXT' || pdfFooterMode === 'IMAGES_TEXT') && (
+                              <div className="text-[11px] text-slate-600 whitespace-pre-line font-medium">
+                                {pdfFooterText || 'www.seasontravels.com'}
+                              </div>
+                            )}
+                            {pdfFooterMode === 'DEFAULT' && (
+                              <div className="text-[10px] text-slate-400">
+                                {pdfPreviewMode === 'bill' || pdfPreviewMode === 'creditNote'
+                                  ? 'WWW.SEASONTRAVELS.COM'
+                                  : 'Default Branded Footer (Swish • Visa • Mastercard • Handelsbanken • IATA)'}
+                              </div>
+                            )}
                           </div>
                         ) : (
                           <div className="border-t border-slate-100/40 pt-2 text-center text-slate-400/60 text-[10px] italic">
