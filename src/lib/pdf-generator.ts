@@ -503,7 +503,7 @@ export async function generateInvoicePDF(
         const logo = itemLogos[data.row.index];
         const logoBoxSize = 13;
         const logoX = data.cell.x - 0.5;
-        const logoY = data.cell.y + 3.8;
+        const logoY = data.cell.y + 1.5;
 
         if (logo && logo.startsWith('data:image')) {
           try {
@@ -980,7 +980,7 @@ export async function generateBillPDF(bill: any, company?: any, options?: { down
         const hasLogo = Boolean(logo && logo.startsWith('data:image'));
         const logoBoxSize = 13;
         const logoX = data.cell.x - 0.5;
-        const logoY = data.cell.y + 3.5;
+        const logoY = data.cell.y + 1.5;
 
         if (hasLogo && logo) {
           try {
@@ -1404,7 +1404,7 @@ export async function generateQuotationPDF(quotation: any, company: any, custome
         const logo = itemLogos[data.row.index];
         const logoBoxSize = 13;
         const logoX = data.cell.x - 0.5;
-        const logoY = data.cell.y + 3.8;
+        const logoY = data.cell.y + 1.5;
 
         if (logo && logo.startsWith('data:image')) {
           try {
