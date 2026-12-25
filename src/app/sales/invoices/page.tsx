@@ -54,6 +54,9 @@ export default function InvoicesPage() {
     if (selectedCompany?.country) {
       setCountryFilter(selectedCompany.country);
     }
+    setViewInvoice(null);
+    setEmailMode(false);
+    setCustomerViewMode(false);
   }, [selectedCompany?._id, selectedCompany?.country]);
   const [invoices, setInvoices] = useState<any[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
@@ -1145,7 +1148,12 @@ export default function InvoicesPage() {
               <button
                 key={c.id}
                 type="button"
-                onClick={() => setCountryFilter(c.id)}
+                onClick={() => {
+                  setCountryFilter(c.id);
+                  setViewInvoice(null);
+                  setEmailMode(false);
+                  setCustomerViewMode(false);
+                }}
                 className={`h-8 px-3 rounded-xl text-xs font-semibold flex items-center space-x-2 transition cursor-pointer border shadow-2xs ${
                   countryFilter === c.id
                     ? 'bg-sky-600 text-white border-sky-600 shadow-sky-500/20'
