@@ -608,7 +608,7 @@ export async function generateInvoicePDF(
       const pCurr = p.currency || currency;
       const pAmtStr = Number(p.amount || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
       const methodStr = p.paymentMethod ? ` [${String(p.paymentMethod).replace(/_/g, ' ')}]` : '';
-      notesLines.push(`${dStr} - Paid ${pCurr} ${pAmtStr} (Order: ${invoice.invoiceNumber || '-'})${methodStr}`);
+      notesLines.push(`${dStr} - Paid ${pCurr} ${pAmtStr}${methodStr}`);
       const targetCurr = p.baseCurrency || company?.defaultCurrency || 'SEK';
       if (p.currency && p.currency !== targetCurr && p.baseAmount) {
         notesLines.push(
@@ -620,7 +620,7 @@ export async function generateInvoicePDF(
     const d = new Date(invoice.invoiceDate);
     const dStr = isNaN(d.getTime()) ? String(invoice.invoiceDate || '-') : d.toISOString().split('T')[0];
     const pAmtStr = Number(invoice.paidAmount || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-    notesLines.push(`${dStr} - Paid ${currency} ${pAmtStr} (Order: ${invoice.invoiceNumber || '-'})`);
+    notesLines.push(`${dStr} - Paid ${currency} ${pAmtStr}`);
   }
 
   if (invoice.notes) {
