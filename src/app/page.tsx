@@ -20,6 +20,7 @@ import {
   Users,
   Building,
   ArrowUpRight,
+  ArrowLeft,
   RefreshCw,
   Search,
   Download,
@@ -74,6 +75,12 @@ export default function DashboardPage() {
   const [iePeriod, setIePeriod] = useState<'THIS_FY' | 'PREV_FY' | 'LAST_12' | 'LAST_6'>('THIS_FY');
   const [ieBasis, setIeBasis] = useState<'ACCRUAL' | 'CASH'>('ACCRUAL');
   const [expPeriod, setExpPeriod] = useState<'THIS_FY' | 'THIS_Q' | 'THIS_M' | 'PREV_FY' | 'PREV_Q' | 'PREV_M' | 'LAST_6' | 'LAST_12'>('THIS_FY');
+  const [companyBills, setCompanyBills] = useState<any[]>([]);
+  const [selectedExpenseVendor, setSelectedExpenseVendor] = useState<string | null>(null);
+
+  useEffect(() => {
+    setSelectedExpenseVendor(null);
+  }, [selectedCompany?._id, expPeriod]);
 
   // Transaction History Modal State
   const [txModalOpen, setTxModalOpen] = useState(false);
@@ -230,9 +237,10 @@ export default function DashboardPage() {
       setLoading(true);
     }
 
-    const [res, invRes] = await Promise.all([
+    const [res, invRes, billRes] = await Promise.all([
       fetchApi(url, { cache: 'no-store' }),
       fetchApi(`/api/invoices?companyId=${selectedCompany._id}`, { cache: 'no-store' }),
+      fetchApi(`/api/bills?companyId=${selectedCompany._id}`, { cache: 'no-store' }),
     ]);
 
     if (res.success) {
@@ -240,6 +248,9 @@ export default function DashboardPage() {
     }
     if (invRes.success && Array.isArray(invRes.data)) {
       setCompanyInvoices(invRes.data);
+    }
+    if (billRes.success && Array.isArray(billRes.data)) {
+      setCompanyBills(billRes.data);
     }
     setLoading(false);
   };
@@ -962,7 +973,102 @@ export default function DashboardPage() {
                     </select>
                   </div>
 
-                  {donutData.length === 0 ? (
+                  {selectedExpenseVendor ? (() => {
+                    const vendorBills = companyBills.filter((b: any) => {
+                      const vName = String(b.vendorName || 'Vendor Bill').trim().toUpperCase();
+                      const d = String(b.billDate || '').slice(0, 10);
+                      const inRange = !d || (d >= expBounds.start && d <= expBounds.end);
+                      return vName === selectedExpenseVendor.toUpperCase() && inRange && (b.status === 'PAID' || Number(b.paidAmount) > 0);
+                    });
+                    const vendorTotal = vendorBills.reduce(
+                      (sum: number, b: any) => sum + (b.status === 'PAID' ? Number(b.totalAmount || 0) : Number(b.paidAmount || 0)),
+                      0
+                    );
+                    return (
+                      <div className="space-y-4">
+                        <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-200 dark:border-slate-800">
+                          <button
+                            type="button"
+                            onClick={() => setSelectedExpenseVendor(null)}
+                            className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 flex items-center space-x-1.5 cursor-pointer"
+                          >
+                            <ArrowLeft className="w-3.5 h-3.5" />
+                            <span>Back to Top Expenses</span>
+                          </button>
+                          <div className="text-right">
+                            <div className="text-sm font-bold text-slate-900 dark:text-white uppercase">
+                              {selectedExpenseVendor}
+                            </div>
+                            <div className="text-xs text-slate-500">
+                              {vendorBills.length} Bill(s) • Total:{' '}
+                              <span className="font-mono font-bold text-rose-600 dark:text-rose-400">
+                                {currency} {vendorTotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="overflow-x-auto max-h-64 overflow-y-auto">
+                          <table className="w-full text-left text-xs text-slate-700 dark:text-slate-300">
+                            <thead className="bg-slate-100/80 dark:bg-slate-950/80 text-slate-600 dark:text-slate-400 uppercase text-[10px] tracking-wider border-b border-slate-200 dark:border-slate-800">
+                              <tr>
+                                <th className="p-2.5">Date</th>
+                                <th className="p-2.5">Vendor Bill #</th>
+                                <th className="p-2.5">Order / Invoice #</th>
+                                <th className="p-2.5">Items / Description</th>
+                                <th className="p-2.5 text-center">Status</th>
+                                <th className="p-2.5 text-right">Amount</th>
+                                <th className="p-2.5 text-right">Paid</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-200/60 dark:divide-slate-800/50">
+                              {vendorBills.length === 0 ? (
+                                <tr>
+                                  <td colSpan={7} className="p-6 text-center text-slate-400 italic">
+                                    No bills found for {selectedExpenseVendor}.
+                                  </td>
+                                </tr>
+                              ) : (
+                                vendorBills.map((b: any) => (
+                                  <tr key={b._id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                                    <td className="p-2.5 whitespace-nowrap font-mono">{b.billDate || '-'}</td>
+                                    <td className="p-2.5 whitespace-nowrap font-mono font-bold text-sky-600 dark:text-sky-400">
+                                      {b.billNumber || '-'}
+                                    </td>
+                                    <td className="p-2.5 whitespace-nowrap font-mono font-semibold text-slate-800 dark:text-slate-200">
+                                      {b.orderNumber || '-'}
+                                    </td>
+                                    <td className="p-2.5 text-slate-600 dark:text-slate-300">
+                                      {Array.isArray(b.items) && b.items.length > 0
+                                        ? b.items.map((it: any) => it.itemName || it.description || 'Item').join(', ')
+                                        : b.notes || '-'}
+                                    </td>
+                                    <td className="p-2.5 text-center">
+                                      <span
+                                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                                          b.status === 'PAID'
+                                            ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400'
+                                            : 'bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-400'
+                                        }`}
+                                      >
+                                        {b.status || 'PAID'}
+                                      </span>
+                                    </td>
+                                    <td className="p-2.5 text-right font-mono font-bold text-slate-900 dark:text-white whitespace-nowrap">
+                                      {b.currency || currency} {Number(b.totalAmount || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                                    </td>
+                                    <td className="p-2.5 text-right font-mono text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
+                                      {b.currency || currency} {Number(b.status === 'PAID' ? b.totalAmount : (b.paidAmount || 0)).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                                    </td>
+                                  </tr>
+                                ))
+                              )}
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+                    );
+                  })() : donutData.length === 0 ? (
                     <div className="h-64 flex items-center justify-center text-xs text-slate-400 italic">
                       No expenses recorded for this period.
                     </div>
@@ -1009,9 +1115,9 @@ export default function DashboardPage() {
                           <button
                             key={item.name}
                             type="button"
-                            onClick={() => openTransactionHistory('EXPENSE', item.name)}
+                            onClick={() => setSelectedExpenseVendor(item.name)}
                             className="w-full flex items-center justify-between gap-2 text-xs p-1.5 -mx-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800/60 transition cursor-pointer text-left"
-                            title={`Click to view ${item.name} transactions`}
+                            title={`Click to view ${item.name} bills`}
                           >
                             <div className="flex items-center gap-2 min-w-0">
                               <span
