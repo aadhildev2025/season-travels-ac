@@ -87,6 +87,11 @@ export interface ICompany {
     footerMode?: 'DEFAULT' | 'IMAGES' | 'TEXT' | 'IMAGES_TEXT';
     footerImages?: string[];
     footerText?: string;
+    footerTemplates?: {
+      sales?: { mode: 'DEFAULT' | 'CUSTOM'; items: any[] };
+      bill?: { mode: 'DEFAULT' | 'CUSTOM'; items: any[] };
+      creditNote?: { mode: 'DEFAULT' | 'CUSTOM'; items: any[] };
+    };
     showBankDetails?: boolean;
     showAirlineLogo?: boolean;
     showPaidStamp?: boolean;

@@ -88,6 +88,7 @@ const CompanySchema = new Schema<ICompany>({
     footerMode: { type: String, default: 'DEFAULT' },
     footerImages: { type: [String], default: [] },
     footerText: { type: String, default: '' },
+    footerTemplates: { type: Schema.Types.Mixed, default: {} },
     showBankDetails: { type: Boolean, default: true },
     showAirlineLogo: { type: Boolean, default: true },
     showPaidStamp: { type: Boolean, default: true },

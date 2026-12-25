@@ -156,6 +156,83 @@ export default function CompaniesPage() {
   const [draggingBlock, setDraggingBlock] = useState<{ id: string; mx: number; my: number; bx: number; by: number } | null>(null);
   const [pdfPreviewMode, setPdfPreviewMode] = useState<'invoice' | 'quotation' | 'bill' | 'creditNote'>('invoice');
   const pdfCanvasRef = React.useRef<HTMLDivElement>(null);
+  const footerCanvasRef = React.useRef<HTMLDivElement>(null);
+
+  type FooterItemType = {
+    id: string;
+    type: 'IMAGE' | 'TEXT';
+    src?: string;
+    text?: string;
+    x: number;
+    y: number;
+    height?: number;
+    fontSize?: number;
+    bold?: boolean;
+    color?: string;
+    align?: 'left' | 'center' | 'right';
+  };
+  type FooterTemplateConfig = {
+    mode: 'DEFAULT' | 'CUSTOM';
+    items: FooterItemType[];
+  };
+  type FooterTemplatesMap = {
+    sales: FooterTemplateConfig;
+    bill: FooterTemplateConfig;
+    creditNote: FooterTemplateConfig;
+  };
+
+  const defaultFooterTemplates: FooterTemplatesMap = {
+    sales: { mode: 'DEFAULT', items: [] },
+    bill: { mode: 'DEFAULT', items: [] },
+    creditNote: { mode: 'DEFAULT', items: [] },
+  };
+  const [footerTemplates, setFooterTemplates] = useState<FooterTemplatesMap>(defaultFooterTemplates);
+  const [draggingFooterItem, setDraggingFooterItem] = useState<{
+    id: string;
+    mx: number;
+    my: number;
+    ix: number;
+    iy: number;
+  } | null>(null);
+
+  const activeFooterKey: 'sales' | 'bill' | 'creditNote' =
+    pdfPreviewMode === 'invoice' || pdfPreviewMode === 'quotation'
+      ? 'sales'
+      : pdfPreviewMode === 'bill'
+      ? 'bill'
+      : 'creditNote';
+
+  const activeFooterTpl = footerTemplates[activeFooterKey];
+
+  const updateActiveFooterTpl = (updater: (prev: FooterTemplateConfig) => FooterTemplateConfig) => {
+    setFooterTemplates((prev) => ({
+      ...prev,
+      [activeFooterKey]: updater(prev[activeFooterKey]),
+    }));
+  };
+
+  useEffect(() => {
+    if (!draggingFooterItem) return;
+    const onMove = (e: MouseEvent) => {
+      const rect = footerCanvasRef.current?.getBoundingClientRect();
+      if (!rect || rect.width === 0 || rect.height === 0) return;
+      const dxPct = ((e.clientX - draggingFooterItem.mx) / rect.width) * 100;
+      const dyPct = ((e.clientY - draggingFooterItem.my) / rect.height) * 100;
+      const nextX = Math.max(0, Math.min(92, Math.round((draggingFooterItem.ix + dxPct) * 10) / 10));
+      const nextY = Math.max(0, Math.min(82, Math.round((draggingFooterItem.iy + dyPct) * 10) / 10));
+      updateActiveFooterTpl((tpl) => ({
+        ...tpl,
+        items: tpl.items.map((it) => (it.id === draggingFooterItem.id ? { ...it, x: nextX, y: nextY } : it)),
+      }));
+    };
+    const onUp = () => setDraggingFooterItem(null);
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onUp);
+    return () => {
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mouseup', onUp);
+    };
+  }, [draggingFooterItem, activeFooterKey]);
 
   const startBlockDrag = (id: string, e: React.MouseEvent) => {
     const tag = (e.target as HTMLElement)?.tagName?.toLowerCase();
@@ -592,6 +669,14 @@ export default function CompaniesPage() {
       setPdfFooterMode(ps.footerMode || 'DEFAULT');
       setPdfFooterImages(Array.isArray(ps.footerImages) ? ps.footerImages : []);
       setPdfFooterText(ps.footerText || ps.footerNotes || '');
+      const savedTpls = ps.footerTemplates || {};
+      setFooterTemplates({
+        sales: savedTpls.sales?.items ? savedTpls.sales : { mode: savedTpls.sales?.mode || 'DEFAULT', items: [] },
+        bill: savedTpls.bill?.items ? savedTpls.bill : { mode: savedTpls.bill?.mode || 'DEFAULT', items: [] },
+        creditNote: savedTpls.creditNote?.items
+          ? savedTpls.creditNote
+          : { mode: savedTpls.creditNote?.mode || 'DEFAULT', items: [] },
+      });
       setPdfShowBankDetails(ps.showBankDetails !== false);
       setPdfShowAirlineLogo(ps.showAirlineLogo !== false);
       setPdfShowPaidStamp(ps.showPaidStamp !== false);
@@ -703,6 +788,7 @@ export default function CompaniesPage() {
           footerMode: pdfFooterMode,
           footerImages: pdfFooterImages,
           footerText: pdfFooterText,
+          footerTemplates,
           showBankDetails: pdfShowBankDetails,
           showAirlineLogo: pdfShowAirlineLogo,
           showPaidStamp: pdfShowPaidStamp,
@@ -1954,109 +2040,269 @@ export default function CompaniesPage() {
                     </div>
                   </div>
 
-                  {/* Footer Customization (Images / Logos & Custom Text) */}
+                  {/* Footer Customization (Drag & Drop Logos & Text) */}
                   <div className="p-5 rounded-2xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
-                    <h3 className="text-xs font-bold text-sky-600 dark:text-sky-400 uppercase tracking-wider">
-                      Footer Customization (Images / Text)
-                    </h3>
-                    <div className="grid grid-cols-2 gap-2">
-                      {[
-                        { id: 'DEFAULT', label: 'Default Branded' },
-                        { id: 'IMAGES', label: 'Logos / Images' },
-                        { id: 'TEXT', label: 'Text Only' },
-                        { id: 'IMAGES_TEXT', label: 'Images + Text' },
-                      ].map((fm) => (
-                        <button
-                          key={fm.id}
-                          type="button"
-                          onClick={() => setPdfFooterMode(fm.id as any)}
-                          className={`py-2 px-2.5 rounded-xl text-[11px] font-bold transition cursor-pointer ${
-                            pdfFooterMode === fm.id
-                              ? 'bg-sky-500 text-white shadow-sm'
-                              : 'bg-slate-100 dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800'
-                          }`}
-                        >
-                          {fm.label}
-                        </button>
-                      ))}
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="text-xs font-bold text-sky-600 dark:text-sky-400 uppercase tracking-wider">
+                        Footer Builder
+                      </h3>
+                      <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-sky-50 dark:bg-sky-950/60 text-sky-600 dark:text-sky-300 border border-sky-200 dark:border-sky-800">
+                        {activeFooterKey === 'sales'
+                          ? 'Invoice & Quote (Shared)'
+                          : activeFooterKey === 'bill'
+                          ? 'Vendor Bill (Separate)'
+                          : 'Credit Note (Separate)'}
+                      </span>
                     </div>
 
-                    {(pdfFooterMode === 'IMAGES' || pdfFooterMode === 'IMAGES_TEXT') && (
-                      <div className="space-y-2 pt-1">
-                        <label className="block text-[10px] font-semibold text-slate-500 uppercase tracking-wider">
-                          Footer Logos / Images (Upload multiple if needed)
-                        </label>
-                        <label className="flex items-center justify-center w-full py-2.5 px-3 border-2 border-dashed border-sky-400/50 rounded-xl text-xs font-semibold text-sky-600 dark:text-sky-400 hover:bg-sky-50/50 dark:hover:bg-sky-950/20 cursor-pointer transition">
-                          <span>+ Add Footer Logo / Image</span>
-                          <input
-                            type="file"
-                            accept="image/png,image/jpeg,image/webp"
-                            multiple
-                            className="hidden"
-                            onChange={(e) => {
-                              const files = e.target.files;
-                              if (!files) return;
-                              Array.from(files).forEach((file) => {
-                                const reader = new FileReader();
-                                reader.onload = (ev) => {
-                                  const src = ev.target?.result as string;
-                                  if (!src) return;
-                                  const img = new Image();
-                                  img.onload = () => {
-                                    const maxH = 120;
-                                    const scale = Math.min(1, maxH / img.height);
-                                    const canvas = document.createElement('canvas');
-                                    canvas.width = Math.round(img.width * scale);
-                                    canvas.height = Math.round(img.height * scale);
-                                    const ctx = canvas.getContext('2d');
-                                    if (ctx) {
-                                      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-                                      setPdfFooterImages((prev) => [...prev, canvas.toDataURL('image/png')]);
-                                    }
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => updateActiveFooterTpl((t) => ({ ...t, mode: 'DEFAULT' }))}
+                        className={`py-2 px-2.5 rounded-xl text-[11px] font-bold transition cursor-pointer ${
+                          activeFooterTpl.mode === 'DEFAULT'
+                            ? 'bg-sky-500 text-white shadow-sm'
+                            : 'bg-slate-100 dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800'
+                        }`}
+                      >
+                        Default Branded
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => updateActiveFooterTpl((t) => ({ ...t, mode: 'CUSTOM' }))}
+                        className={`py-2 px-2.5 rounded-xl text-[11px] font-bold transition cursor-pointer ${
+                          activeFooterTpl.mode === 'CUSTOM'
+                            ? 'bg-sky-500 text-white shadow-sm'
+                            : 'bg-slate-100 dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800'
+                        }`}
+                      >
+                        Custom Drag &amp; Drop
+                      </button>
+                    </div>
+
+                    {activeFooterTpl.mode === 'CUSTOM' && (
+                      <div className="space-y-3 pt-1">
+                        <div className="grid grid-cols-2 gap-2">
+                          <label className="flex items-center justify-center py-2 px-2.5 border-2 border-dashed border-sky-400/60 rounded-xl text-[11px] font-semibold text-sky-600 dark:text-sky-400 hover:bg-sky-50/50 dark:hover:bg-sky-950/20 cursor-pointer transition">
+                            <span>+ Add Logo / Image</span>
+                            <input
+                              type="file"
+                              accept="image/png,image/jpeg,image/webp"
+                              multiple
+                              className="hidden"
+                              onChange={(e) => {
+                                const files = e.target.files;
+                                if (!files) return;
+                                Array.from(files).forEach((file, fIdx) => {
+                                  const reader = new FileReader();
+                                  reader.onload = (ev) => {
+                                    const src = ev.target?.result as string;
+                                    if (!src) return;
+                                    const img = new Image();
+                                    img.onload = () => {
+                                      const maxH = 120;
+                                      const scale = Math.min(1, maxH / img.height);
+                                      const canvas = document.createElement('canvas');
+                                      canvas.width = Math.round(img.width * scale);
+                                      canvas.height = Math.round(img.height * scale);
+                                      const ctx = canvas.getContext('2d');
+                                      if (ctx) {
+                                        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                                        const dataUrl = canvas.toDataURL('image/png');
+                                        updateActiveFooterTpl((t) => ({
+                                          ...t,
+                                          mode: 'CUSTOM',
+                                          items: [
+                                            ...t.items,
+                                            {
+                                              id: `fimg-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                                              type: 'IMAGE',
+                                              src: dataUrl,
+                                              x: Math.min(82, 4 + (t.items.length + fIdx) * 20),
+                                              y: 20,
+                                              height: 9,
+                                            },
+                                          ],
+                                        }));
+                                      }
+                                    };
+                                    img.src = src;
                                   };
-                                  img.src = src;
-                                };
-                                reader.readAsDataURL(file);
-                              });
-                              e.target.value = '';
-                            }}
-                          />
-                        </label>
-                        {pdfFooterImages.length > 0 && (
-                          <div className="flex flex-wrap gap-2 pt-1">
-                            {pdfFooterImages.map((imgUrl, idx) => (
-                              <div key={idx} className="relative group border border-slate-200 dark:border-slate-700 rounded-lg p-1.5 bg-white">
-                                <img src={imgUrl} alt={`Footer ${idx + 1}`} className="h-8 w-auto object-contain" />
-                                <button
-                                  type="button"
-                                  onClick={() => setPdfFooterImages((prev) => prev.filter((_, i) => i !== idx))}
-                                  className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center shadow cursor-pointer"
-                                  title="Remove image"
-                                >
-                                  ×
-                                </button>
+                                  reader.readAsDataURL(file);
+                                });
+                                e.target.value = '';
+                              }}
+                            />
+                          </label>
+
+                          <button
+                            type="button"
+                            onClick={() =>
+                              updateActiveFooterTpl((t) => ({
+                                ...t,
+                                mode: 'CUSTOM',
+                                items: [
+                                  ...t.items,
+                                  {
+                                    id: `ftxt-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                                    type: 'TEXT',
+                                    text: 'www.seasontravels.com',
+                                    x: 50,
+                                    y: 30,
+                                    fontSize: 8.5,
+                                    bold: true,
+                                    color: '#1e293b',
+                                    align: 'center',
+                                  },
+                                ],
+                              }))
+                            }
+                            className="py-2 px-2.5 border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl text-[11px] font-semibold text-slate-700 dark:text-slate-200 cursor-pointer transition"
+                          >
+                            + Add Text
+                          </button>
+                        </div>
+
+                        {activeFooterTpl.items.length === 0 ? (
+                          <div className="text-[11px] text-slate-400 italic text-center py-2">
+                            Add logos or text above, then drag them anywhere inside the footer box on the right.
+                          </div>
+                        ) : (
+                          <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
+                            {activeFooterTpl.items.map((item, idx) => (
+                              <div
+                                key={item.id}
+                                className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2 text-[11px]"
+                              >
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="font-bold text-slate-700 dark:text-slate-200">
+                                    {item.type === 'IMAGE' ? `Logo #${idx + 1}` : `Text #${idx + 1}`}
+                                  </span>
+                                  <div className="flex items-center gap-2">
+                                    <span className="font-mono text-[10px] text-slate-400">
+                                      X:{Math.round(item.x)}% Y:{Math.round(item.y)}%
+                                    </span>
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        updateActiveFooterTpl((t) => ({
+                                          ...t,
+                                          items: t.items.filter((x) => x.id !== item.id),
+                                        }))
+                                      }
+                                      className="text-rose-500 hover:text-rose-600 font-bold px-1 cursor-pointer"
+                                      title="Remove item"
+                                    >
+                                      ×
+                                    </button>
+                                  </div>
+                                </div>
+
+                                {item.type === 'IMAGE' ? (
+                                  <div className="flex items-center gap-3">
+                                    {item.src && (
+                                      <img src={item.src} alt="Logo" className="h-6 w-auto object-contain bg-white rounded border border-slate-200 p-0.5" />
+                                    )}
+                                    <div className="flex-1 flex items-center gap-2">
+                                      <span className="text-[10px] text-slate-500">Size:</span>
+                                      <input
+                                        type="range"
+                                        min={5}
+                                        max={16}
+                                        step={0.5}
+                                        value={item.height || 9}
+                                        onChange={(e) => {
+                                          const h = Number(e.target.value);
+                                          updateActiveFooterTpl((t) => ({
+                                            ...t,
+                                            items: t.items.map((x) => (x.id === item.id ? { ...x, height: h } : x)),
+                                          }));
+                                        }}
+                                        className="flex-1"
+                                      />
+                                      <span className="font-mono text-[10px] w-8 text-right">{item.height || 9}mm</span>
+                                    </div>
+                                  </div>
+                                ) : (
+                                  <div className="space-y-1.5">
+                                    <textarea
+                                      rows={2}
+                                      value={item.text || ''}
+                                      onChange={(e) => {
+                                        const val = e.target.value;
+                                        updateActiveFooterTpl((t) => ({
+                                          ...t,
+                                          items: t.items.map((x) => (x.id === item.id ? { ...x, text: val } : x)),
+                                        }));
+                                      }}
+                                      className="w-full bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-lg p-1.5 text-xs font-mono"
+                                    />
+                                    <div className="flex flex-wrap items-center gap-2">
+                                      <select
+                                        value={item.align || 'center'}
+                                        onChange={(e) => {
+                                          const align = e.target.value as any;
+                                          updateActiveFooterTpl((t) => ({
+                                            ...t,
+                                            items: t.items.map((x) => (x.id === item.id ? { ...x, align } : x)),
+                                          }));
+                                        }}
+                                        className="bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-lg px-1.5 py-1 text-[10px]"
+                                      >
+                                        <option value="left">Left</option>
+                                        <option value="center">Center</option>
+                                        <option value="right">Right</option>
+                                      </select>
+                                      <input
+                                        type="number"
+                                        min={6}
+                                        max={14}
+                                        step={0.5}
+                                        value={item.fontSize || 8.5}
+                                        onChange={(e) => {
+                                          const fontSize = Number(e.target.value) || 8.5;
+                                          updateActiveFooterTpl((t) => ({
+                                            ...t,
+                                            items: t.items.map((x) => (x.id === item.id ? { ...x, fontSize } : x)),
+                                          }));
+                                        }}
+                                        className="w-14 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-lg px-1.5 py-1 text-[10px] font-mono"
+                                        title="Font size (pt)"
+                                      />
+                                      <label className="flex items-center space-x-1 cursor-pointer text-[10px]">
+                                        <input
+                                          type="checkbox"
+                                          checked={!!item.bold}
+                                          onChange={(e) => {
+                                            const bold = e.target.checked;
+                                            updateActiveFooterTpl((t) => ({
+                                              ...t,
+                                              items: t.items.map((x) => (x.id === item.id ? { ...x, bold } : x)),
+                                            }));
+                                          }}
+                                        />
+                                        <span>Bold</span>
+                                      </label>
+                                      <input
+                                        type="color"
+                                        value={item.color || '#1e293b'}
+                                        onChange={(e) => {
+                                          const color = e.target.value;
+                                          updateActiveFooterTpl((t) => ({
+                                            ...t,
+                                            items: t.items.map((x) => (x.id === item.id ? { ...x, color } : x)),
+                                          }));
+                                        }}
+                                        className="w-6 h-6 rounded border border-slate-200 cursor-pointer p-0"
+                                        title="Text color"
+                                      />
+                                    </div>
+                                  </div>
+                                )}
                               </div>
                             ))}
                           </div>
                         )}
-                      </div>
-                    )}
-
-                    {(pdfFooterMode === 'TEXT' || pdfFooterMode === 'IMAGES_TEXT') && (
-                      <div className="pt-1">
-                        <label className="block text-[10px] font-semibold text-slate-500 uppercase tracking-wider mb-1">
-                          Footer Text
-                        </label>
-                        <textarea
-                          rows={2}
-                          value={pdfFooterText}
-                          onChange={(e) => {
-                            setPdfFooterText(e.target.value);
-                            setPdfFooterNotes(e.target.value);
-                          }}
-                          placeholder="www.seasontravels.com | Bank: Handelsbanken ..."
-                          className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs font-mono"
-                        />
                       </div>
                     )}
                   </div>
@@ -2483,27 +2729,74 @@ export default function CompaniesPage() {
                           />
                         </div>
 
-                        {/* Footer Preview (Only shown if NOT using custom letterhead footer) */}
+                        {/* Footer Preview (Interactive Drag & Drop Canvas) */}
                         {!pdfUseLetterhead ? (
-                          <div {...getBlockProps('footerBlock', 'Footer')} className={`${getBlockProps('footerBlock', 'Footer').className} border-t border-slate-100 pt-3 text-center text-slate-500 text-[11px] p-1.5 -m-1.5 space-y-2`}>
-                            <span className="hidden group-hover:inline-flex items-center absolute -top-5 left-1/2 -translate-x-1/2 bg-sky-600 text-white text-[9px] font-bold px-1.5 py-0.5 rounded shadow whitespace-nowrap">✥ Drag Footer</span>
-                            {(pdfFooterMode === 'IMAGES' || pdfFooterMode === 'IMAGES_TEXT') && pdfFooterImages.length > 0 && (
-                              <div className="flex flex-wrap items-center justify-center gap-4">
-                                {pdfFooterImages.map((imgUrl, idx) => (
-                                  <img key={idx} src={imgUrl} alt={`Footer ${idx + 1}`} className="h-7 w-auto object-contain" />
+                          <div className="border-t border-slate-200 pt-2">
+                            {activeFooterTpl.mode === 'CUSTOM' ? (
+                              <div
+                                ref={footerCanvasRef}
+                                className="relative w-full h-16 bg-slate-50/60 border border-dashed border-sky-300 rounded-lg overflow-hidden select-none"
+                              >
+                                {activeFooterTpl.items.length === 0 && (
+                                  <div className="absolute inset-0 flex items-center justify-center text-[10px] text-slate-400">
+                                    Add logos or text on the left and drag them here
+                                  </div>
+                                )}
+                                {activeFooterTpl.items.map((item) => (
+                                  <div
+                                    key={item.id}
+                                    onMouseDown={(e) => {
+                                      e.preventDefault();
+                                      e.stopPropagation();
+                                      setDraggingFooterItem({
+                                        id: item.id,
+                                        mx: e.clientX,
+                                        my: e.clientY,
+                                        ix: item.x,
+                                        iy: item.y,
+                                      });
+                                    }}
+                                    style={{
+                                      left: `${item.x}%`,
+                                      top: `${item.y}%`,
+                                      transform:
+                                        item.type === 'TEXT' && item.align === 'center'
+                                          ? 'translateX(-50%)'
+                                          : item.type === 'TEXT' && item.align === 'right'
+                                          ? 'translateX(-100%)'
+                                          : undefined,
+                                    }}
+                                    className="absolute cursor-move hover:ring-1 hover:ring-sky-500 rounded px-1 py-0.5"
+                                    title="Drag to position"
+                                  >
+                                    {item.type === 'IMAGE' && item.src ? (
+                                      <img
+                                        src={item.src}
+                                        alt="Footer Logo"
+                                        style={{ height: `${Math.max(16, (item.height || 9) * 3.2)}px` }}
+                                        className="w-auto object-contain pointer-events-none"
+                                      />
+                                    ) : (
+                                      <div
+                                        style={{
+                                          fontSize: `${Math.max(9, (item.fontSize || 8.5) * 1.15)}px`,
+                                          fontWeight: item.bold ? 700 : 400,
+                                          color: item.color || '#1e293b',
+                                          textAlign: item.align || 'center',
+                                        }}
+                                        className="whitespace-pre leading-tight pointer-events-none"
+                                      >
+                                        {item.text}
+                                      </div>
+                                    )}
+                                  </div>
                                 ))}
                               </div>
-                            )}
-                            {(pdfFooterMode === 'TEXT' || pdfFooterMode === 'IMAGES_TEXT') && (
-                              <div className="text-[11px] text-slate-600 whitespace-pre-line font-medium">
-                                {pdfFooterText || 'www.seasontravels.com'}
-                              </div>
-                            )}
-                            {pdfFooterMode === 'DEFAULT' && (
-                              <div className="text-[10px] text-slate-400">
-                                {pdfPreviewMode === 'bill' || pdfPreviewMode === 'creditNote'
-                                  ? 'WWW.SEASONTRAVELS.COM'
-                                  : 'Default Branded Footer (Swish • Visa • Mastercard • Handelsbanken • IATA)'}
+                            ) : (
+                              <div className="py-2 text-center text-[10px] text-slate-400">
+                                {activeFooterKey === 'sales'
+                                  ? 'Default Branded Footer (Swish • Visa • Mastercard • Handelsbanken • IATA)'
+                                  : 'WWW.SEASONTRAVELS.COM'}
                               </div>
                             )}
                           </div>

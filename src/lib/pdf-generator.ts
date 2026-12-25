@@ -187,11 +187,73 @@ function drawConfiguredFooter(
   variant: 'invoice' | 'quotation' | 'bill' | 'creditNote'
 ) {
   const pdfSettings = company?.pdfSettings || {};
+  const templateKey = variant === 'invoice' || variant === 'quotation' ? 'sales' : variant;
+  const tpl = pdfSettings.footerTemplates?.[templateKey];
+
+  if (tpl && tpl.mode === 'CUSTOM' && Array.isArray(tpl.items)) {
+    doc.setDrawColor(215, 220, 228);
+    doc.setLineWidth(0.35);
+    doc.line(14, 268.5, 196, 268.5);
+
+    if (variant === 'invoice' || variant === 'quotation') {
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(7.5);
+      doc.setTextColor(120, 128, 140);
+      doc.text(`Page ${doc.getNumberOfPages()}`, 196, 272.5, { align: 'right' });
+    }
+
+    const stripX = 14;
+    const stripY = 272;
+    const stripW = 182;
+    const stripH = 18;
+
+    tpl.items.forEach((item: any) => {
+      const ix = stripX + ((Number(item.x) || 0) / 100) * stripW;
+      const iy = stripY + ((Number(item.y) || 0) / 100) * stripH;
+
+      if (item.type === 'IMAGE' && item.src) {
+        const imgH = Math.max(4, Math.min(18, Number(item.height) || 9));
+        let imgW = imgH * 2;
+        try {
+          const p = doc.getImageProperties(item.src);
+          const ratio = p.width && p.height ? p.width / p.height : 2;
+          imgW = Math.min(70, imgH * ratio);
+        } catch {}
+        try {
+          doc.addImage(item.src, 'PNG', Math.min(196 - imgW, Math.max(14, ix)), Math.min(290 - imgH, iy), imgW, imgH, undefined, 'NONE');
+        } catch {}
+      } else if (item.type === 'TEXT' && item.text) {
+        const fSize = Math.max(6, Math.min(14, Number(item.fontSize) || 8.5));
+        doc.setFont('helvetica', item.bold ? 'bold' : 'normal');
+        doc.setFontSize(fSize);
+        const hex = String(item.color || '#1e293b').replace('#', '');
+        if (/^[0-9a-fA-F]{6}$/.test(hex)) {
+          doc.setTextColor(
+            parseInt(hex.slice(0, 2), 16),
+            parseInt(hex.slice(2, 4), 16),
+            parseInt(hex.slice(4, 6), 16)
+          );
+        } else {
+          doc.setTextColor(30, 41, 59);
+        }
+        const lines = String(item.text).split('\n').slice(0, 3);
+        doc.text(lines, Math.min(190, Math.max(14, ix)), Math.min(288, iy + fSize * 0.35), {
+          align: item.align === 'center' ? 'center' : item.align === 'right' ? 'right' : 'left',
+        });
+      }
+    });
+    return;
+  }
+
+  // Legacy fallback if footerMode was saved without footerTemplates
   const mode: string = pdfSettings.footerMode || 'DEFAULT';
   const images: string[] = Array.isArray(pdfSettings.footerImages) ? pdfSettings.footerImages.filter(Boolean) : [];
   const customText: string = String(pdfSettings.footerText || pdfSettings.footerNotes || '').trim();
 
-  if (mode === 'TEXT' || ((mode === 'IMAGES' || mode === 'IMAGES_TEXT') && images.length > 0)) {
+  if (
+    (variant === 'invoice' || variant === 'quotation') &&
+    (mode === 'TEXT' || ((mode === 'IMAGES' || mode === 'IMAGES_TEXT') && images.length > 0))
+  ) {
     doc.setDrawColor(215, 220, 228);
     doc.setLineWidth(0.35);
     doc.line(14, 268.5, 196, 268.5);
