@@ -13,6 +13,7 @@ interface InlineCustomerSummaryProps {
   currency?: string;
   customerRecord?: any;
   onBack: () => void;
+  backLabel?: string;
   onCustomerUpdated?: (updated: any) => void;
 }
 
@@ -25,6 +26,7 @@ export default function InlineCustomerSummary({
   currency = 'SEK',
   customerRecord,
   onBack,
+  backLabel = 'Back to Summary',
   onCustomerUpdated,
 }: InlineCustomerSummaryProps) {
   const [loading, setLoading] = useState(false);
@@ -171,7 +173,7 @@ export default function InlineCustomerSummary({
             className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 flex items-center space-x-1.5 transition cursor-pointer"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
-            <span>Back to Summary</span>
+            <span>{backLabel}</span>
           </button>
           <div className="flex items-center space-x-2">
             <User className="w-4 h-4 text-sky-500" />

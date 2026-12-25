@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -8,6 +8,7 @@ import { Sidebar } from '@/components/layout/Sidebar';
 import { fetchApi, getCachedData, hasCachedApiData } from '@/lib/client-api';
 import { generateStatementPDF, generateInvoicePDF, generateQuotationPDF } from '@/lib/pdf-generator';
 import { exportToExcel } from '@/lib/excel-export';
+import InlineCustomerSummary from '@/components/InlineCustomerSummary';
 import {
   Plus,
   Users,
@@ -298,7 +299,7 @@ export default function CustomersPage() {
       });
 
       if (res.success) {
-        showNotification(`✓ Email sent successfully to ${selectedCustomer.email}!`, 'success');
+        showNotification(`âœ“ Email sent successfully to ${selectedCustomer.email}!`, 'success');
         setMailLogs((prev) => [
           {
             id: Date.now(),
@@ -366,7 +367,7 @@ export default function CustomersPage() {
         }),
       });
       if (res.success) {
-        showNotification(`✓ ${docLabel} ${tx.reference} sent to ${selectedCustomer.email}!`, 'success');
+        showNotification(`âœ“ ${docLabel} ${tx.reference} sent to ${selectedCustomer.email}!`, 'success');
       } else {
         showNotification(res.error || 'Failed to send email.', 'error');
       }
@@ -387,7 +388,7 @@ export default function CustomersPage() {
       });
 
       if (res.success) {
-        showNotification(`✓ Customer "${customer.displayName || customer.fullName || customer.customerId}" removed successfully`, 'success');
+        showNotification(`âœ“ Customer "${customer.displayName || customer.fullName || customer.customerId}" removed successfully`, 'success');
         setSelectedCustomer(null);
         await loadCustomers();
       } else {
@@ -471,9 +472,9 @@ export default function CustomersPage() {
       if (editingCustomer && res.data) {
         setSelectedCustomer(res.data);
         setCustomers((prev) => prev.map((c) => (c._id === res.data._id ? res.data : c)));
-        showNotification('✓ Customer updated successfully!', 'success');
+        showNotification('âœ“ Customer updated successfully!', 'success');
       } else {
-        showNotification('✓ Customer created successfully!', 'success');
+        showNotification('âœ“ Customer created successfully!', 'success');
         loadCustomers();
       }
       setEditingCustomer(null);
@@ -602,6 +603,25 @@ export default function CustomersPage() {
           </div>
 
           {/* Customer Table: Name, Company Name, Email, Phone, Receivables (BCY) */}
+          {selectedCustomer ? (
+            <InlineCustomerSummary
+              companyId={selectedCompany?._id || ''}
+              customerId={selectedCustomer.customerId}
+              customerName={selectedCustomer.displayName || selectedCustomer.fullName || 'Customer'}
+              customerEmail={selectedCustomer.email}
+              customerPhone={selectedCustomer.mobile || selectedCustomer.altPhone}
+              currency={selectedCustomer.preferredCurrency || baseCurrency}
+              customerRecord={selectedCustomer}
+              backLabel="Back to Customers"
+              onBack={() => setSelectedCustomer(null)}
+              onCustomerUpdated={(updated) => {
+                setSelectedCustomer(updated);
+                setCustomers((prev) =>
+                  prev.map((c) => (c._id === updated._id ? { ...c, ...updated } : c))
+                );
+              }}
+            />
+          ) : (
           <div className="glass-card rounded-2xl overflow-hidden">
             <table className="w-full text-left text-xs text-slate-700 dark:text-slate-300">
               <thead className="bg-slate-100/80 dark:bg-slate-950/80 text-slate-600 dark:text-slate-400 uppercase text-[10px] tracking-wider border-b border-slate-200 dark:border-slate-800">
@@ -643,13 +663,13 @@ export default function CustomersPage() {
                         </div>
                       </td>
                       <td className="p-4 text-slate-600 dark:text-slate-300">
-                        {c.companyName || '—'}
+                        {c.companyName || 'â€”'}
                       </td>
                       <td className="p-4 font-mono text-[11px] text-slate-600 dark:text-slate-300">
-                        {c.email || '—'}
+                        {c.email || 'â€”'}
                       </td>
                       <td className="p-4 font-mono text-[11px] text-slate-600 dark:text-slate-300">
-                        {c.mobile || c.altPhone || '—'}
+                        {c.mobile || c.altPhone || 'â€”'}
                       </td>
                       <td className="p-4 text-right font-mono font-bold">
                         <span className={(c.receivablesBCY || 0) > 0 ? 'text-amber-600 dark:text-amber-400 font-bold' : 'text-slate-500 dark:text-slate-400'}>
@@ -662,838 +682,6 @@ export default function CustomersPage() {
               </tbody>
             </table>
           </div>
-
-          {/* Customer Summary Slide-Over / Modal */}
-          {selectedCustomer && (
-            <div className="fixed inset-0 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 z-50 animate-in fade-in">
-              <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl w-full max-w-4xl h-[85vh] min-h-[580px] max-h-[85vh] flex flex-col shadow-2xl overflow-hidden">
-                {/* Modal Header */}
-                <div className="p-6 border-b border-slate-200 dark:border-slate-800 flex justify-between items-start bg-slate-50/50 dark:bg-slate-950/40 shrink-0">
-                  <div className="flex items-center space-x-4">
-                    <div className="w-12 h-12 rounded-2xl bg-sky-500/10 border border-sky-500/30 flex items-center justify-center text-sky-600 dark:text-sky-400 font-bold text-lg">
-                      {(selectedCustomer.displayName || selectedCustomer.fullName || 'C').charAt(0).toUpperCase()}
-                    </div>
-                    <div>
-                      <div className="flex items-center space-x-2.5">
-                        <h2 className="text-lg font-bold text-slate-900 dark:text-white">
-                          {selectedCustomer.displayName || selectedCustomer.fullName}
-                        </h2>
-                        <span className="font-mono text-[10px] font-bold px-2 py-0.5 rounded-md bg-sky-50 dark:bg-sky-950 text-sky-600 dark:text-sky-400 border border-sky-200 dark:border-sky-800">
-                          {selectedCustomer.customerId}
-                        </span>
-                      </div>
-                      <div className="flex items-center space-x-3 text-xs text-slate-500 dark:text-slate-400 mt-1">
-                        {selectedCustomer.companyName && (
-                          <span className="flex items-center space-x-1">
-                            <Building className="w-3.5 h-3.5" />
-                            <span>{selectedCustomer.companyName}</span>
-                          </span>
-                        )}
-                        {selectedCustomer.email && (
-                          <span className="flex items-center space-x-1 font-mono text-[11px]">
-                            <Mail className="w-3.5 h-3.5" />
-                            <span>{selectedCustomer.email}</span>
-                          </span>
-                        )}
-                        {selectedCustomer.mobile && (
-                          <span className="flex items-center space-x-1 font-mono text-[11px]">
-                            <Phone className="w-3.5 h-3.5" />
-                            <span>{selectedCustomer.mobile}</span>
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center space-x-2">
-                    <button
-                      type="button"
-                      onClick={() => openEditCustomerModal(selectedCustomer)}
-                      className="px-3 py-1.5 text-xs font-semibold bg-sky-50 dark:bg-sky-950/60 hover:bg-sky-100 dark:hover:bg-sky-900/60 text-sky-600 dark:text-sky-400 border border-sky-200 dark:border-sky-800 rounded-xl transition cursor-pointer"
-                    >
-                      Edit Details
-                    </button>
-                    <button
-                      onClick={() => setSelectedCustomer(null)}
-                      className="p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-white rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
-                    >
-                      <X className="w-5 h-5" />
-                    </button>
-                  </div>
-                </div>
-
-                {/* Navigation Tabs: Overview, Transactions, Mails, Statements */}
-                <div className="flex items-center space-x-1 px-6 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shrink-0">
-                  <button
-                    onClick={() => setActiveTab('overview')}
-                    className={`py-3.5 px-4 text-xs font-bold transition flex items-center space-x-2 border-b-2 cursor-pointer ${
-                      activeTab === 'overview'
-                        ? 'border-sky-500 text-sky-600 dark:text-sky-400'
-                        : 'border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
-                    }`}
-                  >
-                    <User className="w-4 h-4" />
-                    <span>Overview</span>
-                  </button>
-
-                  <button
-                    onClick={() => setActiveTab('transactions')}
-                    className={`py-3.5 px-4 text-xs font-bold transition flex items-center space-x-2 border-b-2 cursor-pointer ${
-                      activeTab === 'transactions'
-                        ? 'border-sky-500 text-sky-600 dark:text-sky-400'
-                        : 'border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
-                    }`}
-                  >
-                    <Receipt className="w-4 h-4" />
-                    <span>Transactions</span>
-                    <span className="text-[10px] font-mono px-1.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
-                      {allTransactions.length}
-                    </span>
-                  </button>
-
-                  <button
-                    onClick={() => setActiveTab('mails')}
-                    className={`py-3.5 px-4 text-xs font-bold transition flex items-center space-x-2 border-b-2 cursor-pointer ${
-                      activeTab === 'mails'
-                        ? 'border-sky-500 text-sky-600 dark:text-sky-400'
-                        : 'border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
-                    }`}
-                  >
-                    <Mail className="w-4 h-4" />
-                    <span>Mails</span>
-                  </button>
-
-                  <button
-                    onClick={() => setActiveTab('statements')}
-                    className={`py-3.5 px-4 text-xs font-bold transition flex items-center space-x-2 border-b-2 cursor-pointer ${
-                      activeTab === 'statements'
-                        ? 'border-sky-500 text-sky-600 dark:text-sky-400'
-                        : 'border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
-                    }`}
-                  >
-                    <FileText className="w-4 h-4" />
-                    <span>Statements</span>
-                  </button>
-                </div>
-
-                {/* Tab Body */}
-                <div className="flex-1 overflow-y-auto p-6 space-y-6">
-                  {/* TAB 1: OVERVIEW */}
-                  {activeTab === 'overview' && (
-                    <div className="space-y-6 animate-in fade-in">
-                      {/* Financial KPI Cards */}
-                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-                        <div className="glass-card p-4 rounded-2xl space-y-1 border-l-4 border-l-amber-500">
-                          <div className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">
-                            Receivables (BCY)
-                          </div>
-                          <div className="text-lg font-extrabold font-mono text-amber-600 dark:text-amber-400">
-                            {baseCurrency} {(selectedCustomer.receivablesBCY || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                          </div>
-                          <div className="text-[10px] text-slate-400">Unpaid balance</div>
-                        </div>
-
-                        <div className="glass-card p-4 rounded-2xl space-y-1 border-l-4 border-l-sky-500">
-                          <div className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">
-                            Total Invoiced
-                          </div>
-                          <div className="text-lg font-extrabold font-mono text-sky-600 dark:text-sky-400">
-                            {baseCurrency} {customerInvoices.reduce((sum, i) => sum + (Number(i.baseTotalAmount) || Number(i.totalAmount) || 0), 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                          </div>
-                          <div className="text-[10px] text-slate-400">{customerInvoices.length} Invoices issued</div>
-                        </div>
-
-                        <div className="glass-card p-4 rounded-2xl space-y-1 border-l-4 border-l-emerald-500">
-                          <div className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">
-                            Total Paid
-                          </div>
-                          <div className="text-lg font-extrabold font-mono text-emerald-600 dark:text-emerald-400">
-                            {baseCurrency} {customerInvoices.reduce((sum, i) => sum + (Number(i.basePaidAmount) || Number(i.paidAmount) || 0), 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                          </div>
-                          <div className="text-[10px] text-slate-400">Received payments</div>
-                        </div>
-
-                        <div className="glass-card p-4 rounded-2xl space-y-1 border-l-4 border-l-purple-500">
-                          <div className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">
-                            Currency
-                          </div>
-                          <div className="text-lg font-extrabold font-mono text-purple-600 dark:text-purple-400">
-                            {selectedCustomer.preferredCurrency || baseCurrency}
-                          </div>
-                          <div className="text-[10px] text-slate-400">Preferred currency</div>
-                        </div>
-                      </div>
-
-                      {/* Customer Details Information Grid */}
-                      <div className="glass-card p-5 rounded-2xl space-y-4">
-                        <h3 className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider flex items-center space-x-2">
-                          <User className="w-4 h-4 text-sky-500" />
-                          <span>Customer & Contact Information</span>
-                        </h3>
-
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-                          <div className="space-y-1 p-3 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800">
-                            <span className="text-[10px] font-medium text-slate-400 uppercase tracking-wider block">Full Name</span>
-                            <span className="font-semibold text-slate-900 dark:text-slate-100">{selectedCustomer.displayName || selectedCustomer.fullName}</span>
-                          </div>
-
-                          <div className="space-y-1 p-3 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800">
-                            <span className="text-[10px] font-medium text-slate-400 uppercase tracking-wider block">Company Name</span>
-                            <span className="font-semibold text-slate-900 dark:text-slate-100">{selectedCustomer.companyName || 'N/A (Individual)'}</span>
-                          </div>
-
-                          <div className="space-y-1 p-3 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800">
-                            <span className="text-[10px] font-medium text-slate-400 uppercase tracking-wider block">Email Address</span>
-                            <span className="font-mono text-sky-600 dark:text-sky-400">{selectedCustomer.email || '—'}</span>
-                          </div>
-
-                          <div className="space-y-1 p-3 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800">
-                            <span className="text-[10px] font-medium text-slate-400 uppercase tracking-wider block">Mobile / Phone</span>
-                            <span className="font-mono text-slate-800 dark:text-slate-200">{selectedCustomer.mobile || selectedCustomer.altPhone || '—'}</span>
-                          </div>
-
-                          <div className="space-y-1 p-3 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800">
-                            <span className="text-[10px] font-medium text-slate-400 uppercase tracking-wider block">Address</span>
-                            <span className="text-slate-700 dark:text-slate-300">{selectedCustomer.address || '—'}</span>
-                          </div>
-
-                          <div className="space-y-1 p-3 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800">
-                            <span className="text-[10px] font-medium text-slate-400 uppercase tracking-wider block">Country</span>
-                            <span className="text-slate-700 dark:text-slate-300">{selectedCustomer.country || 'Sweden'}</span>
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Danger Zone */}
-                      <div className="flex justify-end pt-2">
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteCustomer(selectedCustomer)}
-                          disabled={deleting}
-                          className="px-3.5 py-2 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 border border-rose-200 dark:border-rose-900/50 rounded-xl text-xs font-semibold transition flex items-center space-x-1.5 cursor-pointer disabled:opacity-50"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                          <span>{deleting ? 'Removing...' : 'Delete Customer'}</span>
-                        </button>
-                      </div>
-                    </div>
-                  )}
-
-                  {/* TAB 2: TRANSACTIONS */}
-                  {activeTab === 'transactions' && (
-                    <div className="space-y-4 animate-in fade-in">
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                        <div className="flex items-center space-x-2">
-                          {(['ALL', 'INVOICE', 'QUOTATION', 'PAYMENT'] as const).map((filter) => (
-                            <button
-                              key={filter}
-                              onClick={() => setTxFilter(filter)}
-                              className={`px-3 py-1.5 text-xs font-bold rounded-xl transition cursor-pointer ${
-                                txFilter === filter
-                                  ? 'bg-sky-500 text-white shadow-sm shadow-sky-500/20'
-                                  : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700'
-                              }`}
-                            >
-                              {filter === 'ALL' ? 'All Transactions' : `${filter.charAt(0) + filter.slice(1).toLowerCase()}s`}
-                            </button>
-                          ))}
-                        </div>
-
-                        <div className="text-xs text-slate-500 dark:text-slate-400">
-                          Showing {filteredTransactions.length} records
-                        </div>
-                      </div>
-
-                      <div className="glass-card rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800">
-                        <table className="w-full text-left text-xs text-slate-700 dark:text-slate-300">
-                          <thead className="bg-slate-100/80 dark:bg-slate-950/80 text-slate-600 dark:text-slate-400 uppercase text-[10px] tracking-wider border-b border-slate-200 dark:border-slate-800">
-                            <tr>
-                              <th className="p-3.5">Date</th>
-                              <th className="p-3.5">Type</th>
-                              <th className="p-3.5">Reference #</th>
-                              <th className="p-3.5">Description</th>
-                              <th className="p-3.5 text-right">Amount</th>
-                              <th className="p-3.5 text-center">Status</th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-slate-200/60 dark:divide-slate-800/50">
-                            {loadingTransactions ? (
-                              <tr>
-                                <td colSpan={6} className="p-8 text-center text-slate-400">Loading transactions...</td>
-                              </tr>
-                            ) : filteredTransactions.length === 0 ? (
-                              <tr>
-                                <td colSpan={6} className="p-8 text-center text-slate-400 italic">No transactions found for this customer.</td>
-                              </tr>
-                            ) : (
-                              filteredTransactions.map((tx) => (
-                                <tr
-                                  key={`${tx.type}-${tx.id}`}
-                                  onClick={() => setSelectedTx(tx)}
-                                  className={`hover:bg-sky-50/50 dark:hover:bg-slate-800/60 transition cursor-pointer ${
-                                    selectedTx?.id === tx.id && selectedTx?.type === tx.type
-                                      ? 'bg-sky-50 dark:bg-sky-950/30'
-                                      : ''
-                                  }`}
-                                >
-                                  <td className="p-3.5 text-slate-500 dark:text-slate-400 whitespace-nowrap">{tx.date}</td>
-                                  <td className="p-3.5">
-                                    <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold ${
-                                      tx.type === 'INVOICE'
-                                        ? 'bg-sky-50 dark:bg-sky-950 text-sky-600 dark:text-sky-400 border border-sky-200 dark:border-sky-800'
-                                        : tx.type === 'QUOTATION'
-                                        ? 'bg-purple-50 dark:bg-purple-950 text-purple-600 dark:text-purple-400 border border-purple-200 dark:border-purple-800'
-                                        : 'bg-emerald-50 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800'
-                                    }`}>
-                                      {tx.type}
-                                    </span>
-                                  </td>
-                                  <td className="p-3.5 font-mono font-bold text-slate-900 dark:text-slate-100">
-                                    {tx.type === 'QUOTATION' ? (
-                                      <button
-                                        type="button"
-                                        onClick={() => {
-                                          setSelectedCustomer(null);
-                                          router.push(`/sales/quotations/new?id=${tx.id}`);
-                                        }}
-                                        className="text-sky-600 dark:text-sky-400 hover:underline flex items-center space-x-1"
-                                      >
-                                        <span>{tx.reference}</span>
-                                        <ExternalLink className="w-3 h-3" />
-                                      </button>
-                                    ) : (
-                                      <span>{tx.reference}</span>
-                                    )}
-                                  </td>
-                                  <td className="p-3.5 text-slate-600 dark:text-slate-300 max-w-xs truncate">{tx.description}</td>
-                                  <td className="p-3.5 text-right font-mono font-bold text-slate-900 dark:text-slate-100 whitespace-nowrap">
-                                    {tx.currency} {Number(tx.amount).toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                                  </td>
-                                  <td className="p-3.5 text-center">
-                                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                                      tx.status === 'PAID' || tx.status === 'COMPLETED' || tx.status === 'INVOICED'
-                                        ? 'bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400'
-                                        : tx.status === 'PARTIALLY_PAID' || tx.status === 'SENT'
-                                        ? 'bg-amber-100 dark:bg-amber-500/20 text-amber-700 dark:text-amber-400'
-                                        : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400'
-                                    }`}>
-                                      {tx.status}
-                                    </span>
-                                  </td>
-                                </tr>
-                              ))
-                            )}
-                          </tbody>
-                        </table>
-                      </div>
-
-                      {/* Selected Transaction Detail Preview (Quotation / Invoice / Payment) */}
-                      {selectedTx && (
-                        <div className="bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-lg space-y-4">
-                          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-3">
-                            <div className="flex items-center space-x-2.5">
-                              <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold ${
-                                selectedTx.type === 'INVOICE'
-                                  ? 'bg-sky-50 dark:bg-sky-950 text-sky-600 dark:text-sky-400 border border-sky-200 dark:border-sky-800'
-                                  : selectedTx.type === 'QUOTATION'
-                                  ? 'bg-purple-50 dark:bg-purple-950 text-purple-600 dark:text-purple-400 border border-purple-200 dark:border-purple-800'
-                                  : 'bg-emerald-50 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800'
-                              }`}>
-                                {selectedTx.type}
-                              </span>
-                              <h4 className="font-mono font-black text-base text-slate-900 dark:text-white">
-                                {selectedTx.reference}
-                              </h4>
-                              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
-                                {selectedTx.status}
-                              </span>
-                            </div>
-
-                            <div className="flex items-center space-x-2">
-                              {selectedCustomer?.email && (
-                                <button
-                                  type="button"
-                                  disabled={sendingTxEmail}
-                                  onClick={() => handleSendTxToCustomer(selectedTx)}
-                                  className="px-3 py-1.5 bg-sky-500 hover:bg-sky-600 text-white text-xs font-semibold rounded-xl flex items-center space-x-1.5 transition cursor-pointer disabled:opacity-50"
-                                >
-                                  <Send className="w-3.5 h-3.5" />
-                                  <span>{sendingTxEmail ? 'Sending...' : 'Send to Customer'}</span>
-                                </button>
-                              )}
-                              {(selectedTx.type === 'INVOICE' || selectedTx.type === 'QUOTATION') && (
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    if (selectedTx.type === 'INVOICE') {
-                                      generateInvoicePDF(selectedTx.raw, selectedCompany, selectedCustomer);
-                                    } else {
-                                      generateQuotationPDF(selectedTx.raw, selectedCompany, selectedCustomer);
-                                    }
-                                  }}
-                                  className="px-3 py-1.5 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold rounded-xl flex items-center space-x-1.5 transition cursor-pointer"
-                                >
-                                  <Download className="w-3.5 h-3.5 text-sky-500" />
-                                  <span>PDF</span>
-                                </button>
-                              )}
-                              <button
-                                type="button"
-                                onClick={() => setSelectedTx(null)}
-                                className="p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 rounded-lg cursor-pointer"
-                              >
-                                <X className="w-4 h-4" />
-                              </button>
-                            </div>
-                          </div>
-
-                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs bg-slate-50 dark:bg-slate-900 p-3 rounded-xl">
-                            <div>
-                              <span className="text-[10px] text-slate-400 block">Date</span>
-                              <span className="font-semibold">{selectedTx.date}</span>
-                            </div>
-                            <div>
-                              <span className="text-[10px] text-slate-400 block">Total Amount</span>
-                              <span className="font-mono font-bold text-slate-900 dark:text-white">
-                                {selectedTx.currency} {Number(selectedTx.amount || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                              </span>
-                            </div>
-                            <div>
-                              <span className="text-[10px] text-slate-400 block">Paid</span>
-                              <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
-                                {selectedTx.currency} {Number(selectedTx.paid || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                              </span>
-                            </div>
-                            <div>
-                              <span className="text-[10px] text-slate-400 block">Balance</span>
-                              <span className="font-mono font-bold text-amber-600 dark:text-amber-400">
-                                {selectedTx.currency} {Number(selectedTx.balance || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                              </span>
-                            </div>
-                          </div>
-
-                          {Array.isArray(selectedTx.raw?.items) && selectedTx.raw.items.length > 0 && (
-                            <div className="space-y-1.5">
-                              <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                                Item Details
-                              </div>
-                              <div className="divide-y divide-slate-100 dark:divide-slate-800 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
-                                {selectedTx.raw.items.map((it: any, i: number) => (
-                                  <div key={i} className="p-3 flex justify-between items-start gap-3 text-xs bg-white dark:bg-slate-950">
-                                    <div className="space-y-0.5">
-                                      <div className="font-bold text-slate-900 dark:text-slate-100">
-                                        {it.airlineName || it.route || `Item #${i + 1}`}
-                                      </div>
-                                      {it.description && (
-                                        <div className="text-[11px] text-slate-500 dark:text-slate-400 whitespace-pre-line font-mono">
-                                          {it.description}
-                                        </div>
-                                      )}
-                                    </div>
-                                    <div className="text-right font-mono shrink-0">
-                                      <div className="font-bold text-slate-900 dark:text-slate-100">
-                                        {selectedTx.currency} {Number(it.total || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                                      </div>
-                                      <div className="text-[10px] text-slate-400">
-                                        Qty: {it.quantity || 1}
-                                      </div>
-                                    </div>
-                                  </div>
-                                ))}
-                              </div>
-                            </div>
-                          )}
-
-                          {selectedTx.type === 'PAYMENT' && (
-                            <div className="text-xs text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-900 p-3 rounded-xl">
-                              {selectedTx.description}
-                            </div>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  )}
-
-                  {/* TAB 3: MAILS */}
-                  {activeTab === 'mails' && (
-                    <div className="space-y-6 animate-in fade-in">
-                      {/* Email Composer */}
-                      <div className="glass-card p-5 rounded-2xl space-y-4 border border-slate-200 dark:border-slate-800">
-                        <div className="flex justify-between items-center">
-                          <h3 className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider flex items-center space-x-2">
-                            <Send className="w-4 h-4 text-sky-500" />
-                            <span>Compose Email to Customer</span>
-                          </h3>
-                          <div className="flex items-center space-x-2">
-                            <span className="text-[11px] text-slate-400">Template:</span>
-                            <select
-                              value={mailTemplate}
-                              onChange={(e) => handleTemplateChange(e.target.value)}
-                              className="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-2.5 py-1 text-xs text-slate-700 dark:text-slate-300"
-                            >
-                              <option value="CUSTOM">Custom Message</option>
-                              <option value="STATEMENT">Account Statement Notice</option>
-                              <option value="REMINDER">Payment Due Reminder</option>
-                              <option value="WELCOME">Welcome Greeting</option>
-                            </select>
-                          </div>
-                        </div>
-
-                        <form onSubmit={handleSendMail} className="space-y-3">
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                            <div>
-                              <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">To Email</label>
-                              <input
-                                type="email"
-                                required
-                                value={selectedCustomer.email || ''}
-                                readOnly
-                                className="w-full bg-slate-100 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-slate-600 dark:text-slate-400 font-mono"
-                              />
-                            </div>
-                            <div>
-                              <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">Subject *</label>
-                              <input
-                                type="text"
-                                required
-                                placeholder="Subject of the email"
-                                value={mailSubject}
-                                onChange={(e) => setMailSubject(e.target.value)}
-                                className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-slate-800 dark:text-slate-100"
-                              />
-                            </div>
-                          </div>
-
-                          <div>
-                            <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">Message Body *</label>
-                            <textarea
-                              rows={5}
-                              required
-                              placeholder="Type your message to the customer here..."
-                              value={mailBody}
-                              onChange={(e) => setMailBody(e.target.value)}
-                              className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-3 text-xs text-slate-800 dark:text-slate-100 resize-none font-sans"
-                            />
-                          </div>
-
-                          <div className="flex justify-end">
-                            <button
-                              type="submit"
-                              disabled={sendingMail || !selectedCustomer.email}
-                              className="px-4 py-2 bg-sky-500 hover:bg-sky-600 active:bg-sky-700 text-white font-semibold text-xs rounded-xl shadow-sm shadow-sky-500/20 flex items-center space-x-2 transition disabled:opacity-50 cursor-pointer"
-                            >
-                              <Send className="w-3.5 h-3.5" />
-                              <span>{sendingMail ? 'Sending Email...' : 'Send Email'}</span>
-                            </button>
-                          </div>
-                        </form>
-                      </div>
-
-                      {/* Mail History / Logs */}
-                      <div className="space-y-3">
-                        <h4 className="text-xs font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider">
-                          Sent Emails & Activity Log
-                        </h4>
-                        {mailLogs.length === 0 ? (
-                          <div className="p-6 text-center text-xs text-slate-400 italic glass-card rounded-2xl border border-slate-200 dark:border-slate-800">
-                            No emails logged in this session for {selectedCustomer.displayName || selectedCustomer.fullName}.
-                          </div>
-                        ) : (
-                          <div className="space-y-2">
-                            {mailLogs.map((log) => (
-                              <div
-                                key={log.id}
-                                className="p-3.5 bg-slate-50 dark:bg-slate-950/60 rounded-xl border border-slate-200 dark:border-slate-800 flex justify-between items-center text-xs"
-                              >
-                                <div>
-                                  <div className="font-semibold text-slate-900 dark:text-slate-100">{log.subject}</div>
-                                  <div className="text-[11px] text-slate-400 mt-0.5">To: {log.to} • {log.date}</div>
-                                </div>
-                                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400">
-                                  {log.status}
-                                </span>
-                              </div>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* TAB 4: STATEMENTS */}
-                  {activeTab === 'statements' && (
-                    <div className="space-y-5 animate-in fade-in">
-                      {/* Statement Filters & Action Bar */}
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-50 dark:bg-slate-950/60 p-4 rounded-2xl border border-slate-200 dark:border-slate-800">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <div className="flex items-center space-x-1.5 text-xs">
-                            <span className="text-slate-500 text-[11px]">From:</span>
-                            <input
-                              type="date"
-                              value={statementStartDate}
-                              onChange={(e) => setStatementStartDate(e.target.value)}
-                              className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg px-2 py-1 text-xs text-slate-800 dark:text-slate-200 font-mono"
-                            />
-                          </div>
-
-                          <div className="flex items-center space-x-1.5 text-xs">
-                            <span className="text-slate-500 text-[11px]">To:</span>
-                            <input
-                              type="date"
-                              value={statementEndDate}
-                              onChange={(e) => setStatementEndDate(e.target.value)}
-                              className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg px-2 py-1 text-xs text-slate-800 dark:text-slate-200 font-mono"
-                            />
-                          </div>
-
-                          <button
-                            type="button"
-                            onClick={handleApplyStatementDates}
-                            className="px-3 py-1 bg-sky-500 hover:bg-sky-600 text-white font-semibold text-xs rounded-lg transition cursor-pointer"
-                          >
-                            Filter
-                          </button>
-
-                          {(statementStartDate || statementEndDate) && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setStatementStartDate('');
-                                setStatementEndDate('');
-                                loadCustomerStatement(selectedCustomer.customerId, '', '');
-                              }}
-                              className="px-2.5 py-1 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 text-xs rounded-lg transition cursor-pointer"
-                            >
-                              Reset
-                            </button>
-                          )}
-                        </div>
-
-                        <div className="flex items-center space-x-2">
-                          <button
-                            type="button"
-                            onClick={handleExportStatementExcel}
-                            className="px-3 py-1.5 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold rounded-xl border border-slate-200 dark:border-slate-700 flex items-center space-x-1.5 transition cursor-pointer"
-                          >
-                            <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-500" />
-                            <span>Export Excel</span>
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={handleDownloadStatementPDF}
-                            className="px-3 py-1.5 bg-sky-500 hover:bg-sky-600 text-white text-xs font-semibold rounded-xl shadow-sm flex items-center space-x-1.5 transition cursor-pointer"
-                          >
-                            <Download className="w-3.5 h-3.5" />
-                            <span>Download PDF</span>
-                          </button>
-                        </div>
-                      </div>
-
-                      {/* Statement Balance Summary */}
-                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                        <div className="p-3 bg-slate-50 dark:bg-slate-950/60 rounded-xl border border-slate-200 dark:border-slate-800">
-                          <div className="text-[10px] text-slate-400 uppercase font-bold">Opening Balance</div>
-                          <div className="text-base font-mono font-bold text-slate-800 dark:text-slate-200 mt-0.5">
-                            {baseCurrency} {Number(statementData?.openingBalance || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                          </div>
-                        </div>
-
-                        <div className="p-3 bg-slate-50 dark:bg-slate-950/60 rounded-xl border border-slate-200 dark:border-slate-800">
-                          <div className="text-[10px] text-slate-400 uppercase font-bold">Invoiced (Debits)</div>
-                          <div className="text-base font-mono font-bold text-sky-600 dark:text-sky-400 mt-0.5">
-                            {baseCurrency} {Number(statementData?.totalDebit || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                          </div>
-                        </div>
-
-                        <div className="p-3 bg-slate-50 dark:bg-slate-950/60 rounded-xl border border-slate-200 dark:border-slate-800">
-                          <div className="text-[10px] text-slate-400 uppercase font-bold">Paid (Credits)</div>
-                          <div className="text-base font-mono font-bold text-emerald-600 dark:text-emerald-400 mt-0.5">
-                            {baseCurrency} {Number(statementData?.totalCredit || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                          </div>
-                        </div>
-
-                        <div className="p-3 bg-amber-50 dark:bg-amber-950/30 rounded-xl border border-amber-200 dark:border-amber-900/50">
-                          <div className="text-[10px] text-amber-600 dark:text-amber-400 uppercase font-bold">Closing Balance</div>
-                          <div className="text-base font-mono font-bold text-amber-700 dark:text-amber-300 mt-0.5">
-                            {baseCurrency} {Number(statementData?.closingBalance || selectedCustomer.receivablesBCY || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Statement Ledger Table */}
-                      <div className="glass-card rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800">
-                        <table className="w-full text-left text-xs text-slate-700 dark:text-slate-300">
-                          <thead className="bg-slate-100/80 dark:bg-slate-950/80 text-slate-600 dark:text-slate-400 uppercase text-[10px] tracking-wider border-b border-slate-200 dark:border-slate-800">
-                            <tr>
-                              <th className="p-3.5">Date</th>
-                              <th className="p-3.5">Reference</th>
-                              <th className="p-3.5">Description</th>
-                              <th className="p-3.5 text-right">Debit</th>
-                              <th className="p-3.5 text-right">Credit</th>
-                              <th className="p-3.5 text-right">Balance</th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-slate-200/60 dark:divide-slate-800/50">
-                            {loadingStatement ? (
-                              <tr>
-                                <td colSpan={6} className="p-8 text-center text-slate-400">Loading statement records...</td>
-                              </tr>
-                            ) : (statementData?.entries || []).length === 0 ? (
-                              <tr>
-                                <td colSpan={6} className="p-8 text-center text-slate-400 italic">No statement entries recorded for this period.</td>
-                              </tr>
-                            ) : (
-                              (statementData?.entries || []).map((entry: any, idx: number) => (
-                                <tr key={idx} className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition">
-                                  <td className="p-3.5 text-slate-500 dark:text-slate-400 whitespace-nowrap">{entry.date}</td>
-                                  <td className="p-3.5 font-mono font-bold text-sky-600 dark:text-sky-400">{entry.reference}</td>
-                                  <td className="p-3.5 text-slate-600 dark:text-slate-300 max-w-xs truncate">{entry.description}</td>
-                                  <td className="p-3.5 text-right font-mono font-semibold text-slate-900 dark:text-slate-100">
-                                    {entry.debit > 0 ? `${baseCurrency} ${Number(entry.debit).toLocaleString(undefined, { minimumFractionDigits: 2 })}` : '—'}
-                                  </td>
-                                  <td className="p-3.5 text-right font-mono font-semibold text-emerald-600 dark:text-emerald-400">
-                                    {entry.credit > 0 ? `${baseCurrency} ${Number(entry.credit).toLocaleString(undefined, { minimumFractionDigits: 2 })}` : '—'}
-                                  </td>
-                                  <td className="p-3.5 text-right font-mono font-bold text-slate-900 dark:text-slate-100">
-                                    {baseCurrency} {Number(entry.balance).toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                                  </td>
-                                </tr>
-                              ))
-                            )}
-                          </tbody>
-                        </table>
-                      </div>
-
-                      {/* Selected Transaction Detail Preview (Quotation / Invoice / Payment) */}
-                      {selectedTx && (
-                        <div className="bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-lg space-y-4">
-                          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-3">
-                            <div className="flex items-center space-x-2.5">
-                              <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold ${
-                                selectedTx.type === 'INVOICE'
-                                  ? 'bg-sky-50 dark:bg-sky-950 text-sky-600 dark:text-sky-400 border border-sky-200 dark:border-sky-800'
-                                  : selectedTx.type === 'QUOTATION'
-                                  ? 'bg-purple-50 dark:bg-purple-950 text-purple-600 dark:text-purple-400 border border-purple-200 dark:border-purple-800'
-                                  : 'bg-emerald-50 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800'
-                              }`}>
-                                {selectedTx.type}
-                              </span>
-                              <h4 className="font-mono font-black text-base text-slate-900 dark:text-white">
-                                {selectedTx.reference}
-                              </h4>
-                              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
-                                {selectedTx.status}
-                              </span>
-                            </div>
-
-                            <div className="flex items-center space-x-2">
-                              {selectedCustomer?.email && (
-                                <button
-                                  type="button"
-                                  disabled={sendingTxEmail}
-                                  onClick={() => handleSendTxToCustomer(selectedTx)}
-                                  className="px-3 py-1.5 bg-sky-500 hover:bg-sky-600 text-white text-xs font-semibold rounded-xl flex items-center space-x-1.5 transition cursor-pointer disabled:opacity-50"
-                                >
-                                  <Send className="w-3.5 h-3.5" />
-                                  <span>{sendingTxEmail ? 'Sending...' : 'Send to Customer'}</span>
-                                </button>
-                              )}
-                              {(selectedTx.type === 'INVOICE' || selectedTx.type === 'QUOTATION') && (
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    if (selectedTx.type === 'INVOICE') {
-                                      generateInvoicePDF(selectedTx.raw, selectedCompany, selectedCustomer);
-                                    } else {
-                                      generateQuotationPDF(selectedTx.raw, selectedCompany, selectedCustomer);
-                                    }
-                                  }}
-                                  className="px-3 py-1.5 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold rounded-xl flex items-center space-x-1.5 transition cursor-pointer"
-                                >
-                                  <Download className="w-3.5 h-3.5 text-sky-500" />
-                                  <span>PDF</span>
-                                </button>
-                              )}
-                              <button
-                                type="button"
-                                onClick={() => setSelectedTx(null)}
-                                className="p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 rounded-lg cursor-pointer"
-                              >
-                                <X className="w-4 h-4" />
-                              </button>
-                            </div>
-                          </div>
-
-                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs bg-slate-50 dark:bg-slate-900 p-3 rounded-xl">
-                            <div>
-                              <span className="text-[10px] text-slate-400 block">Date</span>
-                              <span className="font-semibold">{selectedTx.date}</span>
-                            </div>
-                            <div>
-                              <span className="text-[10px] text-slate-400 block">Total Amount</span>
-                              <span className="font-mono font-bold text-slate-900 dark:text-white">
-                                {selectedTx.currency} {Number(selectedTx.amount || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                              </span>
-                            </div>
-                            <div>
-                              <span className="text-[10px] text-slate-400 block">Paid</span>
-                              <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
-                                {selectedTx.currency} {Number(selectedTx.paid || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                              </span>
-                            </div>
-                            <div>
-                              <span className="text-[10px] text-slate-400 block">Balance</span>
-                              <span className="font-mono font-bold text-amber-600 dark:text-amber-400">
-                                {selectedTx.currency} {Number(selectedTx.balance || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                              </span>
-                            </div>
-                          </div>
-
-                          {Array.isArray(selectedTx.raw?.items) && selectedTx.raw.items.length > 0 && (
-                            <div className="space-y-1.5">
-                              <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                                Item Details
-                              </div>
-                              <div className="divide-y divide-slate-100 dark:divide-slate-800 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
-                                {selectedTx.raw.items.map((it: any, i: number) => (
-                                  <div key={i} className="p-3 flex justify-between items-start gap-3 text-xs bg-white dark:bg-slate-950">
-                                    <div className="space-y-0.5">
-                                      <div className="font-bold text-slate-900 dark:text-slate-100">
-                                        {it.airlineName || it.route || `Item #${i + 1}`}
-                                      </div>
-                                      {it.description && (
-                                        <div className="text-[11px] text-slate-500 dark:text-slate-400 whitespace-pre-line font-mono">
-                                          {it.description}
-                                        </div>
-                                      )}
-                                    </div>
-                                    <div className="text-right font-mono shrink-0">
-                                      <div className="font-bold text-slate-900 dark:text-slate-100">
-                                        {selectedTx.currency} {Number(it.total || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                                      </div>
-                                      <div className="text-[10px] text-slate-400">
-                                        Qty: {it.quantity || 1}
-                                      </div>
-                                    </div>
-                                  </div>
-                                ))}
-                              </div>
-                            </div>
-                          )}
-
-                          {selectedTx.type === 'PAYMENT' && (
-                            <div className="text-xs text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-900 p-3 rounded-xl">
-                              {selectedTx.description}
-                            </div>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </div>
-              </div>
-            </div>
           )}
 
           {/* Create Customer Modal */}
@@ -1648,7 +836,7 @@ export default function CustomersPage() {
                       <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Address</label>
                       <input
                         type="text"
-                        placeholder="Sveavägen 44, Stockholm"
+                        placeholder="SveavÃ¤gen 44, Stockholm"
                         value={address}
                         onChange={(e) => setAddress(e.target.value)}
                         className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-slate-800 dark:text-slate-100"
