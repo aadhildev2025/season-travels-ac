@@ -80,6 +80,7 @@ export default function DashboardPage() {
 
   useEffect(() => {
     setSelectedExpenseVendor(null);
+    setTxModalOpen(false);
   }, [selectedCompany?._id, expPeriod]);
 
   // Transaction History Modal State
@@ -837,7 +838,179 @@ export default function DashboardPage() {
             const allExpensesTotal = donutData.reduce((s, c) => s + c.value, 0);
             const DONUT_COLORS = ['#10b981', '#f97316', '#0284c7', '#eab308', '#8b5cf6', '#06b6d4'];
 
-            return selectedExpenseVendor ? (() => {
+            return txModalOpen ? (
+              <div className="glass-card rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden w-full">
+                <div className="p-5 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={() => setTxModalOpen(false)}
+                      className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 flex items-center space-x-1.5 cursor-pointer"
+                    >
+                      <ArrowLeft className="w-3.5 h-3.5" />
+                      <span>Back to Dashboard</span>
+                    </button>
+                    <div>
+                      <h3 className="text-base font-bold text-slate-900 dark:text-white">Transaction History</h3>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        Filter across Income, Expenses, Vendor Bills, Payments, and Refunds
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const filtered = allTxRows.filter((r) => {
+                        if (txTypeFilter !== 'ALL' && r.type !== txTypeFilter) return false;
+                        if (txCategoryFilter !== 'ALL' && r.category !== txCategoryFilter) return false;
+                        if (txFromDate && r.date < txFromDate) return false;
+                        if (txToDate && r.date > txToDate) return false;
+                        if (txSearch.trim()) {
+                          const q = txSearch.trim().toLowerCase();
+                          return (
+                            String(r.ref).toLowerCase().includes(q) ||
+                            String(r.category).toLowerCase().includes(q) ||
+                            String(r.description).toLowerCase().includes(q)
+                          );
+                        }
+                        return true;
+                      });
+                      exportToExcel(`Transactions_${selectedCompany?.code || 'ALL'}`, 'Transactions', filtered);
+                    }}
+                    className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-xl flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>Export Excel</span>
+                  </button>
+                </div>
+
+                {/* Filters Bar */}
+                <div className="p-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 flex flex-wrap items-center gap-2.5">
+                  <div className="relative flex-1 min-w-[180px]">
+                    <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      placeholder="Search ref #, customer, vendor, description..."
+                      value={txSearch}
+                      onChange={(e) => setTxSearch(e.target.value)}
+                      className="w-full pl-8 pr-3 py-1.5 text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg"
+                    />
+                  </div>
+                  <select
+                    value={txTypeFilter}
+                    onChange={(e) => setTxTypeFilter(e.target.value as any)}
+                    className="px-2.5 py-1.5 text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg"
+                  >
+                    <option value="ALL">All Types</option>
+                    <option value="INCOME">Income (Invoices)</option>
+                    <option value="EXPENSE">Expenses &amp; Vendor Bills</option>
+                    <option value="PAYMENT">Payments</option>
+                    <option value="REFUND">Refunds</option>
+                  </select>
+                  <select
+                    value={txCategoryFilter}
+                    onChange={(e) => setTxCategoryFilter(e.target.value)}
+                    className="px-2.5 py-1.5 text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg max-w-[190px]"
+                  >
+                    <option value="ALL">All Categories / Entities</option>
+                    {Array.from(new Set(allTxRows.map((r) => r.category))).map((cat) => (
+                      <option key={cat} value={cat}>{cat}</option>
+                    ))}
+                  </select>
+                  <input
+                    type="date"
+                    value={txFromDate}
+                    onChange={(e) => setTxFromDate(e.target.value)}
+                    className="px-2.5 py-1.5 text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg"
+                    title="From Date"
+                  />
+                  <input
+                    type="date"
+                    value={txToDate}
+                    onChange={(e) => setTxToDate(e.target.value)}
+                    className="px-2.5 py-1.5 text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg"
+                    title="To Date"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTxTypeFilter('ALL');
+                      setTxCategoryFilter('ALL');
+                      setTxSearch('');
+                      setTxFromDate('');
+                      setTxToDate('');
+                    }}
+                    className="px-2.5 py-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800 rounded-lg cursor-pointer"
+                  >
+                    Reset
+                  </button>
+                </div>
+
+                {/* Transactions Table */}
+                <div className="overflow-x-auto max-h-[540px] overflow-y-auto">
+                  {(() => {
+                    const filteredTx = allTxRows.filter((r) => {
+                      if (txTypeFilter !== 'ALL' && r.type !== txTypeFilter) return false;
+                      if (txCategoryFilter !== 'ALL' && r.category !== txCategoryFilter) return false;
+                      if (txFromDate && r.date < txFromDate) return false;
+                      if (txToDate && r.date > txToDate) return false;
+                      if (txSearch.trim()) {
+                        const q = txSearch.trim().toLowerCase();
+                        return (
+                          String(r.invoiceRef || r.ref).toLowerCase().includes(q) ||
+                          String(r.bookingRef || '').toLowerCase().includes(q) ||
+                          String(r.category).toLowerCase().includes(q) ||
+                          String(r.description).toLowerCase().includes(q)
+                        );
+                      }
+                      return true;
+                    });
+                    return (
+                      <table className="w-full text-left text-xs text-slate-700 dark:text-slate-300">
+                        <thead className="bg-slate-100 dark:bg-slate-950 text-slate-600 dark:text-slate-400 uppercase text-[10px] tracking-wider sticky top-0 border-b border-slate-200 dark:border-slate-800">
+                          <tr>
+                            <th className="p-3.5">Date</th>
+                            <th className="p-3.5">Invoice</th>
+                            <th className="p-3.5">Booking Ref</th>
+                            <th className="p-3.5">Category / Entity</th>
+                            <th className="p-3.5">Description</th>
+                            <th className="p-3.5">Status</th>
+                            <th className="p-3.5 text-right">Amount</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
+                          {txLoading ? (
+                            <tr>
+                              <td colSpan={7} className="p-8 text-center text-slate-400">Loading transaction history...</td>
+                            </tr>
+                          ) : filteredTx.length === 0 ? (
+                            <tr>
+                              <td colSpan={7} className="p-8 text-center text-slate-400 italic">No transactions match the selected filters.</td>
+                            </tr>
+                          ) : (
+                            filteredTx.map((r) => (
+                              <tr key={r.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition">
+                                <td className="p-3.5 font-bold font-mono text-slate-900 dark:text-slate-100 whitespace-nowrap">{r.date}</td>
+                                <td className="p-3.5 font-mono font-bold text-sky-600 dark:text-sky-400 whitespace-nowrap">{r.invoiceRef || r.ref}</td>
+                                <td className="p-3.5 font-mono font-semibold text-slate-700 dark:text-slate-300 whitespace-nowrap">
+                                  {r.bookingRef || '-'}
+                                </td>
+                                <td className="p-3.5 font-semibold text-slate-900 dark:text-slate-100">{r.category}</td>
+                                <td className="p-3.5 text-slate-600 dark:text-slate-300 max-w-[240px] truncate">{r.description}</td>
+                                <td className="p-3.5 text-[11px] font-mono text-slate-500">{r.status}</td>
+                                <td className="p-3.5 text-right font-mono font-bold text-slate-900 dark:text-slate-100 whitespace-nowrap">
+                                  {r.currency} {Number(r.amount).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                                </td>
+                              </tr>
+                            ))
+                          )}
+                        </tbody>
+                      </table>
+                    );
+                  })()}
+                </div>
+              </div>
+            ) : selectedExpenseVendor ? (() => {
               const vendorBills = companyBills.filter((b: any) => {
                 const vName = String(b.vendorName || 'Vendor Bill').trim().toUpperCase();
                 const d = String(b.billDate || '').slice(0, 10);
@@ -1148,181 +1321,6 @@ export default function DashboardPage() {
             );
           })()}
 
-          {/* Transaction History Modal with Filters */}
-          {txModalOpen && (
-            <div className="fixed inset-0 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4 z-50">
-              <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-5xl max-h-[88vh] flex flex-col shadow-2xl overflow-hidden">
-                <div className="p-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-                  <div>
-                    <h3 className="text-base font-bold text-slate-900 dark:text-white">Transaction History</h3>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">
-                      Filter across Income, Expenses, Vendor Bills, Payments, and Refunds
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const filtered = allTxRows.filter((r) => {
-                          if (txTypeFilter !== 'ALL' && r.type !== txTypeFilter) return false;
-                          if (txCategoryFilter !== 'ALL' && r.category !== txCategoryFilter) return false;
-                          if (txFromDate && r.date < txFromDate) return false;
-                          if (txToDate && r.date > txToDate) return false;
-                          if (txSearch.trim()) {
-                            const q = txSearch.trim().toLowerCase();
-                            return (
-                              String(r.ref).toLowerCase().includes(q) ||
-                              String(r.category).toLowerCase().includes(q) ||
-                              String(r.description).toLowerCase().includes(q)
-                            );
-                          }
-                          return true;
-                        });
-                        exportToExcel(`Transactions_${selectedCompany?.code || 'ALL'}`, 'Transactions', filtered);
-                      }}
-                      className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-xl flex items-center gap-1.5 cursor-pointer"
-                    >
-                      <Download className="w-3.5 h-3.5" />
-                      <span>Export Excel</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setTxModalOpen(false)}
-                      className="p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"
-                    >
-                      <X className="w-5 h-5" />
-                    </button>
-                  </div>
-                </div>
-
-                {/* Filters Bar */}
-                <div className="p-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 flex flex-wrap items-center gap-2.5">
-                  <div className="relative flex-1 min-w-[180px]">
-                    <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                    <input
-                      type="text"
-                      placeholder="Search ref #, customer, vendor, description..."
-                      value={txSearch}
-                      onChange={(e) => setTxSearch(e.target.value)}
-                      className="w-full pl-8 pr-3 py-1.5 text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg"
-                    />
-                  </div>
-                  <select
-                    value={txTypeFilter}
-                    onChange={(e) => setTxTypeFilter(e.target.value as any)}
-                    className="px-2.5 py-1.5 text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg"
-                  >
-                    <option value="ALL">All Types</option>
-                    <option value="INCOME">Income (Invoices)</option>
-                    <option value="EXPENSE">Expenses & Vendor Bills</option>
-                    <option value="PAYMENT">Payments</option>
-                    <option value="REFUND">Refunds</option>
-                  </select>
-                  <select
-                    value={txCategoryFilter}
-                    onChange={(e) => setTxCategoryFilter(e.target.value)}
-                    className="px-2.5 py-1.5 text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg max-w-[190px]"
-                  >
-                    <option value="ALL">All Categories / Entities</option>
-                    {Array.from(new Set(allTxRows.map((r) => r.category))).map((cat) => (
-                      <option key={cat} value={cat}>{cat}</option>
-                    ))}
-                  </select>
-                  <input
-                    type="date"
-                    value={txFromDate}
-                    onChange={(e) => setTxFromDate(e.target.value)}
-                    className="px-2.5 py-1.5 text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg"
-                    title="From Date"
-                  />
-                  <input
-                    type="date"
-                    value={txToDate}
-                    onChange={(e) => setTxToDate(e.target.value)}
-                    className="px-2.5 py-1.5 text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg"
-                    title="To Date"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setTxTypeFilter('ALL');
-                      setTxCategoryFilter('ALL');
-                      setTxSearch('');
-                      setTxFromDate('');
-                      setTxToDate('');
-                    }}
-                    className="px-2.5 py-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800 rounded-lg cursor-pointer"
-                  >
-                    Reset
-                  </button>
-                </div>
-
-                {/* Transactions Table */}
-                <div className="flex-1 overflow-y-auto">
-                  {(() => {
-                    const filteredTx = allTxRows.filter((r) => {
-                      if (txTypeFilter !== 'ALL' && r.type !== txTypeFilter) return false;
-                      if (txCategoryFilter !== 'ALL' && r.category !== txCategoryFilter) return false;
-                      if (txFromDate && r.date < txFromDate) return false;
-                      if (txToDate && r.date > txToDate) return false;
-                      if (txSearch.trim()) {
-                        const q = txSearch.trim().toLowerCase();
-                        return (
-                          String(r.invoiceRef || r.ref).toLowerCase().includes(q) ||
-                          String(r.bookingRef || '').toLowerCase().includes(q) ||
-                          String(r.category).toLowerCase().includes(q) ||
-                          String(r.description).toLowerCase().includes(q)
-                        );
-                      }
-                      return true;
-                    });
-                    return (
-                      <table className="w-full text-left text-xs text-slate-700 dark:text-slate-300">
-                        <thead className="bg-slate-100 dark:bg-slate-950 text-slate-600 dark:text-slate-400 uppercase text-[10px] tracking-wider sticky top-0 border-b border-slate-200 dark:border-slate-800">
-                          <tr>
-                            <th className="p-3.5">Date</th>
-                            <th className="p-3.5">Invoice</th>
-                            <th className="p-3.5">Booking Ref</th>
-                            <th className="p-3.5">Category / Entity</th>
-                            <th className="p-3.5">Description</th>
-                            <th className="p-3.5">Status</th>
-                            <th className="p-3.5 text-right">Amount</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
-                          {txLoading ? (
-                            <tr>
-                              <td colSpan={7} className="p-8 text-center text-slate-400">Loading transaction history...</td>
-                            </tr>
-                          ) : filteredTx.length === 0 ? (
-                            <tr>
-                              <td colSpan={7} className="p-8 text-center text-slate-400 italic">No transactions match the selected filters.</td>
-                            </tr>
-                          ) : (
-                            filteredTx.map((r) => (
-                              <tr key={r.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition">
-                                <td className="p-3.5 font-bold font-mono text-slate-900 dark:text-slate-100 whitespace-nowrap">{r.date}</td>
-                                <td className="p-3.5 font-mono font-bold text-sky-600 dark:text-sky-400 whitespace-nowrap">{r.invoiceRef || r.ref}</td>
-                                <td className="p-3.5 font-mono font-semibold text-slate-700 dark:text-slate-300 whitespace-nowrap">
-                                  {r.bookingRef || '-'}
-                                </td>
-                                <td className="p-3.5 font-semibold text-slate-900 dark:text-slate-100">{r.category}</td>
-                                <td className="p-3.5 text-slate-600 dark:text-slate-300 max-w-[240px] truncate">{r.description}</td>
-                                <td className="p-3.5 text-[11px] font-mono text-slate-500">{r.status}</td>
-                                <td className="p-3.5 text-right font-mono font-bold text-slate-900 dark:text-slate-100 whitespace-nowrap">
-                                  {r.currency} {Number(r.amount).toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                                </td>
-                              </tr>
-                            ))
-                          )}
-                        </tbody>
-                      </table>
-                    );
-                  })()}
-                </div>
-              </div>
-            </div>
-          )}
         </main>
       </div>
     </div>
