@@ -3030,10 +3030,8 @@ export default function CompaniesPage() {
                       onChange={(e) => setModalRole(e.target.value as any)}
                       className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500"
                     >
+                      <option value="STAFF">STAFF (Ticketing &amp; Sales Operator)</option>
                       <option value="SUPER_ADMIN">SUPER_ADMIN (Global Super Administrator - Full Access to All Countries)</option>
-                      <option value="COMPANY_ADMIN">COMPANY_ADMIN (Branch Manager / Administrator for Selected Countries)</option>
-                      <option value="ACCOUNTANT">ACCOUNTANT (Financial Accountant - Invoices, Payments, Expenses & Reports)</option>
-                      <option value="STAFF">STAFF (Ticketing & Sales Operator)</option>
                     </select>
                     {modalRole !== 'SUPER_ADMIN' && (
                       <div className="mt-2 p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 text-[11px] text-amber-800 dark:text-amber-300 space-y-0.5">

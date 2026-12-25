@@ -208,7 +208,7 @@ export function Sidebar() {
           <div className="w-full flex items-center justify-center space-x-2 mt-2 px-1">
             <div className="h-px flex-1 bg-slate-800" />
             <span className="text-[10px] font-medium tracking-[0.22em] text-slate-400 uppercase whitespace-nowrap">
-              Accounting System
+              BMS
             </span>
             <div className="h-px flex-1 bg-slate-800" />
           </div>

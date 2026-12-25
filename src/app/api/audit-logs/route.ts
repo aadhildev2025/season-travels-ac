@@ -17,10 +17,12 @@ export async function GET(req: NextRequest) {
     await connectToDatabase();
 
     const query: any = {};
-    if (companyId) query.companyId = companyId;
+    if (companyId && companyId !== 'ALL') {
+      query.$or = [{ companyId }, { companyId: 'ALL' }, { companyId: { $exists: false } }];
+    }
     if (moduleName) query.module = moduleName;
 
-    const logs = await AuditLog.find(query).sort({ timestamp: -1 }).limit(200);
+    const logs = await AuditLog.find(query).sort({ timestamp: -1 }).limit(200).lean();
     return jsonSuccess(logs);
   } catch (error: any) {
     return jsonError(error.message, 500);

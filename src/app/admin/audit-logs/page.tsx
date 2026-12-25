@@ -12,18 +12,18 @@ export default function AuditLogsPage() {
 
   const getLogsUrl = () => {
     if (!selectedCompany?._id) return '';
-    return `/api/admin/audit-logs?companyId=${selectedCompany._id}`;
+    return `/api/audit-logs?companyId=${selectedCompany._id}`;
   };
 
   const [logs, setLogs] = useState<any[]>(() => {
     if (typeof window !== 'undefined' && selectedCompany?._id) {
-      return getCachedData(`/api/admin/audit-logs?companyId=${selectedCompany._id}`) || [];
+      return getCachedData(`/api/audit-logs?companyId=${selectedCompany._id}`) || [];
     }
     return [];
   });
   const [loading, setLoading] = useState<boolean>(() => {
     if (typeof window !== 'undefined' && selectedCompany?._id) {
-      return !hasCachedApiData(`/api/admin/audit-logs?companyId=${selectedCompany._id}`);
+      return !hasCachedApiData(`/api/audit-logs?companyId=${selectedCompany._id}`);
     }
     return true;
   });
