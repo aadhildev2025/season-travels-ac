@@ -199,8 +199,7 @@ export default function ReportsPage() {
     try {
       if (reportType === 'pnl') {
         const doc = await generatePnLStatementPDF(reportData, selectedCompany, selectedFY);
-        const fileName = `PnL_Statement_${selectedCompany.code || 'STA'}_${datePreset}.pdf`;
-        doc.save(fileName);
+        doc.save('Profit & Loss Statement.pdf');
       } else {
         const doc = await generateReportPDF(reportType, reportData, selectedCompany, selectedFY);
         const fileName = `${reportType}_${selectedCompany.code || 'STA'}_${datePreset}.pdf`;
