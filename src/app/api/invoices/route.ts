@@ -646,7 +646,7 @@ export async function PUT(req: NextRequest) {
             totalAmount: batchAmount,
             paidAmount: isDraftBill ? 0 : batchAmount,
             status: isDraftBill ? 'DRAFT' : 'PAID',
-            notes: finalNote || `Vendor payment for Invoice ${invoice.invoiceNumber}`,
+            notes: finalNote || '',
           },
         },
         { upsert: true, new: true }

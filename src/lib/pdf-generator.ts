@@ -1214,7 +1214,7 @@ export async function generateBillPDF(bill: any, company?: any, options?: { down
     String(bill.notes)
       .split('\n')
       .map((l: string) => l.trim())
-      .filter((l: string) => l && !/^Paid via .+ for Invoice /i.test(l) && !billPaymentLines.includes(l))
+      .filter((l: string) => l && !/^Paid via .+ for Invoice /i.test(l) && !/^Vendor payment for Invoice /i.test(l) && !billPaymentLines.includes(l))
       .forEach((l: string) => billPaymentLines.push(l));
   }
 
