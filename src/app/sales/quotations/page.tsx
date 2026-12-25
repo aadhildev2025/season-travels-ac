@@ -625,18 +625,31 @@ function QuotationsContent() {
                       customerRecord={cust}
                       onBack={() => setCustomerViewMode(false)}
                       onCustomerUpdated={(updated) => {
+                        const nextName = updated.displayName || updated.fullName;
                         setCustomers((prev) =>
                           prev.some((c) => c._id === updated._id)
                             ? prev.map((c) => (c._id === updated._id ? updated : c))
                             : [...prev, updated]
                         );
+                        setQuotations((prev) =>
+                          prev.map((q) =>
+                            q.customerId === updated.customerId || q._id === selectedQuote._id
+                              ? {
+                                  ...q,
+                                  customerName: nextName || q.customerName,
+                                  customerEmail: updated.email ?? q.customerEmail,
+                                  customerMobile: updated.mobile ?? q.customerMobile,
+                                }
+                              : q
+                          )
+                        );
                         setSelectedQuote((prev: any) =>
                           prev
                             ? {
                                 ...prev,
-                                customerName: updated.displayName || updated.fullName || prev.customerName,
-                                customerEmail: updated.email || prev.customerEmail,
-                                customerMobile: updated.mobile || prev.customerMobile,
+                                customerName: nextName || prev.customerName,
+                                customerEmail: updated.email ?? prev.customerEmail,
+                                customerMobile: updated.mobile ?? prev.customerMobile,
                               }
                             : prev
                         );

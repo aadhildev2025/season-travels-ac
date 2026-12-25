@@ -478,13 +478,19 @@ export async function generateInvoicePDF(
     columnStyles: {
       0: { cellWidth: 8, halign: 'center', cellPadding: { top: 2.5, bottom: 2.5, left: 1, right: 1 } },
       1: {
-        cellWidth: 117,
+        cellWidth: 107,
         halign: 'left',
         cellPadding: { top: 3, bottom: 3, left: 15, right: 2 },
       },
-      2: { cellWidth: 16, halign: 'right' },
-      3: { cellWidth: 21, halign: 'right' },
-      4: { cellWidth: 20, halign: 'right' },
+      2: { cellWidth: 15, halign: 'right' },
+      3: { cellWidth: 25, halign: 'right' },
+      4: { cellWidth: 27, halign: 'right' },
+    },
+    didParseCell: (data: any) => {
+      if (data.section === 'head') {
+        if (data.column.index === 0) data.cell.styles.halign = 'center';
+        if (data.column.index >= 2) data.cell.styles.halign = 'right';
+      }
     },
     willDrawCell: (data: any) => {
       if (data.column.index === 1 && data.section === 'body') {
@@ -956,6 +962,12 @@ export async function generateBillPDF(bill: any, company?: any, options?: { down
       4: { cellWidth: 28, halign: 'right' },
     },
     margin: { left: 14, right: 14 },
+    didParseCell: (data: any) => {
+      if (data.section === 'head') {
+        if (data.column.index === 0) data.cell.styles.halign = 'center';
+        if (data.column.index >= 2) data.cell.styles.halign = 'right';
+      }
+    },
     willDrawCell: (data: any) => {
       if (data.column.index === 1 && data.section === 'body') {
         data.cell.text = [];
@@ -1367,13 +1379,19 @@ export async function generateQuotationPDF(quotation: any, company: any, custome
     columnStyles: {
       0: { cellWidth: 8, halign: 'center', cellPadding: { top: 2.5, bottom: 2.5, left: 1, right: 1 } },
       1: {
-        cellWidth: 117,
+        cellWidth: 107,
         halign: 'left',
         cellPadding: { top: 3, bottom: 3, left: 15, right: 2 },
       },
-      2: { cellWidth: 16, halign: 'right' },
-      3: { cellWidth: 21, halign: 'right' },
-      4: { cellWidth: 20, halign: 'right' },
+      2: { cellWidth: 15, halign: 'right' },
+      3: { cellWidth: 25, halign: 'right' },
+      4: { cellWidth: 27, halign: 'right' },
+    },
+    didParseCell: (data: any) => {
+      if (data.section === 'head') {
+        if (data.column.index === 0) data.cell.styles.halign = 'center';
+        if (data.column.index >= 2) data.cell.styles.halign = 'right';
+      }
     },
     willDrawCell: (data: any) => {
       if (data.column.index === 1 && data.section === 'body') {
@@ -2179,8 +2197,9 @@ export async function generateCreditNotePDF(
       4: { halign: 'right', cellWidth: 30 },
     },
     didParseCell: (data: any) => {
-      if (data.section === 'head' && data.column.index >= 2) {
-        data.cell.styles.halign = 'right';
+      if (data.section === 'head') {
+        if (data.column.index === 0) data.cell.styles.halign = 'center';
+        if (data.column.index >= 2) data.cell.styles.halign = 'right';
       }
       if (data.section === 'body' && data.column.index === 1) {
         data.cell.text = [''];

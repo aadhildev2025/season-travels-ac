@@ -1449,18 +1449,31 @@ export default function InvoicesPage() {
                       customerRecord={cust}
                       onBack={() => setCustomerViewMode(false)}
                       onCustomerUpdated={(updated) => {
+                        const nextName = updated.displayName || updated.fullName;
                         setCustomers((prev) =>
                           prev.some((c) => c._id === updated._id)
                             ? prev.map((c) => (c._id === updated._id ? updated : c))
                             : [...prev, updated]
                         );
+                        setInvoices((prev) =>
+                          prev.map((inv) =>
+                            inv.customerId === updated.customerId || inv._id === viewInvoice._id
+                              ? {
+                                  ...inv,
+                                  customerName: nextName || inv.customerName,
+                                  customerEmail: updated.email ?? inv.customerEmail,
+                                  customerMobile: updated.mobile ?? inv.customerMobile,
+                                }
+                              : inv
+                          )
+                        );
                         setViewInvoice((prev: any) =>
                           prev
                             ? {
                                 ...prev,
-                                customerName: updated.displayName || updated.fullName || prev.customerName,
-                                customerEmail: updated.email || prev.customerEmail,
-                                customerMobile: updated.mobile || prev.customerMobile,
+                                customerName: nextName || prev.customerName,
+                                customerEmail: updated.email ?? prev.customerEmail,
+                                customerMobile: updated.mobile ?? prev.customerMobile,
                               }
                             : prev
                         );

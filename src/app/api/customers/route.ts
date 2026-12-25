@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server';
 import { connectToDatabase } from '@/lib/db';
-import { Customer, Invoice } from '@/models';
+import { Customer, Invoice, Quotation, CreditNote } from '@/models';
 import { verifyApiAuth, hasCompanyAccess, jsonError, jsonSuccess } from '@/lib/auth';
 import { recordAuditLog } from '@/lib/audit';
 
@@ -210,6 +210,31 @@ export async function PUT(req: NextRequest) {
     }
 
     const updated = await Customer.findByIdAndUpdate(customerDocId, updateData, { new: true });
+
+    if (updated) {
+      const nextName = updated.displayName || updated.fullName;
+      const syncFields: any = {};
+      if (nextName) syncFields.customerName = nextName;
+      if (updated.email !== undefined) syncFields.customerEmail = updated.email;
+      if (updated.mobile !== undefined) syncFields.customerMobile = updated.mobile;
+
+      if (Object.keys(syncFields).length > 0 && updated.customerId) {
+        await Promise.all([
+          Quotation.updateMany(
+            { companyId: existing.companyId, customerId: updated.customerId },
+            { $set: syncFields }
+          ),
+          Invoice.updateMany(
+            { companyId: existing.companyId, customerId: updated.customerId },
+            { $set: syncFields }
+          ),
+          CreditNote.updateMany(
+            { companyId: existing.companyId, customerId: updated.customerId },
+            { $set: syncFields }
+          ),
+        ]);
+      }
+    }
 
     await recordAuditLog({
       userId: auth.userId,

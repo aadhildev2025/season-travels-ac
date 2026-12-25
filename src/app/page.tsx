@@ -369,10 +369,38 @@ export default function DashboardPage() {
           {/* Secondary KPIs */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className="p-4 bg-white dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 rounded-2xl flex items-center space-x-3 shadow-sm">
-              <FileText className="w-8 h-8 text-indigo-600 dark:text-indigo-400 p-1.5 bg-indigo-50 dark:bg-indigo-500/10 rounded-xl" />
+              <Ticket className="w-8 h-8 text-indigo-600 dark:text-indigo-400 p-1.5 bg-indigo-50 dark:bg-indigo-500/10 rounded-xl" />
               <div>
-                <div className="text-lg font-bold text-slate-900 dark:text-slate-100">{metrics?.pendingQuotations || 0}</div>
-                <div className="text-xs text-slate-500 dark:text-slate-400">Pending Quotations</div>
+                <div className="text-lg font-bold text-slate-900 dark:text-slate-100">
+                  {(() => {
+                    const allInv =
+                      companyInvoices.length > 0
+                        ? companyInvoices
+                        : Array.isArray(metrics?.recentInvoices)
+                        ? metrics.recentInvoices
+                        : [];
+                    const excluded = /^(visa|hotel|refund|insurance|service|fee|transfer|baggage)/i;
+                    return allInv.reduce((total: number, inv: any) => {
+                      const items = Array.isArray(inv.items) ? inv.items : [];
+                      return (
+                        total +
+                        items.reduce((sum: number, it: any) => {
+                          const rawTitle = String(
+                            it.airlineName ||
+                              it.itemName ||
+                              it.title ||
+                              (it.passengerName && it.passengerName !== 'Passenger' ? it.passengerName : '') ||
+                              it.description ||
+                              ''
+                          ).trim();
+                          if (excluded.test(rawTitle)) return sum;
+                          return sum + (Number(it.quantity) || 1);
+                        }, 0)
+                      );
+                    }, 0);
+                  })()}
+                </div>
+                <div className="text-xs text-slate-500 dark:text-slate-400">Total Tickets</div>
               </div>
             </div>
 
