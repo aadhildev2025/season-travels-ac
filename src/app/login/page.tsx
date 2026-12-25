@@ -349,11 +349,11 @@ export default function LoginPage() {
                 <span className="text-[10px] text-sky-600 dark:text-sky-400 font-mono">Select Username</span>
               </div>
 
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 gap-2">
                 <button
                   type="button"
                   onClick={() => fillUsername('admin')}
-                  className="flex items-center space-x-2 p-2 rounded-xl bg-slate-50 dark:bg-slate-950 hover:bg-sky-50 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-800 text-left transition group cursor-pointer"
+                  className="flex items-center space-x-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 hover:bg-sky-50 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-800 text-left transition group cursor-pointer"
                 >
                   <div className="w-7 h-7 rounded-lg bg-sky-500/10 text-sky-600 dark:text-sky-400 flex items-center justify-center text-xs font-bold shrink-0">
                     SA
@@ -364,60 +364,6 @@ export default function LoginPage() {
                     </div>
                     <div className="text-[10px] text-sky-600 dark:text-sky-400 font-mono truncate">
                       @admin
-                    </div>
-                  </div>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => fillUsername('sweden.admin')}
-                  className="flex items-center space-x-2 p-2 rounded-xl bg-slate-50 dark:bg-slate-950 hover:bg-sky-50 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-800 text-left transition group cursor-pointer"
-                >
-                  <div className="w-7 h-7 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-xs font-bold shrink-0">
-                    SE
-                  </div>
-                  <div className="min-w-0">
-                    <div className="text-xs font-semibold text-slate-800 dark:text-slate-200 truncate group-hover:text-emerald-600 dark:group-hover:text-emerald-400">
-                      Sweden HQ
-                    </div>
-                    <div className="text-[10px] text-emerald-600 dark:text-emerald-400 font-mono truncate">
-                      @sweden.admin
-                    </div>
-                  </div>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => fillUsername('accountant')}
-                  className="flex items-center space-x-2 p-2 rounded-xl bg-slate-50 dark:bg-slate-950 hover:bg-sky-50 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-800 text-left transition group cursor-pointer"
-                >
-                  <div className="w-7 h-7 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center text-xs font-bold shrink-0">
-                    AC
-                  </div>
-                  <div className="min-w-0">
-                    <div className="text-xs font-semibold text-slate-800 dark:text-slate-200 truncate group-hover:text-amber-600 dark:group-hover:text-amber-400">
-                      Accountant
-                    </div>
-                    <div className="text-[10px] text-amber-600 dark:text-amber-400 font-mono truncate">
-                      @accountant
-                    </div>
-                  </div>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => fillUsername('staff')}
-                  className="flex items-center space-x-2 p-2 rounded-xl bg-slate-50 dark:bg-slate-950 hover:bg-sky-50 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-800 text-left transition group cursor-pointer"
-                >
-                  <div className="w-7 h-7 rounded-lg bg-purple-500/10 text-purple-600 dark:text-purple-400 flex items-center justify-center text-xs font-bold shrink-0">
-                    ST
-                  </div>
-                  <div className="min-w-0">
-                    <div className="text-xs font-semibold text-slate-800 dark:text-slate-200 truncate group-hover:text-purple-600 dark:group-hover:text-purple-400">
-                      Staff Agent
-                    </div>
-                    <div className="text-[10px] text-purple-600 dark:text-purple-400 font-mono truncate">
-                      @staff
                     </div>
                   </div>
                 </button>
