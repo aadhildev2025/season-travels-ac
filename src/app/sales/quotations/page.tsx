@@ -125,6 +125,11 @@ function QuotationsContent() {
   };
 
   useEffect(() => {
+    setSelectedQuote(null);
+    setCustomerViewMode(false);
+  }, [selectedCompany?._id]);
+
+  useEffect(() => {
     loadQuotations();
     loadCustomers();
   }, [selectedCompany, selectedFY]);

@@ -340,6 +340,7 @@ function BillsContent() {
   };
 
   useEffect(() => {
+    setViewBill(null);
     loadData();
   }, [selectedCompany?._id]);
 

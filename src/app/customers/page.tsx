@@ -136,6 +136,10 @@ export default function CustomersPage() {
   };
 
   useEffect(() => {
+    setSelectedCustomer(null);
+  }, [selectedCompany?._id]);
+
+  useEffect(() => {
     loadCustomers();
     if (selectedCompany?.defaultCurrency) {
       setPreferredCurrency(selectedCompany.defaultCurrency);

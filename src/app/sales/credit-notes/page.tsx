@@ -102,6 +102,11 @@ export default function CreditNotesPage() {
   };
 
   useEffect(() => {
+    setSelectedNote(null);
+    setFormMode(null);
+  }, [selectedCompany?._id]);
+
+  useEffect(() => {
     loadCreditNotes();
   }, [selectedCompany, selectedFY]);
 
