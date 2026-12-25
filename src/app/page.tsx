@@ -61,7 +61,7 @@ export default function DashboardPage() {
   });
   const [companyInvoices, setCompanyInvoices] = useState<any[]>([]);
   const [ticketsExpanded, setTicketsExpanded] = useState(false);
-  const [ticketPeriod, setTicketPeriod] = useState<'WEEK' | 'MONTH' | 'YEAR'>('WEEK');
+  const [ticketPeriod, setTicketPeriod] = useState<'WEEK' | 'MONTH' | 'YEAR' | 'PREV_YEAR'>('WEEK');
 
   useEffect(() => {
     if (!ticketsExpanded) return;
@@ -473,6 +473,7 @@ export default function DashboardPage() {
                 const weekAgo = new Date(now.getTime() - 6 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
                 const monthPrefix = todayStr.slice(0, 7);
                 const yearPrefix = todayStr.slice(0, 4);
+                const prevYearPrefix = String(now.getFullYear() - 1);
 
                 const allInv =
                   companyInvoices.length > 0
@@ -486,6 +487,7 @@ export default function DashboardPage() {
                   if (!d) return true;
                   if (ticketPeriod === 'WEEK') return d >= weekAgo && d <= todayStr;
                   if (ticketPeriod === 'MONTH') return d.startsWith(monthPrefix);
+                  if (ticketPeriod === 'PREV_YEAR') return d.startsWith(prevYearPrefix);
                   return d.startsWith(yearPrefix);
                 });
 
@@ -576,12 +578,13 @@ export default function DashboardPage() {
                         </span>
                         <select
                           value={ticketPeriod}
-                          onChange={(e) => setTicketPeriod(e.target.value as 'WEEK' | 'MONTH' | 'YEAR')}
+                          onChange={(e) => setTicketPeriod(e.target.value as 'WEEK' | 'MONTH' | 'YEAR' | 'PREV_YEAR')}
                           className="bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-2.5 py-1 text-[11px] font-semibold text-slate-700 dark:text-slate-200 focus:outline-none focus:border-sky-500 cursor-pointer"
                         >
                           <option value="WEEK">This Week</option>
                           <option value="MONTH">This Month</option>
                           <option value="YEAR">This Year</option>
+                          <option value="PREV_YEAR">Previous Year</option>
                         </select>
                       </div>
                     </div>
@@ -632,7 +635,7 @@ export default function DashboardPage() {
                           <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between shrink-0">
                             <div>
                               <h3 className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider">
-                                Top Selling Tickets ({ticketPeriod})
+                                Top Selling Tickets ({ticketPeriod === 'WEEK' ? 'This Week' : ticketPeriod === 'MONTH' ? 'This Month' : ticketPeriod === 'YEAR' ? 'This Year' : 'Previous Year'})
                               </h3>
                               <div className="text-[11px] font-semibold text-sky-600 dark:text-sky-400">
                                 Total: <span className="font-mono font-bold">{totalTicketSelling}</span>

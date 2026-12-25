@@ -2006,6 +2006,7 @@ export default function InvoicesPage() {
                             <option value="BANKGIRO">Bankgiro</option>
                             <option value="CARD_PAYMENT">Card Payment</option>
                             <option value="IBAN_TRANSFER">IBAN Transfer</option>
+                            <option value="IATA_EASY_PAY">IATA Easy Pay</option>
                           </select>
                         </div>
 
