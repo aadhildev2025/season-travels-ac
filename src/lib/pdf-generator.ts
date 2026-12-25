@@ -610,7 +610,8 @@ export async function generateInvoicePDF(
         const dStr = isNaN(d.getTime()) ? String(pDate) : d.toISOString().split('T')[0];
         const pCurr = p.currency || currency;
         const pAmtStr = Number(p.amount || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-        notesLines.push(`${dStr} - Paid ${pCurr} ${pAmtStr}`);
+        const methodStr = p.paymentMethod ? ` [${String(p.paymentMethod).replace(/_/g, ' ')}]` : '';
+        notesLines.push(`${dStr} - Paid ${pCurr} ${pAmtStr}${methodStr}`);
         const targetCurr = p.baseCurrency || company?.defaultCurrency || 'SEK';
         if (p.currency && p.currency !== targetCurr && p.baseAmount) {
           notesLines.push(
