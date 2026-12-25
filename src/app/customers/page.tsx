@@ -663,13 +663,13 @@ export default function CustomersPage() {
                         </div>
                       </td>
                       <td className="p-4 text-slate-600 dark:text-slate-300">
-                        {c.companyName || 'N/A'}
+                        {c.companyName || '-'}
                       </td>
                       <td className="p-4 font-mono text-[11px] text-slate-600 dark:text-slate-300">
-                        {c.email || 'N/A'}
+                        {c.email || '-'}
                       </td>
                       <td className="p-4 font-mono text-[11px] text-slate-600 dark:text-slate-300">
-                        {c.mobile || c.altPhone || 'N/A'}
+                        {c.mobile || c.altPhone || '-'}
                       </td>
                       <td className="p-4 text-right font-mono font-bold">
                         <span className={(c.receivablesBCY || 0) > 0 ? 'text-amber-600 dark:text-amber-400 font-bold' : 'text-slate-500 dark:text-slate-400'}>
