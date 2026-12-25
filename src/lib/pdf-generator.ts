@@ -588,58 +588,61 @@ export async function generateInvoicePDF(
   }
 
   // 5. Notes (Left) & Totals (Right)
-  // Left: Notes
+  // Left: Notes (blank when DRAFT)
+  const isDraftInvoice = invoice.status === 'DRAFT' || invoice.paymentStatus === 'DRAFT';
   const notesY = finalY + 5;
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(8.5);
-  doc.setTextColor(20, 20, 20);
-  doc.text('Notes', 14, notesY);
-
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8.0);
-  doc.setTextColor(50, 50, 50);
-
-  const notesLines: string[] = [];
-  if (payments && payments.length > 0) {
-    payments.forEach((p: any) => {
-      const pDate = p.paymentDate || p.createdAt || invoice.invoiceDate;
-      const d = new Date(pDate);
-      const dStr = isNaN(d.getTime()) ? String(pDate) : d.toISOString().split('T')[0];
-      const pCurr = p.currency || currency;
-      const pAmtStr = Number(p.amount || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-      const methodStr = p.paymentMethod ? ` [${String(p.paymentMethod).replace(/_/g, ' ')}]` : '';
-      notesLines.push(`${dStr} - Paid ${pCurr} ${pAmtStr}${methodStr}`);
-      const targetCurr = p.baseCurrency || company?.defaultCurrency || 'SEK';
-      if (p.currency && p.currency !== targetCurr && p.baseAmount) {
-        notesLines.push(
-          `  (${targetCurr} ${Number(p.baseAmount).toLocaleString(undefined, { minimumFractionDigits: 2 })} | Rate: 1 ${p.currency} = ${Number(p.exchangeRate).toFixed(2)} ${targetCurr})`
-        );
-      }
-    });
-  } else if (invoice.paidAmount > 0) {
-    const d = new Date(invoice.invoiceDate);
-    const dStr = isNaN(d.getTime()) ? String(invoice.invoiceDate || '-') : d.toISOString().split('T')[0];
-    const pAmtStr = Number(invoice.paidAmount || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-    notesLines.push(`${dStr} - Paid ${currency} ${pAmtStr}`);
-  }
-
-  if (invoice.notes) {
-    invoice.notes.split('\n').forEach((n: string) => {
-      const tr = n.trim();
-      if (tr && !notesLines.includes(tr)) notesLines.push(tr);
-    });
-  } else if (quotation?.notes && notesLines.length === 0) {
-    quotation.notes.split('\n').forEach((n: string) => {
-      const tr = n.trim();
-      if (tr && !notesLines.includes(tr)) notesLines.push(tr);
-    });
-  }
-
   let nY = notesY + 4.5;
-  notesLines.forEach((nl) => {
-    doc.text(nl, 14, nY);
-    nY += 4.0;
-  });
+  if (!isDraftInvoice) {
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8.5);
+    doc.setTextColor(20, 20, 20);
+    doc.text('Notes', 14, notesY);
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8.0);
+    doc.setTextColor(50, 50, 50);
+
+    const notesLines: string[] = [];
+    if (payments && payments.length > 0) {
+      payments.forEach((p: any) => {
+        const pDate = p.paymentDate || p.createdAt || invoice.invoiceDate;
+        const d = new Date(pDate);
+        const dStr = isNaN(d.getTime()) ? String(pDate) : d.toISOString().split('T')[0];
+        const pCurr = p.currency || currency;
+        const pAmtStr = Number(p.amount || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        const methodStr = p.paymentMethod ? ` [${String(p.paymentMethod).replace(/_/g, ' ')}]` : '';
+        notesLines.push(`${dStr} - Paid ${pCurr} ${pAmtStr}${methodStr}`);
+        const targetCurr = p.baseCurrency || company?.defaultCurrency || 'SEK';
+        if (p.currency && p.currency !== targetCurr && p.baseAmount) {
+          notesLines.push(
+            `  (${targetCurr} ${Number(p.baseAmount).toLocaleString(undefined, { minimumFractionDigits: 2 })} | Rate: 1 ${p.currency} = ${Number(p.exchangeRate).toFixed(2)} ${targetCurr})`
+          );
+        }
+      });
+    } else if (invoice.paidAmount > 0) {
+      const d = new Date(invoice.invoiceDate);
+      const dStr = isNaN(d.getTime()) ? String(invoice.invoiceDate || '-') : d.toISOString().split('T')[0];
+      const pAmtStr = Number(invoice.paidAmount || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      notesLines.push(`${dStr} - Paid ${currency} ${pAmtStr}`);
+    }
+
+    if (invoice.notes) {
+      invoice.notes.split('\n').forEach((n: string) => {
+        const tr = n.trim();
+        if (tr && !notesLines.includes(tr)) notesLines.push(tr);
+      });
+    } else if (quotation?.notes && notesLines.length === 0) {
+      quotation.notes.split('\n').forEach((n: string) => {
+        const tr = n.trim();
+        if (tr && !notesLines.includes(tr)) notesLines.push(tr);
+      });
+    }
+
+    notesLines.forEach((nl) => {
+      doc.text(nl, 14, nY);
+      nY += 4.0;
+    });
+  }
 
   // Right: Totals (Sub Total Tax Inclusive, Total, Payment Made, Balance Due)
   // Sub Total (Tax Inclusive)
@@ -1073,7 +1076,7 @@ export async function generateBillPDF(bill: any, company?: any, options?: { down
       .forEach((l: string) => billPaymentLines.push(l));
   }
 
-  if (billPaymentLines.length > 0) {
+  if (bill.status !== 'DRAFT' && billPaymentLines.length > 0) {
     const noteTopY = Math.min(finalY, 245);
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(8.5);
@@ -2266,21 +2269,23 @@ export async function generateCreditNotePDF(
 
   const summaryY = tableEndY + 8;
 
-  // Left: Notes + Bank Transfer
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(8.5);
-  doc.setTextColor(15, 23, 42);
-  doc.text('Notes', 14, summaryY);
+  // Left: Notes + Bank Transfer (blank when DRAFT)
+  if (creditNote.status !== 'DRAFT') {
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8.5);
+    doc.setTextColor(15, 23, 42);
+    doc.text('Notes', 14, summaryY);
 
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8);
-  doc.setTextColor(80, 80, 80);
-  const noteLines: string[] = [];
-  if (String(creditNote.note || '').trim()) {
-    noteLines.push(...doc.splitTextToSize(String(creditNote.note).trim(), 92));
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8);
+    doc.setTextColor(80, 80, 80);
+    const noteLines: string[] = [];
+    if (String(creditNote.note || '').trim()) {
+      noteLines.push(...doc.splitTextToSize(String(creditNote.note).trim(), 92));
+    }
+    noteLines.push(creditNote.paymentMethod || 'Bank Transfer');
+    doc.text(noteLines, 14, summaryY + 5);
   }
-  noteLines.push(creditNote.paymentMethod || 'Bank Transfer');
-  doc.text(noteLines, 14, summaryY + 5);
 
   // Right: Sub Total, Used/Items Deduction, Remaining Balance
   const totalAmt = Number(creditNote.amount || 0);

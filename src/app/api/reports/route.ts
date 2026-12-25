@@ -47,7 +47,7 @@ export async function GET(req: NextRequest) {
     }
 
     // 1. DASHBOARD OVERVIEW REPORT
-    if (reportType === 'dashboard') {
+    if (reportType === 'dashboard' || reportType === 'overview') {
       const todayStr = new Date().toISOString().split('T')[0];
       const monthStartStr = `${todayStr.slice(0, 7)}-01`;
 

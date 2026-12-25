@@ -610,12 +610,13 @@ export async function PUT(req: NextRequest) {
     const finalVendorId = vendorCostVendorId !== undefined ? vendorCostVendorId : invoice.vendorCostVendorId;
     const batchAmount = Number(vendorCostAmount) || 0;
     const payMethodLabel = vendorCostPaymentMethod ? String(vendorCostPaymentMethod).replace(/_/g, ' ') : '';
-    const finalNote =
-      vendorCostNote !== undefined
-        ? vendorCostNote
-        : payMethodLabel
-        ? `Paid via ${payMethodLabel} for Invoice ${invoice.invoiceNumber}`
-        : `Vendor payment for Invoice ${invoice.invoiceNumber}`;
+    const finalNote = isDraftBill
+      ? (vendorCostNote || '')
+      : vendorCostNote !== undefined
+      ? vendorCostNote
+      : payMethodLabel
+      ? `Paid via ${payMethodLabel} for Invoice ${invoice.invoiceNumber}`
+      : `Vendor payment for Invoice ${invoice.invoiceNumber}`;
 
     if (finalVendorId && batchAmount > 0) {
       const suffix = incomingItems.length > 0 && existingVendorItems.length > 0 ? `-${existingVendorItems.length + 1}` : '';
