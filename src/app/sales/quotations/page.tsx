@@ -967,9 +967,19 @@ function QuotationsContent() {
                                     (inv.quotationId && String(inv.quotationId) === String(q._id))
                                 );
                                 return linkedInv?.invoiceNumber ? (
-                                  <span className="font-bold text-emerald-600 dark:text-emerald-400">
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      router.push(
+                                        `/sales/invoices?invoice=${encodeURIComponent(linkedInv._id || linkedInv.invoiceNumber)}`
+                                      );
+                                    }}
+                                    className="font-bold text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer"
+                                    title={`Open Invoice ${linkedInv.invoiceNumber}`}
+                                  >
                                     {linkedInv.invoiceNumber}
-                                  </span>
+                                  </button>
                                 ) : (
                                   '-'
                                 );
