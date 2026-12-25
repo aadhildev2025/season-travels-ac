@@ -610,8 +610,7 @@ export async function generateInvoicePDF(
         const dStr = isNaN(d.getTime()) ? String(pDate) : d.toISOString().split('T')[0];
         const pCurr = p.currency || currency;
         const pAmtStr = Number(p.amount || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-        const methodStr = p.paymentMethod ? ` [${String(p.paymentMethod).replace(/_/g, ' ')}]` : '';
-        notesLines.push(`${dStr} - Paid ${pCurr} ${pAmtStr}${methodStr}`);
+        notesLines.push(`${dStr} - Paid ${pCurr} ${pAmtStr}`);
         const targetCurr = p.baseCurrency || company?.defaultCurrency || 'SEK';
         if (p.currency && p.currency !== targetCurr && p.baseAmount) {
           notesLines.push(
@@ -1059,20 +1058,19 @@ export async function generateBillPDF(bill: any, company?: any, options?: { down
     billPaymentsList.forEach((p: any) => {
       const pDate = p.paymentDate || bill.billDate || '-';
       const pAmt = Number(p.amount || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-      const methodStr = p.paymentMethod ? ` [${String(p.paymentMethod).replace(/_/g, ' ')}]` : '';
-      billPaymentLines.push(`${pDate} - Paid ${currency} ${pAmt} (Vendor Bill: ${bill.billNumber || '-'})${methodStr}`);
+      billPaymentLines.push(`${pDate} - Paid ${currency} ${pAmt} (Bill No: ${bill.billNumber || '-'})`);
     });
   } else if (billPaid > 0) {
     const pDate = bill.billDate || '-';
     const pAmt = billPaid.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-    billPaymentLines.push(`${pDate} - Paid ${currency} ${pAmt} (Vendor Bill: ${bill.billNumber || '-'})`);
+    billPaymentLines.push(`${pDate} - Paid ${currency} ${pAmt} (Bill No: ${bill.billNumber || '-'})`);
   }
 
   if (bill.notes && String(bill.notes).trim()) {
     String(bill.notes)
       .split('\n')
       .map((l: string) => l.trim())
-      .filter((l: string) => l && !billPaymentLines.includes(l))
+      .filter((l: string) => l && !/^Paid via .+ for Invoice /i.test(l) && !billPaymentLines.includes(l))
       .forEach((l: string) => billPaymentLines.push(l));
   }
 

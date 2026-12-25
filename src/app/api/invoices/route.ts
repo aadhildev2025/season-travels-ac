@@ -609,14 +609,7 @@ export async function PUT(req: NextRequest) {
     // When marked as PAID with a valid vendor and amount, sync to Purchase Bills
     const finalVendorId = vendorCostVendorId !== undefined ? vendorCostVendorId : invoice.vendorCostVendorId;
     const batchAmount = Number(vendorCostAmount) || 0;
-    const payMethodLabel = vendorCostPaymentMethod ? String(vendorCostPaymentMethod).replace(/_/g, ' ') : '';
-    const finalNote = isDraftBill
-      ? (vendorCostNote || '')
-      : vendorCostNote !== undefined
-      ? vendorCostNote
-      : payMethodLabel
-      ? `Paid via ${payMethodLabel} for Invoice ${invoice.invoiceNumber}`
-      : `Vendor payment for Invoice ${invoice.invoiceNumber}`;
+    const finalNote = isDraftBill ? (vendorCostNote || '') : (vendorCostNote || '');
 
     if (finalVendorId && batchAmount > 0) {
       const suffix = incomingItems.length > 0 && existingVendorItems.length > 0 ? `-${existingVendorItems.length + 1}` : '';
