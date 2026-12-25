@@ -117,6 +117,13 @@ export default function CompaniesPage() {
   const [accountNumber, setAccountNumber] = useState('');
   const [swiftCode, setSwiftCode] = useState('');
   const [invoicePrefix, setInvoicePrefix] = useState('');
+  const [startInvoiceNum, setStartInvoiceNum] = useState<number>(1001);
+  const [startQuoteNum, setStartQuoteNum] = useState<number>(1001);
+  const [startBillNum, setStartBillNum] = useState<number>(1001);
+  const [startCreditNoteNum, setStartCreditNoteNum] = useState<number>(1001);
+  const [startPaymentNum, setStartPaymentNum] = useState<number>(1001);
+  const [startExpenseNum, setStartExpenseNum] = useState<number>(1001);
+  const [startTicketNum, setStartTicketNum] = useState<number>(1001);
   const [terms, setTerms] = useState('');
   const [footer, setFooter] = useState('');
 
@@ -651,6 +658,14 @@ export default function CompaniesPage() {
       setAccountNumber(selectedCompany.bankDetails?.accountNumber || '');
       setSwiftCode(selectedCompany.bankDetails?.swiftCode || '');
       setInvoicePrefix(selectedCompany.prefixes?.invoice || 'INV');
+      const sn = (selectedCompany as any).startingNumbers || {};
+      setStartInvoiceNum(Number(sn.invoice) || 1001);
+      setStartQuoteNum(Number(sn.quotation) || 1001);
+      setStartBillNum(Number(sn.bill) || 1001);
+      setStartCreditNoteNum(Number(sn.creditNote) || 1001);
+      setStartPaymentNum(Number(sn.payment) || 1001);
+      setStartExpenseNum(Number(sn.expense) || 1001);
+      setStartTicketNum(Number(sn.ticket) || 1001);
       setTerms(selectedCompany.termsAndConditions || '');
       setFooter(selectedCompany.footerText || '');
 
@@ -892,6 +907,16 @@ export default function CompaniesPage() {
         prefixes: {
           ...selectedCompany.prefixes,
           invoice: invoicePrefix,
+        },
+        startingNumbers: {
+          ...(selectedCompany as any).startingNumbers,
+          invoice: Number(startInvoiceNum) || 1001,
+          quotation: Number(startQuoteNum) || 1001,
+          bill: Number(startBillNum) || 1001,
+          creditNote: Number(startCreditNoteNum) || 1001,
+          payment: Number(startPaymentNum) || 1001,
+          expense: Number(startExpenseNum) || 1001,
+          ticket: Number(startTicketNum) || 1001,
         },
         termsAndConditions: terms,
         footerText: footer,
@@ -1335,6 +1360,84 @@ export default function CompaniesPage() {
                       onChange={(e) => setPhone(e.target.value)}
                       className="w-full bg-slate-50 dark:bg-slate-900/80 border border-slate-200 dark:border-slate-700 rounded-xl p-2.5 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500"
                     />
+                  </div>
+
+                  <div className="md:col-span-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                    <div className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider mb-3">
+                      Starting Document Numbers ({selectedCompany?.name})
+                    </div>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">Invoice Start #</label>
+                        <input
+                          type="number"
+                          min={1}
+                          value={startInvoiceNum}
+                          onChange={(e) => setStartInvoiceNum(Number(e.target.value) || 1)}
+                          className="w-full bg-slate-50 dark:bg-slate-900/80 border border-slate-200 dark:border-slate-700 rounded-xl p-2 text-xs font-mono font-bold text-slate-900 dark:text-slate-100"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">Quote Start #</label>
+                        <input
+                          type="number"
+                          min={1}
+                          value={startQuoteNum}
+                          onChange={(e) => setStartQuoteNum(Number(e.target.value) || 1)}
+                          className="w-full bg-slate-50 dark:bg-slate-900/80 border border-slate-200 dark:border-slate-700 rounded-xl p-2 text-xs font-mono font-bold text-slate-900 dark:text-slate-100"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">Vendor Bill Start #</label>
+                        <input
+                          type="number"
+                          min={1}
+                          value={startBillNum}
+                          onChange={(e) => setStartBillNum(Number(e.target.value) || 1)}
+                          className="w-full bg-slate-50 dark:bg-slate-900/80 border border-slate-200 dark:border-slate-700 rounded-xl p-2 text-xs font-mono font-bold text-slate-900 dark:text-slate-100"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">Credit Note Start #</label>
+                        <input
+                          type="number"
+                          min={1}
+                          value={startCreditNoteNum}
+                          onChange={(e) => setStartCreditNoteNum(Number(e.target.value) || 1)}
+                          className="w-full bg-slate-50 dark:bg-slate-900/80 border border-slate-200 dark:border-slate-700 rounded-xl p-2 text-xs font-mono font-bold text-slate-900 dark:text-slate-100"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">Payment Start #</label>
+                        <input
+                          type="number"
+                          min={1}
+                          value={startPaymentNum}
+                          onChange={(e) => setStartPaymentNum(Number(e.target.value) || 1)}
+                          className="w-full bg-slate-50 dark:bg-slate-900/80 border border-slate-200 dark:border-slate-700 rounded-xl p-2 text-xs font-mono font-bold text-slate-900 dark:text-slate-100"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">Expense Start #</label>
+                        <input
+                          type="number"
+                          min={1}
+                          value={startExpenseNum}
+                          onChange={(e) => setStartExpenseNum(Number(e.target.value) || 1)}
+                          className="w-full bg-slate-50 dark:bg-slate-900/80 border border-slate-200 dark:border-slate-700 rounded-xl p-2 text-xs font-mono font-bold text-slate-900 dark:text-slate-100"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">Ticket Start #</label>
+                        <input
+                          type="number"
+                          min={1}
+                          value={startTicketNum}
+                          onChange={(e) => setStartTicketNum(Number(e.target.value) || 1)}
+                          className="w-full bg-slate-50 dark:bg-slate-900/80 border border-slate-200 dark:border-slate-700 rounded-xl p-2 text-xs font-mono font-bold text-slate-900 dark:text-slate-100"
+                        />
+                      </div>
+                    </div>
                   </div>
 
                   <div className="md:col-span-2">

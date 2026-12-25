@@ -235,21 +235,10 @@ export default function LoginPage() {
     setLoading(false);
   };
 
-  const fillCredentials = (e: string, p: string) => {
-    setEmail(e);
-    setPassword(p);
+  const fillUsername = (username: string) => {
+    setEmail(username);
+    setPassword('');
     setError('');
-  };
-
-  const handleSeedDatabase = async () => {
-    setSeedMessage('Initializing database with demo branches, tickets, and accounts...');
-    const res = await fetchApi('/api/seed', { method: 'POST' });
-    if (res.success) {
-      setSeedMessage('Database successfully seeded!');
-      setTimeout(() => setSeedMessage(''), 3000);
-    } else {
-      setSeedMessage(`Seeding failed: ${res.error}`);
-    }
   };
 
   return (
@@ -353,18 +342,18 @@ export default function LoginPage() {
               </button>
             </form>
 
-            {/* Quick Demo Accounts Selection Row */}
+            {/* Quick Role Username Selection Row */}
             <div className="mt-6 pt-5 border-t border-slate-100 dark:border-slate-800">
               <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-2.5 flex items-center justify-between">
-                <span>Sign in with demo role</span>
-                <span className="text-[10px] text-sky-600 dark:text-sky-400 font-mono">1-Click Auto Fill</span>
+                <span>Sign in with role</span>
+                <span className="text-[10px] text-sky-600 dark:text-sky-400 font-mono">Select Username</span>
               </div>
 
               <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
-                  onClick={() => fillCredentials('admin', 'Password123!')}
-                  className="flex items-center space-x-2 p-2 rounded-xl bg-slate-50 dark:bg-slate-950 hover:bg-sky-50 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-800 text-left transition group"
+                  onClick={() => fillUsername('admin')}
+                  className="flex items-center space-x-2 p-2 rounded-xl bg-slate-50 dark:bg-slate-950 hover:bg-sky-50 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-800 text-left transition group cursor-pointer"
                 >
                   <div className="w-7 h-7 rounded-lg bg-sky-500/10 text-sky-600 dark:text-sky-400 flex items-center justify-center text-xs font-bold shrink-0">
                     SA
@@ -381,8 +370,8 @@ export default function LoginPage() {
 
                 <button
                   type="button"
-                  onClick={() => fillCredentials('sweden.admin', 'Password123!')}
-                  className="flex items-center space-x-2 p-2 rounded-xl bg-slate-50 dark:bg-slate-950 hover:bg-sky-50 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-800 text-left transition group"
+                  onClick={() => fillUsername('sweden.admin')}
+                  className="flex items-center space-x-2 p-2 rounded-xl bg-slate-50 dark:bg-slate-950 hover:bg-sky-50 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-800 text-left transition group cursor-pointer"
                 >
                   <div className="w-7 h-7 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-xs font-bold shrink-0">
                     SE
@@ -399,8 +388,8 @@ export default function LoginPage() {
 
                 <button
                   type="button"
-                  onClick={() => fillCredentials('accountant', 'Password123!')}
-                  className="flex items-center space-x-2 p-2 rounded-xl bg-slate-50 dark:bg-slate-950 hover:bg-sky-50 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-800 text-left transition group"
+                  onClick={() => fillUsername('accountant')}
+                  className="flex items-center space-x-2 p-2 rounded-xl bg-slate-50 dark:bg-slate-950 hover:bg-sky-50 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-800 text-left transition group cursor-pointer"
                 >
                   <div className="w-7 h-7 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center text-xs font-bold shrink-0">
                     AC
@@ -417,8 +406,8 @@ export default function LoginPage() {
 
                 <button
                   type="button"
-                  onClick={() => fillCredentials('staff', 'Password123!')}
-                  className="flex items-center space-x-2 p-2 rounded-xl bg-slate-50 dark:bg-slate-950 hover:bg-sky-50 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-800 text-left transition group"
+                  onClick={() => fillUsername('staff')}
+                  className="flex items-center space-x-2 p-2 rounded-xl bg-slate-50 dark:bg-slate-950 hover:bg-sky-50 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-800 text-left transition group cursor-pointer"
                 >
                   <div className="w-7 h-7 rounded-lg bg-purple-500/10 text-purple-600 dark:text-purple-400 flex items-center justify-center text-xs font-bold shrink-0">
                     ST
@@ -437,16 +426,9 @@ export default function LoginPage() {
           </div>
 
           {/* Footer Assistance */}
-          <div className="mt-8 pt-4 border-t border-slate-100 dark:border-slate-800/80 text-[11px] text-slate-400 dark:text-slate-500 flex flex-col sm:flex-row items-center justify-between gap-2">
+          <div className="mt-8 pt-4 border-t border-slate-100 dark:border-slate-800/80 text-[11px] text-slate-400 dark:text-slate-500 flex items-center justify-between gap-2">
             <span>Enterprise Access &bull; Multi-Tenant</span>
-            <button
-              type="button"
-              onClick={handleSeedDatabase}
-              className="text-sky-600 dark:text-sky-400 hover:underline flex items-center space-x-1"
-            >
-              <Database className="w-3 h-3" />
-              <span>Reset Demo DB</span>
-            </button>
+            <span>Season Travels Accounting</span>
           </div>
         </div>
 
