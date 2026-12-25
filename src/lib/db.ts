@@ -29,29 +29,26 @@ export async function connectToDatabase(): Promise<typeof mongoose> {
   if (!cached.promise) {
     const opts = {
       bufferCommands: false,
-      serverSelectionTimeoutMS: 5000,
-      maxPoolSize: 20,
-      minPoolSize: 5,
+      serverSelectionTimeoutMS: 4000,
+      maxPoolSize: 10,
+      minPoolSize: 1,
       maxIdleTimeMS: 30000,
-      family: 4, // Force IPv4 to eliminate Windows DNS lookup delays
+      family: 4, // Force IPv4 to eliminate DNS lookup delays
     };
 
     cached.promise = mongoose.connect(MONGODB_URI, opts).then((m) => {
-      console.log('Primary MongoDB connection established.');
       return m;
     }).catch(async (err) => {
       console.warn('Primary MongoDB connection failed:', err.message);
-      if (MONGODB_URI !== LOCAL_FALLBACK_URI) {
-        console.log(`Attempting local fallback to ${LOCAL_FALLBACK_URI}...`);
+      if (!process.env.VERCEL && MONGODB_URI !== LOCAL_FALLBACK_URI) {
         try {
           return await mongoose.connect(LOCAL_FALLBACK_URI, {
             bufferCommands: false,
-            serverSelectionTimeoutMS: 3000,
-            maxPoolSize: 20,
+            serverSelectionTimeoutMS: 2500,
+            maxPoolSize: 10,
             family: 4,
           });
-        } catch (fallbackErr: any) {
-          console.error('Local fallback MongoDB connection also failed:', fallbackErr.message);
+        } catch {
           cached.promise = null;
           throw err;
         }
