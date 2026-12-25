@@ -604,21 +604,23 @@ export async function generateInvoicePDF(
     payments.forEach((p: any) => {
       const pDate = p.paymentDate || p.createdAt || invoice.invoiceDate;
       const d = new Date(pDate);
-      const dStr = isNaN(d.getTime()) ? pDate : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }).toLowerCase();
-      notesLines.push(`Received ${dStr}`);
-      if (p.paymentMethod) notesLines.push(p.paymentMethod);
+      const dStr = isNaN(d.getTime()) ? String(pDate) : d.toISOString().split('T')[0];
+      const pCurr = p.currency || currency;
+      const pAmtStr = Number(p.amount || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      const methodStr = p.paymentMethod ? ` [${String(p.paymentMethod).replace(/_/g, ' ')}]` : '';
+      notesLines.push(`${dStr} - Paid ${pCurr} ${pAmtStr} (Order: ${invoice.invoiceNumber || '-'})${methodStr}`);
       const targetCurr = p.baseCurrency || company?.defaultCurrency || 'SEK';
       if (p.currency && p.currency !== targetCurr && p.baseAmount) {
         notesLines.push(
-          `Paid ${targetCurr} ${Number(p.baseAmount).toLocaleString(undefined, { minimumFractionDigits: 2 })} (Rate: 1 ${p.currency} = ${Number(p.exchangeRate).toFixed(2)} ${targetCurr})`
+          `  (${targetCurr} ${Number(p.baseAmount).toLocaleString(undefined, { minimumFractionDigits: 2 })} | Rate: 1 ${p.currency} = ${Number(p.exchangeRate).toFixed(2)} ${targetCurr})`
         );
       }
     });
   } else if (invoice.paidAmount > 0) {
     const d = new Date(invoice.invoiceDate);
-    const dStr = isNaN(d.getTime()) ? invoice.invoiceDate : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }).toLowerCase();
-    notesLines.push(`Received ${dStr}`);
-    notesLines.push('Swish');
+    const dStr = isNaN(d.getTime()) ? String(invoice.invoiceDate || '-') : d.toISOString().split('T')[0];
+    const pAmtStr = Number(invoice.paidAmount || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    notesLines.push(`${dStr} - Paid ${currency} ${pAmtStr} (Order: ${invoice.invoiceNumber || '-'})`);
   }
 
   if (invoice.notes) {
@@ -1048,7 +1050,30 @@ export async function generateBillPDF(bill: any, company?: any, options?: { down
   }
   drawTotalRow('Balance Due', `${currency} ${balanceDue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, true, false, true);
 
+  const billPaymentLines: string[] = [];
+  const billPaymentsList: any[] = Array.isArray(bill.payments) ? bill.payments : [];
+  if (billPaymentsList.length > 0) {
+    billPaymentsList.forEach((p: any) => {
+      const pDate = p.paymentDate || bill.billDate || '-';
+      const pAmt = Number(p.amount || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      const methodStr = p.paymentMethod ? ` [${String(p.paymentMethod).replace(/_/g, ' ')}]` : '';
+      billPaymentLines.push(`${pDate} - Paid ${currency} ${pAmt} (Vendor Bill: ${bill.billNumber || '-'})${methodStr}`);
+    });
+  } else if (billPaid > 0) {
+    const pDate = bill.billDate || '-';
+    const pAmt = billPaid.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    billPaymentLines.push(`${pDate} - Paid ${currency} ${pAmt} (Vendor Bill: ${bill.billNumber || '-'})`);
+  }
+
   if (bill.notes && String(bill.notes).trim()) {
+    String(bill.notes)
+      .split('\n')
+      .map((l: string) => l.trim())
+      .filter((l: string) => l && !billPaymentLines.includes(l))
+      .forEach((l: string) => billPaymentLines.push(l));
+  }
+
+  if (billPaymentLines.length > 0) {
     const noteTopY = Math.min(finalY, 245);
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(8.5);
@@ -1057,8 +1082,12 @@ export async function generateBillPDF(bill: any, company?: any, options?: { down
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(8);
     doc.setTextColor(71, 85, 105);
-    const wrappedNotes = doc.splitTextToSize(String(bill.notes).trim(), 98);
-    doc.text(wrappedNotes, 14, noteTopY + 4.5);
+    let bNoteY = noteTopY + 4.5;
+    billPaymentLines.forEach((lineStr) => {
+      const wrappedNotes = doc.splitTextToSize(lineStr, 102);
+      doc.text(wrappedNotes, 14, bNoteY);
+      bNoteY += wrappedNotes.length * 4.0;
+    });
   }
 
   // Minimal website footer only for Bill PDF

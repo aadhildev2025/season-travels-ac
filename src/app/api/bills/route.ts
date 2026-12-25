@@ -134,10 +134,25 @@ export async function GET(req: NextRequest) {
       });
     }
 
+    const billIds = bills.map((b: any) => String(b._id));
+    const vendorPaymentsList = billIds.length > 0
+      ? await Payment.find({ invoiceId: { $in: billIds }, entityType: 'VENDOR' })
+          .sort({ paymentDate: 1, createdAt: 1 })
+          .lean()
+      : [];
+    const billPaymentsMap = new Map<string, any[]>();
+    vendorPaymentsList.forEach((p: any) => {
+      const key = String(p.invoiceId);
+      const list = billPaymentsMap.get(key) || [];
+      list.push(p);
+      billPaymentsMap.set(key, list);
+    });
+
     const normalizedBills = bills.map((b: any) => ({
       ...b,
       billNumber: String(b.billNumber || '').replace(/-/g, ''),
       ...(b.orderNumber ? { orderNumber: String(b.orderNumber).replace(/-/g, '') } : {}),
+      payments: billPaymentsMap.get(String(b._id)) || [],
     }));
     return jsonSuccess(normalizedBills);
   } catch (error: any) {
@@ -284,7 +299,15 @@ export async function PUT(req: NextRequest) {
         );
       }
 
-      return jsonSuccess(updated);
+      const billPayments = await Payment.find({
+        invoiceId: bill._id.toString(),
+        entityType: 'VENDOR',
+      })
+        .sort({ paymentDate: 1, createdAt: 1 })
+        .lean();
+
+      const updatedObj = updated && typeof (updated as any).toObject === 'function' ? (updated as any).toObject() : updated;
+      return jsonSuccess({ ...updatedObj, payments: billPayments });
     }
 
     const updated = await Bill.findByIdAndUpdate(_id, updateData, { new: true });
