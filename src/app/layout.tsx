@@ -4,16 +4,18 @@ import './globals.css';
 import { AppProvider } from '@/context/AppContext';
 import { TopProgressBar } from '@/components/ui/TopProgressBar';
 
+const basePath = (process.env.NEXT_PUBLIC_BASE_PATH || '').replace(/\/$/, '');
+
 export const metadata: Metadata = {
   title: 'Season Travels | Air Ticketing & Accounting Management System',
   description: 'Enterprise Air Ticketing, Sales, Quotation, Invoicing, Vendor, Customer and Multi-Company Accounting Management System for Season Travels',
   icons: {
     icon: [
-      { url: '/favicon.ico' },
-      { url: '/favicon.png', type: 'image/png' },
+      { url: `${basePath}/favicon.ico` },
+      { url: `${basePath}/favicon.png`, type: 'image/png' },
     ],
     apple: [
-      { url: '/apple-icon.png' },
+      { url: `${basePath}/apple-icon.png` },
     ],
   },
 };
