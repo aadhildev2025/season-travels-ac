@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -663,13 +663,13 @@ export default function CustomersPage() {
                         </div>
                       </td>
                       <td className="p-4 text-slate-600 dark:text-slate-300">
-                        {c.companyName || 'â€”'}
+                        {c.companyName || 'N/A'}
                       </td>
                       <td className="p-4 font-mono text-[11px] text-slate-600 dark:text-slate-300">
-                        {c.email || 'â€”'}
+                        {c.email || 'N/A'}
                       </td>
                       <td className="p-4 font-mono text-[11px] text-slate-600 dark:text-slate-300">
-                        {c.mobile || c.altPhone || 'â€”'}
+                        {c.mobile || c.altPhone || 'N/A'}
                       </td>
                       <td className="p-4 text-right font-mono font-bold">
                         <span className={(c.receivablesBCY || 0) > 0 ? 'text-amber-600 dark:text-amber-400 font-bold' : 'text-slate-500 dark:text-slate-400'}>
@@ -836,7 +836,7 @@ export default function CustomersPage() {
                       <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Address</label>
                       <input
                         type="text"
-                        placeholder="SveavÃ¤gen 44, Stockholm"
+                        placeholder="Sveavägen 44, Stockholm"
                         value={address}
                         onChange={(e) => setAddress(e.target.value)}
                         className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-slate-800 dark:text-slate-100"
