@@ -875,11 +875,6 @@ export async function generateBillPDF(bill: any, company?: any, options?: { down
 
   const sectionStartY = useLetterhead ? Math.max(contentTopMargin + 4, rightHeaderTop + 28) : 56;
 
-  // Divider line
-  doc.setDrawColor(210, 210, 210);
-  doc.setLineWidth(0.3);
-  doc.line(14, sectionStartY, 196, sectionStartY);
-
   // --- Bill From + Meta ---
   let metaY = sectionStartY + 7;
   doc.setFont('helvetica', 'normal');
@@ -911,10 +906,6 @@ export async function generateBillPDF(bill: any, company?: any, options?: { down
   });
 
   const tableStartY = sectionStartY + 31;
-  // Divider
-  doc.setDrawColor(210, 210, 210);
-  doc.setLineWidth(0.3);
-  doc.line(14, tableStartY - 3, 196, tableStartY - 3);
 
   // --- Items Table ---
   const parsedRows = billItems.map((it: any) => {

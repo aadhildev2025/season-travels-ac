@@ -572,6 +572,7 @@ export async function PUT(req: NextRequest) {
       ...incomingItems.map((it: any) => ({
         itemIndex: Number(it.itemIndex),
         itemName: it.itemName || '',
+        description: (it.description || '').trim(),
         vendorId: vendorCostVendorId || '',
         vendorName: resolvedVendorName,
         amount: Number(it.amount) || 0,

@@ -12,6 +12,7 @@ import { exportToExcel } from '@/lib/excel-export';
 import { createZipBlob, triggerBlobDownload } from '@/lib/zip-export';
 import { getAirlineLogoUrl } from '@/lib/countries';
 import { InlineEmailComposer, InlineEmailComposePayload } from '@/components/email/InlineEmailComposer';
+import InlineCustomerSummary from '@/components/InlineCustomerSummary';
 import {
   Receipt,
   DollarSign,
@@ -79,6 +80,10 @@ export default function InvoicesPage() {
 
   // View Invoice Summary Modal State
   const [viewInvoice, setViewInvoice] = useState<any | null>(null);
+  const [customerViewMode, setCustomerViewMode] = useState(false);
+  useEffect(() => {
+    setCustomerViewMode(false);
+  }, [viewInvoice?._id]);
   const [viewInvoiceQuote, setViewInvoiceQuote] = useState<any | null>(null);
   const [loadingInvoiceDetail, setLoadingInvoiceDetail] = useState(false);
 
@@ -1422,7 +1427,30 @@ export default function InvoicesPage() {
                     onBack={() => setEmailMode(false)}
                     onSend={handleSubmitInvoiceEmail}
                   />
-                ) : (
+                ) : customerViewMode ? (() => {
+                  const cust = customers.find(
+                    (c) =>
+                      c.customerId === viewInvoice.customerId ||
+                      c._id === viewInvoice.customerId ||
+                      (viewInvoice.customerName &&
+                        (c.displayName === viewInvoice.customerName || c.fullName === viewInvoice.customerName))
+                  );
+                  const custName = cust?.displayName || cust?.fullName || viewInvoice.customerName || 'Customer';
+                  const custEmail = cust?.email || viewInvoice.customerEmail || viewInvoiceQuote?.customerEmail;
+                  const custPhone = cust?.mobile || cust?.phone || viewInvoice.customerMobile || viewInvoiceQuote?.customerMobile;
+                  return (
+                    <InlineCustomerSummary
+                      companyId={selectedCompany?._id || ''}
+                      customerId={viewInvoice.customerId}
+                      customerName={custName}
+                      customerEmail={custEmail}
+                      customerPhone={custPhone}
+                      currency={viewInvoice.currency}
+                      customerRecord={cust}
+                      onBack={() => setCustomerViewMode(false)}
+                    />
+                  );
+                })() : (
                 <>
 
                 {/* Payments Received Banner (as in reference image) */}
@@ -1540,13 +1568,9 @@ export default function InvoicesPage() {
                           <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block">Bill To</span>
                           <button
                             type="button"
-                            onClick={() =>
-                              router.push(
-                                `/customers?customer=${encodeURIComponent(viewInvoice.customerId || custName)}`
-                              )
-                            }
+                            onClick={() => setCustomerViewMode(true)}
                             className="font-bold text-sky-600 hover:underline text-sm text-left cursor-pointer"
-                            title="Open in Customer Directory"
+                            title="View Customer Summary"
                           >
                             {custName}
                           </button>

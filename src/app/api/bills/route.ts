@@ -103,6 +103,16 @@ export async function GET(req: NextRequest) {
               inv.items.find((ii: any) => (ii.airlineName || '').trim().toUpperCase() === firstLine) ||
               inv.items[idx];
             const catalogItem = catalogMap.get(firstLine);
+            const hasExistingDesc = Boolean(it.description && String(it.description).trim() && !String(it.description).trim().startsWith('Vendor / Ticket Cost'));
+            if (hasExistingDesc) {
+              return {
+                ...it,
+                itemName: it.itemName || firstLine,
+                airlineName: it.airlineName || matchedInvItem?.airlineName || firstLine,
+                airlineCode: it.airlineCode || matchedInvItem?.airlineCode || catalogItem?.airlineCode || '',
+                imageUrl: it.imageUrl || matchedInvItem?.imageUrl || catalogItem?.imageUrl || '',
+              };
+            }
             if (!matchedInvItem) {
               return catalogItem && !it.imageUrl ? { ...it, imageUrl: catalogItem.imageUrl || '' } : it;
             }

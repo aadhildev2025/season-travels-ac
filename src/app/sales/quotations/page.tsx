@@ -11,6 +11,7 @@ import { fetchApi, getCachedData, hasCachedApiData, withBasePath } from '@/lib/c
 import { generateQuotationPDF, extractPNR } from '@/lib/pdf-generator';
 import { createZipBlob, triggerBlobDownload } from '@/lib/zip-export';
 import { getAirlineLogoUrl, getCompanyInvoicePrefix } from '@/lib/countries';
+import InlineCustomerSummary from '@/components/InlineCustomerSummary';
 import {
   FileText,
   Plus,
@@ -73,6 +74,10 @@ function QuotationsContent() {
   const [updatingStatusId, setUpdatingStatusId] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [selectedQuote, setSelectedQuote] = useState<any | null>(null);
+  const [customerViewMode, setCustomerViewMode] = useState(false);
+  useEffect(() => {
+    setCustomerViewMode(false);
+  }, [selectedQuote?._id]);
   const [selectedQuoteIds, setSelectedQuoteIds] = useState<string[]>([]);
   const [bulkBusy, setBulkBusy] = useState(false);
   const [topNotification, setTopNotification] = useState<string | null>(null);
@@ -598,6 +603,31 @@ function QuotationsContent() {
 
                 {/* Independent Scrollable Document & Summary Area */}
                 <div className="flex-1 overflow-y-auto space-y-4 pr-1">
+                {customerViewMode ? (() => {
+                  const cust = customers.find(
+                    (c) =>
+                      c.customerId === selectedQuote.customerId ||
+                      c._id === selectedQuote.customerId ||
+                      (selectedQuote.customerName &&
+                        (c.displayName === selectedQuote.customerName || c.fullName === selectedQuote.customerName))
+                  );
+                  const custName = cust?.displayName || cust?.fullName || selectedQuote.customerName || 'Customer';
+                  const custEmail = cust?.email || selectedQuote.customerEmail;
+                  const custPhone = cust?.mobile || cust?.phone || selectedQuote.customerMobile;
+                  return (
+                    <InlineCustomerSummary
+                      companyId={selectedCompany?._id || ''}
+                      customerId={selectedQuote.customerId}
+                      customerName={custName}
+                      customerEmail={custEmail}
+                      customerPhone={custPhone}
+                      currency={selectedQuote.currency}
+                      customerRecord={cust}
+                      onBack={() => setCustomerViewMode(false)}
+                    />
+                  );
+                })() : (
+                <>
 
                 {/* Full White Document Paper (Reference Image Layout) */}
                 <div className="relative bg-white text-slate-900 rounded-2xl shadow-lg border border-slate-200 p-8 sm:p-12 max-w-4xl mx-auto overflow-hidden font-sans">
@@ -661,13 +691,9 @@ function QuotationsContent() {
                           <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block">Quotation For</span>
                           <button
                             type="button"
-                            onClick={() =>
-                              router.push(
-                                `/customers?customer=${encodeURIComponent(selectedQuote.customerId || custName)}`
-                              )
-                            }
+                            onClick={() => setCustomerViewMode(true)}
                             className="font-bold text-sky-600 hover:underline text-sm text-left cursor-pointer"
-                            title="Open in Customer Directory"
+                            title="View Customer Summary"
                           >
                             {custName}
                           </button>
@@ -820,6 +846,8 @@ function QuotationsContent() {
                     </div>
                   </div>
                 </div>
+                </>
+                )}
                 </div>
               </div>
             </div>
