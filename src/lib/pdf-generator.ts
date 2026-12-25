@@ -1702,19 +1702,25 @@ export async function generatePnLStatementPDF(reportData: any, company: any, fy:
   const totalOperatingExpenses = reportData.expenses?.totalExpenses ?? reportData.totalOperatingExpenses ?? 0;
   const netProfit = reportData.netProfit ?? (grossProfit - totalOperatingExpenses);
 
-  // Logo & Header
-  const logoData = await getLogoDataUrl();
+  // Logo & Header (use dark/red brand logo or custom company logo so it's visible on white)
+  const logoData = company?.pdfSettings?.customLogoUrl || SEASON_TRAVELS_LOGO_BASE64;
   if (logoData) {
     try {
-      doc.addImage(logoData, 'PNG', 14, 12, 60, 9.8);
+      const props = doc.getImageProperties(logoData);
+      const ratio = props.width && props.height ? props.width / props.height : 4;
+      const drawH = 14;
+      const drawW = Math.min(62, drawH * ratio);
+      doc.addImage(logoData, 'PNG', 14, 10, drawW, drawH);
     } catch {
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(18);
+      doc.setTextColor(15, 23, 42);
       doc.text('SEASON TRAVELS', 14, 20);
     }
   } else {
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(18);
+    doc.setTextColor(15, 23, 42);
     doc.text('SEASON TRAVELS', 14, 20);
   }
 
@@ -1754,36 +1760,53 @@ export async function generatePnLStatementPDF(reportData: any, company: any, fy:
   doc.setTextColor(71, 85, 105);
   doc.text(`Base Currency: ${currency}   |   Financial Period: ${fy ? `FY ${fy.yearLabel}` : 'All Financial Years'}   |   Date: ${new Date().toLocaleDateString('en-GB')}`, 20, 49);
 
+  const fmtAmt = (n: number) =>
+    `${currency} ${Number(n || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+  const incomeCategories: any[] = Array.isArray(reportData.revenue?.incomeCategories)
+    ? reportData.revenue.incomeCategories
+    : [];
+
   // Table Data
   const bodyRows: any[] = [
-    // Header: Operating Revenue
-    [{ content: 'OPERATING REVENUE', colSpan: 2, styles: { fontStyle: 'bold', fillColor: [241, 245, 249], textColor: [15, 23, 42], fontSize: 9 } }],
-    ['Ticket Sales Revenue', `${currency} ${totalRevenue.toLocaleString()}`],
-    ['Less: Airline & Vendor Ticket Costs', `(${currency} ${directCosts.toLocaleString()})`],
+    [{ content: 'INCOME (OPERATING REVENUE)', colSpan: 2, styles: { fontStyle: 'bold', fillColor: [241, 245, 249], textColor: [15, 23, 42], fontSize: 9 } }],
+  ];
+
+  if (incomeCategories.length > 0) {
+    incomeCategories.forEach((cat: any) => {
+      bodyRows.push([cat.label, fmtAmt(cat.amount)]);
+    });
+  } else {
+    bodyRows.push(['Ticket Sales Revenue', fmtAmt(totalRevenue)]);
+  }
+
+  bodyRows.push(
+    [{ content: 'Total Income', styles: { fontStyle: 'bold' } }, { content: fmtAmt(totalRevenue), styles: { fontStyle: 'bold', halign: 'right' } }],
+    ['Less: Refunds & Credit Deductions', `(${fmtAmt(directCosts)})`],
     [
       { content: 'Gross Profit', styles: { fontStyle: 'bold', fillColor: [248, 250, 252] } },
-      { content: `${currency} ${grossProfit.toLocaleString()}`, styles: { fontStyle: 'bold', textColor: [5, 150, 105], halign: 'right', fillColor: [248, 250, 252] } }
+      { content: fmtAmt(grossProfit), styles: { fontStyle: 'bold', textColor: [5, 150, 105], halign: 'right', fillColor: [248, 250, 252] } }
     ],
 
     // Spacer
     [{ content: '', colSpan: 2, styles: { cellPadding: 1.5, fillColor: [255, 255, 255] } }],
 
-    // Header: Operating Expenses
-    [{ content: 'OPERATING EXPENSES', colSpan: 2, styles: { fontStyle: 'bold', fillColor: [241, 245, 249], textColor: [15, 23, 42], fontSize: 9 } }],
-  ];
+    // Header: Expenses
+    [{ content: 'EXPENSES (VENDORS & OPERATING)', colSpan: 2, styles: { fontStyle: 'bold', fillColor: [241, 245, 249], textColor: [15, 23, 42], fontSize: 9 } }],
+  );
 
   const expEntries = Object.entries(expensesByCategory);
   if (expEntries.length === 0) {
     bodyRows.push([{ content: 'No operating expenses recorded for this period.', colSpan: 2, styles: { fontStyle: 'italic', textColor: [148, 163, 184] } }]);
   } else {
     expEntries.forEach(([cat, amt]) => {
-      bodyRows.push([cat, `${currency} ${Number(amt).toLocaleString()}`]);
+      bodyRows.push([cat, fmtAmt(Number(amt))]);
     });
   }
 
   bodyRows.push([
-    { content: 'Total Operating Expenses', styles: { fontStyle: 'bold', fillColor: [248, 250, 252] } },
-    { content: `(${currency} ${totalOperatingExpenses.toLocaleString()})`, styles: { fontStyle: 'bold', textColor: [225, 29, 72], halign: 'right', fillColor: [248, 250, 252] } }
+    { content: 'Total Expenses', styles: { fontStyle: 'bold', fillColor: [248, 250, 252] } },
+    { content: `(${fmtAmt(totalOperatingExpenses)})`, styles: { fontStyle: 'bold', textColor: [225, 29, 72], halign: 'right', fillColor: [248, 250, 252] } }
   ]);
 
   // Spacer
@@ -1803,8 +1826,8 @@ export async function generatePnLStatementPDF(reportData: any, company: any, fy:
     },
     {
       content: isLoss
-        ? `(${currency} ${Math.abs(netProfit).toLocaleString()})`
-        : `${currency} ${netProfit.toLocaleString()}`,
+        ? `(${fmtAmt(Math.abs(netProfit))})`
+        : fmtAmt(netProfit),
       styles: {
         fontStyle: 'bold',
         fontSize: 11,
@@ -1831,6 +1854,11 @@ export async function generatePnLStatementPDF(reportData: any, company: any, fy:
       0: { cellWidth: 125 },
       1: { cellWidth: 57, halign: 'right' },
     },
+    didParseCell: (data: any) => {
+      if (data.section === 'head' && data.column.index === 1) {
+        data.cell.styles.halign = 'right';
+      }
+    },
     styles: {
       fontSize: 8.5,
       cellPadding: 3,
@@ -1839,20 +1867,14 @@ export async function generatePnLStatementPDF(reportData: any, company: any, fy:
     },
   });
 
-  const finalY = (doc as any).lastAutoTable?.finalY || 160;
-
-  // Signatures & Footer
-  doc.setFontSize(8);
+  // Minimal Website Footer
+  doc.setDrawColor(210, 210, 210);
+  doc.setLineWidth(0.35);
+  doc.line(14, 274, 196, 274);
   doc.setFont('helvetica', 'normal');
-  doc.setTextColor(148, 163, 184);
-  doc.text(`Generated on ${new Date().toLocaleString('en-GB')} via Season Travels Accounting & ERP System`, 14, finalY + 20);
-
-  doc.setTextColor(100, 116, 139);
-  doc.line(14, finalY + 38, 70, finalY + 38);
-  doc.text('Prepared By (Accountant / Staff)', 14, finalY + 43);
-
-  doc.line(140, finalY + 38, 196, finalY + 38);
-  doc.text('Authorized Signature / Management', 140, finalY + 43);
+  doc.setFontSize(9);
+  doc.setTextColor(71, 85, 105);
+  doc.text('www.seasontravels.com', 105, 282, { align: 'center' });
 
   return doc;
 }
@@ -1864,19 +1886,25 @@ export async function generateReportPDF(reportType: string, reportData: any, com
 
   const doc = new jsPDF();
   const currency = reportData.currency || company?.defaultCurrency || 'SEK';
-  const logoData = await getLogoDataUrl();
+  const logoData = company?.pdfSettings?.customLogoUrl || SEASON_TRAVELS_LOGO_BASE64;
 
   if (logoData) {
     try {
-      doc.addImage(logoData, 'PNG', 14, 12, 60, 9.8);
+      const props = doc.getImageProperties(logoData);
+      const ratio = props.width && props.height ? props.width / props.height : 4;
+      const drawH = 14;
+      const drawW = Math.min(62, drawH * ratio);
+      doc.addImage(logoData, 'PNG', 14, 10, drawW, drawH);
     } catch {
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(18);
+      doc.setTextColor(15, 23, 42);
       doc.text('SEASON TRAVELS', 14, 20);
     }
   } else {
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(18);
+    doc.setTextColor(15, 23, 42);
     doc.text('SEASON TRAVELS', 14, 20);
   }
 
@@ -1977,6 +2005,14 @@ export async function generateReportPDF(reportType: string, reportData: any, com
       styles: { fontSize: 8.5 },
     });
   }
+
+  doc.setDrawColor(210, 210, 210);
+  doc.setLineWidth(0.35);
+  doc.line(14, 274, 196, 274);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(9);
+  doc.setTextColor(71, 85, 105);
+  doc.text('www.seasontravels.com', 105, 282, { align: 'center' });
 
   return doc;
 }
