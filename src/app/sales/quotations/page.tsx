@@ -437,7 +437,7 @@ function QuotationsContent() {
                   {filteredQuotations.map((q) => {
                     const isActive = selectedQuote._id === q._id;
                     const cust = customers.find((c) => c.customerId === q.customerId || c._id === q.customerId);
-                    const custName = q.customerName || cust?.displayName || cust?.fullName || q.customerId || 'Customer';
+                    const custName = cust?.displayName || cust?.fullName || q.customerName || q.customerId || 'Customer';
 
                     return (
                       <div
@@ -707,7 +707,7 @@ function QuotationsContent() {
                   {/* Bill To & Meta Section */}
                   {(() => {
                     const cust = customers.find((c) => c.customerId === selectedQuote.customerId || c._id === selectedQuote.customerId);
-                    const custName = selectedQuote.customerName || cust?.displayName || cust?.fullName || selectedQuote.customerId || 'Customer';
+                    const custName = cust?.displayName || cust?.fullName || selectedQuote.customerName || selectedQuote.customerId || 'Customer';
                     const custEmail = cust?.email || selectedQuote.customerEmail;
                     const custPhone = cust?.mobile || cust?.phone || selectedQuote.customerMobile;
                     const bookingRef = extractPNR(selectedQuote);
@@ -927,9 +927,9 @@ function QuotationsContent() {
                           (c) => c.customerId === q.customerId || c._id === q.customerId
                         );
                         const displayCustomerName =
-                          q.customerName ||
                           cust?.displayName ||
                           cust?.fullName ||
+                          q.customerName ||
                           q.customerId ||
                           'Customer';
 

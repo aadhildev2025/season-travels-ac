@@ -84,10 +84,17 @@ export async function GET(req: NextRequest) {
       ];
     }
 
-    const [quotations, catalogDocs] = await Promise.all([
+    const [quotations, catalogDocs, customerDocs] = await Promise.all([
       Quotation.find(query).sort({ createdAt: -1 }).lean(),
       Item.find({ companyId }).select('name imageUrl').lean(),
+      Customer.find({ companyId }).select('customerId displayName fullName email mobile').lean(),
     ]);
+
+    const customerMap = new Map<string, any>();
+    customerDocs.forEach((c: any) => {
+      if (c.customerId) customerMap.set(c.customerId, c);
+      if (c._id) customerMap.set(String(c._id), c);
+    });
 
     const catalogLogoMap = new Map<string, string>();
     catalogDocs.forEach((ci: any) => {
@@ -96,20 +103,26 @@ export async function GET(req: NextRequest) {
       }
     });
 
-    const enrichedQuotations = quotations.map((q: any) => ({
-      ...q,
-      quotationNumber: String(q.quotationNumber || '').replace(/-/g, ''),
-      items: Array.isArray(q.items)
-        ? q.items.map((it: any) => {
-            const key = (it.airlineName || it.itemName || '').trim().toUpperCase();
-            const catalogLogo = key ? catalogLogoMap.get(key) : '';
-            return {
-              ...it,
-              imageUrl: catalogLogo || it.imageUrl || it.logoUrl || '',
-            };
-          })
-        : [],
-    }));
+    const enrichedQuotations = quotations.map((q: any) => {
+      const cust = q.customerId ? customerMap.get(String(q.customerId)) : null;
+      return {
+        ...q,
+        customerName: cust?.displayName || cust?.fullName || q.customerName,
+        customerEmail: cust?.email || q.customerEmail,
+        customerMobile: cust?.mobile || q.customerMobile,
+        quotationNumber: String(q.quotationNumber || '').replace(/-/g, ''),
+        items: Array.isArray(q.items)
+          ? q.items.map((it: any) => {
+              const key = (it.airlineName || it.itemName || '').trim().toUpperCase();
+              const catalogLogo = key ? catalogLogoMap.get(key) : '';
+              return {
+                ...it,
+                imageUrl: catalogLogo || it.imageUrl || it.logoUrl || '',
+              };
+            })
+          : [],
+      };
+    });
 
     return jsonSuccess(enrichedQuotations);
   } catch (error: any) {
