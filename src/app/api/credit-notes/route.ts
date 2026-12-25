@@ -330,6 +330,9 @@ export async function DELETE(req: NextRequest) {
   try {
     const auth = verifyApiAuth(req);
     if (!auth) return jsonError('Unauthorized', 401);
+    if (auth.role !== 'SUPER_ADMIN') {
+      return jsonError('Forbidden: Only Super Admin can delete credit notes', 403);
+    }
 
     const { searchParams } = new URL(req.url);
     const id = searchParams.get('id');

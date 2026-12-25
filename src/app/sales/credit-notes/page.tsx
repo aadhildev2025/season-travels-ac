@@ -17,7 +17,8 @@ interface CreditNoteLineItem {
 }
 
 export default function CreditNotesPage() {
-  const { selectedCompany, selectedFY } = useApp();
+  const { selectedCompany, selectedFY, user } = useApp();
+  const isSuperAdmin = user?.role === 'SUPER_ADMIN';
 
   const getCreditNotesUrl = () => {
     if (!selectedCompany?._id) return '';
@@ -575,15 +576,17 @@ export default function CreditNotesPage() {
                       <Download className="w-3 h-3" />
                       <span>{bulkBusy ? 'Preparing...' : `Download ZIP (${selectedIds.length})`}</span>
                     </button>
-                    <button
-                      type="button"
-                      disabled={bulkBusy}
-                      onClick={handleBulkDelete}
-                      className="px-2.5 py-1.5 bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white text-[11px] font-semibold rounded-lg flex items-center space-x-1 transition shadow-sm cursor-pointer whitespace-nowrap"
-                    >
-                      <Trash2 className="w-3 h-3" />
-                      <span>Delete ({selectedIds.length})</span>
-                    </button>
+                    {isSuperAdmin && (
+                      <button
+                        type="button"
+                        disabled={bulkBusy}
+                        onClick={handleBulkDelete}
+                        className="px-2.5 py-1.5 bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white text-[11px] font-semibold rounded-lg flex items-center space-x-1 transition shadow-sm cursor-pointer whitespace-nowrap"
+                      >
+                        <Trash2 className="w-3 h-3" />
+                        <span>Delete ({selectedIds.length})</span>
+                      </button>
+                    )}
                   </>
                 )}
                 <button
@@ -1153,14 +1156,16 @@ export default function CreditNotesPage() {
                       <Download className="w-3.5 h-3.5 text-sky-500" />
                       <span>PDF / Print</span>
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteCreditNote(selectedNote)}
-                      className="p-1.5 border border-rose-200 dark:border-rose-800/60 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-rose-500 rounded-xl transition cursor-pointer"
-                      title="Remove Credit Note"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
+                    {isSuperAdmin && (
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteCreditNote(selectedNote)}
+                        className="p-1.5 border border-rose-200 dark:border-rose-800/60 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-rose-500 rounded-xl transition cursor-pointer"
+                        title="Remove Credit Note"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => setSelectedNote(null)}
@@ -1379,14 +1384,16 @@ export default function CreditNotesPage() {
                               </span>
                             </td>
                             <td className="p-4 text-right" onClick={(e) => e.stopPropagation()}>
-                              <button
-                                type="button"
-                                onClick={() => handleDeleteCreditNote(cn)}
-                                className="p-1.5 text-slate-400 hover:text-red-500 hover:bg-red-500/10 rounded-lg transition cursor-pointer"
-                                title="Delete Credit Note"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
+                              {isSuperAdmin && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteCreditNote(cn)}
+                                  className="p-1.5 text-slate-400 hover:text-red-500 hover:bg-red-500/10 rounded-lg transition cursor-pointer"
+                                  title="Delete Credit Note"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              )}
                             </td>
                           </tr>
                         );

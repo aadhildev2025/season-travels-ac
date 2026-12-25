@@ -2932,6 +2932,14 @@ export default function CompaniesPage() {
                       <option value="ACCOUNTANT">ACCOUNTANT (Financial Accountant - Invoices, Payments, Expenses & Reports)</option>
                       <option value="STAFF">STAFF (Ticketing & Sales Operator)</option>
                     </select>
+                    {modalRole !== 'SUPER_ADMIN' && (
+                      <div className="mt-2 p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 text-[11px] text-amber-800 dark:text-amber-300 space-y-0.5">
+                        <div className="font-bold">Staff Access Permissions:</div>
+                        <div>• Quotes: Full Access (Create, Edit, Delete)</div>
+                        <div>• Receipts (Invoices): Edit Only (Cannot Delete)</div>
+                        <div>• Vendor Bills &amp; Credit Notes: Cannot Delete</div>
+                      </div>
+                    )}
                   </div>
 
                   {/* Country Selection for Accounting System */}

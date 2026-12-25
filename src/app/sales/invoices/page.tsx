@@ -40,7 +40,8 @@ import {
 
 export default function InvoicesPage() {
   const router = useRouter();
-  const { selectedCompany, selectedFY, companies } = useApp();
+  const { selectedCompany, selectedFY, companies, user } = useApp();
+  const isSuperAdmin = user?.role === 'SUPER_ADMIN';
   const branchCurrency = selectedCompany?.defaultCurrency || 'SEK';
 
   const [isMounted, setIsMounted] = useState(false);
@@ -1007,15 +1008,17 @@ export default function InvoicesPage() {
                     <Download className="w-3 h-3" />
                     <span>{bulkDownloading ? 'Preparing...' : `Download ZIP (${selectedInvoiceIds.length})`}</span>
                   </button>
-                  <button
-                    type="button"
-                    disabled={bulkDownloading}
-                    onClick={handleBulkDeleteInvoices}
-                    className="px-2.5 py-1.5 bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white text-[11px] font-semibold rounded-lg flex items-center space-x-1 transition shadow-sm cursor-pointer whitespace-nowrap"
-                  >
-                    <Trash2 className="w-3 h-3" />
-                    <span>Delete ({selectedInvoiceIds.length})</span>
-                  </button>
+                  {isSuperAdmin && (
+                    <button
+                      type="button"
+                      disabled={bulkDownloading}
+                      onClick={handleBulkDeleteInvoices}
+                      className="px-2.5 py-1.5 bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white text-[11px] font-semibold rounded-lg flex items-center space-x-1 transition shadow-sm cursor-pointer whitespace-nowrap"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                      <span>Delete ({selectedInvoiceIds.length})</span>
+                    </button>
+                  )}
                 </>
               )}
               <button
@@ -1378,17 +1381,19 @@ export default function InvoicesPage() {
                       />
                     </label>
 
-                    <button
-                      type="button"
-                      onClick={() => {
-                        handleDeleteInvoice(viewInvoice._id, viewInvoice.invoiceNumber);
-                        setViewInvoice(null);
-                      }}
-                      className="p-1.5 border border-red-200 dark:border-red-900/60 hover:bg-red-50 dark:hover:bg-red-950/40 text-red-600 dark:text-red-400 rounded-xl transition cursor-pointer"
-                      title="Delete Invoice"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
+                    {isSuperAdmin && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          handleDeleteInvoice(viewInvoice._id, viewInvoice.invoiceNumber);
+                          setViewInvoice(null);
+                        }}
+                        className="p-1.5 border border-red-200 dark:border-red-900/60 hover:bg-red-50 dark:hover:bg-red-950/40 text-red-600 dark:text-red-400 rounded-xl transition cursor-pointer"
+                        title="Delete Invoice"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
 
                     <button
                       type="button"
