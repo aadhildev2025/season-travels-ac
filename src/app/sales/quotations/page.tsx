@@ -569,16 +569,6 @@ function QuotationsContent() {
 
                     <button
                       type="button"
-                      onClick={() => handleShareQuotation(selectedQuote)}
-                      className="px-2 py-1 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold text-[11px] rounded-lg flex items-center space-x-1 transition cursor-pointer whitespace-nowrap"
-                      title="Copy Share Link"
-                    >
-                      <Share2 className="w-3 h-3 text-indigo-500" />
-                      <span>Share</span>
-                    </button>
-
-                    <button
-                      type="button"
                       onClick={() => handleDownloadPDF(selectedQuote)}
                       className="px-2 py-1 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold text-[11px] rounded-lg flex items-center space-x-1 transition cursor-pointer whitespace-nowrap"
                     >

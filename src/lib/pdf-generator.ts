@@ -739,24 +739,28 @@ export async function generateInvoicePDF(
 
   // 7. Footer (Pinned at bottom - only drawn if not using custom pre-designed letterhead)
   if (!useLetterhead) {
-    doc.setDrawColor(210, 210, 210);
+    doc.setDrawColor(215, 220, 228);
     doc.setLineWidth(0.35);
-    doc.line(14, 270, 196, 270);
+    doc.line(14, 268.5, 196, 268.5);
 
     // Page number
     doc.setFont('helvetica', 'normal');
-    doc.setFontSize(7);
-    doc.setTextColor(110, 110, 110);
-    doc.text(String(doc.getNumberOfPages()), 196, 274.5, { align: 'right' });
+    doc.setFontSize(7.5);
+    doc.setTextColor(120, 128, 140);
+    doc.text(`Page ${doc.getNumberOfPages()}`, 196, 272.8, { align: 'right' });
 
-    // Official Branded Footer Strip
+    // Official Branded Footer Strip (natural aspect ratio, uncompressed for sharpness)
     try {
-      doc.addImage(SEASON_TRAVELS_FOOTER_BASE64, 'PNG', 14, 276, 182, 11.14);
+      const fProps = doc.getImageProperties(SEASON_TRAVELS_FOOTER_BASE64);
+      const fRatio = fProps.width && fProps.height ? fProps.width / fProps.height : (182 / 11.14);
+      const fWidth = 182;
+      const fHeight = Math.min(14.5, fWidth / fRatio);
+      doc.addImage(SEASON_TRAVELS_FOOTER_BASE64, 'PNG', 14, 275, fWidth, fHeight, undefined, 'NONE');
     } catch {
       doc.setFont('helvetica', 'bold');
-      doc.setFontSize(7.5);
+      doc.setFontSize(8);
       doc.setTextColor(30, 41, 59);
-      doc.text('6759-456111611 Handelsbanken BG 5200-1310', 105, 280, { align: 'center' });
+      doc.text('6759-456111611  •  Handelsbanken  •  BG 5200-1310', 105, 279, { align: 'center' });
       doc.text('WWW.SEASONTRAVELS.COM', 105, 284, { align: 'center' });
     }
   }
@@ -1595,24 +1599,28 @@ export async function generateQuotationPDF(quotation: any, company: any, custome
   // 8. Footer (Pinned at bottom - only drawn if not using custom pre-designed letterhead)
   if (!qUseLetterhead) {
     // Top divider line
-    doc.setDrawColor(210, 210, 210);
+    doc.setDrawColor(215, 220, 228);
     doc.setLineWidth(0.35);
-    doc.line(14, 270, 196, 270);
+    doc.line(14, 268.5, 196, 268.5);
 
     // Page number (right below divider line)
     doc.setFont('helvetica', 'normal');
-    doc.setFontSize(7);
-    doc.setTextColor(110, 110, 110);
-    doc.text(String(doc.getNumberOfPages()), 196, 274.5, { align: 'right' });
+    doc.setFontSize(7.5);
+    doc.setTextColor(120, 128, 140);
+    doc.text(`Page ${doc.getNumberOfPages()}`, 196, 272.8, { align: 'right' });
 
-    // Official Branded Footer Strip (Swish, Visa, Mastercard, Handelsbanken/Website, IATA Accredited Agent)
+    // Official Branded Footer Strip (natural aspect ratio, uncompressed for sharpness)
     try {
-      doc.addImage(SEASON_TRAVELS_FOOTER_BASE64, 'PNG', 14, 276, 182, 11.14);
+      const fProps = doc.getImageProperties(SEASON_TRAVELS_FOOTER_BASE64);
+      const fRatio = fProps.width && fProps.height ? fProps.width / fProps.height : (182 / 11.14);
+      const fWidth = 182;
+      const fHeight = Math.min(14.5, fWidth / fRatio);
+      doc.addImage(SEASON_TRAVELS_FOOTER_BASE64, 'PNG', 14, 275, fWidth, fHeight, undefined, 'NONE');
     } catch {
       doc.setFont('helvetica', 'bold');
-      doc.setFontSize(7.5);
+      doc.setFontSize(8);
       doc.setTextColor(30, 41, 59);
-      doc.text('6759-456111611 Handelsbanken BG 5200-1310', 105, 280, { align: 'center' });
+      doc.text('6759-456111611  •  Handelsbanken  •  BG 5200-1310', 105, 279, { align: 'center' });
       doc.text('WWW.SEASONTRAVELS.COM', 105, 284, { align: 'center' });
     }
   }
