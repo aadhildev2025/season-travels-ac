@@ -63,6 +63,29 @@ export async function GET(req: NextRequest) {
       ]),
     ]);
 
+    // Auto-migrate legacy CUST-XXX-0001 / CUSID-0001 IDs to CUSID0001
+    for (const c of customers as any[]) {
+      const oldId = String(c.customerId || '');
+      if (oldId && !/^CUSID\d{4,}$/.test(oldId)) {
+        const m = oldId.match(/(\d+)$/);
+        if (m) {
+          const newId = `CUSID${m[1].padStart(4, '0')}`;
+          if (newId !== oldId) {
+            const exists = await Customer.exists({ companyId: c.companyId, customerId: newId, _id: { $ne: c._id } });
+            if (!exists) {
+              await Promise.all([
+                Customer.updateOne({ _id: c._id }, { $set: { customerId: newId } }),
+                Invoice.updateMany({ companyId: c.companyId, customerId: oldId }, { $set: { customerId: newId } }),
+                Quotation.updateMany({ companyId: c.companyId, customerId: oldId }, { $set: { customerId: newId } }),
+                CreditNote.updateMany({ companyId: c.companyId, customerId: oldId }, { $set: { customerId: newId } }),
+              ]);
+              c.customerId = newId;
+            }
+          }
+        }
+      }
+    }
+
     const receivablesMap: Record<string, number> = {};
     invoiceReceivables.forEach((r) => {
       if (r._id) {
@@ -130,13 +153,13 @@ export async function POST(req: NextRequest) {
 
     await connectToDatabase();
 
-    // Generate collision-free customerId starting at CUSID-0001
-    const prefix = 'CUSID-';
-    const existingCusts = await Customer.find({ companyId, customerId: { $regex: '^CUSID-\\d+$' } }, { customerId: 1 }).lean();
+    // Generate collision-free customerId starting at CUSID0001
+    const prefix = 'CUSID';
+    const existingCusts = await Customer.find({ companyId }, { customerId: 1 }).lean();
     let maxNum = 0;
     existingCusts.forEach((c) => {
       if (c.customerId) {
-        const match = c.customerId.match(/^CUSID-(\d+)$/);
+        const match = c.customerId.match(/(\d+)$/);
         if (match) {
           const num = parseInt(match[1], 10);
           if (!isNaN(num) && num > maxNum) {

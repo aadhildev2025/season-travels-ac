@@ -629,8 +629,9 @@ export async function PUT(req: NextRequest) {
       });
 
       const billItems = buildBillItemsFromInvoice(invoice, incomingItems, batchAmount, catalogMap, vendorDescription);
+      const resolvedPayMethod = vendorCostPaymentMethod || 'TRUSTLY_PAYMENT';
 
-      await Bill.findOneAndUpdate(
+      const savedBill = await Bill.findOneAndUpdate(
         { companyId: invoice.companyId, orderNumber: orderRef },
         {
           $set: {
@@ -649,11 +650,53 @@ export async function PUT(req: NextRequest) {
             totalAmount: batchAmount,
             paidAmount: isDraftBill ? 0 : batchAmount,
             status: isDraftBill ? 'DRAFT' : 'PAID',
+            paymentMethod: resolvedPayMethod,
             notes: finalNote || '',
           },
         },
         { upsert: true, new: true }
       );
+
+      if (!isDraftBill && savedBill?._id) {
+        const existingPay = await Payment.findOne({
+          companyId: invoice.companyId,
+          entityType: 'VENDOR',
+          invoiceId: savedBill._id.toString(),
+        }).lean();
+        if (existingPay) {
+          await Payment.updateOne(
+            { _id: (existingPay as any)._id },
+            {
+              $set: {
+                amount: batchAmount,
+                baseAmount: batchAmount,
+                paymentDate: effectiveDate,
+                paymentMethod: resolvedPayMethod,
+              },
+            }
+          );
+        } else {
+          await Payment.create({
+            companyId: invoice.companyId,
+            financialYearId: invoice.financialYearId || 'DEFAULT',
+            paymentNumber: `VPAY-${Date.now().toString().slice(-6)}`,
+            entityType: 'VENDOR',
+            entityId: finalVendorId,
+            entityName: resolvedVendorName,
+            invoiceId: savedBill._id.toString(),
+            paymentDate: effectiveDate,
+            amount: batchAmount,
+            currency: vendorBillCurrency,
+            exchangeRate: 1,
+            baseCurrency: vendorBillCurrency,
+            baseAmount: batchAmount,
+            paymentMethod: resolvedPayMethod,
+            referenceNumber: billNumber,
+            notes: finalNote || '',
+            createdBy: auth.userId,
+          });
+        }
+      }
     }
 
     return jsonSuccess({ invoice: updated });

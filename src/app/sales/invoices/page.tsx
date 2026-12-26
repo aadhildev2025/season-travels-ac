@@ -48,7 +48,9 @@ export default function InvoicesPage() {
   const [customers, setCustomers] = useState<any[]>([]);
   const [payments, setPayments] = useState<any[]>([]);
   const [vendors, setVendors] = useState<any[]>([]);
-  const [statusFilter, setStatusFilter] = useState<'ALL' | 'OUTSTANDING' | 'DUE_TODAY' | 'DUE_30' | 'OVERDUE'>('ALL');
+  const [statusFilter, setStatusFilter] = useState<
+    'ALL' | 'OUTSTANDING' | 'DUE_TODAY' | 'DUE_30' | 'OVERDUE' | 'PAID' | 'DUE' | 'PARTLY_PAID' | 'HOLD' | 'REFUND_PROCESS' | 'OPEN_TICKET' | 'REFUNDED' | 'CREDIT'
+  >('ALL');
   const [countryFilter, setCountryFilter] = useState<string>(() => selectedCompany?.country || 'Sweden');
 
   useEffect(() => {
@@ -75,6 +77,7 @@ export default function InvoicesPage() {
   const [paymentModalOpen, setPaymentModalOpen] = useState(false);
   const [selectedInvoice, setSelectedInvoice] = useState<any>(null);
   const [paymentAmount, setPaymentAmount] = useState<number>(0);
+  const [paymentDate, setPaymentDate] = useState<string>(() => new Date().toISOString().split('T')[0]);
   const [paymentMethod, setPaymentMethod] = useState<string>('SWISH');
   const [referenceNumber, setReferenceNumber] = useState('');
   const [recording, setRecording] = useState(false);
@@ -93,6 +96,8 @@ export default function InvoicesPage() {
 
   // Vendor cost tracking state (per invoice detail view)
   const [vendorCostVendorId, setVendorCostVendorId] = useState('');
+  const [vendorSearchQuery, setVendorSearchQuery] = useState('');
+  const [vendorDropdownOpen, setVendorDropdownOpen] = useState(false);
   const [vendorCostPaymentMethod, setVendorCostPaymentMethod] = useState('TRUSTLY_PAYMENT');
   const [vendorCostDate, setVendorCostDate] = useState(() => new Date().toISOString().split('T')[0]);
   const [vendorBillNumber, setVendorBillNumber] = useState('');
@@ -324,8 +329,9 @@ export default function InvoicesPage() {
   const handleOpenViewInvoice = async (inv: any) => {
     setViewInvoice(inv);
     setViewInvoiceQuote(null);
-    // Populate vendor cost form from existing saved data
-    setVendorCostVendorId(inv.vendorCostVendorId || '');
+    // Keep Select Vendor blank until the user chooses one
+    setVendorCostVendorId('');
+    setVendorSearchQuery('');
     setVendorCostPaymentMethod('BANK_TRANSFER');
     setVendorCostDate(inv.vendorCostDate || new Date().toISOString().split('T')[0]);
     setVendorBillNumber('');
@@ -442,10 +448,26 @@ export default function InvoicesPage() {
       }
     });
 
-    // Load vendors for vendor cost tracking
+    // Load vendors for vendor cost tracking (respecting dragged vendor order)
     fetchApi(`/api/vendors?companyId=${compId}`).then((vendRes) => {
       if (vendRes.success) {
-        const list = vendRes.data?.vendors || (Array.isArray(vendRes.data) ? vendRes.data : []);
+        let list = vendRes.data?.vendors || (Array.isArray(vendRes.data) ? vendRes.data : []);
+        try {
+          const rawOrder = localStorage.getItem(`season_travels_vendor_order_${compId || 'all'}`);
+          if (rawOrder) {
+            const savedIds: string[] = JSON.parse(rawOrder);
+            if (Array.isArray(savedIds) && savedIds.length > 0) {
+              const orderMap = new Map(savedIds.map((id, idx) => [id, idx]));
+              list = [...list].sort((a: any, b: any) => {
+                const idxA = a._id && orderMap.has(a._id) ? orderMap.get(a._id)! : Number.MAX_SAFE_INTEGER;
+                const idxB = b._id && orderMap.has(b._id) ? orderMap.get(b._id)! : Number.MAX_SAFE_INTEGER;
+                return idxA - idxB;
+              });
+            }
+          }
+        } catch {
+          // ignore storage errors
+        }
         setVendors(list);
       }
     });
@@ -457,6 +479,27 @@ export default function InvoicesPage() {
   }, [countryFilter, selectedCompany]);
 
   // Open specific invoice if navigated via ?invoice=SVE-1023
+  useEffect(() => {
+    const onNavReset = (e: any) => {
+      if (!e?.detail || e.detail === '/sales/invoices') {
+        setViewInvoice(null);
+        setEmailMode(false);
+        setCustomerViewMode(false);
+      }
+    };
+    window.addEventListener('sidebar-nav-reset', onNavReset);
+    return () => window.removeEventListener('sidebar-nav-reset', onNavReset);
+  }, []);
+
+  useEffect(() => {
+    const handleOpenInvoiceEvent = (e: any) => {
+      const ref = e?.detail;
+      if (ref) setPendingInvoiceParam(String(ref));
+    };
+    window.addEventListener('open-invoice', handleOpenInvoiceEvent);
+    return () => window.removeEventListener('open-invoice', handleOpenInvoiceEvent);
+  }, []);
+
   useEffect(() => {
     const param =
       pendingInvoiceParam ||
@@ -490,8 +533,14 @@ export default function InvoicesPage() {
   const [paymentReceivedInput, setPaymentReceivedInput] = useState<string>('');
 
   const openPaymentModal = (inv: any) => {
+    if (!viewInvoice || viewInvoice._id !== inv._id) {
+      handleOpenViewInvoice(inv);
+    }
+    setEmailMode(false);
+    setCustomerViewMode(false);
     setSelectedInvoice(inv);
     setPaymentAmount(inv.outstandingAmount);
+    setPaymentDate(new Date().toISOString().split('T')[0]);
     if (inv.currency === branchCurrency) {
       setPaymentReceivedInput(String(Number(inv.outstandingAmount) || ''));
     } else {
@@ -536,6 +585,7 @@ export default function InvoicesPage() {
         currency: selectedInvoice.currency,
         exchangeRate: calculatedRate,
         targetBaseCurrency: branchCurrency,
+        paymentDate,
         paymentMethod,
         referenceNumber,
       }),
@@ -956,6 +1006,14 @@ export default function InvoicesPage() {
     if (statusFilter === 'DUE_TODAY') return outstanding > 0 && diffDays === 0;
     if (statusFilter === 'DUE_30') return outstanding > 0 && diffDays !== null && diffDays > 0 && diffDays <= 30;
     if (statusFilter === 'OVERDUE') return outstanding > 0 && ((diffDays !== null && diffDays < 0) || inv.paymentStatus === 'OVERDUE');
+    if (statusFilter === 'REFUNDED') return inv.paymentStatus === 'REFUNDED';
+    if (statusFilter === 'CREDIT') return inv.paymentStatus === 'CREDIT';
+    if (statusFilter === 'HOLD') return inv.quotePaymentStatus === 'HOLD';
+    if (statusFilter === 'REFUND_PROCESS') return inv.quotePaymentStatus === 'REFUND_PROCESS';
+    if (statusFilter === 'OPEN_TICKET') return inv.quotePaymentStatus === 'OPEN_TICKET';
+    if (statusFilter === 'PAID') return inv.quotePaymentStatus === 'PAID' || inv.paymentStatus === 'PAID' || outstanding <= 0;
+    if (statusFilter === 'PARTLY_PAID') return inv.quotePaymentStatus === 'PARTLY_PAID' || inv.paymentStatus === 'PARTIALLY_PAID' || (Number(inv.paidAmount) > 0 && outstanding > 0);
+    if (statusFilter === 'DUE') return outstanding > 0 && inv.paymentStatus !== 'REFUNDED' && inv.paymentStatus !== 'CREDIT' && inv.quotePaymentStatus !== 'PAID';
     return true;
   });
 
@@ -1182,6 +1240,26 @@ export default function InvoicesPage() {
                 )}
               </button>
             ))}
+
+            <div className="ml-auto flex items-center gap-2 shrink-0">
+              <select
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value as any)}
+                className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 focus:outline-none focus:border-sky-500 cursor-pointer shadow-xs"
+                title="Filter invoices by status"
+              >
+                <option value="ALL">All Statuses</option>
+                <option value="PAID">Paid</option>
+                <option value="DUE">Due</option>
+                <option value="PARTLY_PAID">Balance (Partly Paid)</option>
+                <option value="HOLD">Hold</option>
+                <option value="OPEN_TICKET">Open Ticket</option>
+                <option value="REFUND_PROCESS">Refund Process</option>
+                <option value="REFUNDED">Refunded</option>
+                <option value="CREDIT">Credit</option>
+                <option value="OVERDUE">Overdue</option>
+              </select>
+            </div>
           </div>
 
           {statusFilter !== 'ALL' && (
@@ -1413,7 +1491,134 @@ export default function InvoicesPage() {
 
                 {/* Independent Scrollable Document & Summary Area */}
                 <div className="flex-1 overflow-y-auto space-y-4 pr-1">
-                {emailMode ? (
+                {paymentModalOpen && selectedInvoice ? (
+                  <div className="glass-card rounded-2xl p-6 space-y-4 border border-slate-200 dark:border-slate-800 max-w-xl">
+                    <div className="flex justify-between items-center pb-3 border-b border-slate-200 dark:border-slate-800">
+                      <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center space-x-2">
+                        <CreditCard className="w-4 h-4 text-sky-500" />
+                        <span>Record Payment for {selectedInvoice.invoiceNumber}</span>
+                      </h3>
+                      <button
+                        type="button"
+                        onClick={() => setPaymentModalOpen(false)}
+                        className="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition cursor-pointer flex items-center space-x-1"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                        <span>Back</span>
+                      </button>
+                    </div>
+                    {error && <div className="p-3 bg-red-500/10 border border-red-500/30 text-red-500 text-xs rounded-xl">{error}</div>}
+                    <form onSubmit={handleRecordPayment} className="space-y-3">
+                      {selectedInvoice.currency !== branchCurrency && (
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                            Payment Amount ({selectedInvoice.currency}) *
+                          </label>
+                          <input
+                            type="number"
+                            required
+                            max={selectedInvoice.outstandingAmount}
+                            step="any"
+                            value={paymentAmount}
+                            onChange={(e) => setPaymentAmount(parseFloat(e.target.value) || 0)}
+                            className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-sky-600 dark:text-sky-400 font-mono font-bold"
+                          />
+                          <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-1">
+                            Outstanding Balance: {selectedInvoice.currency} {selectedInvoice.outstandingAmount.toLocaleString()}
+                          </div>
+                        </div>
+                      )}
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                          Amount Received ({branchCurrency}) *
+                        </label>
+                        <input
+                          type="number"
+                          required
+                          min="0.01"
+                          max={selectedInvoice.currency === branchCurrency ? selectedInvoice.outstandingAmount : undefined}
+                          step="any"
+                          placeholder={`Enter amount received in ${branchCurrency}`}
+                          value={paymentReceivedInput}
+                          onChange={(e) => {
+                            setPaymentReceivedInput(e.target.value);
+                            if (selectedInvoice.currency === branchCurrency) {
+                              setPaymentAmount(parseFloat(e.target.value) || 0);
+                            }
+                          }}
+                          className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-slate-900 dark:text-slate-100 font-mono font-bold"
+                        />
+                        {selectedInvoice.currency === branchCurrency && (
+                          <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-1">
+                            Outstanding Balance: {branchCurrency} {selectedInvoice.outstandingAmount.toLocaleString()}
+                          </div>
+                        )}
+                        {selectedInvoice?.currency && selectedInvoice.currency !== branchCurrency && paymentAmount > 0 && (parseFloat(paymentReceivedInput) || 0) > 0 && (
+                          <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-1 font-mono">
+                            Exchange rate: 1 {selectedInvoice.currency} = {((parseFloat(paymentReceivedInput) || 0) / paymentAmount).toFixed(2)} {branchCurrency}
+                          </div>
+                        )}
+                        <div className="text-[11px] font-mono font-semibold text-emerald-600 dark:text-emerald-400 mt-1">
+                          Paid in {branchCurrency}: {branchCurrency} {(parseFloat(paymentReceivedInput) || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Payment Date *</label>
+                          <input
+                            type="date"
+                            required
+                            value={paymentDate}
+                            onChange={(e) => setPaymentDate(e.target.value)}
+                            className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-slate-900 dark:text-slate-100 font-mono"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Payment Method</label>
+                          <select
+                            value={paymentMethod}
+                            onChange={(e: any) => setPaymentMethod(e.target.value)}
+                            className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-slate-800 dark:text-slate-100"
+                          >
+                            <option value="SWISH">Swish</option>
+                            <option value="BANKGIRO">Bankgiro</option>
+                            <option value="BANK_TRANSFER">Bank Transfer</option>
+                            <option value="PAYMENT_LINK_NEXI">Payment Link - Nexi</option>
+                            <option value="PAYMENT_LINK_RV">Payment Link - RV</option>
+                            <option value="IBAN_TRANSFER">IBAN-Transfer</option>
+                            <option value="OTHER">Other</option>
+                          </select>
+                        </div>
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Bank Reference / Ref #</label>
+                        <input
+                          type="text"
+                          placeholder="e.g. SEB-PAY-98765"
+                          value={referenceNumber}
+                          onChange={(e) => setReferenceNumber(e.target.value)}
+                          className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-slate-800 dark:text-slate-100"
+                        />
+                      </div>
+                      <div className="flex justify-end gap-2 pt-2">
+                        <button
+                          type="button"
+                          onClick={() => setPaymentModalOpen(false)}
+                          className="px-4 py-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold text-xs rounded-xl transition cursor-pointer"
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="submit"
+                          disabled={recording}
+                          className="px-5 py-2 bg-sky-500 hover:bg-sky-600 active:bg-sky-700 text-white font-semibold text-xs rounded-xl shadow-sm shadow-sky-500/20 transition cursor-pointer disabled:opacity-50"
+                        >
+                          {recording ? 'Processing...' : 'Submit Payment'}
+                        </button>
+                      </div>
+                    </form>
+                  </div>
+                ) : emailMode ? (
                   <InlineEmailComposer
                     documentLabel={viewInvoice.invoiceNumber || 'Invoice'}
                     documentFilename={`${viewInvoice.invoiceNumber || 'Invoice'}.pdf`}
@@ -1430,7 +1635,7 @@ export default function InvoicesPage() {
                       if (isValid(viewInvoice.customerEmail)) return viewInvoice.customerEmail;
                       return '';
                     })()}
-                    defaultSubject={`Receipt / Invoice ${viewInvoice.invoiceNumber} - ${selectedCompany?.name || 'Season Travels'}`}
+                    defaultSubject={`E-TICKET / RECEIPT - ${selectedCompany?.name || 'Season Travels Scandic'}`}
                     sending={sendingEmailId === viewInvoice._id}
                     onBack={() => setEmailMode(false)}
                     onSend={handleSubmitInvoiceEmail}
@@ -2028,21 +2233,84 @@ export default function InvoicesPage() {
                       })()}
 
                       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                        {/* Vendor Selector */}
-                        <div>
+                        {/* Vendor Selector (Searchable & Ordered) */}
+                        <div className="relative">
                           <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">Select Vendor</label>
-                          <select
-                            value={vendorCostVendorId}
-                            onChange={(e) => setVendorCostVendorId(e.target.value)}
-                            className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl py-1.5 px-3 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:border-purple-500 cursor-pointer"
-                          >
-                            <option value="">-- Select Vendor --</option>
-                            {vendors.map((v) => (
-                              <option key={v._id} value={v._id}>
-                                {v.vendorName || v.name}
-                              </option>
-                            ))}
-                          </select>
+                          <div className="relative">
+                            <input
+                              type="text"
+                              placeholder="-- Search or Select Vendor --"
+                              value={
+                                vendorDropdownOpen
+                                  ? vendorSearchQuery
+                                  : (vendors.find((v) => v._id === vendorCostVendorId)?.vendorName ||
+                                    vendors.find((v) => v._id === vendorCostVendorId)?.name ||
+                                    vendorSearchQuery)
+                              }
+                              onFocus={() => {
+                                setVendorDropdownOpen(true);
+                                setVendorSearchQuery('');
+                              }}
+                              onChange={(e) => {
+                                setVendorSearchQuery(e.target.value);
+                                setVendorDropdownOpen(true);
+                              }}
+                              onBlur={() => setTimeout(() => setVendorDropdownOpen(false), 180)}
+                              className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl py-1.5 pl-3 pr-7 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:border-purple-500"
+                            />
+                            {vendorCostVendorId && (
+                              <button
+                                type="button"
+                                onMouseDown={(e) => {
+                                  e.preventDefault();
+                                  setVendorCostVendorId('');
+                                  setVendorSearchQuery('');
+                                }}
+                                className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                                title="Clear vendor"
+                              >
+                                <X className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                          </div>
+                          {vendorDropdownOpen && (
+                            <div className="absolute z-50 left-0 right-0 mt-1 max-h-52 overflow-y-auto bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-xl divide-y divide-slate-100 dark:divide-slate-800">
+                              {vendors
+                                .filter((v) => {
+                                  const q = vendorSearchQuery.trim().toLowerCase();
+                                  if (!q) return true;
+                                  return (
+                                    (v.vendorName || '').toLowerCase().includes(q) ||
+                                    (v.name || '').toLowerCase().includes(q) ||
+                                    (v.displayName || '').toLowerCase().includes(q)
+                                  );
+                                })
+                                .map((v) => (
+                                  <button
+                                    key={v._id}
+                                    type="button"
+                                    onMouseDown={(e) => {
+                                      e.preventDefault();
+                                      setVendorCostVendorId(v._id);
+                                      setVendorSearchQuery('');
+                                      setVendorDropdownOpen(false);
+                                    }}
+                                    className={`w-full text-left px-3 py-2 text-xs hover:bg-purple-50 dark:hover:bg-purple-950/40 cursor-pointer flex items-center justify-between ${
+                                      vendorCostVendorId === v._id ? 'bg-purple-50 dark:bg-purple-950/40 font-bold text-purple-700 dark:text-purple-300' : 'text-slate-800 dark:text-slate-200'
+                                    }`}
+                                  >
+                                    <span>{v.vendorName || v.name}</span>
+                                  </button>
+                                ))}
+                              {vendors.filter((v) => {
+                                const q = vendorSearchQuery.trim().toLowerCase();
+                                if (!q) return true;
+                                return (v.vendorName || v.name || '').toLowerCase().includes(q);
+                              }).length === 0 && (
+                                <div className="px-3 py-2 text-xs text-slate-400 italic">No matching vendors</div>
+                              )}
+                            </div>
+                          )}
                         </div>
 
                         {/* Date Selection for Vendor */}
@@ -2360,15 +2628,25 @@ export default function InvoicesPage() {
                             <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-indigo-100 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-400">
                               CREDIT
                             </span>
-                          ) : (inv.paymentStatus === 'PAID' || inv.outstandingAmount <= 0 || inv.quotePaymentStatus === 'PAID') ? null : (
+                          ) : inv.quotePaymentStatus === 'HOLD' ? (
                             <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-100 dark:bg-amber-500/20 text-amber-700 dark:text-amber-400">
-                              {inv.quotePaymentStatus === 'HOLD'
-                                ? 'HOLD'
-                                : inv.quotePaymentStatus === 'REFUND_PROCESS'
-                                ? 'REFUND PROCESS'
-                                : inv.quotePaymentStatus === 'OPEN_TICKET'
-                                ? 'OPEN TICKET'
-                                : inv.quotePaymentStatus === 'PARTLY_PAID' || inv.paymentStatus === 'PARTIALLY_PAID' || (inv.paidAmount > 0 && inv.outstandingAmount > 0)
+                              HOLD
+                            </span>
+                          ) : inv.quotePaymentStatus === 'REFUND_PROCESS' ? (
+                            <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-rose-100 dark:bg-rose-500/20 text-rose-700 dark:text-rose-400">
+                              REFUND PROCESS
+                            </span>
+                          ) : inv.quotePaymentStatus === 'OPEN_TICKET' ? (
+                            <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-sky-100 dark:bg-sky-500/20 text-sky-700 dark:text-sky-400">
+                              OPEN TICKET
+                            </span>
+                          ) : inv.quotePaymentStatus === 'PAID' || inv.paymentStatus === 'PAID' || inv.outstandingAmount <= 0 ? (
+                            <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400">
+                              PAID
+                            </span>
+                          ) : (
+                            <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-100 dark:bg-amber-500/20 text-amber-700 dark:text-amber-400">
+                              {inv.quotePaymentStatus === 'PARTLY_PAID' || inv.paymentStatus === 'PARTIALLY_PAID' || (inv.paidAmount > 0 && inv.outstandingAmount > 0)
                                 ? 'BALANCE'
                                 : 'DUE'}
                             </span>
@@ -2550,120 +2828,6 @@ export default function InvoicesPage() {
             </div>
           )}
 
-          {/* Record Payment Modal */}
-          {paymentModalOpen && selectedInvoice && (
-            <div className="fixed inset-0 bg-slate-950/70 backdrop-blur flex items-center justify-center p-4 z-50">
-              <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 w-full max-w-md space-y-4 shadow-2xl">
-                <div className="flex justify-between items-center">
-                  <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center space-x-2">
-                    <CreditCard className="w-4 h-4 text-sky-500" />
-                    <span>Record Payment for {selectedInvoice.invoiceNumber}</span>
-                  </h3>
-                  <button onClick={() => setPaymentModalOpen(false)} className="text-slate-400 hover:text-slate-700 dark:hover:text-white">
-                    <X className="w-5 h-5" />
-                  </button>
-                </div>
-
-                {error && <div className="p-3 bg-red-500/10 border border-red-500/30 text-red-500 text-xs rounded-xl">{error}</div>}
-
-                <form onSubmit={handleRecordPayment} className="space-y-3">
-                  {selectedInvoice.currency !== branchCurrency && (
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                        Payment Amount ({selectedInvoice.currency}) *
-                      </label>
-                      <input
-                        type="number"
-                        required
-                        max={selectedInvoice.outstandingAmount}
-                        step="any"
-                        value={paymentAmount}
-                        onChange={(e) => {
-                          const val = parseFloat(e.target.value) || 0;
-                          setPaymentAmount(val);
-                        }}
-                        className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-sky-600 dark:text-sky-400 font-mono font-bold"
-                      />
-                      <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-1">
-                        Outstanding Balance: {selectedInvoice.currency} {selectedInvoice.outstandingAmount.toLocaleString()}
-                      </div>
-                    </div>
-                  )}
-
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                      Amount Received ({branchCurrency}) *
-                    </label>
-                    <input
-                      type="number"
-                      required
-                      min="0.01"
-                      max={selectedInvoice.currency === branchCurrency ? selectedInvoice.outstandingAmount : undefined}
-                      step="any"
-                      placeholder={`Enter amount received in ${branchCurrency}`}
-                      value={paymentReceivedInput}
-                      onChange={(e) => {
-                        setPaymentReceivedInput(e.target.value);
-                        if (selectedInvoice.currency === branchCurrency) {
-                          setPaymentAmount(parseFloat(e.target.value) || 0);
-                        }
-                      }}
-                      className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-slate-900 dark:text-slate-100 font-mono font-bold"
-                    />
-                    {selectedInvoice.currency === branchCurrency && (
-                      <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-1">
-                        Outstanding Balance: {branchCurrency} {selectedInvoice.outstandingAmount.toLocaleString()}
-                      </div>
-                    )}
-                    {selectedInvoice?.currency && selectedInvoice.currency !== branchCurrency && paymentAmount > 0 && (parseFloat(paymentReceivedInput) || 0) > 0 && (
-                      <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-1 font-mono">
-                        Exchange rate: 1 {selectedInvoice.currency} = {((parseFloat(paymentReceivedInput) || 0) / paymentAmount).toFixed(2)} {branchCurrency}
-                      </div>
-                    )}
-                    <div className="text-[11px] font-mono font-semibold text-emerald-600 dark:text-emerald-400 mt-1">
-                      Paid in {branchCurrency}: {branchCurrency} {(parseFloat(paymentReceivedInput) || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Payment Method</label>
-                    <select
-                      value={paymentMethod}
-                      onChange={(e: any) => setPaymentMethod(e.target.value)}
-                      className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-slate-800 dark:text-slate-100"
-                    >
-                      <option value="SWISH">Swish</option>
-                      <option value="BANKGIRO">Bankgiro</option>
-                      <option value="BANK_TRANSFER">Bank Transfer</option>
-                      <option value="PAYMENT_LINK_NEXI">Payment Link - Nexi</option>
-                      <option value="PAYMENT_LINK_RV">Payment Link - RV</option>
-                      <option value="IBAN_TRANSFER">IBAN-Transfer</option>
-                      <option value="OTHER">Other</option>
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Bank Reference / Ref #</label>
-                    <input
-                      type="text"
-                      placeholder="e.g. SEB-PAY-98765"
-                      value={referenceNumber}
-                      onChange={(e) => setReferenceNumber(e.target.value)}
-                      className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-slate-800 dark:text-slate-100"
-                    />
-                  </div>
-
-                  <button
-                    type="submit"
-                    disabled={recording}
-                    className="w-full py-2.5 bg-sky-500 hover:bg-sky-600 active:bg-sky-700 text-white font-semibold text-xs rounded-xl shadow-sm shadow-sky-500/20 mt-2 transition cursor-pointer disabled:opacity-50"
-                  >
-                    {recording ? 'Processing...' : 'Submit Payment'}
-                  </button>
-                </form>
-              </div>
-            </div>
-          )}
         </main>
       </div>
     </div>

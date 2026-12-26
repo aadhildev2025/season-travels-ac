@@ -127,7 +127,7 @@ export function buildPassengerEmailHTML(bodyText: string): string {
         return `<div style="font-weight: 700; font-size: 13.5px; color: #4c1d95; text-transform: uppercase; margin-top: 10px; margin-bottom: 6px;">${escaped}</div>`;
       }
       if (inPurpleFooter) {
-        return `<div style="font-size: 12.5px; color: #4c1d95; line-height: 1.55;">${escaped}</div>`;
+        return `<div style="font-size: 10.5px; font-weight: 700; color: #4c1d95; line-height: 1.45;"><strong>${escaped}</strong></div>`;
       }
       return `<div style="font-size: 12.5px; color: #1e293b; line-height: 1.55;">${escaped}</div>`;
     })
@@ -521,7 +521,7 @@ export async function sendPaidInvoiceEmail(
       ? buildInvoicePaidEmailHTML(invoice, company, custForPdf)
       : buildInvoiceIssuedEmailHTML(invoice, company, custForPdf);
     const subject = isPaid
-      ? `Paid Invoice & Receipt: ${invoice.invoiceNumber} - Season Travels`
+      ? `E-TICKET / RECEIPT - ${(company as any)?.name || 'Season Travels Scandic'}`
       : `Invoice ${invoice.invoiceNumber} - Season Travels`;
 
     const attachments = pdfBuffer

@@ -108,8 +108,9 @@ export function Header() {
   ) => [
     ...invList.map((i: any) => ({
       type: 'Invoice',
+      ref: i._id || i.invoiceNumber,
       label: `${i.invoiceNumber || ''}${i.customerName ? ` • ${i.customerName}` : ''}`,
-      sub: `${i.pnr || i.referenceNumber ? `PNR: ${i.pnr || i.referenceNumber} | ` : ''}${i.customerId ? `ID: ${i.customerId} | ` : ''}${i.currency || ''} ${Number(i.totalAmount || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}`,
+      sub: `${i.pnr || i.referenceNumber ? `PNR: ${i.pnr || i.referenceNumber} | ` : ''}${i.customerId ? `ID: ${String(i.customerId).replace(/^CUST-[A-Z0-9]+-/i, 'CUSID').replace(/^CUSID-/i, 'CUSID')} | ` : ''}${i.currency || ''} ${Number(i.totalAmount || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}`,
       url: `/sales/invoices?invoice=${encodeURIComponent(i._id || i.invoiceNumber)}`,
     })),
     ...tkList.map((t: any) => ({
@@ -127,7 +128,7 @@ export function Header() {
     ...custList.map((c: any) => ({
       type: 'Customer',
       label: c.displayName || c.fullName,
-      sub: `${c.customerId ? `${c.customerId} | ` : ''}${c.email || c.mobile || ''}`,
+      sub: `${c.customerId ? `${String(c.customerId).replace(/^CUST-[A-Z0-9]+-/i, 'CUSID').replace(/^CUSID-/i, 'CUSID')} | ` : ''}${c.email || c.mobile || ''}`,
       url: '/customers',
     })),
   ];
@@ -288,6 +289,10 @@ export function Header() {
                     onClick={() => {
                       setSearchResults(null);
                       setSearchQuery('');
+                      if (item.type === 'Invoice' && item.ref && typeof window !== 'undefined') {
+                        sessionStorage.setItem('openInvoiceRef', String(item.ref));
+                        window.dispatchEvent(new CustomEvent('open-invoice', { detail: String(item.ref) }));
+                      }
                       router.push(item.url);
                     }}
                     className="w-full text-left block p-3 hover:bg-slate-50 dark:hover:bg-slate-800/80 border-b border-slate-100 dark:border-slate-800/50 transition cursor-pointer"

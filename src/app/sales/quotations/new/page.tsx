@@ -32,6 +32,7 @@ import {
   Tag,
   Luggage,
   Image as ImageIcon,
+  GripVertical,
 } from 'lucide-react';
 
 const BAGGAGE_OPTIONS = [
@@ -86,6 +87,8 @@ function QuotationFormContent() {
   const [usersList, setUsersList] = useState<any[]>([]);
   const [catalogItems, setCatalogItems] = useState<any[]>([]);
   const [activeDropdownIdx, setActiveDropdownIdx] = useState<number | null>(null);
+  const [draggedItemIdx, setDraggedItemIdx] = useState<number | null>(null);
+  const [dragOverItemIdx, setDragOverItemIdx] = useState<number | null>(null);
   const [loadingInitial, setLoadingInitial] = useState(true);
 
   // Customer Form State
@@ -170,10 +173,27 @@ function QuotationFormContent() {
       }
     });
 
-    // 3. Fetch Catalog Items from Item section
+    // 3. Fetch Catalog Items from Item section (preserving custom drag-and-drop order)
     fetchApi(`/api/items?companyId=${selectedCompany._id}`).then((res) => {
       if (res.success && Array.isArray(res.data)) {
-        setCatalogItems(res.data);
+        let ordered = res.data;
+        try {
+          const rawOrder = localStorage.getItem(`season_travels_item_order_${selectedCompany._id || 'all'}`);
+          if (rawOrder) {
+            const savedIds: string[] = JSON.parse(rawOrder);
+            if (Array.isArray(savedIds) && savedIds.length > 0) {
+              const orderMap = new Map(savedIds.map((id, idx) => [id, idx]));
+              ordered = [...res.data].sort((a: any, b: any) => {
+                const idxA = a._id && orderMap.has(a._id) ? orderMap.get(a._id)! : Number.MAX_SAFE_INTEGER;
+                const idxB = b._id && orderMap.has(b._id) ? orderMap.get(b._id)! : Number.MAX_SAFE_INTEGER;
+                return idxA - idxB;
+              });
+            }
+          }
+        } catch {
+          // ignore storage errors
+        }
+        setCatalogItems(ordered);
       }
     });
 
@@ -292,7 +312,7 @@ function QuotationFormContent() {
               q.items.map((it: any) => ({
                 airlineCode: it.airlineCode || '',
                 airlineName: it.airlineName || '',
-                logoUrl: it.logoUrl || '',
+                logoUrl: it.logoUrl || it.imageUrl || '',
                 flightNumber: it.flightNumber || '',
                 description: it.description || it.route || '',
                 baggage: it.baggage || '',
@@ -465,6 +485,30 @@ function QuotationFormContent() {
     updated[index] = current;
     setItems(updated);
   };
+
+  // Hydrate missing item logos from catalogItems or airline code when editing
+  useEffect(() => {
+    if (catalogItems.length === 0) return;
+    setItems((prev) => {
+      let changed = false;
+      const next = prev.map((it) => {
+        if (it.logoUrl) return it;
+        const cleanName = (it.airlineName || '').trim().toUpperCase();
+        const cat = catalogItems.find(
+          (ci: any) =>
+            (cleanName && (ci.name || '').trim().toUpperCase() === cleanName) ||
+            (it.airlineCode && ci.airlineCode && String(ci.airlineCode).toUpperCase() === String(it.airlineCode).toUpperCase())
+        );
+        const resolved = cat?.imageUrl || (it.airlineCode ? getAirlineLogoUrl(it.airlineCode) : '') || (cat?.airlineCode ? getAirlineLogoUrl(cat.airlineCode) : '');
+        if (resolved) {
+          changed = true;
+          return { ...it, logoUrl: resolved, imageUrl: resolved };
+        }
+        return it;
+      });
+      return changed ? next : prev;
+    });
+  }, [catalogItems]);
 
   // Apply catalog item fields (uploaded logo, price, description) to an item row
   const applyCatalogItemToRow = (current: QuotationItemRow, ci: any): QuotationItemRow => {
@@ -1287,7 +1331,8 @@ function QuotationFormContent() {
               <table className="w-full text-xs border-collapse">
                 <thead>
                   <tr className="bg-slate-50 dark:bg-slate-900/80 border-b border-slate-200 dark:border-slate-800 text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                    <th className="py-2.5 px-3 text-left border-r border-slate-200 dark:border-slate-800 w-[46%]">
+                    <th className="py-2.5 px-1.5 w-7 border-r border-slate-200 dark:border-slate-800" />
+                    <th className="py-2.5 px-3 text-left border-r border-slate-200 dark:border-slate-800 w-[45%]">
                       Item Details
                     </th>
                     <th className="py-2.5 px-3 text-right border-r border-slate-200 dark:border-slate-800 w-[12%]">
@@ -1307,7 +1352,38 @@ function QuotationFormContent() {
                 </thead>
                 <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
                   {items.map((item, idx) => (
-                    <tr key={idx} className="align-top group">
+                    <tr
+                      key={idx}
+                      draggable
+                      onDragStart={() => setDraggedItemIdx(idx)}
+                      onDragOver={(e) => {
+                        e.preventDefault();
+                        if (dragOverItemIdx !== idx) setDragOverItemIdx(idx);
+                      }}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        if (draggedItemIdx !== null && draggedItemIdx !== idx) {
+                          const next = [...items];
+                          const [moved] = next.splice(draggedItemIdx, 1);
+                          next.splice(idx, 0, moved);
+                          setItems(next);
+                        }
+                        setDraggedItemIdx(null);
+                        setDragOverItemIdx(null);
+                      }}
+                      onDragEnd={() => {
+                        setDraggedItemIdx(null);
+                        setDragOverItemIdx(null);
+                      }}
+                      className={`align-top group ${draggedItemIdx === idx ? 'opacity-40' : ''} ${
+                        dragOverItemIdx === idx && draggedItemIdx !== idx ? 'border-t-2 border-t-sky-500' : ''
+                      }`}
+                    >
+                      <td className="p-2 border-r border-slate-200 dark:border-slate-800 text-center align-middle text-slate-400">
+                        <span title="Drag to reorder" className="cursor-grab active:cursor-grabbing inline-flex items-center justify-center hover:text-sky-500">
+                          <GripVertical className="w-4 h-4" />
+                        </span>
+                      </td>
                       {/* ITEM DETAILS */}
                       <td className="p-2.5 border-r border-slate-200 dark:border-slate-800 relative">
                         <div className="flex items-start gap-2.5">

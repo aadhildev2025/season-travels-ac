@@ -182,7 +182,7 @@ export default function InlineCustomerSummary({
         </div>
         {(cust.customerId || customerId) && (
           <span className="px-2.5 py-1 rounded-lg bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 font-mono text-[11px] font-bold border border-sky-200 dark:border-sky-800">
-            {cust.customerId || customerId}
+            {String(cust.customerId || customerId).replace(/^CUST-[A-Z0-9]+-/i, 'CUSID').replace(/^CUSID-/i, 'CUSID')}
           </span>
         )}
       </div>

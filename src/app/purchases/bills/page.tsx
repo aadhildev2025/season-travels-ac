@@ -74,6 +74,17 @@ function BillsContent() {
   // Modal states
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [viewBill, setViewBill] = useState<IBill | null>(null);
+
+  useEffect(() => {
+    const onNavReset = (e: any) => {
+      if (!e?.detail || e.detail === '/purchases/bills') {
+        setViewBill(null);
+        setCreateModalOpen(false);
+      }
+    };
+    window.addEventListener('sidebar-nav-reset', onNavReset);
+    return () => window.removeEventListener('sidebar-nav-reset', onNavReset);
+  }, []);
   const [editingBill, setEditingBill] = useState<IBill | null>(null);
   const [saving, setSaving] = useState(false);
   const [sendingEmail, setSendingEmail] = useState(false);
@@ -350,7 +361,23 @@ function BillsContent() {
       setBills(enrichedBills);
     }
     if (vendorsRes.success) {
-      const vData = Array.isArray(vendorsRes.data) ? vendorsRes.data : (vendorsRes.data as any)?.vendors || [];
+      let vData = Array.isArray(vendorsRes.data) ? vendorsRes.data : (vendorsRes.data as any)?.vendors || [];
+      try {
+        const rawOrder = localStorage.getItem(`season_travels_vendor_order_${compId || 'all'}`);
+        if (rawOrder) {
+          const savedIds: string[] = JSON.parse(rawOrder);
+          if (Array.isArray(savedIds) && savedIds.length > 0) {
+            const orderMap = new Map(savedIds.map((id, idx) => [id, idx]));
+            vData = [...vData].sort((a: any, b: any) => {
+              const idxA = a._id && orderMap.has(a._id) ? orderMap.get(a._id)! : Number.MAX_SAFE_INTEGER;
+              const idxB = b._id && orderMap.has(b._id) ? orderMap.get(b._id)! : Number.MAX_SAFE_INTEGER;
+              return idxA - idxB;
+            });
+          }
+        }
+      } catch {
+        // ignore storage errors
+      }
       setVendors(vData);
     }
     setLoading(false);
@@ -477,13 +504,24 @@ function BillsContent() {
   };
 
   const handleMarkAsPaid = async (bill: IBill) => {
+    const due = Math.max(0, (Number(bill.totalAmount) || 0) - (Number(bill.paidAmount) || 0));
     const res = await fetchApi('/api/bills', {
       method: 'PUT',
-      body: JSON.stringify({
-        _id: bill._id,
-        status: 'PAID',
-        paidAmount: bill.totalAmount,
-      }),
+      body: JSON.stringify(
+        due > 0
+          ? {
+              _id: bill._id,
+              recordPayment: true,
+              paymentAmount: due,
+              paymentDate: new Date().toISOString().slice(0, 10),
+              paymentMethod: (bill as any).paymentMethod || 'TRUSTLY_PAYMENT',
+            }
+          : {
+              _id: bill._id,
+              status: 'PAID',
+              paidAmount: bill.totalAmount,
+            }
+      ),
     });
     if (res.success) {
       setNotification(`✓ Bill ${bill.billNumber} marked as PAID`);
@@ -731,7 +769,7 @@ function BillsContent() {
           </div>
 
           {/* View Mode: Split Master-Detail View when a bill is clicked, or Full Table View */}
-          {viewBill ? (() => {
+          {!createModalOpen && (viewBill ? (() => {
             const billTotal = Number(viewBill.totalAmount) || 0;
             const billPaid = viewBill.status === 'PAID' ? billTotal : (Number(viewBill.paidAmount) || 0);
             const balanceDue = Math.max(0, billTotal - billPaid);
@@ -1324,21 +1362,23 @@ function BillsContent() {
               </tbody>
             </table>
           </div>
-          )}
-        </main>
-      </div>
+          ))}
 
-      {/* New Bill Modal */}
+      {/* Inline Create / Edit Bill Form */}
       {createModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-xs animate-in fade-in">
-          <div className="bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+        <div className="glass-card rounded-2xl w-full max-w-4xl shadow-sm overflow-hidden flex flex-col">
             <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
               <h3 className="font-bold text-sm text-slate-900 dark:text-white flex items-center space-x-2">
                 <ShoppingBag className="w-4 h-4 text-sky-500" />
                 <span>{editingBill ? 'Edit Vendor Bill' : 'Create Vendor Bill'}</span>
               </h3>
-              <button onClick={() => setCreateModalOpen(false)} className="text-slate-400 hover:text-slate-600">
-                <X className="w-5 h-5" />
+              <button
+                type="button"
+                onClick={() => setCreateModalOpen(false)}
+                className="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition cursor-pointer flex items-center space-x-1.5"
+              >
+                <X className="w-3.5 h-3.5" />
+                <span>Back</span>
               </button>
             </div>
 
@@ -1502,7 +1542,6 @@ function BillsContent() {
               </div>
             </form>
           </div>
-        </div>
       )}
 
       {/* Record Vendor Payment Modal (Split / Partial Payment) */}
@@ -1630,6 +1669,8 @@ function BillsContent() {
           </div>
         </div>
       )}
+        </main>
+      </div>
     </div>
   );
 }

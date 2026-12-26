@@ -6,8 +6,9 @@ import { useApp } from '@/context/AppContext';
 import { Header } from '@/components/layout/Header';
 import { Sidebar } from '@/components/layout/Sidebar';
 import { fetchApi, getCachedData, hasCachedApiData } from '@/lib/client-api';
-import { generateStatementPDF, generateInvoicePDF, generateQuotationPDF } from '@/lib/pdf-generator';
+import { generateStatementPDF, generateInvoicePDF, generateQuotationPDF, generateCustomerDirectoryPDF } from '@/lib/pdf-generator';
 import { exportToExcel } from '@/lib/excel-export';
+import { createZipBlob, triggerBlobDownload } from '@/lib/zip-export';
 import InlineCustomerSummary from '@/components/InlineCustomerSummary';
 import {
   Plus,
@@ -113,6 +114,8 @@ export default function CustomersPage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [deleting, setDeleting] = useState(false);
+  const [selectedCustomerIds, setSelectedCustomerIds] = useState<string[]>([]);
+  const [bulkBusy, setBulkBusy] = useState(false);
   const [notification, setNotification] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
 
   const showNotification = (message: string, type: 'success' | 'error' = 'success') => {
@@ -138,6 +141,17 @@ export default function CustomersPage() {
   useEffect(() => {
     setSelectedCustomer(null);
   }, [selectedCompany?._id]);
+
+  useEffect(() => {
+    const onNavReset = (e: any) => {
+      if (!e?.detail || e.detail === '/customers') {
+        setSelectedCustomer(null);
+        setCreateModalOpen(false);
+      }
+    };
+    window.addEventListener('sidebar-nav-reset', onNavReset);
+    return () => window.removeEventListener('sidebar-nav-reset', onNavReset);
+  }, []);
 
   useEffect(() => {
     loadCustomers();
@@ -573,8 +587,8 @@ export default function CustomersPage() {
             </div>
           )}
 
-          <div className="flex justify-between items-center">
-            <div>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="min-w-0">
               <h1 className="text-xl font-bold text-slate-900 dark:text-white flex items-center space-x-2">
                 <Users className="w-5 h-5 text-sky-600 dark:text-sky-400" />
                 <span>Customer Management</span>
@@ -584,13 +598,87 @@ export default function CustomersPage() {
               </p>
             </div>
 
-            <button
-              onClick={openCreateCustomerModal}
-              className="px-4 py-2 bg-sky-500 hover:bg-sky-600 active:bg-sky-700 text-white font-semibold text-xs rounded-xl flex items-center space-x-1.5 shadow-sm shadow-sky-500/20 transition cursor-pointer"
-            >
-              <Plus className="w-4 h-4" />
-              <span>Create Customer</span>
-            </button>
+            <div className="flex items-center gap-1.5 flex-nowrap overflow-x-auto shrink-0">
+              {!selectedCustomer && selectedCustomerIds.length > 0 && (
+                <>
+                  <button
+                    type="button"
+                    disabled={bulkBusy}
+                    onClick={async () => {
+                      const selected = customers.filter((c) => selectedCustomerIds.includes(c._id));
+                      if (selected.length === 0 || !selectedCompany) return;
+                      setBulkBusy(true);
+                      try {
+                        generateCustomerDirectoryPDF(selected, selectedCompany);
+                      } finally {
+                        setBulkBusy(false);
+                      }
+                    }}
+                    className="px-2.5 py-1.5 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-[11px] font-semibold rounded-lg flex items-center space-x-1 transition shadow-sm cursor-pointer whitespace-nowrap"
+                  >
+                    <Download className="w-3 h-3" />
+                    <span>{bulkBusy ? 'Preparing...' : `Download PDF (${selectedCustomerIds.length})`}</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={bulkBusy}
+                    onClick={async () => {
+                      const selected = customers.filter((c) => selectedCustomerIds.includes(c._id));
+                      if (selected.length === 0 || !selectedCompany) return;
+                      setBulkBusy(true);
+                      try {
+                        const entries: { name: string; data: Uint8Array }[] = [];
+                        for (const c of selected) {
+                          const doc = generateStatementPDF('CUSTOMER ACCOUNT STATEMENT', c, selectedCompany, [], c.receivablesBCY || 0);
+                          const cid = String(c.customerId || c._id).replace(/^CUST-[A-Z0-9]+-/i, 'CUSID');
+                          entries.push({
+                            name: `${cid}_${(c.displayName || c.fullName || 'Customer').replace(/[^a-zA-Z0-9_-]/g, '_')}.pdf`,
+                            data: new Uint8Array(doc.output('arraybuffer')),
+                          });
+                        }
+                        const zipBlob = createZipBlob(entries);
+                        triggerBlobDownload(zipBlob, `Customers-${new Date().toISOString().split('T')[0]}.zip`);
+                      } finally {
+                        setBulkBusy(false);
+                      }
+                    }}
+                    className="px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-[11px] font-semibold rounded-lg flex items-center space-x-1 transition shadow-sm cursor-pointer whitespace-nowrap"
+                  >
+                    <Download className="w-3 h-3" />
+                    <span>{bulkBusy ? 'Preparing...' : `Download ZIP (${selectedCustomerIds.length})`}</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={bulkBusy}
+                    onClick={async () => {
+                      if (!confirm(`Delete ${selectedCustomerIds.length} selected customer(s)?`)) return;
+                      setBulkBusy(true);
+                      try {
+                        for (const id of selectedCustomerIds) {
+                          await fetchApi(`/api/customers?id=${id}`, { method: 'DELETE' });
+                        }
+                        setSelectedCustomerIds([]);
+                        await loadCustomers();
+                        showNotification(`✓ Deleted ${selectedCustomerIds.length} customer(s)`, 'success');
+                      } finally {
+                        setBulkBusy(false);
+                      }
+                    }}
+                    className="px-2.5 py-1.5 bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white text-[11px] font-semibold rounded-lg flex items-center space-x-1 transition shadow-sm cursor-pointer whitespace-nowrap"
+                  >
+                    <Trash2 className="w-3 h-3" />
+                    <span>Delete ({selectedCustomerIds.length})</span>
+                  </button>
+                </>
+              )}
+              <button
+                onClick={openCreateCustomerModal}
+                className="px-2.5 py-1.5 bg-sky-500 hover:bg-sky-600 active:bg-sky-700 text-white font-semibold text-[11px] rounded-lg flex items-center space-x-1 shadow-sm shadow-sky-500/20 transition cursor-pointer whitespace-nowrap"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Create Customer</span>
+              </button>
+            </div>
           </div>
 
           <div className="glass-panel p-4 rounded-xl flex items-center space-x-4">
@@ -606,8 +694,8 @@ export default function CustomersPage() {
             </div>
           </div>
 
-          {/* Customer Table: Name, Company Name, Email, Phone, Receivables (BCY) */}
-          {selectedCustomer ? (
+          {/* Inline Create / Edit Customer Form, Customer Summary, or Customer Table */}
+          {!createModalOpen && selectedCustomer && (
             <InlineCustomerSummary
               companyId={selectedCompany?._id || ''}
               customerId={selectedCustomer.customerId}
@@ -625,17 +713,31 @@ export default function CustomersPage() {
                 );
               }}
             />
-          ) : (
+          )}
+          {!createModalOpen && !selectedCustomer && (
           <div className="glass-card rounded-2xl overflow-hidden">
             <table className="w-full text-left text-xs text-slate-700 dark:text-slate-300">
               <thead className="bg-slate-100/80 dark:bg-slate-950/80 text-slate-600 dark:text-slate-400 uppercase text-[10px] tracking-wider border-b border-slate-200 dark:border-slate-800">
                 <tr>
+                  <th className="p-4 w-10">
+                    <input
+                      type="checkbox"
+                      checked={customers.length > 0 && customers.every((c) => selectedCustomerIds.includes(c._id))}
+                      onChange={(e) => {
+                        if (e.target.checked) {
+                          setSelectedCustomerIds(customers.map((c) => c._id));
+                        } else {
+                          setSelectedCustomerIds([]);
+                        }
+                      }}
+                      className="rounded border-slate-300 dark:border-slate-700 text-sky-600 focus:ring-sky-500 cursor-pointer"
+                    />
+                  </th>
                   <th className="p-4">Name</th>
                   <th className="p-4">Company Name</th>
                   <th className="p-4">Email</th>
                   <th className="p-4">Phone</th>
                   <th className="p-4 text-right">Receivables ({baseCurrency})</th>
-                  <th className="p-4 text-center">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200/60 dark:divide-slate-800/50">
@@ -658,13 +760,27 @@ export default function CustomersPage() {
                       className="hover:bg-sky-50/70 dark:hover:bg-slate-800/60 transition cursor-pointer group"
                       title="Click to view customer summary"
                     >
+                      <td className="p-4" onClick={(e) => e.stopPropagation()}>
+                        <input
+                          type="checkbox"
+                          checked={selectedCustomerIds.includes(c._id)}
+                          onChange={(e) => {
+                            if (e.target.checked) {
+                              setSelectedCustomerIds((prev) => [...prev, c._id]);
+                            } else {
+                              setSelectedCustomerIds((prev) => prev.filter((id) => id !== c._id));
+                            }
+                          }}
+                          className="rounded border-slate-300 dark:border-slate-700 text-sky-600 focus:ring-sky-500 cursor-pointer"
+                        />
+                      </td>
                       <td className="p-4">
                         <div className="font-semibold text-xs text-slate-900 dark:text-slate-100 group-hover:text-sky-600 dark:group-hover:text-sky-400 transition-colors flex items-center space-x-1.5">
                           <span>{c.displayName || c.fullName}</span>
                           <Eye className="w-3 h-3 opacity-0 group-hover:opacity-60 transition-opacity" />
                         </div>
                         <div className="font-mono text-[10px] text-slate-400">
-                          {c.customerId}
+                          {String(c.customerId || '').replace(/^CUST-[A-Z0-9]+-/i, 'CUSID').replace(/^CUSID-/i, 'CUSID')}
                         </div>
                       </td>
                       <td className="p-4 text-slate-600 dark:text-slate-300">
@@ -681,20 +797,6 @@ export default function CustomersPage() {
                           {baseCurrency} {(c.receivablesBCY || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                         </span>
                       </td>
-                      <td className="p-4 text-center" onClick={(e) => e.stopPropagation()}>
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleDeleteCustomer(c);
-                          }}
-                          disabled={deleting}
-                          title="Delete Customer"
-                          className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg transition cursor-pointer disabled:opacity-50"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </td>
                     </tr>
                   ))
                 )}
@@ -703,19 +805,23 @@ export default function CustomersPage() {
           </div>
           )}
 
-          {/* Create Customer Modal */}
+          {/* Inline Create / Edit Customer Form */}
           {createModalOpen && (
-            <div className="fixed inset-0 bg-slate-950/70 backdrop-blur flex items-center justify-center p-4 z-50">
-              <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 w-full max-w-lg space-y-4 shadow-2xl">
-                <div className="flex justify-between items-center">
-                  <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center space-x-2">
-                    <User className="w-5 h-5 text-sky-500" />
-                    <span>{editingCustomer ? 'Edit Customer Details' : 'Create New Customer'}</span>
-                  </h3>
-                  <button onClick={() => setCreateModalOpen(false)} className="text-slate-400 hover:text-slate-700 dark:hover:text-white">
-                    <X className="w-5 h-5" />
-                  </button>
-                </div>
+            <div className="glass-card rounded-2xl p-6 space-y-4">
+              <div className="flex justify-between items-center pb-3 border-b border-slate-200 dark:border-slate-800">
+                <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center space-x-2">
+                  <User className="w-5 h-5 text-sky-500" />
+                  <span>{editingCustomer ? 'Edit Customer Details' : 'Create New Customer'}</span>
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setCreateModalOpen(false)}
+                  className="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition cursor-pointer flex items-center space-x-1.5"
+                >
+                  <X className="w-3.5 h-3.5" />
+                  <span>Back to Customers</span>
+                </button>
+              </div>
 
                 {error && <div className="p-3 bg-red-500/10 border border-red-500/30 text-red-500 text-xs rounded-xl">{error}</div>}
 
@@ -876,15 +982,23 @@ export default function CustomersPage() {
                     </div>
                   </div>
 
-                  <button
-                    type="submit"
-                    disabled={saving}
-                    className="w-full py-2.5 bg-sky-500 hover:bg-sky-600 active:bg-sky-700 text-white font-semibold text-xs rounded-xl shadow-sm shadow-sky-500/20 mt-3 transition cursor-pointer disabled:opacity-50"
-                  >
-                    {saving ? 'Saving...' : editingCustomer ? 'Update Customer' : 'Create Customer'}
-                  </button>
+                  <div className="flex justify-end gap-2 pt-2">
+                    <button
+                      type="button"
+                      onClick={() => setCreateModalOpen(false)}
+                      className="px-4 py-2.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold text-xs rounded-xl transition cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={saving}
+                      className="px-6 py-2.5 bg-sky-500 hover:bg-sky-600 active:bg-sky-700 text-white font-semibold text-xs rounded-xl shadow-sm shadow-sky-500/20 transition cursor-pointer disabled:opacity-50"
+                    >
+                      {saving ? 'Saving...' : editingCustomer ? 'Update Customer' : 'Create Customer'}
+                    </button>
+                  </div>
                 </form>
-              </div>
             </div>
           )}
         </main>

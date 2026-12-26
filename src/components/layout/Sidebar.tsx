@@ -113,6 +113,9 @@ export function Sidebar() {
   const handleNavigate = (href: string) => {
     setOptimisticHref(href);
     startNavigationProgress();
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('sidebar-nav-reset', { detail: href }));
+    }
   };
 
   const navGroups: NavGroup[] = [

@@ -480,27 +480,6 @@ export async function GET(req: NextRequest) {
         }
       });
 
-      // Add Credit Note retained/deducted fees & Refund Note fees into REFUND income
-      creditNotes.forEach((cn: any) => {
-        const usedAmt = Number(cn.usedAmount) || 0;
-        if (usedAmt > 0) {
-          const conv = (Number(cn.exchangeRate) || 1) * usedAmt;
-          refundIncomeTotal += conv;
-          refundIncomeEntries.push({
-            _id: String(cn._id),
-            refNumber: String(cn.creditNoteNumber || '').replace(/-/g, ''),
-            date: cn.refundDate || cn.issueDate || '',
-            customerName: cn.customerName || cn.customerId || 'Customer',
-            bookingReference: cn.bookingReference || cn.invoiceNumber || '-',
-            description: cn.reason || 'Credit Note Deduction / Fee',
-            status: cn.status || 'ISSUED',
-            amount: conv,
-            currency: cn.currency || baseCurrency,
-            rawAmount: usedAmt,
-          });
-        }
-      });
-
       refundNotes.forEach((rn: any) => {
         const fee = Number(rn.refundFee) || 0;
         if (fee > 0) {

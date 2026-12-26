@@ -219,6 +219,39 @@ export default function CompaniesPage() {
   };
 
   useEffect(() => {
+    if (!draggingBlock && !isDraggingLogo) return;
+    const onMove = (e: MouseEvent) => {
+      if (draggingBlock) {
+        const dx = e.clientX - draggingBlock.mx;
+        const dy = e.clientY - draggingBlock.my;
+        setBlockOffsets((prev) => ({
+          ...prev,
+          [draggingBlock.id]: { x: draggingBlock.bx + dx, y: draggingBlock.by + dy },
+        }));
+        return;
+      }
+      if (isDraggingLogo && dragStart && pdfCanvasRef.current && !pdfUseLetterhead) {
+        const rect = pdfCanvasRef.current.getBoundingClientRect();
+        const dx = ((e.clientX - dragStart.mx) / rect.width) * 100;
+        const dy = ((e.clientY - dragStart.my) / rect.height) * 100;
+        setLogoX(Math.max(0, Math.min(100 - logoWidth, Math.round((dragStart.lx + dx) * 10) / 10)));
+        setLogoY(Math.max(0, Math.min(20, Math.round((dragStart.ly + dy) * 10) / 10)));
+      }
+    };
+    const onUp = () => {
+      setIsDraggingLogo(false);
+      setDragStart(null);
+      setDraggingBlock(null);
+    };
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onUp);
+    return () => {
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mouseup', onUp);
+    };
+  }, [draggingBlock, isDraggingLogo, dragStart, logoWidth, pdfUseLetterhead]);
+
+  useEffect(() => {
     if (!draggingFooterItem) return;
     const onMove = (e: MouseEvent) => {
       const rect = footerCanvasRef.current?.getBoundingClientRect();
@@ -2438,33 +2471,6 @@ export default function CompaniesPage() {
                         width: '100%',
                         maxWidth: '720px',
                         minHeight: '1020px',
-                      }}
-                      onMouseMove={(e) => {
-                        if (draggingBlock) {
-                          const dx = e.clientX - draggingBlock.mx;
-                          const dy = e.clientY - draggingBlock.my;
-                          setBlockOffsets((prev) => ({
-                            ...prev,
-                            [draggingBlock.id]: { x: draggingBlock.bx + dx, y: draggingBlock.by + dy },
-                          }));
-                          return;
-                        }
-                        if (!isDraggingLogo || !dragStart || !pdfCanvasRef.current || pdfUseLetterhead) return;
-                        const rect = pdfCanvasRef.current.getBoundingClientRect();
-                        const dx = ((e.clientX - dragStart.mx) / rect.width) * 100;
-                        const dy = ((e.clientY - dragStart.my) / rect.height) * 100;
-                        setLogoX(Math.max(0, Math.min(100 - logoWidth, dragStart.lx + dx)));
-                        setLogoY(Math.max(0, Math.min(15, dragStart.ly + dy)));
-                      }}
-                      onMouseUp={() => {
-                        setIsDraggingLogo(false);
-                        setDragStart(null);
-                        setDraggingBlock(null);
-                      }}
-                      onMouseLeave={() => {
-                        setIsDraggingLogo(false);
-                        setDragStart(null);
-                        setDraggingBlock(null);
                       }}
                     >
                       {/* 🌟 Background A4 Letterhead Image (Covering the whole page) */}

@@ -198,13 +198,6 @@ function drawConfiguredFooter(
     doc.setLineWidth(0.35);
     doc.line(14, 268.5, 196, 268.5);
 
-    if (variant === 'invoice' || variant === 'quotation') {
-      doc.setFont('helvetica', 'normal');
-      doc.setFontSize(7.5);
-      doc.setTextColor(120, 128, 140);
-      doc.text(`Page ${doc.getNumberOfPages()}`, 196, 272.5, { align: 'right' });
-    }
-
     const stripX = 14;
     const stripY = 272;
     const stripW = 182;
@@ -223,7 +216,7 @@ function drawConfiguredFooter(
           imgW = Math.min(70, imgH * ratio);
         } catch {}
         try {
-          doc.addImage(item.src, 'PNG', Math.min(196 - imgW, Math.max(14, ix)), Math.min(290 - imgH, iy), imgW, imgH, undefined, 'NONE');
+          doc.addImage(item.src, getPdfImageFormat(item.src), Math.min(196 - imgW, Math.max(14, ix)), Math.min(290 - imgH, iy), imgW, imgH, undefined, 'NONE');
         } catch {}
       } else if (item.type === 'TEXT' && item.text) {
         const fSize = Math.max(6, Math.min(14, Number(item.fontSize) || 8.5));
@@ -240,7 +233,7 @@ function drawConfiguredFooter(
           doc.setTextColor(30, 41, 59);
         }
         const lines = String(item.text).split('\n').slice(0, 3);
-        doc.text(lines, Math.min(190, Math.max(14, ix)), Math.min(288, iy + fSize * 0.35), {
+        doc.text(lines, Math.min(196, Math.max(14, ix)), Math.min(288, iy + fSize * 0.35), {
           align: item.align === 'center' ? 'center' : item.align === 'right' ? 'right' : 'left',
         });
       }
@@ -401,27 +394,13 @@ export async function generateInvoicePDF(
     let logoX = 14;
     if (typeof pdfSettings.logoX === 'number' && !isNaN(pdfSettings.logoX)) {
       const rawX = pdfSettings.logoX;
-      // If rawX is around 3.5 or less (old bugged percentage or corner value), use standard 14mm left margin
-      if (rawX <= 3.8) {
-        logoX = 14;
-      } else if (rawX <= 100 && rawX > 14) {
-        // Percentage of 210mm
-        logoX = (rawX / 100) * 210;
-      } else {
-        logoX = rawX;
-      }
+      logoX = rawX <= 100 ? (rawX / 100) * 210 : rawX;
     }
 
     let logoY = 12;
     if (typeof pdfSettings.logoY === 'number' && !isNaN(pdfSettings.logoY)) {
       const rawY = pdfSettings.logoY;
-      if (rawY <= 3.0) {
-        logoY = 12;
-      } else if (rawY <= 100 && rawY > 12) {
-        logoY = (rawY / 100) * 297;
-      } else {
-        logoY = rawY;
-      }
+      logoY = rawY <= 100 ? (rawY / 100) * 297 : rawY;
     }
 
     if (pdfSettings.logoAlignment === 'center') {
@@ -953,17 +932,13 @@ export async function generateBillPDF(bill: any, company?: any, options?: { down
     let logoX = 14;
     if (typeof pdfSettings.logoX === 'number' && !isNaN(pdfSettings.logoX)) {
       const rawX = pdfSettings.logoX;
-      if (rawX <= 3.8) logoX = 14;
-      else if (rawX <= 100 && rawX > 14) logoX = (rawX / 100) * 210;
-      else logoX = rawX;
+      logoX = rawX <= 100 ? (rawX / 100) * 210 : rawX;
     }
 
     let logoY = 12;
     if (typeof pdfSettings.logoY === 'number' && !isNaN(pdfSettings.logoY)) {
       const rawY = pdfSettings.logoY;
-      if (rawY <= 3.0) logoY = 12;
-      else if (rawY <= 100 && rawY > 12) logoY = (rawY / 100) * 297;
-      else logoY = rawY;
+      logoY = rawY <= 100 ? (rawY / 100) * 297 : rawY;
     }
 
     if (pdfSettings.logoAlignment === 'center') logoX = (210 - logoWidth) / 2;
@@ -1288,26 +1263,13 @@ export async function generateQuotationPDF(quotation: any, company: any, custome
     let qLogoX = 14;
     if (typeof quotePdfSettings.logoX === 'number' && !isNaN(quotePdfSettings.logoX)) {
       const rawX = quotePdfSettings.logoX;
-      // If rawX is around 3.5 or less (old bugged percentage or corner value), use standard 14mm left margin
-      if (rawX <= 3.8) {
-        qLogoX = 14;
-      } else if (rawX <= 100 && rawX > 14) {
-        qLogoX = (rawX / 100) * 210;
-      } else {
-        qLogoX = rawX;
-      }
+      qLogoX = rawX <= 100 ? (rawX / 100) * 210 : rawX;
     }
 
     let qLogoY = 12;
     if (typeof quotePdfSettings.logoY === 'number' && !isNaN(quotePdfSettings.logoY)) {
       const rawY = quotePdfSettings.logoY;
-      if (rawY <= 3.0) {
-        qLogoY = 12;
-      } else if (rawY <= 100 && rawY > 12) {
-        qLogoY = (rawY / 100) * 297;
-      } else {
-        qLogoY = rawY;
-      }
+      qLogoY = rawY <= 100 ? (rawY / 100) * 297 : rawY;
     }
 
     if (quotePdfSettings.logoAlignment === 'center') {
@@ -2538,6 +2500,80 @@ export async function generateCreditNotePDF(
 
   if (options?.download !== false) {
     doc.save(`${creditNote.creditNoteNumber || 'CreditNote'}.pdf`);
+  }
+  return doc;
+}
+
+export function generateCustomerDirectoryPDF(
+  customers: any[],
+  company: any,
+  options?: { download?: boolean }
+) {
+  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+  const logoSrc = company?.pdfSettings?.customLogoUrl || SEASON_TRAVELS_LOGO_BASE64;
+  if (logoSrc) {
+    try {
+      doc.addImage(logoSrc, 'PNG', 14, 12, 52, 8.5);
+    } catch {
+      // ignore logo error
+    }
+  }
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(18);
+  doc.setTextColor(14, 56, 122);
+  doc.text('CUSTOMER DIRECTORY', 196, 18, { align: 'right' });
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8.5);
+  doc.setTextColor(80, 90, 105);
+  doc.text(`${company?.name || 'Season Travels'} • ${customers.length} Customer(s)`, 196, 23.5, { align: 'right' });
+  doc.text(`Generated: ${new Date().toISOString().split('T')[0]}`, 196, 28, { align: 'right' });
+
+  const rows = customers.map((c) => {
+    const cid = String(c.customerId || '').replace(/^CUST-[A-Z0-9]+-/i, 'CUSID').replace(/^CUSID-/i, 'CUSID') || '-';
+    const name = c.displayName || c.fullName || '-';
+    const phone = c.mobile || c.altPhone || '-';
+    const email = c.email || '-';
+    const address = [c.address, c.country].filter(Boolean).join(', ') || '-';
+    const companyName = c.companyName || '-';
+    return [cid, name, companyName, phone, email, address];
+  });
+
+  autoTable(doc, {
+    startY: 34,
+    head: [['Customer ID', 'Name', 'Company', 'Phone', 'Email', 'Address']],
+    body: rows,
+    theme: 'grid',
+    styles: {
+      fontSize: 7.5,
+      cellPadding: 2.3,
+      valign: 'middle',
+      overflow: 'linebreak',
+    },
+    headStyles: {
+      fillColor: [13, 24, 43],
+      textColor: 255,
+      fontSize: 7.5,
+      fontStyle: 'bold',
+      cellPadding: 2.5,
+    },
+    bodyStyles: {
+      textColor: [30, 41, 59],
+    },
+    columnStyles: {
+      0: { cellWidth: 24, fontStyle: 'bold' },
+      1: { cellWidth: 34, fontStyle: 'bold' },
+      2: { cellWidth: 28 },
+      3: { cellWidth: 26 },
+      4: { cellWidth: 40 },
+      5: { cellWidth: 30 },
+    },
+    margin: { left: 14, right: 14 },
+  });
+
+  if (options?.download !== false) {
+    doc.save(`Customers-${new Date().toISOString().split('T')[0]}.pdf`);
   }
   return doc;
 }

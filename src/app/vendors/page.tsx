@@ -5,7 +5,7 @@ import { useApp } from '@/context/AppContext';
 import { Header } from '@/components/layout/Header';
 import { Sidebar } from '@/components/layout/Sidebar';
 import { fetchApi, getCachedData, hasCachedApiData } from '@/lib/client-api';
-import { Plus, Building, Search, X, FileText, Edit2, Trash2, CheckCircle2 } from 'lucide-react';
+import { Plus, Building, Search, X, FileText, Edit2, Trash2, CheckCircle2, GripVertical } from 'lucide-react';
 import Link from 'next/link';
 
 export default function VendorsPage() {
@@ -46,6 +46,51 @@ export default function VendorsPage() {
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [notification, setNotification] = useState<string | null>(null);
+  const [draggedVendorId, setDraggedVendorId] = useState<string | null>(null);
+  const [dragOverVendorId, setDragOverVendorId] = useState<string | null>(null);
+
+  const getVendorOrderKey = () => `season_travels_vendor_order_${selectedCompany?._id || 'all'}`;
+
+  const applySavedVendorOrder = (list: any[]) => {
+    try {
+      const raw = localStorage.getItem(getVendorOrderKey());
+      if (!raw) return list;
+      const savedIds: string[] = JSON.parse(raw);
+      if (!Array.isArray(savedIds) || savedIds.length === 0) return list;
+      const orderMap = new Map(savedIds.map((id, idx) => [id, idx]));
+      return [...list].sort((a, b) => {
+        const idxA = a._id && orderMap.has(a._id) ? orderMap.get(a._id)! : Number.MAX_SAFE_INTEGER;
+        const idxB = b._id && orderMap.has(b._id) ? orderMap.get(b._id)! : Number.MAX_SAFE_INTEGER;
+        return idxA - idxB;
+      });
+    } catch {
+      return list;
+    }
+  };
+
+  const handleDropVendor = (targetId: string) => {
+    if (!draggedVendorId || draggedVendorId === targetId) {
+      setDraggedVendorId(null);
+      setDragOverVendorId(null);
+      return;
+    }
+    setVendors((prev) => {
+      const fromIdx = prev.findIndex((v) => v._id === draggedVendorId);
+      const toIdx = prev.findIndex((v) => v._id === targetId);
+      if (fromIdx === -1 || toIdx === -1) return prev;
+      const next = [...prev];
+      const [moved] = next.splice(fromIdx, 1);
+      next.splice(toIdx, 0, moved);
+      try {
+        localStorage.setItem(getVendorOrderKey(), JSON.stringify(next.map((v) => v._id).filter(Boolean)));
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+    setDraggedVendorId(null);
+    setDragOverVendorId(null);
+  };
 
   const showNotification = (msg: string) => {
     setNotification(msg);
@@ -61,10 +106,22 @@ export default function VendorsPage() {
     const res = await fetchApi(url);
     if (res.success) {
       const list = res.data?.vendors || (Array.isArray(res.data) ? res.data : (res.vendors || []));
-      setVendors(list);
+      setVendors(applySavedVendorOrder(list));
     }
     setLoading(false);
   };
+
+  useEffect(() => {
+    const onNavReset = (e: any) => {
+      if (!e?.detail || e.detail === '/vendors') {
+        setCreateModalOpen(false);
+        setEditModalOpen(false);
+        setEditingVendor(null);
+      }
+    };
+    window.addEventListener('sidebar-nav-reset', onNavReset);
+    return () => window.removeEventListener('sidebar-nav-reset', onNavReset);
+  }, []);
 
   useEffect(() => {
     loadVendors();
@@ -233,10 +290,12 @@ export default function VendorsPage() {
             </div>
           </div>
 
+          {!createModalOpen && !editModalOpen && (
           <div className="glass-card rounded-2xl overflow-hidden shadow-sm">
             <table className="w-full text-left text-xs text-slate-700 dark:text-slate-300">
               <thead className="bg-slate-100/80 dark:bg-slate-950/80 text-slate-600 dark:text-slate-400 uppercase text-[10px] tracking-wider border-b border-slate-200 dark:border-slate-800">
                 <tr>
+                  <th className="p-4 w-8"></th>
                   <th className="p-4">Vendor Name</th>
                   <th className="p-4">Org. Number</th>
                   <th className="p-4">Email</th>
@@ -247,19 +306,50 @@ export default function VendorsPage() {
               <tbody className="divide-y divide-slate-200/60 dark:divide-slate-800/50">
                 {loading ? (
                   <tr>
-                    <td colSpan={5} className="p-8 text-center text-slate-400">Loading vendors...</td>
+                    <td colSpan={6} className="p-8 text-center text-slate-400">Loading vendors...</td>
                   </tr>
                 ) : vendors.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="p-8 text-center text-slate-400 italic">No vendors registered yet.</td>
+                    <td colSpan={6} className="p-8 text-center text-slate-400 italic">No vendors registered yet.</td>
                   </tr>
                 ) : (
                   vendors.map((v) => {
                     const vName = v.vendorName || v.name || '-';
                     const dName = v.displayName || vName;
+                    const vId = v._id || '';
+                    const isDragged = Boolean(vId) && draggedVendorId === vId;
+                    const isDragOver = Boolean(vId) && dragOverVendorId === vId && draggedVendorId !== vId;
 
                     return (
-                      <tr key={v._id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition">
+                      <tr
+                        key={v._id}
+                        draggable={!search && Boolean(vId)}
+                        onDragStart={() => vId && setDraggedVendorId(vId)}
+                        onDragOver={(e) => {
+                          if (search || !vId) return;
+                          e.preventDefault();
+                          if (dragOverVendorId !== vId) setDragOverVendorId(vId);
+                        }}
+                        onDrop={(e) => {
+                          if (search || !vId) return;
+                          e.preventDefault();
+                          handleDropVendor(vId);
+                        }}
+                        onDragEnd={() => {
+                          setDraggedVendorId(null);
+                          setDragOverVendorId(null);
+                        }}
+                        className={`hover:bg-slate-50 dark:hover:bg-slate-800/40 transition ${
+                          isDragged ? 'opacity-40 bg-sky-50/50 dark:bg-sky-950/30' : ''
+                        } ${isDragOver ? 'border-t-2 border-t-sky-500 bg-sky-50/40 dark:bg-sky-950/20' : ''}`}
+                      >
+                        <td className="pl-3 pr-1 py-4 text-slate-400">
+                          {!search && (
+                            <span title="Drag to reorder" className="cursor-grab active:cursor-grabbing inline-flex items-center justify-center hover:text-sky-500">
+                              <GripVertical className="w-4 h-4" />
+                            </span>
+                          )}
+                        </td>
                         <td className="p-4 font-semibold text-slate-900 dark:text-slate-100">{vName}</td>
                         <td className="p-4 font-mono text-slate-600 dark:text-slate-300">
                           {v.organizationNumber || <span className="text-slate-400 italic">-</span>}
@@ -314,20 +404,22 @@ export default function VendorsPage() {
               </tbody>
             </table>
           </div>
+          )}
 
-          {/* Register New Vendor Modal */}
+          {/* Inline Register New Vendor Form */}
           {createModalOpen && (
-            <div className="fixed inset-0 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4 z-50">
-              <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 w-full max-w-md space-y-4 shadow-2xl">
-                <div className="flex justify-between items-center">
-                  <h3 className="text-base font-bold text-slate-900 dark:text-white">Register New Vendor</h3>
-                  <button
-                    onClick={() => setCreateModalOpen(false)}
-                    className="text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"
-                  >
-                    <X className="w-5 h-5" />
-                  </button>
-                </div>
+            <div className="glass-card rounded-2xl p-6 max-w-2xl space-y-4 shadow-sm">
+              <div className="flex justify-between items-center pb-3 border-b border-slate-200 dark:border-slate-800">
+                <h3 className="text-base font-bold text-slate-900 dark:text-white">Register New Vendor</h3>
+                <button
+                  type="button"
+                  onClick={() => setCreateModalOpen(false)}
+                  className="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition cursor-pointer flex items-center space-x-1.5"
+                >
+                  <X className="w-3.5 h-3.5" />
+                  <span>Back to Vendors</span>
+                </button>
+              </div>
 
                 {error && (
                   <div className="p-3 bg-red-500/10 border border-red-500/30 text-red-500 text-xs rounded-xl">
@@ -391,36 +483,45 @@ export default function VendorsPage() {
                     </div>
                   </div>
 
-                  <button
-                    type="submit"
-                    disabled={saving}
-                    className="w-full py-2.5 bg-sky-500 hover:bg-sky-600 active:bg-sky-700 text-white font-semibold text-xs rounded-xl shadow-sm shadow-sky-500/20 mt-3 transition cursor-pointer disabled:opacity-50"
-                  >
-                    {saving ? 'Registering...' : 'Register Vendor'}
-                  </button>
+                  <div className="flex justify-end gap-2 pt-2">
+                    <button
+                      type="button"
+                      onClick={() => setCreateModalOpen(false)}
+                      className="px-4 py-2.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold text-xs rounded-xl transition cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={saving}
+                      className="px-6 py-2.5 bg-sky-500 hover:bg-sky-600 active:bg-sky-700 text-white font-semibold text-xs rounded-xl shadow-sm shadow-sky-500/20 transition cursor-pointer disabled:opacity-50"
+                    >
+                      {saving ? 'Registering...' : 'Register Vendor'}
+                    </button>
+                  </div>
                 </form>
-              </div>
             </div>
           )}
 
-          {/* Edit Vendor Modal */}
+          {/* Inline Edit Vendor Form */}
           {editModalOpen && editingVendor && (
-            <div className="fixed inset-0 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4 z-50">
-              <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 w-full max-w-md space-y-4 shadow-2xl">
-                <div className="flex justify-between items-center">
-                  <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                    Edit Vendor ({editingVendor.vendorId})
-                  </h3>
-                  <button
-                    onClick={() => {
-                      setEditModalOpen(false);
-                      setEditingVendor(null);
-                    }}
-                    className="text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"
-                  >
-                    <X className="w-5 h-5" />
-                  </button>
-                </div>
+            <div className="glass-card rounded-2xl p-6 max-w-2xl space-y-4 shadow-sm">
+              <div className="flex justify-between items-center pb-3 border-b border-slate-200 dark:border-slate-800">
+                <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                  Edit Vendor ({editingVendor.vendorId})
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditModalOpen(false);
+                    setEditingVendor(null);
+                  }}
+                  className="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition cursor-pointer flex items-center space-x-1.5"
+                >
+                  <X className="w-3.5 h-3.5" />
+                  <span>Back to Vendors</span>
+                </button>
+              </div>
 
                 {error && (
                   <div className="p-3 bg-red-500/10 border border-red-500/30 text-red-500 text-xs rounded-xl">
@@ -484,15 +585,26 @@ export default function VendorsPage() {
                     </div>
                   </div>
 
-                  <button
-                    type="submit"
-                    disabled={saving}
-                    className="w-full py-2.5 bg-sky-500 hover:bg-sky-600 active:bg-sky-700 text-white font-semibold text-xs rounded-xl shadow-sm shadow-sky-500/20 mt-3 transition cursor-pointer disabled:opacity-50"
-                  >
-                    {saving ? 'Updating...' : 'Update Vendor'}
-                  </button>
+                  <div className="flex justify-end gap-2 pt-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditModalOpen(false);
+                        setEditingVendor(null);
+                      }}
+                      className="px-4 py-2.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold text-xs rounded-xl transition cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={saving}
+                      className="px-6 py-2.5 bg-sky-500 hover:bg-sky-600 active:bg-sky-700 text-white font-semibold text-xs rounded-xl shadow-sm shadow-sky-500/20 transition cursor-pointer disabled:opacity-50"
+                    >
+                      {saving ? 'Updating...' : 'Update Vendor'}
+                    </button>
+                  </div>
                 </form>
-              </div>
             </div>
           )}
         </main>

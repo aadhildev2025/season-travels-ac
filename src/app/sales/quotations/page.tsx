@@ -79,6 +79,16 @@ function QuotationsContent() {
     setCustomerViewMode(false);
   }, [selectedQuote?._id]);
   const [selectedQuoteIds, setSelectedQuoteIds] = useState<string[]>([]);
+
+  useEffect(() => {
+    const onNavReset = (e: any) => {
+      if (!e?.detail || e.detail === '/sales/quotations') {
+        setSelectedQuote(null);
+      }
+    };
+    window.addEventListener('sidebar-nav-reset', onNavReset);
+    return () => window.removeEventListener('sidebar-nav-reset', onNavReset);
+  }, []);
   const [bulkBusy, setBulkBusy] = useState(false);
   const [topNotification, setTopNotification] = useState<string | null>(null);
   const [invoiceNumInput, setInvoiceNumInput] = useState('');
