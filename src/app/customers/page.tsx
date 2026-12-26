@@ -635,16 +635,17 @@ export default function CustomersPage() {
                   <th className="p-4">Email</th>
                   <th className="p-4">Phone</th>
                   <th className="p-4 text-right">Receivables ({baseCurrency})</th>
+                  <th className="p-4 text-center">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200/60 dark:divide-slate-800/50">
                 {loading ? (
                   <tr>
-                    <td colSpan={5} className="p-8 text-center text-slate-400">Loading customers...</td>
+                    <td colSpan={6} className="p-8 text-center text-slate-400">Loading customers...</td>
                   </tr>
                 ) : customers.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="p-8 text-center text-slate-400 italic">No customers found.</td>
+                    <td colSpan={6} className="p-8 text-center text-slate-400 italic">No customers found.</td>
                   </tr>
                 ) : (
                   customers.map((c) => (
@@ -679,6 +680,20 @@ export default function CustomersPage() {
                         <span className={(c.receivablesBCY || 0) > 0 ? 'text-amber-600 dark:text-amber-400 font-bold' : 'text-slate-500 dark:text-slate-400'}>
                           {baseCurrency} {(c.receivablesBCY || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                         </span>
+                      </td>
+                      <td className="p-4 text-center" onClick={(e) => e.stopPropagation()}>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleDeleteCustomer(c);
+                          }}
+                          disabled={deleting}
+                          title="Delete Customer"
+                          className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg transition cursor-pointer disabled:opacity-50"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
                       </td>
                     </tr>
                   ))

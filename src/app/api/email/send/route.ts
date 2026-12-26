@@ -1,7 +1,7 @@
 import { NextRequest } from 'next/server';
 import { verifyApiAuth, jsonError, jsonSuccess } from '@/lib/auth';
 import { recordAuditLog } from '@/lib/audit';
-import { sendEmail } from '@/lib/email';
+import { sendEmail, getLogoCidAttachment } from '@/lib/email';
 
 export async function POST(req: NextRequest) {
   try {
@@ -9,31 +9,32 @@ export async function POST(req: NextRequest) {
     if (!auth) return jsonError('Unauthorized', 401);
 
     const body = await req.json();
-    const { companyId, toEmail, subject, htmlContent, attachmentName, attachmentBase64 } = body;
+    const { companyId, toEmail, subject, htmlContent, attachmentName, attachmentBase64, includeFooterLogo } = body;
 
     if (!toEmail || !subject || !htmlContent) {
       return jsonError('toEmail, subject, and htmlContent are required.', 400);
     }
 
-    const attachments =
-      attachmentName && attachmentBase64
-        ? [
-            {
-              filename: attachmentName,
-              content: Buffer.from(
-                String(attachmentBase64).replace(/^data:[^;]+;base64,/, ''),
-                'base64'
-              ),
-              contentType: 'application/pdf',
-            },
-          ]
-        : undefined;
+    const attachments: any[] = [];
+    if (attachmentName && attachmentBase64) {
+      attachments.push({
+        filename: attachmentName,
+        content: Buffer.from(
+          String(attachmentBase64).replace(/^data:[^;]+;base64,/, ''),
+          'base64'
+        ),
+        contentType: 'application/pdf',
+      });
+    }
+    if (includeFooterLogo || String(htmlContent).includes('cid:seasontravels_logo')) {
+      attachments.push(getLogoCidAttachment());
+    }
 
     const sendRes = await sendEmail({
       to: String(toEmail).trim(),
       subject: String(subject).trim(),
       html: String(htmlContent),
-      attachments,
+      attachments: attachments.length > 0 ? attachments : undefined,
     });
 
     if (!sendRes.success) {

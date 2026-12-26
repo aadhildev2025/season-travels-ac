@@ -102,6 +102,9 @@ export async function GET(req: NextRequest) {
     if (search) {
       query.$or = [
         { invoiceNumber: { $regex: search, $options: 'i' } },
+        { pnr: { $regex: search, $options: 'i' } },
+        { referenceNumber: { $regex: search, $options: 'i' } },
+        { bookingReference: { $regex: search, $options: 'i' } },
         { customerId: { $regex: search, $options: 'i' } },
         { customerName: { $regex: search, $options: 'i' } },
         { paymentStatus: { $regex: search, $options: 'i' } },

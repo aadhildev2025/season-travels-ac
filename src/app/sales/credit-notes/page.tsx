@@ -1074,10 +1074,15 @@ export default function CreditNotesPage() {
                       <div
                         key={cn._id}
                         onClick={() => setSelectedNote(cn)}
-                        className={`p-3.5 transition cursor-pointer border-l-4 ${
+                        style={{
+                          borderLeftWidth: '4px',
+                          borderLeftStyle: 'solid',
+                          borderLeftColor: isActive ? '#0284c7' : 'transparent',
+                        }}
+                        className={`p-3.5 transition cursor-pointer ${
                           isActive
-                            ? 'bg-sky-50/80 dark:bg-sky-950/40 border-l-sky-500'
-                            : 'hover:bg-slate-50 dark:hover:bg-slate-800/40 border-l-transparent'
+                            ? 'bg-sky-100/90 dark:bg-sky-900/50 ring-1 ring-inset ring-sky-300 dark:ring-sky-700 shadow-sm'
+                            : 'hover:bg-slate-50 dark:hover:bg-slate-800/40'
                         }`}
                       >
                         <div className="flex justify-between items-start mb-1">

@@ -1103,18 +1103,22 @@ function QuotationFormContent() {
                 />
               </div>
 
-              {/* 4. Booking Reference / PNR */}
+              {/* 4. Payment Currency */}
               <div>
                 <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-0.5">
-                  Booking Reference / PNR
+                  Payment Currency *
                 </label>
-                <input
-                  type="text"
-                  value={referenceNumber}
-                  onChange={(e) => setReferenceNumber(e.target.value.toUpperCase())}
-                  placeholder="e.g. YMFMSY, XZHFM5, PNR..."
-                  className="w-full max-w-xs bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg py-1.5 px-3 text-xs text-slate-900 dark:text-slate-100 uppercase font-mono font-bold focus:outline-none focus:border-sky-500"
-                />
+                <select
+                  value={currency}
+                  onChange={(e) => setCurrency(e.target.value)}
+                  className="w-full max-w-xs bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg py-1.5 px-3 text-xs font-bold font-mono text-sky-600 dark:text-sky-400 focus:outline-none focus:border-sky-500 cursor-pointer"
+                >
+                  {PAYMENT_CURRENCIES.map((curr) => (
+                    <option key={curr} value={curr} className="bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 font-mono font-medium">
+                      {curr}
+                    </option>
+                  ))}
+                </select>
               </div>
 
               {/* 5 & 6. Quote/Invoice Date + Expiry/Due Date on one row */}
@@ -1213,23 +1217,19 @@ function QuotationFormContent() {
                 </select>
               </div>
 
-              {/* 8. Payment Currency & Status (Up) */}
+              {/* 8. Booking Reference / PNR & Status (Up) */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-2xl">
                 <div>
                   <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-0.5">
-                    Payment Currency *
+                    Booking Reference / PNR
                   </label>
-                  <select
-                    value={currency}
-                    onChange={(e) => setCurrency(e.target.value)}
-                    className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg py-1.5 px-3 text-xs font-bold font-mono text-sky-600 dark:text-sky-400 focus:outline-none focus:border-sky-500 cursor-pointer"
-                  >
-                    {PAYMENT_CURRENCIES.map((curr) => (
-                      <option key={curr} value={curr} className="bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 font-mono font-medium">
-                        {curr}
-                      </option>
-                    ))}
-                  </select>
+                  <input
+                    type="text"
+                    value={referenceNumber}
+                    onChange={(e) => setReferenceNumber(e.target.value.toUpperCase())}
+                    placeholder="e.g. YMFMSY, XZHFM5, PNR..."
+                    className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg py-1.5 px-3 text-xs text-slate-900 dark:text-slate-100 uppercase font-mono font-bold focus:outline-none focus:border-sky-500"
+                  />
                 </div>
 
                 {isInvoiceMode && (

@@ -25,6 +25,7 @@ import {
   Plane,
   DollarSign,
   Sparkles,
+  GripVertical,
 } from 'lucide-react';
 
 function ItemsContent() {
@@ -41,6 +42,8 @@ function ItemsContent() {
   const [items, setItems] = useState<IItem[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [search, setSearch] = useState('');
+  const [draggedItemId, setDraggedItemId] = useState<string | null>(null);
+  const [dragOverItemId, setDragOverItemId] = useState<string | null>(null);
 
   // Modal State
   const [modalOpen, setModalOpen] = useState(false);
@@ -74,6 +77,51 @@ function ItemsContent() {
     );
   }, [airlineSearch]);
 
+  const getOrderStorageKey = () => `season_travels_item_order_${selectedCompany?._id || 'all'}`;
+
+  const applySavedOrder = (list: IItem[]) => {
+    try {
+      const raw = localStorage.getItem(getOrderStorageKey());
+      if (!raw) return list;
+      const savedIds: string[] = JSON.parse(raw);
+      if (!Array.isArray(savedIds) || savedIds.length === 0) return list;
+      const orderMap = new Map(savedIds.map((id, idx) => [id, idx]));
+      return [...list].sort((a, b) => {
+        const idA = a._id || '';
+        const idB = b._id || '';
+        const idxA = idA && orderMap.has(idA) ? orderMap.get(idA)! : Number.MAX_SAFE_INTEGER;
+        const idxB = idB && orderMap.has(idB) ? orderMap.get(idB)! : Number.MAX_SAFE_INTEGER;
+        return idxA - idxB;
+      });
+    } catch {
+      return list;
+    }
+  };
+
+  const handleDropItem = (targetId: string) => {
+    if (!draggedItemId || draggedItemId === targetId) {
+      setDraggedItemId(null);
+      setDragOverItemId(null);
+      return;
+    }
+    setItems((prev) => {
+      const fromIdx = prev.findIndex((i) => i._id === draggedItemId);
+      const toIdx = prev.findIndex((i) => i._id === targetId);
+      if (fromIdx === -1 || toIdx === -1) return prev;
+      const next = [...prev];
+      const [moved] = next.splice(fromIdx, 1);
+      next.splice(toIdx, 0, moved);
+      try {
+        localStorage.setItem(getOrderStorageKey(), JSON.stringify(next.map((i) => i._id).filter(Boolean)));
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+    setDraggedItemId(null);
+    setDragOverItemId(null);
+  };
+
   const loadItems = async () => {
     const url = getItemsUrl();
     if (!hasCachedApiData(url)) {
@@ -81,7 +129,7 @@ function ItemsContent() {
     }
     const res = await fetchApi<IItem[]>(url);
     if (res.success && Array.isArray(res.data)) {
-      setItems(res.data);
+      setItems(applySavedOrder(res.data));
     } else {
       setItems([]);
     }
@@ -93,7 +141,7 @@ function ItemsContent() {
     const query = selectedCompany?._id ? `?companyId=${selectedCompany._id}` : '';
     const cached = getCachedData(`/api/items${query}`);
     if (Array.isArray(cached) && cached.length > 0) {
-      setItems(cached);
+      setItems(applySavedOrder(cached));
       setLoading(false);
     }
     loadItems();
@@ -357,6 +405,7 @@ function ItemsContent() {
               <table className="w-full text-left text-xs text-slate-700 dark:text-slate-300">
                 <thead className="bg-slate-100/80 dark:bg-slate-950/80 text-slate-600 dark:text-slate-400 uppercase text-[10px] tracking-wider border-b border-slate-200 dark:border-slate-800">
                   <tr>
+                    <th className="p-4 w-8"></th>
                     <th className="p-4">Item Name</th>
                     <th className="p-4">Detected Airline</th>
                     <th className="p-4">Price</th>
@@ -368,9 +417,40 @@ function ItemsContent() {
                   {filteredItems.map((item) => {
                     const itemAirline = detectAirlineFromItemName(item.name) || (item.airlineCode ? findAirlineByIata(item.airlineCode) : null);
                     const displayLogo = item.imageUrl || (itemAirline ? itemAirline.logoUrl : '');
+                    const itemId = item._id || '';
+                    const isDragged = Boolean(itemId) && draggedItemId === itemId;
+                    const isDragOver = Boolean(itemId) && dragOverItemId === itemId && draggedItemId !== itemId;
 
                     return (
-                      <tr key={item._id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition">
+                      <tr
+                        key={item._id}
+                        draggable={!search && Boolean(itemId)}
+                        onDragStart={() => itemId && setDraggedItemId(itemId)}
+                        onDragOver={(e) => {
+                          if (search || !itemId) return;
+                          e.preventDefault();
+                          if (dragOverItemId !== itemId) setDragOverItemId(itemId);
+                        }}
+                        onDrop={(e) => {
+                          if (search || !itemId) return;
+                          e.preventDefault();
+                          handleDropItem(itemId);
+                        }}
+                        onDragEnd={() => {
+                          setDraggedItemId(null);
+                          setDragOverItemId(null);
+                        }}
+                        className={`hover:bg-slate-50 dark:hover:bg-slate-800/40 transition ${
+                          isDragged ? 'opacity-40 bg-sky-50/50 dark:bg-sky-950/30' : ''
+                        } ${isDragOver ? 'border-t-2 border-t-sky-500 bg-sky-50/40 dark:bg-sky-950/20' : ''}`}
+                      >
+                        <td className="pl-3 pr-1 py-4 text-slate-400">
+                          {!search && (
+                            <span title="Drag to reorder" className="cursor-grab active:cursor-grabbing inline-flex items-center justify-center hover:text-sky-500">
+                              <GripVertical className="w-4 h-4" />
+                            </span>
+                          )}
+                        </td>
                         <td className="p-4">
                           <div className="flex items-center space-x-3">
                             <div className="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center overflow-hidden shrink-0 p-1">

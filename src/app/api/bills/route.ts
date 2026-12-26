@@ -36,6 +36,33 @@ export async function GET(req: NextRequest) {
 
     const bills = await Bill.find(query).sort({ createdAt: -1 }).lean();
 
+    // Hydrate vendor payments onto bills so PDF & preview Notes show payment method
+    const billIdsForPay = bills.map((b: any) => String(b._id)).filter(Boolean);
+    if (billIdsForPay.length > 0) {
+      const { Payment } = await import('@/models');
+      const vPayments = await Payment.find({
+        entityType: 'VENDOR',
+        invoiceId: { $in: billIdsForPay },
+      })
+        .select('invoiceId amount paymentDate paymentMethod referenceNumber')
+        .sort({ paymentDate: 1, createdAt: 1 })
+        .lean();
+      const payByBill = new Map<string, any[]>();
+      vPayments.forEach((p: any) => {
+        const k = String(p.invoiceId || '');
+        if (!k) return;
+        const list = payByBill.get(k) || [];
+        list.push(p);
+        payByBill.set(k, list);
+      });
+      bills.forEach((b: any) => {
+        const list = payByBill.get(String(b._id));
+        if (list && list.length > 0) {
+          b.payments = list;
+        }
+      });
+    }
+
     // Hydrate bills from their linked Invoice & Item catalog (for logos, date, passenger name, baggage details)
     const orderNumsToFetch = Array.from(
       new Set(

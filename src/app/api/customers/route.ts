@@ -130,13 +130,13 @@ export async function POST(req: NextRequest) {
 
     await connectToDatabase();
 
-    // Generate collision-free customerId based on highest existing number
-    const prefix = `CUST-${companyId.slice(-3).toUpperCase()}-`;
-    const existingCusts = await Customer.find({ companyId }, { customerId: 1 }).lean();
+    // Generate collision-free customerId starting at CUSID-0001
+    const prefix = 'CUSID-';
+    const existingCusts = await Customer.find({ companyId, customerId: { $regex: '^CUSID-\\d+$' } }, { customerId: 1 }).lean();
     let maxNum = 0;
     existingCusts.forEach((c) => {
       if (c.customerId) {
-        const match = c.customerId.match(/(\d+)$/);
+        const match = c.customerId.match(/^CUSID-(\d+)$/);
         if (match) {
           const num = parseInt(match[1], 10);
           if (!isNaN(num) && num > maxNum) {
@@ -146,7 +146,7 @@ export async function POST(req: NextRequest) {
       }
     });
 
-    let nextSeq = Math.max(maxNum + 1, existingCusts.length + 1, 1);
+    let nextSeq = Math.max(maxNum + 1, 1);
     let customerId = `${prefix}${String(nextSeq).padStart(4, '0')}`;
     while (await Customer.exists({ companyId, customerId })) {
       nextSeq++;

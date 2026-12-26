@@ -309,10 +309,11 @@ function BillsContent() {
     if (!hasCachedApiData(billsUrl)) {
       setLoading(true);
     }
-    const [billsRes, vendorsRes, invRes] = await Promise.all([
+    const [billsRes, vendorsRes, invRes, payRes] = await Promise.all([
       fetchApi<IBill[]>(billsUrl),
       fetchApi<{ vendors: IVendor[] } | IVendor[]>(`/api/vendors?companyId=${compId}`),
       fetchApi<any[]>(`/api/invoices?companyId=${compId}`),
+      fetchApi<any[]>(`/api/payments?companyId=${compId}`),
     ]);
 
     const invList = invRes.success && Array.isArray(invRes.data) ? invRes.data : [];
@@ -323,13 +324,28 @@ function BillsContent() {
       if (inv.invoiceNumber) invByNum.set(String(inv.invoiceNumber).toUpperCase(), inv);
     });
 
+    const payList = payRes.success && Array.isArray(payRes.data) ? payRes.data : [];
+    const payByBillId = new Map<string, any[]>();
+    payList.forEach((p: any) => {
+      if (p.entityType === 'VENDOR' && p.invoiceId) {
+        const k = String(p.invoiceId);
+        const arr = payByBillId.get(k) || [];
+        arr.push(p);
+        payByBillId.set(k, arr);
+      }
+    });
+
     if (billsRes.success && Array.isArray(billsRes.data)) {
       const enrichedBills = billsRes.data.map((b: any) => {
-        if (b.bookingReference) return b;
+        const matchedPays = payByBillId.get(String(b._id));
+        const withPays = matchedPays && matchedPays.length > 0 && !(Array.isArray(b.payments) && b.payments.length > 0)
+          ? { ...b, payments: matchedPays }
+          : b;
+        if (withPays.bookingReference) return withPays;
         const linked =
-          (b.invoiceId && invById.get(String(b.invoiceId))) ||
-          (b.orderNumber && invByNum.get(String(b.orderNumber).toUpperCase()));
-        return linked?.bookingReference ? { ...b, bookingReference: linked.bookingReference } : b;
+          (withPays.invoiceId && invById.get(String(withPays.invoiceId))) ||
+          (withPays.orderNumber && invByNum.get(String(withPays.orderNumber).toUpperCase()));
+        return linked?.bookingReference ? { ...withPays, bookingReference: linked.bookingReference } : withPays;
       });
       setBills(enrichedBills);
     }
@@ -502,7 +518,8 @@ function BillsContent() {
           companyId: bill.companyId || selectedCompany?._id,
           toEmail: toEmail.trim(),
           subject: `Vendor Bill ${bill.billNumber} - ${selectedCompany?.name || 'Season Travels'}`,
-          htmlContent: `<p>Dear ${bill.vendorName || 'Vendor'},</p><p>Please find attached vendor bill <strong>${bill.billNumber}</strong> (${bill.currency}${Number(bill.totalAmount || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}).</p><p>Regards,<br/>${selectedCompany?.name || 'Season Travels'}</p>`,
+          htmlContent: `<div style="font-family: Arial, Helvetica, sans-serif; color: #0f172a;"><p>Dear ${bill.vendorName || 'Vendor'},</p><p>Please find attached vendor bill <strong>${bill.billNumber}</strong> (${bill.currency}${Number(bill.totalAmount || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}).</p><p>Regards,<br/>${selectedCompany?.name || 'Season Travels'}</p><div style="margin-top: 20px;"><img src="cid:seasontravels_logo" alt="SEASON TRAVELS" style="height: 32px; width: auto; display: block;" /></div></div>`,
+          includeFooterLogo: true,
           attachmentName: `${bill.billNumber || 'Bill'}.pdf`,
           attachmentBase64: base64,
         }),
@@ -748,10 +765,15 @@ function BillsContent() {
                         <div
                           key={b._id}
                           onClick={() => setViewBill(b)}
-                          className={`p-3.5 transition cursor-pointer border-l-4 ${
+                          style={{
+                            borderLeftWidth: '4px',
+                            borderLeftStyle: 'solid',
+                            borderLeftColor: isActive ? '#0284c7' : 'transparent',
+                          }}
+                          className={`p-3.5 transition cursor-pointer ${
                             isActive
-                              ? 'bg-sky-50/80 dark:bg-sky-950/40 border-l-sky-500 shadow-2xs'
-                              : 'hover:bg-slate-50 dark:hover:bg-slate-800/40 border-l-transparent'
+                              ? 'bg-sky-100/90 dark:bg-sky-900/50 ring-1 ring-inset ring-sky-300 dark:ring-sky-700 shadow-sm'
+                              : 'hover:bg-slate-50 dark:hover:bg-slate-800/40'
                           }`}
                         >
                           <div className="flex justify-between items-start mb-1">
@@ -1062,10 +1084,17 @@ function BillsContent() {
                       </div>
                     </div>
 
-                    {viewBill.notes && (
-                      <div className="pt-4 border-t border-slate-200 text-xs text-slate-500">
-                        <span className="font-semibold text-slate-700">Notes: </span>
-                        {viewBill.notes}
+                    {(viewBill.notes || (Array.isArray((viewBill as any).payments) && (viewBill as any).payments.length > 0)) && (
+                      <div className="pt-4 border-t border-slate-200 text-xs text-slate-500 space-y-1">
+                        <div className="font-semibold text-slate-700">Notes:</div>
+                        {Array.isArray((viewBill as any).payments) && (viewBill as any).payments.map((p: any, i: number) => (
+                          <div key={i}>
+                            {p.paymentDate || viewBill.billDate || '-'} - Paid {viewBill.currency} {Number(p.amount || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}{p.paymentMethod ? ` [${String(p.paymentMethod).replace(/_/g, ' ')}]` : ''}
+                          </div>
+                        ))}
+                        {viewBill.notes && (
+                          <div className="whitespace-pre-line">{viewBill.notes}</div>
+                        )}
                       </div>
                     )}
                   </div>

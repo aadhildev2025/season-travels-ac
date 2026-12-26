@@ -134,21 +134,8 @@ export function Sidebar() {
         { label: 'Bills', href: '/purchases/bills' },
       ],
     },
-    {
-      label: 'Item',
-      icon: Package,
-      items: [
-        { label: 'All Items', href: '/items' },
-      ],
-    },
-    {
-      label: 'Customers',
-      icon: Users,
-      items: [
-        { label: 'Customer Directory', href: '/customers' },
-        { label: 'Account Statements', href: '/customers/statement' },
-      ],
-    },
+    { label: 'Item', icon: Package, href: '/items' },
+    { label: 'Customers', icon: Users, href: '/customers' },
     {
       label: 'Accounting',
       icon: Calculator,

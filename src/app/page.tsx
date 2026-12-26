@@ -425,10 +425,10 @@ export default function DashboardPage() {
             </div>
 
             <div className="p-4 bg-white dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 rounded-2xl flex items-center space-x-3 shadow-sm">
-              <Building className="w-8 h-8 text-purple-600 dark:text-purple-400 p-1.5 bg-purple-50 dark:bg-purple-500/10 rounded-xl" />
+              <FileText className="w-8 h-8 text-purple-600 dark:text-purple-400 p-1.5 bg-purple-50 dark:bg-purple-500/10 rounded-xl" />
               <div>
-                <div className="text-lg font-bold text-slate-900 dark:text-slate-100">{metrics?.vendorsCount || 0}</div>
-                <div className="text-xs text-slate-500 dark:text-slate-400">Registered Vendors</div>
+                <div className="text-lg font-bold text-slate-900 dark:text-slate-100">{metrics?.todayQuotationsCount || 0}</div>
+                <div className="text-xs text-slate-500 dark:text-slate-400">Today Quotations</div>
               </div>
             </div>
           </div>

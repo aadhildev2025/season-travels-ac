@@ -2,11 +2,11 @@
 
 import React, { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useApp } from '@/context/AppContext';
 import { CountryFlag } from '@/components/ui/CountryFlag';
 import { Calendar, Search, LogOut, Sun, Moon, ChevronDown, Check, UserCog } from 'lucide-react';
-import { fetchApi, prefetchApi, withBasePath } from '@/lib/client-api';
+import { fetchApi, getCachedData, prefetchApi, withBasePath } from '@/lib/client-api';
 
 export function Header() {
   const {
@@ -25,6 +25,7 @@ export function Header() {
   } = useApp();
 
   const pathname = usePathname();
+  const router = useRouter();
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState<any[] | null>(null);
   const [isSearching, setIsSearching] = useState(false);
@@ -44,6 +45,8 @@ export function Header() {
   const [fyDropdownOpen, setFyDropdownOpen] = useState(false);
   const companyRef = useRef<HTMLDivElement>(null);
   const fyRef = useRef<HTMLDivElement>(null);
+  const searchRef = useRef<HTMLDivElement>(null);
+  const searchSeqRef = useRef(0);
 
   // Close dropdowns on outside click
   useEffect(() => {
@@ -53,6 +56,9 @@ export function Header() {
       }
       if (fyRef.current && !fyRef.current.contains(event.target as Node)) {
         setFyDropdownOpen(false);
+      }
+      if (searchRef.current && !searchRef.current.contains(event.target as Node)) {
+        setSearchResults(null);
       }
     }
     document.addEventListener('mousedown', handleClickOutside);
@@ -86,47 +92,138 @@ export function Header() {
     setFyDropdownOpen(false);
   };
 
-  const handleSearch = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!searchQuery.trim() || !selectedCompany?._id) return;
+  useEffect(() => {
+    if (!selectedCompany?._id) return;
+    const compId = selectedCompany._id;
+    prefetchApi(`/api/invoices?companyId=${compId}`);
+    prefetchApi(`/api/quotations?companyId=${compId}`);
+    prefetchApi(`/api/customers?companyId=${compId}&search=`);
+  }, [selectedCompany?._id]);
+
+  const mapSearchItems = (
+    invList: any[],
+    tkList: any[],
+    qtList: any[],
+    custList: any[]
+  ) => [
+    ...invList.map((i: any) => ({
+      type: 'Invoice',
+      label: `${i.invoiceNumber || ''}${i.customerName ? ` • ${i.customerName}` : ''}`,
+      sub: `${i.pnr || i.referenceNumber ? `PNR: ${i.pnr || i.referenceNumber} | ` : ''}${i.customerId ? `ID: ${i.customerId} | ` : ''}${i.currency || ''} ${Number(i.totalAmount || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}`,
+      url: `/sales/invoices?invoice=${encodeURIComponent(i._id || i.invoiceNumber)}`,
+    })),
+    ...tkList.map((t: any) => ({
+      type: 'Ticket',
+      label: t.ticketNumber || t.pnr || 'Ticket',
+      sub: `PNR: ${t.pnr || '-'} | ${t.passengerName || '-'}`,
+      url: '/ticketing/tickets',
+    })),
+    ...qtList.map((qt: any) => ({
+      type: 'Quotation',
+      label: `${qt.quotationNumber || ''}${qt.customerName ? ` • ${qt.customerName}` : ''}`,
+      sub: `${qt.referenceNumber ? `PNR: ${qt.referenceNumber} | ` : ''}${qt.customerEmail || qt.customerId || ''}`,
+      url: '/sales/quotations',
+    })),
+    ...custList.map((c: any) => ({
+      type: 'Customer',
+      label: c.displayName || c.fullName,
+      sub: `${c.customerId ? `${c.customerId} | ` : ''}${c.email || c.mobile || ''}`,
+      url: '/customers',
+    })),
+  ];
+
+  const searchFromCache = (qLower: string, compId: string) => {
+    const cachedInv = getCachedData(`/api/invoices?companyId=${compId}`);
+    const cachedQt = getCachedData(`/api/quotations?companyId=${compId}`);
+    const cachedCust = getCachedData(`/api/customers?companyId=${compId}&search=`) || getCachedData(`/api/customers?companyId=${compId}`);
+    if (!cachedInv && !cachedQt && !cachedCust) return null;
+
+    const invMatches = (Array.isArray(cachedInv) ? cachedInv : []).filter((i: any) =>
+      [i.invoiceNumber, i.pnr, i.referenceNumber, i.bookingReference, i.customerName, i.customerId]
+        .some((v) => v && String(v).toLowerCase().includes(qLower))
+    ).slice(0, 8);
+
+    const qtMatches = (Array.isArray(cachedQt) ? cachedQt : []).filter((qt: any) =>
+      [qt.quotationNumber, qt.referenceNumber, qt.customerName, qt.customerId, qt.customerEmail]
+        .some((v) => v && String(v).toLowerCase().includes(qLower))
+    ).slice(0, 6);
+
+    const custArr = Array.isArray(cachedCust) ? cachedCust : (cachedCust?.customers || []);
+    const custMatches = custArr.filter((c: any) =>
+      [c.displayName, c.fullName, c.customerId, c.email, c.mobile]
+        .some((v) => v && String(v).toLowerCase().includes(qLower))
+    ).slice(0, 6);
+
+    return mapSearchItems(invMatches, [], qtMatches, custMatches);
+  };
+
+  const executeSearch = async (rawQuery: string) => {
+    const q = rawQuery.trim();
+    if (!q || !selectedCompany?._id) {
+      setSearchResults(null);
+      return;
+    }
+
+    const compId = selectedCompany._id;
+    const seq = ++searchSeqRef.current;
+
+    // 0ms instant search from in-memory cache
+    const cachedResults = searchFromCache(q.toLowerCase(), compId);
+    if (cachedResults) {
+      setSearchResults(cachedResults);
+      if (cachedResults.length > 0) {
+        setIsSearching(false);
+        return;
+      }
+    }
 
     setIsSearching(true);
-    const [invRes, tkRes, qtRes, custRes] = await Promise.all([
-      fetchApi(`/api/invoices?companyId=${selectedCompany._id}&search=${encodeURIComponent(searchQuery)}`),
-      fetchApi(`/api/tickets?companyId=${selectedCompany._id}&search=${encodeURIComponent(searchQuery)}`),
-      fetchApi(`/api/quotations?companyId=${selectedCompany._id}&search=${encodeURIComponent(searchQuery)}`),
-      fetchApi(`/api/customers?companyId=${selectedCompany._id}&search=${encodeURIComponent(searchQuery)}`),
-    ]);
+    try {
+      const [invRes, tkRes, qtRes, custRes] = await Promise.all([
+        fetchApi(`/api/invoices?companyId=${compId}&search=${encodeURIComponent(q)}`),
+        fetchApi(`/api/tickets?companyId=${compId}&search=${encodeURIComponent(q)}`),
+        fetchApi(`/api/quotations?companyId=${compId}&search=${encodeURIComponent(q)}`),
+        fetchApi(`/api/customers?companyId=${compId}&search=${encodeURIComponent(q)}`),
+      ]);
+      if (seq !== searchSeqRef.current) return;
 
-    const results = [
-      ...(invRes.data || []).map((i: any) => ({
-        type: 'Invoice',
-        label: i.invoiceNumber,
-        sub: `Customer: ${i.customerId} | ${i.currency} ${i.totalAmount}`,
-        url: '/sales/invoices',
-      })),
-      ...(tkRes.data || []).map((t: any) => ({
-        type: 'Ticket',
-        label: t.ticketNumber,
-        sub: `PNR: ${t.pnr} | ${t.passengerName}`,
-        url: '/ticketing/tickets',
-      })),
-      ...(qtRes.data || []).map((q: any) => ({
-        type: 'Quotation',
-        label: q.quotationNumber,
-        sub: `${q.customerEmail}`,
-        url: '/sales/quotations',
-      })),
-      ...(custRes.data?.customers || []).map((c: any) => ({
-        type: 'Customer',
-        label: c.fullName,
-        sub: `${c.email} | ${c.mobile}`,
-        url: '/customers',
-      })),
-    ];
+      const results = mapSearchItems(
+        invRes.data || [],
+        tkRes.data || [],
+        qtRes.data || [],
+        custRes.data?.customers || []
+      );
+      setSearchResults(results);
+    } finally {
+      if (seq === searchSeqRef.current) {
+        setIsSearching(false);
+      }
+    }
+  };
 
-    setSearchResults(results);
-    setIsSearching(false);
+  useEffect(() => {
+    const q = searchQuery.trim();
+    if (!q) {
+      setSearchResults(null);
+      return;
+    }
+    if (selectedCompany?._id) {
+      const instant = searchFromCache(q.toLowerCase(), selectedCompany._id);
+      if (instant && instant.length > 0) {
+        setSearchResults(instant);
+        setIsSearching(false);
+        return;
+      }
+    }
+    const timer = setTimeout(() => {
+      executeSearch(q);
+    }, 100);
+    return () => clearTimeout(timer);
+  }, [searchQuery, selectedCompany?._id]);
+
+  const handleSearch = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await executeSearch(searchQuery);
   };
 
   return (
@@ -157,11 +254,11 @@ export function Header() {
         )}
 
         {/* Global Search Bar */}
-        <div className="relative w-full max-w-sm min-w-[160px]">
+        <div ref={searchRef} className="relative w-full max-w-sm min-w-[160px]">
           <form onSubmit={handleSearch} className="relative">
             <input
               type="text"
-              placeholder="Search Tickets, PNR, Invoices, Customers..."
+              placeholder="Search PNR, Invoice ID, Customer..."
               value={searchQuery}
               onChange={(e) => {
                 setSearchQuery(e.target.value);
@@ -173,32 +270,36 @@ export function Header() {
           </form>
 
           {/* Global Search Results Popup */}
-          {searchResults && (
+          {(searchResults || isSearching) && searchQuery.trim().length > 0 && (
             <div className="absolute top-11 left-0 w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-2xl overflow-hidden z-50 max-h-96 overflow-y-auto">
               <div className="p-2 border-b border-slate-200 dark:border-slate-800 text-xs font-semibold text-slate-500 dark:text-slate-400 flex justify-between">
-                <span>Search Results ({searchResults.length})</span>
-                <button onClick={() => setSearchResults(null)} className="hover:text-slate-900 dark:hover:text-white">
+                <span>{isSearching ? 'Searching...' : `Search Results (${searchResults?.length || 0})`}</span>
+                <button type="button" onClick={() => setSearchResults(null)} className="hover:text-slate-900 dark:hover:text-white">
                   Close
                 </button>
               </div>
-              {searchResults.length === 0 ? (
+              {searchResults && searchResults.length === 0 ? (
                 <div className="p-4 text-center text-slate-400 text-sm">No records matching "{searchQuery}"</div>
               ) : (
-                searchResults.map((item, idx) => (
-                  <a
+                (searchResults || []).map((item, idx) => (
+                  <button
                     key={idx}
-                    href={item.url}
-                    onClick={() => setSearchResults(null)}
-                    className="block p-3 hover:bg-slate-50 dark:hover:bg-slate-800/80 border-b border-slate-100 dark:border-slate-800/50 transition"
+                    type="button"
+                    onClick={() => {
+                      setSearchResults(null);
+                      setSearchQuery('');
+                      router.push(item.url);
+                    }}
+                    className="w-full text-left block p-3 hover:bg-slate-50 dark:hover:bg-slate-800/80 border-b border-slate-100 dark:border-slate-800/50 transition cursor-pointer"
                   >
-                    <div className="flex items-center justify-between">
-                      <span className="font-semibold text-sky-600 dark:text-sky-400 text-sm">{item.label}</span>
-                      <span className="text-[10px] font-mono uppercase bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 px-2 py-0.5 rounded font-semibold">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-sky-600 dark:text-sky-400 text-sm truncate">{item.label}</span>
+                      <span className="text-[10px] font-mono uppercase bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 px-2 py-0.5 rounded font-semibold shrink-0">
                         {item.type}
                       </span>
                     </div>
-                    <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{item.sub}</div>
-                  </a>
+                    <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">{item.sub}</div>
+                  </button>
                 ))
               )}
             </div>

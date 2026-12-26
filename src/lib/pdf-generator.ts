@@ -130,17 +130,20 @@ export function formatFlightItems(rawItems: any[]) {
       });
     }
 
+    const isInfantOrChild = /\b(infant|infad|child|chd|inf)\b/i.test(title);
     const hasBaggage = descLines.some((l) => /baggage/i.test(l));
     const hasInclusions = descLines.some((l) => /check\s*in|seat/i.test(l));
 
     const extraLines: string[] = [];
-    if (!hasBaggage && item.baggage && item.baggage.trim()) {
-      let b = item.baggage.trim().replace(/^baggage\s*:?\s*/i, '').replace(/^\*+|\*+$/g, '').trim();
-      extraLines.push(`Baggage ** ${b} **`);
-    }
-    if (!hasInclusions && item.inclusions && item.inclusions.trim()) {
-      let inc = item.inclusions.trim().replace(/^\*+|\*+$/g, '').trim();
-      extraLines.push(`**${inc.toUpperCase()}**`);
+    if (!isInfantOrChild) {
+      if (!hasBaggage && item.baggage && item.baggage.trim()) {
+        let b = item.baggage.trim().replace(/^baggage\s*:?\s*/i, '').replace(/^\*+|\*+$/g, '').trim();
+        extraLines.push(`Baggage ** ${b} **`);
+      }
+      if (!hasInclusions && item.inclusions && item.inclusions.trim()) {
+        let inc = item.inclusions.trim().replace(/^\*+|\*+$/g, '').trim();
+        extraLines.push(`**${inc.toUpperCase()}**`);
+      }
     }
 
     const flightLines: string[] = [];
@@ -1202,12 +1205,14 @@ export async function generateBillPDF(bill: any, company?: any, options?: { down
     billPaymentsList.forEach((p: any) => {
       const pDate = p.paymentDate || bill.billDate || '-';
       const pAmt = Number(p.amount || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-      billPaymentLines.push(`${pDate} - Paid ${currency} ${pAmt} (Bill No: ${bill.billNumber || '-'})`);
+      const pMethod = p.paymentMethod ? ` [${String(p.paymentMethod).replace(/_/g, ' ')}]` : '';
+      billPaymentLines.push(`${pDate} - Paid ${currency} ${pAmt}${pMethod}`);
     });
   } else if (billPaid > 0) {
     const pDate = bill.billDate || '-';
     const pAmt = billPaid.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-    billPaymentLines.push(`${pDate} - Paid ${currency} ${pAmt} (Bill No: ${bill.billNumber || '-'})`);
+    const pMethod = bill.paymentMethod ? ` [${String(bill.paymentMethod).replace(/_/g, ' ')}]` : '';
+    billPaymentLines.push(`${pDate} - Paid ${currency} ${pAmt}${pMethod}`);
   }
 
   if (bill.notes && String(bill.notes).trim()) {

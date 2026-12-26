@@ -76,7 +76,7 @@ export async function GET(req: NextRequest) {
         Ticket.find({ ...baseFilter, status: { $ne: 'CANCELLED' } }).select('vendorCost').lean(),
         Expense.find({ ...baseFilter }).select('amount category expenseDate').lean(),
         Bill.find({ companyId, status: { $ne: 'VOID' } }).select('totalAmount paidAmount billDate vendorName status').lean(),
-        Quotation.find({ ...baseFilter }).select('status').lean(),
+        Quotation.find({ ...baseFilter }).select('status quotationDate').lean(),
         Customer.countDocuments({ companyId }),
         Vendor.countDocuments({ companyId }),
       ]);
@@ -166,6 +166,7 @@ export async function GET(req: NextRequest) {
       const vendorOutstanding = Math.max(0, ticketSalesCost - vendorPayments);
 
       const pendingQuotations = quotations.filter(q => ['DRAFT', 'SENT'].includes(q.status)).length;
+      const todayQuotationsCount = quotations.filter((q: any) => String(q.quotationDate || '').slice(0, 10) === todayStr).length;
       const recentInvoices = invoices.slice(-5).reverse();
       const recentQuotations = quotations.slice(-5).reverse();
       const recentPayments = payments.slice(-5).reverse();
@@ -326,6 +327,7 @@ export async function GET(req: NextRequest) {
         vendorOutstanding,
         ticketsSold: tickets.length,
         pendingQuotations,
+        todayQuotationsCount,
         customersCount,
         vendorsCount,
         refundsCount: refundNotes.length,

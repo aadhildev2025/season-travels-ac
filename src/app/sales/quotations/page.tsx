@@ -309,7 +309,6 @@ function QuotationsContent() {
                 <span>Quotation Management</span>
               </h1>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 flex items-center space-x-1.5 flex-wrap">
-                <span>Air ticket price quotations, PDF downloads, and 1-click conversion to Invoices for</span>
                 <CountryFlag country={selectedCompany?.country} code={selectedCompany?.code} size="sm" />
                 <span className="font-semibold text-slate-700 dark:text-slate-200">{selectedCompany?.name}</span>
               </p>
@@ -448,10 +447,15 @@ function QuotationsContent() {
                       <div
                         key={q._id}
                         onClick={() => setSelectedQuote(q)}
-                        className={`p-3.5 transition cursor-pointer border-l-4 ${
+                        style={{
+                          borderLeftWidth: '4px',
+                          borderLeftStyle: 'solid',
+                          borderLeftColor: isActive ? '#0284c7' : 'transparent',
+                        }}
+                        className={`p-3.5 transition cursor-pointer ${
                           isActive
-                            ? 'bg-sky-50/80 dark:bg-sky-950/40 border-l-sky-500 shadow-2xs'
-                            : 'hover:bg-slate-50 dark:hover:bg-slate-800/40 border-l-transparent'
+                            ? 'bg-sky-100/90 dark:bg-sky-900/50 ring-1 ring-inset ring-sky-300 dark:ring-sky-700 shadow-sm'
+                            : 'hover:bg-slate-50 dark:hover:bg-slate-800/40'
                         }`}
                       >
                         <div className="flex justify-between items-start mb-1">
