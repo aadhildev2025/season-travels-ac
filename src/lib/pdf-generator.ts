@@ -311,7 +311,7 @@ function drawConfiguredFooter(
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(10.5);
     doc.setTextColor(70, 80, 95);
-    doc.text('www.seasontravels.com', 105, 285, { align: 'center' });
+    doc.text('WWW.SEASONTRAVELS.COM', 105, 285, { align: 'center' });
     return;
   }
 
@@ -2070,7 +2070,7 @@ export async function generatePnLStatementPDF(reportData: any, company: any, fy:
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(9);
   doc.setTextColor(71, 85, 105);
-  doc.text('www.seasontravels.com', 105, 282, { align: 'center' });
+  doc.text('WWW.SEASONTRAVELS.COM', 105, 282, { align: 'center' });
 
   return doc;
 }
@@ -2280,7 +2280,7 @@ export async function generateReportPDF(reportType: string, reportData: any, com
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(9);
   doc.setTextColor(71, 85, 105);
-  doc.text('www.seasontravels.com', 105, 282, { align: 'center' });
+  doc.text('WWW.SEASONTRAVELS.COM', 105, 282, { align: 'center' });
 
   return doc;
 }

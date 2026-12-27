@@ -694,7 +694,7 @@ function QuotationsContent() {
                     {/* Quotation No & Total Amount Header */}
                     <div className="text-right space-y-2 shrink-0">
                       <div className="font-mono font-black text-slate-900 text-sm">
-                        QUOTATION NO : {selectedQuote.quotationNumber}
+                        QUOTE : {selectedQuote.quotationNumber}
                       </div>
                       <div>
                         <span className="text-[11px] text-slate-500 block uppercase font-bold tracking-wider">Total Quoted</span>
@@ -813,12 +813,6 @@ function QuotationsContent() {
                                           {it.description}
                                         </div>
                                       )}
-
-                                      {it.baggage && (
-                                        <div className="text-[11px] text-slate-600 font-medium">
-                                          Baggage: <strong>{it.baggage}</strong>
-                                        </div>
-                                      )}
                                     </div>
                                   </div>
                                 </td>
@@ -873,7 +867,7 @@ function QuotationsContent() {
                       <li>Non-refundable air fares for all tickets.</li>
                     </ul>
                     <div className="pt-4 border-t border-slate-200 text-center font-mono font-bold text-slate-600 text-xs">
-                      www.seasontravels.com
+                      WWW.SEASONTRAVELS.COM
                     </div>
                   </div>
                 </div>

@@ -1994,12 +1994,6 @@ export default function InvoicesPage() {
                                               {it.description}
                                             </div>
                                           )}
-
-                                          {it.baggage && (
-                                            <div className="text-[11px] text-slate-600 font-medium">
-                                              Baggage: <strong>{it.baggage}</strong>
-                                            </div>
-                                          )}
                                         </div>
                                       </div>
                                     </td>
@@ -2079,7 +2073,7 @@ export default function InvoicesPage() {
                       <li>Non-refundable air fares for all tickets once issued.</li>
                     </ul>
                     <div className="pt-4 border-t border-slate-200 text-center font-mono font-bold text-slate-600 text-xs">
-                      www.seasontravels.com
+                      WWW.SEASONTRAVELS.COM
                     </div>
                   </div>
                 </div>
