@@ -580,6 +580,7 @@ function BillsContent() {
     if (!confirm(`Are you sure you want to delete bill ${num}?`)) return;
     const res = await fetchApi(`/api/bills?id=${id}`, { method: 'DELETE' });
     if (res.success) {
+      clearApiCache();
       setNotification(`✓ Bill ${num} deleted`);
       setTimeout(() => setNotification(''), 4000);
       setViewBill(null);

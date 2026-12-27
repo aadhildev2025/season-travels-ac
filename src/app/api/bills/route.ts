@@ -362,27 +362,35 @@ export async function DELETE(req: NextRequest) {
     const deleted = await Bill.findByIdAndDelete(id);
     if (!deleted) return jsonError('Bill not found', 404);
 
-    // Revert vendor paid status on linked invoice when its bill is deleted
+    // Remove linked vendor payments when bill is deleted
+    await Payment.deleteMany({
+      companyId: deleted.companyId,
+      entityType: 'VENDOR',
+      invoiceId: deleted._id.toString(),
+    });
+
+    // Revert vendor paid status on linked invoice when its bill is deleted (undo entry)
     if (deleted.orderNumber) {
-      const baseInvNum = String(deleted.orderNumber).replace(/-\d+$/, '');
+      const baseInvNum = String(deleted.orderNumber).replace(/-\d+$/, '').trim();
+      const hyphenInvNum = baseInvNum.replace(/^([A-Z]+)(\d+)$/i, '$1-$2');
+      const noHyphenInvNum = baseInvNum.replace(/-/g, '');
       const linkedInv = await Invoice.findOne({
         companyId: deleted.companyId,
-        invoiceNumber: { $in: [deleted.orderNumber, baseInvNum] },
+        invoiceNumber: { $in: [deleted.orderNumber, baseInvNum, hyphenInvNum, noHyphenInvNum] },
       });
       if (linkedInv) {
         const existingItems: any[] = Array.isArray((linkedInv as any).vendorCostItems)
           ? (linkedInv as any).vendorCostItems
           : [];
         const deletedItemNames = new Set(
-          (Array.isArray(deleted.items) ? deleted.items : []).map((it: any) =>
-            String(it.itemName || '').trim().toUpperCase()
-          )
+          (Array.isArray(deleted.items) ? deleted.items : [])
+            .map((it: any) => String(it.itemName || '').trim().toUpperCase())
+            .filter((n) => n && !n.startsWith('VENDOR / TICKET COST'))
         );
         const remainingVendorItems = existingItems.filter((vi: any) => {
           const sameVendor = String(vi.vendorId || '') === String(deleted.vendorId || '');
-          const sameDate = String(vi.date || '') === String(deleted.billDate || '');
           const sameItem = deletedItemNames.size === 0 || deletedItemNames.has(String(vi.itemName || '').trim().toUpperCase());
-          return !(sameVendor && sameDate && sameItem);
+          return !(sameVendor && sameItem);
         });
         const nextTotalCost = remainingVendorItems.reduce((sum: number, vi: any) => sum + (Number(vi.amount) || 0), 0);
         const totalInvItems = Array.isArray(linkedInv.items) ? linkedInv.items.length : 0;
