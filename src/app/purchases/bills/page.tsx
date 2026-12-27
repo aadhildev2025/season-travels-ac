@@ -293,6 +293,7 @@ function BillsContent() {
       await Promise.all(
         selectedBillIds.map((id) => fetchApi(`/api/bills?id=${id}`, { method: 'DELETE' }))
       );
+      clearApiCache();
       setSelectedBillIds([]);
       setNotification(`✓ Deleted ${selectedBillIds.length} bill(s)`);
       setTimeout(() => setNotification(''), 3500);
@@ -1296,10 +1297,18 @@ function BillsContent() {
                           checked={Boolean(b._id && selectedBillIds.includes(b._id))}
                           onChange={(e) => {
                             if (!b._id) return;
+                            const orderStr = String(b.orderNumber || '').trim().toUpperCase();
+                            const isBaseOrderBill = Boolean(orderStr) && !/-\d+$/.test(orderStr);
+                            const relatedIds = isBaseOrderBill
+                              ? (filteredBills
+                                  .filter((x) => x._id && String(x.orderNumber || '').trim().toUpperCase().replace(/-\d+$/, '') === orderStr)
+                                  .map((x) => x._id!) as string[])
+                              : [b._id!];
                             if (e.target.checked) {
-                              setSelectedBillIds((prev) => [...prev, b._id!]);
+                              setSelectedBillIds((prev) => Array.from(new Set([...prev, ...relatedIds])));
                             } else {
-                              setSelectedBillIds((prev) => prev.filter((id) => id !== b._id));
+                              const removeSet = new Set(relatedIds);
+                              setSelectedBillIds((prev) => prev.filter((id) => !removeSet.has(id)));
                             }
                           }}
                           className="rounded border-slate-300 text-sky-600 focus:ring-sky-500 cursor-pointer"

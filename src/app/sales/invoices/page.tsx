@@ -2256,7 +2256,7 @@ export default function InvoicesPage() {
                                           disabled={!checked}
                                           value={itemVendorDescriptions[idx] || ''}
                                           onChange={(e) => setItemVendorDescriptions((prev) => ({ ...prev, [idx]: e.target.value }))}
-                                          placeholder="Description for Bill PDF..."
+                                          placeholder="Description"
                                           className="w-full h-9 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg py-2 px-3 text-xs font-mono text-slate-800 dark:text-slate-100 focus:outline-none focus:border-purple-500 disabled:opacity-50 leading-tight resize-y min-h-[36px]"
                                         />
 
