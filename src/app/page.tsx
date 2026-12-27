@@ -6,7 +6,7 @@ import { useApp } from '@/context/AppContext';
 import { Header } from '@/components/layout/Header';
 import { Sidebar } from '@/components/layout/Sidebar';
 import { CountryFlag } from '@/components/ui/CountryFlag';
-import { fetchApi, getCachedData, hasCachedApiData } from '@/lib/client-api';
+import { fetchApi, clearApiCache, getCachedData, hasCachedApiData } from '@/lib/client-api';
 import { getAirlineLogoUrl, findAirlineByIata } from '@/lib/countries';
 import { exportToExcel } from '@/lib/excel-export';
 import {
@@ -315,8 +315,11 @@ export default function DashboardPage() {
             </div>
 
             <button
-              onClick={loadDashboardData}
-              className="flex items-center space-x-2 px-4 py-2 bg-white/10 hover:bg-white/20 text-white text-xs font-semibold rounded-xl border border-white/20 transition self-start md:self-auto shadow-sm"
+              onClick={() => {
+                clearApiCache();
+                window.location.reload();
+              }}
+              className="flex items-center space-x-2 px-4 py-2 bg-white/10 hover:bg-white/20 text-white text-xs font-semibold rounded-xl border border-white/20 transition self-start md:self-auto shadow-sm cursor-pointer"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
               <span>Refresh Metrics</span>
