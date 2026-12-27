@@ -807,26 +807,16 @@ export default function ReportsPage() {
                     <ArrowLeft className="w-3.5 h-3.5" />
                     <span>Back to Profit & Loss</span>
                   </button>
-                  <div className="flex items-center gap-4">
-                    <div className="text-right">
-                      <div className="text-sm font-bold text-slate-900 dark:text-white uppercase">
-                        {selectedVendor.vendorName}
-                      </div>
-                      <div className="text-xs text-slate-500">
-                        {selectedVendor.billCount} Bill(s) • Total:{' '}
-                        <span className="font-mono font-bold text-rose-600 dark:text-rose-400">
-                          {currency} {Number(selectedVendor.totalAmount || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                        </span>
-                      </div>
+                  <div className="text-right">
+                    <div className="text-sm font-bold text-slate-900 dark:text-white uppercase">
+                      {selectedVendor.vendorName}
                     </div>
-                    <button
-                      type="button"
-                      onClick={handleExportPDF}
-                      disabled={downloadingPdf}
-                      className="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold flex items-center space-x-1.5 cursor-pointer disabled:opacity-50"
-                    >
-                      <span>{downloadingPdf ? 'Generating...' : 'Statement PDF'}</span>
-                    </button>
+                    <div className="text-xs text-slate-500">
+                      {selectedVendor.billCount} Bill(s) • Total:{' '}
+                      <span className="font-mono font-bold text-rose-600 dark:text-rose-400">
+                        {currency} {Number(selectedVendor.totalAmount || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                      </span>
+                    </div>
                   </div>
                 </div>
 
@@ -1470,26 +1460,16 @@ export default function ReportsPage() {
                       <ArrowLeft className="w-3.5 h-3.5" />
                       <span>Back to Purchase by Vendor</span>
                     </button>
-                    <div className="flex items-center gap-4">
-                      <div className="text-right">
-                        <div className="text-sm font-bold text-slate-900 dark:text-white uppercase">
-                          {selectedVendor.vendorName}
-                        </div>
-                        <div className="text-xs text-slate-500">
-                          {selectedVendor.billCount} Bill(s) • Total:{' '}
-                          <span className="font-mono font-bold text-rose-600 dark:text-rose-400">
-                            {currency} {Number(selectedVendor.totalAmount || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                          </span>
-                        </div>
+                    <div className="text-right">
+                      <div className="text-sm font-bold text-slate-900 dark:text-white uppercase">
+                        {selectedVendor.vendorName}
                       </div>
-                      <button
-                        type="button"
-                        onClick={handleExportPDF}
-                        disabled={downloadingPdf}
-                        className="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold flex items-center space-x-1.5 cursor-pointer disabled:opacity-50"
-                      >
-                        <span>{downloadingPdf ? 'Generating...' : 'Statement PDF'}</span>
-                      </button>
+                      <div className="text-xs text-slate-500">
+                        {selectedVendor.billCount} Bill(s) • Total:{' '}
+                        <span className="font-mono font-bold text-rose-600 dark:text-rose-400">
+                          {currency} {Number(selectedVendor.totalAmount || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                        </span>
+                      </div>
                     </div>
                   </div>
 
