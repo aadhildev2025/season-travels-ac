@@ -1295,10 +1295,12 @@ function BillsContent() {
                         {viewBill.attachments.map((att: any, idx: number) => {
                           const isImage =
                             att?.mimeType?.startsWith('image/') ||
-                            /^data:image\//i.test(att?.dataUrl || '');
+                            /^data:image\//i.test(att?.dataUrl || '') ||
+                            /\.(jpe?g|png|webp|gif)(\?.*)?$/i.test(att?.name || att?.dataUrl || '');
                           const isPdf =
                             att?.mimeType === 'application/pdf' ||
-                            /^data:application\/pdf/i.test(att?.dataUrl || '');
+                            /^data:application\/pdf/i.test(att?.dataUrl || '') ||
+                            /\.pdf(\?.*)?$/i.test(att?.name || att?.dataUrl || '');
                           return (
                             <div
                               key={idx}

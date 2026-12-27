@@ -89,8 +89,10 @@ export default function InvoicesPage() {
   // View Invoice Summary Modal State
   const [viewInvoice, setViewInvoice] = useState<any | null>(null);
   const [customerViewMode, setCustomerViewMode] = useState(false);
+  const [previewAttachment, setPreviewAttachment] = useState<any | null>(null);
   useEffect(() => {
     setCustomerViewMode(false);
+    setPreviewAttachment(null);
   }, [viewInvoice?._id]);
   const [viewInvoiceQuote, setViewInvoiceQuote] = useState<any | null>(null);
   const [loadingInvoiceDetail, setLoadingInvoiceDetail] = useState(false);
@@ -2481,38 +2483,101 @@ export default function InvoicesPage() {
                   </div>
 
                   {Array.isArray(viewInvoice.attachments) && viewInvoice.attachments.length > 0 ? (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                      {viewInvoice.attachments.map((att: any, i: number) => (
-                        <div
-                          key={i}
-                          className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs"
-                        >
-                          <div className="flex items-center space-x-2 min-w-0">
-                            <FileText className="w-4 h-4 text-sky-500 shrink-0" />
-                            <span className="truncate font-medium text-slate-800 dark:text-slate-200">
-                              {att.name}
-                            </span>
-                          </div>
-                          <div className="flex items-center space-x-1.5 shrink-0">
-                            <a
-                              href={att.dataUrl}
-                              download={att.name}
-                              className="p-1.5 text-sky-600 hover:bg-sky-50 dark:hover:bg-sky-950/40 rounded-lg transition"
-                              title="Download attachment"
+                    <div className="space-y-3">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        {viewInvoice.attachments.map((att: any, i: number) => {
+                          const isSelected = previewAttachment?.dataUrl === att.dataUrl && previewAttachment?.name === att.name;
+                          return (
+                            <div
+                              key={i}
+                              onClick={() => setPreviewAttachment(isSelected ? null : att)}
+                              className={`flex items-center justify-between gap-2 p-2.5 rounded-xl border text-xs cursor-pointer transition ${
+                                isSelected
+                                  ? 'bg-sky-50 dark:bg-sky-950/50 border-sky-400 dark:border-sky-600 ring-1 ring-sky-400/50'
+                                  : 'bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 hover:border-sky-300 dark:hover:border-sky-700'
+                              }`}
+                              title="Click for Quick Look"
                             >
-                              <Download className="w-3.5 h-3.5" />
-                            </a>
-                            <button
-                              type="button"
-                              onClick={() => handleRemoveInvoiceAttachment(i)}
-                              className="p-1.5 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg transition cursor-pointer"
-                              title="Remove attachment"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
+                              <div className="flex items-center space-x-2 min-w-0">
+                                <FileText className="w-4 h-4 text-sky-500 shrink-0" />
+                                <span className="truncate font-medium text-slate-800 dark:text-slate-200">
+                                  {att.name}
+                                </span>
+                              </div>
+                              <div className="flex items-center space-x-1.5 shrink-0" onClick={(e) => e.stopPropagation()}>
+                                <a
+                                  href={att.dataUrl}
+                                  download={att.name}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="p-1.5 text-sky-600 hover:bg-sky-50 dark:hover:bg-sky-950/40 rounded-lg transition"
+                                  title="Download attachment"
+                                >
+                                  <Download className="w-3.5 h-3.5" />
+                                </a>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    if (isSelected) setPreviewAttachment(null);
+                                    handleRemoveInvoiceAttachment(i);
+                                  }}
+                                  className="p-1.5 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg transition cursor-pointer"
+                                  title="Remove attachment"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+
+                      {previewAttachment && (() => {
+                        const isImage =
+                          previewAttachment?.mimeType?.startsWith('image/') ||
+                          /^data:image\//i.test(previewAttachment?.dataUrl || '') ||
+                          /\.(jpe?g|png|webp|gif)(\?.*)?$/i.test(previewAttachment?.name || previewAttachment?.dataUrl || '');
+                        const isPdf =
+                          previewAttachment?.mimeType === 'application/pdf' ||
+                          /^data:application\/pdf/i.test(previewAttachment?.dataUrl || '') ||
+                          /\.pdf(\?.*)?$/i.test(previewAttachment?.name || previewAttachment?.dataUrl || '');
+                        return (
+                          <div className="rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 overflow-hidden">
+                            <div className="flex items-center justify-between gap-2 px-3 py-2 border-b border-slate-200 dark:border-slate-800 text-xs">
+                              <span className="font-semibold text-slate-800 dark:text-slate-200 truncate">
+                                Quick Look: {previewAttachment.name}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => setPreviewAttachment(null)}
+                                className="px-2 py-1 text-[11px] font-semibold text-slate-500 hover:text-slate-800 dark:hover:text-white rounded-lg cursor-pointer flex items-center gap-1"
+                              >
+                                <X className="w-3.5 h-3.5" />
+                                <span>Close</span>
+                              </button>
+                            </div>
+                            <div className="p-3 bg-white dark:bg-slate-950">
+                              {isImage ? (
+                                <img
+                                  src={previewAttachment.dataUrl}
+                                  alt={previewAttachment.name || 'Attachment preview'}
+                                  className="w-full max-h-[520px] object-contain rounded-lg mx-auto"
+                                />
+                              ) : isPdf ? (
+                                <iframe
+                                  src={previewAttachment.dataUrl}
+                                  title={previewAttachment.name || 'PDF preview'}
+                                  className="w-full h-[520px] rounded-lg border border-slate-200 dark:border-slate-800"
+                                />
+                              ) : (
+                                <p className="text-xs text-slate-500 py-2">
+                                  Preview not available for this file type. Use Download to view.
+                                </p>
+                              )}
+                            </div>
                           </div>
-                        </div>
-                      ))}
+                        );
+                      })()}
                     </div>
                   ) : (
                     <p className="text-xs text-slate-400 italic">
