@@ -19,7 +19,7 @@ import {
   FolderOpen,
 } from 'lucide-react';
 
-type ReportTab = 'pnl' | 'staff-sales' | 'customer-sales' | 'item-sales';
+type ReportTab = 'pnl' | 'vendor-purchases' | 'staff-sales' | 'customer-sales' | 'item-sales';
 type DatePreset =
   | 'THIS_WEEK'
   | 'PREVIOUS_MONTH'
@@ -126,8 +126,9 @@ export default function ReportsPage() {
       (dateRange.startDate ? `&startDate=${encodeURIComponent(dateRange.startDate)}` : '') +
       (dateRange.endDate ? `&endDate=${encodeURIComponent(dateRange.endDate)}` : '');
 
+    const apiType = reportType === 'vendor-purchases' ? 'pnl' : reportType;
     const res = await fetchApi(
-      `/api/reports?companyId=${selectedCompany._id}&type=${reportType}${fyQuery}${dateQuery}`
+      `/api/reports?companyId=${selectedCompany._id}&type=${apiType}${fyQuery}${dateQuery}`
     );
     if (res.success) {
       setReportData(res.data);
@@ -182,6 +183,15 @@ export default function ReportsPage() {
         BalanceDue: c.balanceDue,
       }));
       exportToExcel(`Sales_By_Customer_${selectedCompany?.code}`, 'CustomerSales', rows);
+    } else if (reportType === 'vendor-purchases') {
+      const rows = (reportData.vendorExpenses || []).map((v: any) => ({
+        Vendor: v.vendorName,
+        Bills: v.billCount,
+        TotalPurchases: v.totalAmount,
+        PaidAmount: v.paidAmount,
+        BalanceDue: Math.max(0, Number(v.totalAmount || 0) - Number(v.paidAmount || 0)),
+      }));
+      exportToExcel(`Purchase_By_Vendor_${selectedCompany?.code}`, 'PurchaseByVendor', rows);
     } else if (reportType === 'item-sales') {
       const rows = (reportData.itemSales || []).map((it: any) => ({
         Item: it.itemName,
@@ -258,6 +268,59 @@ export default function ReportsPage() {
           const doc = await generatePnLStatementPDF(reportData, selectedCompany, selectedFY);
           doc.save('Profit & Loss Statement.pdf');
         }
+      } else if (reportType === 'vendor-purchases') {
+        if (selectedVendor) {
+          const bills: any[] = Array.isArray(selectedVendor.bills) ? selectedVendor.bills : [];
+          let runningBal = 0;
+          const statementLines: any[] = [];
+          bills
+            .slice()
+            .sort((a, b) => String(a.billDate || '').localeCompare(String(b.billDate || '')))
+            .forEach((b) => {
+              const amt = Number(b.totalAmount || 0);
+              const paid = Number(b.paidAmount || 0);
+              runningBal += amt;
+              const itemsDesc = Array.isArray(b.items) ? b.items.map((x: any) => x.itemName).filter(Boolean).join(', ') : '';
+              statementLines.push({
+                date: b.billDate || '-',
+                transactionType: 'Bill',
+                details: [b.billNumber || b.orderNumber, itemsDesc, b.dueDate ? `due on ${b.dueDate}` : ''].filter(Boolean).join(' - '),
+                amount: amt,
+                payments: 0,
+                balance: runningBal,
+              });
+              if (paid > 0) {
+                runningBal = Math.max(0, runningBal - paid);
+                statementLines.push({
+                  date: b.billDate || '-',
+                  transactionType: 'Payment Made',
+                  details: `${b.billNumber || ''}\n${b.currency || currency} ${paid.toLocaleString('en-US', { minimumFractionDigits: 2 })} for payment of ${b.orderNumber || b.billNumber || '-'}`.trim(),
+                  amount: 0,
+                  payments: paid,
+                  balance: runningBal,
+                });
+              }
+            });
+          const doc = generateStatementPDF(
+            'STATEMENT OF ACCOUNTS',
+            {
+              vendorName: selectedVendor.vendorName,
+              vendorId: selectedVendor.vendorId || '-',
+              periodLabel: `${dateRange.startDate} To ${dateRange.endDate}`,
+              openingBalance: 0,
+              billedAmount: Number(selectedVendor.totalAmount || 0),
+              paidAmount: Number(selectedVendor.paidAmount || 0),
+              balanceDue: Math.max(0, Number(selectedVendor.totalAmount || 0) - Number(selectedVendor.paidAmount || 0)),
+            },
+            selectedCompany,
+            statementLines,
+            currency
+          );
+          doc.save(`Vendor_Statement_${(selectedVendor.vendorName || 'Vendor').replace(/[^a-zA-Z0-9_-]/g, '_')}.pdf`);
+        } else {
+          const doc = await generateReportPDF('vendor-purchases', { ...reportData, periodLabel: dateRange.label }, selectedCompany, selectedFY);
+          doc.save(`Purchase_By_Vendor_${selectedCompany.code || 'STA'}_${datePreset}.pdf`);
+        }
       } else if (reportType === 'staff-sales' && selectedStaff) {
         const doc = await generateReportPDF(
           'staff-detail',
@@ -310,7 +373,7 @@ export default function ReportsPage() {
                 <span>Financial & Operational Reports Hub</span>
               </h1>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                Real-time Profit & Loss, Staff Sales, Customer Sales Summary, and Item Sales for {selectedCompany?.name}
+                Real-time Profit & Loss, Purchase by Vendor, Staff Sales, Customer Sales Summary, and Item Sales for {selectedCompany?.name}
               </p>
             </div>
 
@@ -345,6 +408,7 @@ export default function ReportsPage() {
               <div className="p-2 flex flex-col space-y-1">
                 {[
                   { id: 'pnl', label: 'Profit & Loss' },
+                  { id: 'vendor-purchases', label: 'Purchase by Vendor' },
                   { id: 'staff-sales', label: 'Sales by Staff' },
                   { id: 'customer-sales', label: 'Sales by Customer' },
                   { id: 'item-sales', label: 'Sales by Item' },
@@ -1367,6 +1431,178 @@ export default function ReportsPage() {
                 </table>
               </div>
             )
+            ) : reportType === 'vendor-purchases' ? (
+              selectedVendor ? (
+                <div className="glass-card p-6 rounded-2xl space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-200 dark:border-slate-800">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedVendor(null)}
+                      className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 flex items-center space-x-1.5 cursor-pointer"
+                    >
+                      <ArrowLeft className="w-3.5 h-3.5" />
+                      <span>Back to Purchase by Vendor</span>
+                    </button>
+                    <div className="flex items-center gap-4">
+                      <div className="text-right">
+                        <div className="text-sm font-bold text-slate-900 dark:text-white uppercase">
+                          {selectedVendor.vendorName}
+                        </div>
+                        <div className="text-xs text-slate-500">
+                          {selectedVendor.billCount} Bill(s) • Total:{' '}
+                          <span className="font-mono font-bold text-rose-600 dark:text-rose-400">
+                            {currency} {Number(selectedVendor.totalAmount || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                          </span>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={handleExportPDF}
+                        disabled={downloadingPdf}
+                        className="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold flex items-center space-x-1.5 cursor-pointer disabled:opacity-50"
+                      >
+                        <span>{downloadingPdf ? 'Generating...' : 'Statement PDF'}</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-xs text-slate-700 dark:text-slate-300">
+                      <thead className="bg-slate-100/80 dark:bg-slate-950/80 text-slate-600 dark:text-slate-400 uppercase text-[10px] tracking-wider border-b border-slate-200 dark:border-slate-800">
+                        <tr>
+                          <th className="p-3">Date</th>
+                          <th className="p-3">Vendor Bill #</th>
+                          <th className="p-3">Order / Invoice #</th>
+                          <th className="p-3">Items / Description</th>
+                          <th className="p-3 text-center">Status</th>
+                          <th className="p-3 text-right">Amount</th>
+                          <th className="p-3 text-right">Paid</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-200/60 dark:divide-slate-800/50">
+                        {(selectedVendor.bills || []).map((b: any) => (
+                          <tr
+                            key={b._id}
+                            onClick={() =>
+                              setSelectedEntry({
+                                kind: 'BILL',
+                                title: 'Vendor Bill',
+                                refNumber: b.billNumber,
+                                orderNumber: b.orderNumber,
+                                date: b.billDate,
+                                dueDate: b.dueDate,
+                                partyLabel: 'Vendor',
+                                partyName: selectedVendor.vendorName,
+                                status: b.status,
+                                currency: b.currency || currency,
+                                totalAmount: b.totalAmount,
+                                paidAmount: b.paidAmount,
+                                outstandingAmount: Math.max(0, (Number(b.totalAmount) || 0) - (Number(b.paidAmount) || 0)),
+                                notes: b.notes,
+                                items: b.items,
+                                backLabel: `Back to ${selectedVendor.vendorName}`,
+                              })
+                            }
+                            className="hover:bg-sky-50/70 dark:hover:bg-slate-800/40 cursor-pointer transition"
+                          >
+                            <td className="p-3 whitespace-nowrap font-mono">{b.billDate || '-'}</td>
+                            <td className="p-3 whitespace-nowrap font-mono font-bold text-sky-600 dark:text-sky-400">
+                              {b.billNumber || '-'}
+                            </td>
+                            <td className="p-3 whitespace-nowrap font-mono font-semibold text-slate-800 dark:text-slate-200">
+                              {b.orderNumber || '-'}
+                            </td>
+                            <td className="p-3 text-slate-600 dark:text-slate-300">
+                              {Array.isArray(b.items) && b.items.length > 0
+                                ? b.items.map((it: any) => it.itemName || it.description || 'Item').join(', ')
+                                : b.notes || '-'}
+                            </td>
+                            <td className="p-3 text-center">
+                              <span
+                                className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                                  b.status === 'PAID'
+                                    ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400'
+                                    : 'bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-400'
+                                }`}
+                              >
+                                {b.status}
+                              </span>
+                            </td>
+                            <td className="p-3 text-right font-mono font-bold text-slate-900 dark:text-white whitespace-nowrap">
+                              {b.currency || currency} {Number(b.totalAmount || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                            </td>
+                            <td className="p-3 text-right font-mono text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
+                              {b.currency || currency} {Number(b.paidAmount || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              ) : (
+                <div className="glass-card rounded-2xl overflow-hidden">
+                  <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50/60 dark:bg-slate-950/60">
+                    <span className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                      Purchase by Vendor (Expenses)
+                    </span>
+                    <span className="text-xs font-mono font-bold text-rose-600 dark:text-rose-400">
+                      Total: {currency}{' '}
+                      {(reportData.vendorExpenses || [])
+                        .reduce((acc: number, v: any) => acc + Number(v.totalAmount || 0), 0)
+                        .toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                    </span>
+                  </div>
+                  <table className="w-full text-left text-xs text-slate-700 dark:text-slate-300">
+                    <thead className="bg-slate-100/80 dark:bg-slate-950/80 text-slate-600 dark:text-slate-400 uppercase text-[10px] tracking-wider border-b border-slate-200 dark:border-slate-800">
+                      <tr>
+                        <th className="p-4">Vendor Name (Click for Statement &amp; Bills)</th>
+                        <th className="p-4 text-center">Bills</th>
+                        <th className="p-4 text-right">Total Purchases</th>
+                        <th className="p-4 text-right">Paid Amount</th>
+                        <th className="p-4 text-right">Balance Due</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-200/60 dark:divide-slate-800/50">
+                      {(reportData.vendorExpenses || []).length === 0 ? (
+                        <tr>
+                          <td colSpan={5} className="p-8 text-center text-slate-400 italic">
+                            No vendor purchases found for this period.
+                          </td>
+                        </tr>
+                      ) : (
+                        (reportData.vendorExpenses || []).map((v: any) => {
+                          const total = Number(v.totalAmount || 0);
+                          const paid = Number(v.paidAmount || 0);
+                          const due = Math.max(0, total - paid);
+                          return (
+                            <tr
+                              key={v.vendorName}
+                              onClick={() => setSelectedVendor(v)}
+                              className="hover:bg-sky-50/70 dark:hover:bg-slate-800/50 transition cursor-pointer group"
+                            >
+                              <td className="p-4 font-semibold text-sky-600 dark:text-sky-400 group-hover:underline flex items-center space-x-1.5">
+                                <span>{v.vendorName}</span>
+                                <ChevronRight className="w-3.5 h-3.5 opacity-60" />
+                              </td>
+                              <td className="p-4 text-center font-mono">{v.billCount || 0}</td>
+                              <td className="p-4 text-right font-mono font-bold text-slate-900 dark:text-slate-100">
+                                {currency} {total.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                              </td>
+                              <td className="p-4 text-right font-mono text-emerald-600 dark:text-emerald-400">
+                                {currency} {paid.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                              </td>
+                              <td className="p-4 text-right font-mono font-bold text-rose-600 dark:text-rose-400">
+                                {currency} {due.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                              </td>
+                            </tr>
+                          );
+                        })
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              )
           ) : (
             <div className="p-8 text-center text-slate-400 italic text-xs">No report data found.</div>
           )}

@@ -2122,6 +2122,7 @@ export async function generateReportPDF(reportType: string, reportData: any, com
     'item-sales': 'SALES BY ITEM REPORT',
     'item-detail': `ITEM SALES STATEMENT - ${(reportData.itemName || '').toUpperCase()}`,
     'income-category-detail': `${(reportData.label || 'INCOME').toUpperCase()} STATEMENT`,
+    'vendor-purchases': 'PURCHASE BY VENDOR EXPENSES REPORT',
     'customer-outstanding': 'CUSTOMER OUTSTANDING BALANCES REPORT',
     'vendor-outstanding': 'VENDOR PAYABLES & LIABILITIES REPORT',
   };
@@ -2241,6 +2242,35 @@ export async function generateReportPDF(reportType: string, reportData: any, com
       theme: 'striped',
       headStyles: { fillColor: [15, 23, 42] },
       styles: { fontSize: 8.5 },
+    });
+  } else if (reportType === 'vendor-purchases') {
+    const head = [['Vendor', 'Bills', `Total Purchases (${currency})`, `Paid (${currency})`, `Balance Due (${currency})`]];
+    const vendorsList: any[] = reportData.vendorExpenses || [];
+    const body = vendorsList.map((v: any) => {
+      const total = Number(v.totalAmount || 0);
+      const paid = Number(v.paidAmount || 0);
+      const due = Math.max(0, total - paid);
+      return [
+        v.vendorName || '-',
+        String(v.billCount || 0),
+        total.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+        paid.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+        due.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+      ];
+    });
+    autoTable(doc, {
+      startY: 55,
+      head,
+      body,
+      theme: 'striped',
+      headStyles: { fillColor: [15, 23, 42] },
+      styles: { fontSize: 8.5 },
+      columnStyles: {
+        1: { halign: 'center' },
+        2: { halign: 'right' },
+        3: { halign: 'right' },
+        4: { halign: 'right' },
+      },
     });
   }
 
