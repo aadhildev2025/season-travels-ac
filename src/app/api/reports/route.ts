@@ -138,9 +138,8 @@ export async function GET(req: NextRequest) {
 
       const totalRevenue = Math.max(0, invoices.reduce((acc, i) => acc + invInBase(i, 'totalAmount'), 0) - totalRefunds);
       const totalVendorCost = invoices.reduce((acc, i) => acc + i.vendorCostTotal, 0);
-      const paidBills = bills.filter((b: any) => b.status === 'PAID' || Number(b.paidAmount) > 0);
-      const totalVendorBills = paidBills.reduce(
-        (acc, b: any) => acc + (b.status === 'PAID' ? (Number(b.totalAmount) || 0) : (Number(b.paidAmount) || 0)),
+      const totalVendorBills = bills.reduce(
+        (acc, b: any) => acc + (Number(b.totalAmount) || 0),
         0
       );
       const grossProfit = Math.max(0, totalRevenue - totalVendorBills);
@@ -291,9 +290,9 @@ export async function GET(req: NextRequest) {
             amount: Number(e.amount) || 0,
             category: e.category || 'General Expense',
           })),
-          ...paidBills.map((b: any) => ({
+          ...bills.map((b: any) => ({
             date: b.billDate || '',
-            amount: b.status === 'PAID' ? Number(b.totalAmount) || 0 : Number(b.paidAmount) || 0,
+            amount: Number(b.totalAmount) || 0,
             category: (b.vendorName || 'Vendor Bill').toUpperCase(),
           })),
         ],
