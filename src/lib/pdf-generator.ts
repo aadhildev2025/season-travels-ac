@@ -130,12 +130,13 @@ export function formatFlightItems(rawItems: any[]) {
       });
     }
 
+    const hasCustomDescription = descLines.length > 0;
     const isInfantOrChild = /\b(infant|infad|child|chd|inf)\b/i.test(title);
     const hasBaggage = descLines.some((l) => /baggage/i.test(l));
     const hasInclusions = descLines.some((l) => /check\s*in|seat/i.test(l));
 
     const extraLines: string[] = [];
-    if (!isInfantOrChild) {
+    if (!hasCustomDescription && !isInfantOrChild) {
       if (!hasBaggage && item.baggage && item.baggage.trim()) {
         let b = item.baggage.trim().replace(/^baggage\s*:?\s*/i, '').replace(/^\*+|\*+$/g, '').trim();
         extraLines.push(`Baggage ** ${b} **`);
@@ -1426,19 +1427,22 @@ export async function generateQuotationPDF(quotation: any, company: any, custome
       });
     }
 
-    // Check if description already contains baggage or inclusions
+    const hasCustomDescription = descLines.length > 0;
+    const isInfantOrChild = /\b(infant|infad|child|chd|inf)\b/i.test(title);
     const hasBaggage = descLines.some((l) => /baggage/i.test(l));
     const hasInclusions = descLines.some((l) => /check\s*in|seat/i.test(l));
 
-    // 3. Extra baggage & inclusions only if NOT already present in description
+    // 3. Extra baggage & inclusions only when description is empty and not Infant/Child
     const extraLines: string[] = [];
-    if (!hasBaggage && item.baggage && item.baggage.trim()) {
-      let b = item.baggage.trim().replace(/^baggage\s*:?\s*/i, '').replace(/^\*+|\*+$/g, '').trim();
-      extraLines.push(`Baggage ** ${b} **`);
-    }
-    if (!hasInclusions && item.inclusions && item.inclusions.trim()) {
-      let inc = item.inclusions.trim().replace(/^\*+|\*+$/g, '').trim();
-      extraLines.push(`**${inc.toUpperCase()}**`);
+    if (!hasCustomDescription && !isInfantOrChild) {
+      if (!hasBaggage && item.baggage && item.baggage.trim()) {
+        let b = item.baggage.trim().replace(/^baggage\s*:?\s*/i, '').replace(/^\*+|\*+$/g, '').trim();
+        extraLines.push(`Baggage ** ${b} **`);
+      }
+      if (!hasInclusions && item.inclusions && item.inclusions.trim()) {
+        let inc = item.inclusions.trim().replace(/^\*+|\*+$/g, '').trim();
+        extraLines.push(`**${inc.toUpperCase()}**`);
+      }
     }
 
     // Separate flight description segments and baggage/inclusions

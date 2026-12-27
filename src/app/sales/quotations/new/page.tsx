@@ -475,6 +475,9 @@ function QuotationFormContent() {
   const handleItemChange = (index: number, field: keyof QuotationItemRow, value: any) => {
     const updated = [...items];
     const current = { ...updated[index], [field]: value };
+    if (field === 'description' && !/baggage/i.test(String(value || ''))) {
+      current.baggage = '';
+    }
 
     // Calculate item total: (quantity * rate) - discount
     const qty = Number(current.quantity) || 1;
