@@ -348,7 +348,10 @@ export default function InvoicesPage() {
     setSelectedVendorItemIndices(unpaidIndices);
     const initialAmounts: Record<number, number> = {};
     (inv.items || []).forEach((it: any, i: number) => {
-      initialAmounts[i] = Number(it.vendorCost) || 0;
+      const vc = Number(it.vendorCost) || 0;
+      if (vc > 0) {
+        initialAmounts[i] = vc;
+      }
     });
     setItemVendorAmounts(initialAmounts);
     if (inv.quotationId) {
