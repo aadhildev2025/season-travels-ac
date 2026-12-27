@@ -310,13 +310,14 @@ function QuotationsContent() {
           </div>
         )}
 
-        <main className="p-8 space-y-6 flex-1 overflow-y-auto">
-          {/* Header & Add Quotation Button */}
+        <main className={`${selectedQuote ? 'p-4 sm:p-5 space-y-3' : 'p-6 sm:p-8 space-y-5'} flex-1 overflow-y-auto [scrollbar-gutter:stable]`}>
+          {/* Header & Add Quote Button */}
+          {!selectedQuote && (
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="min-w-0">
               <h1 className="text-xl font-bold text-slate-900 dark:text-white flex items-center space-x-2">
                 <FileText className="w-5 h-5 text-sky-600 dark:text-sky-400" />
-                <span>Quotation Management</span>
+                <span>Quotes Management</span>
               </h1>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 flex items-center space-x-1.5 flex-wrap">
                 <CountryFlag country={selectedCompany?.country} code={selectedCompany?.code} size="sm" />
@@ -325,7 +326,7 @@ function QuotationsContent() {
             </div>
 
             <div className="flex items-center gap-1.5 flex-nowrap overflow-x-auto shrink-0">
-              {!selectedQuote && selectedQuoteIds.length > 0 && (
+              {selectedQuoteIds.length > 0 && (
                 <>
                   <button
                     type="button"
@@ -407,12 +408,14 @@ function QuotationsContent() {
                 className="px-2.5 py-1.5 bg-sky-500 hover:bg-sky-600 active:bg-sky-700 text-white font-semibold text-[11px] rounded-lg flex items-center space-x-1 shadow-sm shadow-sky-500/20 transition cursor-pointer whitespace-nowrap"
               >
                 <Plus className="w-3 h-3" />
-                <span>Add Quotation</span>
+                <span>Add Quote</span>
               </Link>
             </div>
           </div>
+          )}
 
           {/* Search Filter */}
+          {!selectedQuote && (
           <div className="glass-panel p-3 rounded-xl flex items-center space-x-3">
             <div className="relative flex-1">
               <input
@@ -425,15 +428,16 @@ function QuotationsContent() {
               <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
             </div>
           </div>
+          )}
 
-          {/* View Mode: Split Master-Detail View when a quotation is selected, or Full Table View */}
+          {/* View Mode: Split Master-Detail View when a quote is selected, or Full Table View */}
           {selectedQuote ? (
-            <div className="flex flex-col lg:flex-row gap-5 items-stretch lg:h-[calc(100vh-140px)]">
-              {/* Left Column: All Quotations List (Zoho Master View) */}
+            <div className="flex flex-col lg:flex-row gap-5 items-stretch lg:h-[calc(100vh-110px)]">
+              {/* Left Column: All Quotes List (Zoho Master View) */}
               <div className="w-full lg:w-60 xl:w-64 glass-card rounded-2xl overflow-hidden shrink-0 flex flex-col max-h-[380px] lg:max-h-none lg:h-full shadow-sm border border-slate-200 dark:border-slate-800">
                 <div className="p-3.5 border-b border-slate-200 dark:border-slate-800 bg-slate-100/70 dark:bg-slate-950/70 flex items-center justify-between">
                   <div className="flex items-center space-x-2">
-                    <span className="font-bold text-xs text-slate-900 dark:text-white">All Quotations</span>
+                    <span className="font-bold text-xs text-slate-900 dark:text-white">All Quotes</span>
                     <span className="text-[10px] font-bold bg-sky-500/10 text-sky-600 dark:text-sky-400 px-2 py-0.5 rounded-full border border-sky-500/20">
                       {filteredQuotations.length}
                     </span>
@@ -558,24 +562,12 @@ function QuotationsContent() {
                       </span>
                     )}
 
-                    {selectedQuote.status === 'DRAFT' && (
-                      <button
-                        type="button"
-                        onClick={() => handleMarkAsSent(selectedQuote._id)}
-                        disabled={updatingStatusId === selectedQuote._id}
-                        className="px-2 py-1 bg-amber-500 hover:bg-amber-600 text-white font-semibold text-[11px] rounded-lg flex items-center space-x-1 shadow-sm transition cursor-pointer disabled:opacity-50 whitespace-nowrap"
-                      >
-                        <Send className="w-3 h-3" />
-                        <span>{updatingStatusId === selectedQuote._id ? 'Sending...' : 'Send'}</span>
-                      </button>
-                    )}
-
                     <button
                       type="button"
                       onClick={() => handleSendQuotationEmail(selectedQuote)}
                       disabled={sendingEmail}
                       className="px-2 py-1 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold text-[11px] rounded-lg flex items-center space-x-1 transition cursor-pointer disabled:opacity-50 whitespace-nowrap"
-                      title="Send Quotation by Email"
+                      title="Send Quote by Email"
                     >
                       <Mail className="w-3 h-3 text-sky-500" />
                       <span>{sendingEmail ? 'Sending...' : 'Email'}</span>

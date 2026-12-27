@@ -125,7 +125,7 @@ export default function InlineCustomerSummary({
         (customerType === 'BUSINESS' ? companyName.trim() : [firstName, lastName].filter(Boolean).join(' ').trim()) ||
         customerName;
 
-      const updated = await fetchApi('/api/customers', {
+      const res = await fetchApi('/api/customers', {
         method: 'PUT',
         body: JSON.stringify({
           _id: docId,
@@ -143,6 +143,12 @@ export default function InlineCustomerSummary({
         }),
       });
 
+      if (!res.success) {
+        setSaveError(res.error || 'Failed to update customer details');
+        return;
+      }
+
+      const updated = res.data || res;
       hydrateFromRecord(updated);
       setSaveMessage('Customer details updated successfully.');
       if (onCustomerUpdated) {

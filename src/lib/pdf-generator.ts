@@ -1706,6 +1706,117 @@ export async function generateQuotationPDF(quotation: any, company: any, custome
 
 export function generateStatementPDF(title: string, entity: any, company: any, statementLines: any[], currency: string) {
   const doc = new jsPDF();
+  const isSoa = title.toUpperCase() === 'STATEMENT OF ACCOUNTS' || entity.billedAmount !== undefined;
+
+  if (isSoa) {
+    // Left: To + Party Name
+    doc.setTextColor(30, 41, 59);
+    doc.setFontSize(9.5);
+    doc.setFont('helvetica', 'bold');
+    doc.text('To', 14, 18);
+    doc.text((entity.vendorName || entity.fullName || '-').toUpperCase(), 14, 24);
+    if (entity.vendorId || entity.customerId) {
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8.5);
+      doc.setTextColor(100, 116, 139);
+      doc.text(`ID: ${entity.vendorId || entity.customerId}`, 14, 29);
+    }
+
+    // Right: Statement of Accounts + Period
+    doc.setTextColor(15, 23, 42);
+    doc.setFontSize(17);
+    doc.setFont('helvetica', 'bold');
+    doc.text('Statement of Accounts', 196, 20, { align: 'right' });
+
+    doc.setDrawColor(15, 23, 42);
+    doc.setLineWidth(0.35);
+    doc.line(125, 23, 196, 23);
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(9);
+    doc.setTextColor(51, 65, 85);
+    doc.text(entity.periodLabel || company?.name || '', 196, 28.5, { align: 'right' });
+    doc.line(125, 31, 196, 31);
+
+    // Account Summary Box (right aligned)
+    const boxX = 120;
+    const boxY = 39;
+    const boxW = 76;
+    doc.setFillColor(241, 245, 249);
+    doc.rect(boxX, boxY, boxW, 7.5, 'F');
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(9.5);
+    doc.setTextColor(15, 23, 42);
+    doc.text('Account Summary', boxX + 2.5, boxY + 5.2);
+
+    const fmtAmt = (val: number) =>
+      `${currency} ${Number(val || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+    const openingBalance = Number(entity.openingBalance || 0);
+    const billedAmount = Number(entity.billedAmount || 0);
+    const paidAmount = Number(entity.paidAmount || 0);
+    const balanceDue = Number(entity.balanceDue ?? Math.max(0, openingBalance + billedAmount - paidAmount));
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8.5);
+    doc.setTextColor(51, 65, 85);
+    doc.text('Opening Balance', boxX + 2.5, boxY + 13);
+    doc.text(fmtAmt(openingBalance), 196 - 1.5, boxY + 13, { align: 'right' });
+
+    doc.text('Billed Amount', boxX + 2.5, boxY + 19.5);
+    doc.text(fmtAmt(billedAmount), 196 - 1.5, boxY + 19.5, { align: 'right' });
+
+    doc.text('Amount Paid', boxX + 2.5, boxY + 26);
+    doc.text(fmtAmt(paidAmount), 196 - 1.5, boxY + 26, { align: 'right' });
+
+    doc.setDrawColor(100, 116, 139);
+    doc.setLineWidth(0.3);
+    doc.line(boxX, boxY + 29, 196, boxY + 29);
+
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(15, 23, 42);
+    doc.text('Balance Due', boxX + 2.5, boxY + 34.5);
+    doc.text(fmtAmt(balanceDue), 196 - 1.5, boxY + 34.5, { align: 'right' });
+
+    const tableHead = [['Date', 'Transactions', 'Details', 'Amount', 'Payments', 'Balance']];
+    const tableData = statementLines.map((line: any) => [
+      line.date || '-',
+      line.transactionType || line.reference || '-',
+      line.details || line.description || '-',
+      line.amount !== undefined
+        ? (line.amount > 0 ? Number(line.amount).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '')
+        : (line.debit ? Number(line.debit).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : ''),
+      line.payments !== undefined
+        ? (line.payments > 0 ? Number(line.payments).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '')
+        : (line.credit ? Number(line.credit).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : ''),
+      Number(line.balance || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+    ]);
+
+    autoTable(doc, {
+      startY: boxY + 43,
+      head: tableHead,
+      body: tableData,
+      theme: 'striped',
+      headStyles: { fillColor: [40, 44, 38], textColor: [255, 255, 255], fontStyle: 'bold', fontSize: 8.5 },
+      alternateRowStyles: { fillColor: [244, 248, 242] },
+      styles: { fontSize: 8, cellPadding: 3, textColor: [30, 41, 59] },
+      columnStyles: {
+        0: { cellWidth: 23 },
+        1: { cellWidth: 28 },
+        2: { cellWidth: 55 },
+        3: { cellWidth: 26, halign: 'right' },
+        4: { cellWidth: 26, halign: 'right' },
+        5: { cellWidth: 24, halign: 'right', fontStyle: 'bold' },
+      },
+      didParseCell: (data) => {
+        if (data.section === 'head' && data.column.index >= 3) {
+          data.cell.styles.halign = 'right';
+        }
+      },
+    });
+
+    return doc;
+  }
 
   doc.setFillColor(15, 23, 42);
   doc.rect(0, 0, 210, 35, 'F');
@@ -2005,8 +2116,12 @@ export async function generateReportPDF(reportType: string, reportData: any, com
 
   const titleMap: Record<string, string> = {
     'staff-sales': 'SALES BY STAFF REPORT',
+    'staff-detail': `STAFF SALES STATEMENT - ${(reportData.staffName || '').toUpperCase()}`,
     'customer-sales': 'SALES BY CUSTOMER SUMMARY REPORT',
+    'customer-detail': `CUSTOMER SALES STATEMENT - ${(reportData.customerName || '').toUpperCase()}`,
     'item-sales': 'SALES BY ITEM REPORT',
+    'item-detail': `ITEM SALES STATEMENT - ${(reportData.itemName || '').toUpperCase()}`,
+    'income-category-detail': `${(reportData.label || 'INCOME').toUpperCase()} STATEMENT`,
     'customer-outstanding': 'CUSTOMER OUTSTANDING BALANCES REPORT',
     'vendor-outstanding': 'VENDOR PAYABLES & LIABILITIES REPORT',
   };
@@ -2022,7 +2137,7 @@ export async function generateReportPDF(reportType: string, reportData: any, com
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8.5);
   doc.setTextColor(71, 85, 105);
-  doc.text(`Company: ${company?.name}   |   Period: ${fy ? `FY ${fy.yearLabel}` : 'All Financial Years'}   |   Date: ${new Date().toLocaleDateString('en-GB')}`, 20, 46);
+  doc.text(`Company: ${company?.name}   |   Period: ${reportData.periodLabel || (fy ? `FY ${fy.yearLabel}` : 'All Financial Years')}   |   Date: ${new Date().toLocaleDateString('en-GB')}`, 20, 46);
 
   if (reportType === 'staff-sales') {
     const head = [['Staff Member', 'Invoices', 'Tickets Sold', `Total Sales (${currency})`, `Profit (${currency})`]];
@@ -2032,6 +2147,43 @@ export async function generateReportPDF(reportType: string, reportData: any, com
       s.ticketsCount ?? s.ticketsSold ?? 0,
       Number(s.totalSales ?? s.sales ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2 }),
       Number(s.totalProfit ?? s.profit ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2 }),
+    ]);
+    autoTable(doc, {
+      startY: 55,
+      head,
+      body,
+      theme: 'striped',
+      headStyles: { fillColor: [15, 23, 42] },
+      styles: { fontSize: 8.5 },
+    });
+  } else if (reportType === 'staff-detail' || reportType === 'customer-detail') {
+    const head = [['Date', 'Invoice #', 'Booking Ref', 'Customer', 'Status', `Amount (${currency})`, `Paid (${currency})`]];
+    const body = (reportData.invoices || []).map((inv: any) => [
+      inv.invoiceDate || '-',
+      inv.invoiceNumber || '-',
+      inv.bookingReference || '-',
+      inv.customerName || reportData.customerName || '-',
+      inv.paymentStatus || '-',
+      Number(inv.totalAmount || 0).toLocaleString(undefined, { minimumFractionDigits: 2 }),
+      Number(inv.paidAmount || 0).toLocaleString(undefined, { minimumFractionDigits: 2 }),
+    ]);
+    autoTable(doc, {
+      startY: 55,
+      head,
+      body,
+      theme: 'striped',
+      headStyles: { fillColor: [15, 23, 42] },
+      styles: { fontSize: 8.5 },
+    });
+  } else if (reportType === 'item-detail' || reportType === 'income-category-detail') {
+    const head = [['Date', 'Ref #', 'Customer', 'Booking Ref', 'Description', `Amount (${currency})`]];
+    const body = (reportData.entries || []).map((e: any) => [
+      e.date || '-',
+      e.refNumber || '-',
+      e.customerName || '-',
+      e.bookingReference || '-',
+      e.description || '-',
+      Number(e.amount || 0).toLocaleString(undefined, { minimumFractionDigits: 2 }),
     ]);
     autoTable(doc, {
       startY: 55,

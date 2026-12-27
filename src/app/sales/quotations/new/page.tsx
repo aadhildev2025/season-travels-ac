@@ -752,7 +752,7 @@ function QuotationFormContent() {
     }
 
     if (!quotationNumber.trim()) {
-      setError(isInvoiceMode ? 'Invoice Number is required.' : 'Quotation Number is required.');
+      setError(isInvoiceMode ? 'Invoice Number is required.' : 'Quote Number is required.');
       return;
     }
 
@@ -938,7 +938,7 @@ function QuotationFormContent() {
               className="flex items-center space-x-2 text-xs font-semibold text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition"
             >
               <ArrowLeft className="w-4 h-4" />
-              <span>{isInvoiceMode ? 'Back to Invoices' : 'Back to Quotations'}</span>
+              <span>{isInvoiceMode ? 'Back to Invoices' : 'Back to Quotes'}</span>
             </Link>
 
             <div className="flex items-center space-x-2">
@@ -957,19 +957,19 @@ function QuotationFormContent() {
                   {isEditingInvoice
                     ? `Edit Invoice: ${quotationNumber}`
                     : isEditing
-                    ? `Edit Quotation: ${quotationNumber}`
+                    ? `Edit Quote: ${quotationNumber}`
                     : isInvoiceMode
                     ? 'Create New Invoice'
-                    : 'Create New Price Quotation'}
+                    : 'Create New Price Quote'}
                 </span>
               </h1>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                 {isEditingInvoice
                   ? 'Update invoice and customer details. Changes reflect on the invoice & PDF.'
                   : isEditing
-                  ? 'Update quotation and customer details. Changes reflect on quotation & invoice PDF.'
+                  ? 'Update quote and customer details. Changes reflect on quote & invoice PDF.'
                   : isInvoiceMode
-                  ? 'Create a direct invoice without a quotation — invoice number continues sequentially.'
+                  ? 'Create a direct invoice without a quote — invoice number continues sequentially.'
                   : 'Generate professional air ticket quotes with item details and baggage inclusions'}
               </p>
             </div>
@@ -984,7 +984,7 @@ function QuotationFormContent() {
                   className="px-5 py-2 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-bold text-xs rounded-xl flex items-center space-x-1.5 shadow-sm transition cursor-pointer disabled:opacity-50"
                 >
                   <Save className="w-3.5 h-3.5" />
-                  <span>{saving ? 'Updating...' : isEditingInvoice ? 'Update Invoice' : 'Update Quotation'}</span>
+                  <span>{saving ? 'Updating...' : isEditingInvoice ? 'Update Invoice' : 'Update Quote'}</span>
                 </button>
               ) : (
                 <>
@@ -1022,7 +1022,7 @@ function QuotationFormContent() {
           <div className="glass-card p-6 rounded-2xl space-y-4">
             <h2 className="text-xs font-bold uppercase tracking-wider text-sky-600 dark:text-sky-400 flex items-center space-x-2">
               <User className="w-4 h-4" />
-              <span>Customer & Quotation Details</span>
+              <span>Customer & Quote Details</span>
             </h2>
 
             <div className="space-y-3">
@@ -1319,7 +1319,7 @@ function QuotationFormContent() {
               <div>
                 <h2 className="text-xs font-bold uppercase tracking-wider text-sky-600 dark:text-sky-400 flex items-center space-x-2">
                   <Plane className="w-4 h-4" />
-                  <span>Quotation Flight Items & Options</span>
+                  <span>Quote Flight Items & Options</span>
                 </h2>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
                   Copy/paste flight segments and append baggage &amp; check-in inclusions.
@@ -1689,7 +1689,7 @@ function QuotationFormContent() {
                 className="px-6 py-2.5 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-bold text-xs rounded-xl flex items-center space-x-1.5 shadow-md transition cursor-pointer disabled:opacity-50"
               >
                 <Save className="w-4 h-4" />
-                <span>{saving ? 'Updating...' : isEditingInvoice ? 'Update Invoice' : 'Update Quotation'}</span>
+                <span>{saving ? 'Updating...' : isEditingInvoice ? 'Update Invoice' : 'Update Quote'}</span>
               </button>
             ) : (
               <>

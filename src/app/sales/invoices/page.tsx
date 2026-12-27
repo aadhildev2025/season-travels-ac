@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useApp } from '@/context/AppContext';
 import { Header } from '@/components/layout/Header';
@@ -629,13 +629,23 @@ export default function InvoicesPage() {
   };
 
   const [emailMode, setEmailMode] = useState(false);
+  const detailScrollRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     setEmailMode(false);
   }, [viewInvoice?._id]);
 
+  useEffect(() => {
+    if (emailMode && detailScrollRef.current) {
+      detailScrollRef.current.scrollTop = 0;
+    }
+  }, [emailMode]);
+
   const handleEmailPDF = (_inv: any) => {
     setEmailMode(true);
+    if (detailScrollRef.current) {
+      detailScrollRef.current.scrollTop = 0;
+    }
   };
 
   const handleSubmitInvoiceEmail = async (payload: InlineEmailComposePayload) => {
@@ -1056,7 +1066,8 @@ export default function InvoicesPage() {
           </div>
         )}
 
-        <main className="p-8 space-y-6 flex-1 overflow-y-auto [scrollbar-gutter:stable]">
+        <main className={`${viewInvoice ? 'p-4 sm:p-5 space-y-3' : 'p-6 sm:p-8 space-y-5'} flex-1 overflow-y-auto overflow-x-hidden [scrollbar-gutter:stable]`}>
+          {!viewInvoice && (
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <h1 className="text-xl font-bold text-slate-900 dark:text-white flex items-center space-x-2">
@@ -1118,6 +1129,7 @@ export default function InvoicesPage() {
               </button>
             </div>
           </div>
+          )}
 
           {/* 5 Invoice KPI Summary Cards (hidden when an invoice detail view is open) */}
           {!viewInvoice && (
@@ -1220,7 +1232,8 @@ export default function InvoicesPage() {
           </div>
           )}
 
-          {/* Country Filter Selector */}
+          {/* Country Filter Selector (hidden when an invoice is open so everything lifts up) */}
+          {!viewInvoice && (
           <div className="flex flex-wrap items-center gap-2">
             {[
               { id: 'ALL', label: 'All Countries', prefix: 'ALL', country: 'All' },
@@ -1284,8 +1297,9 @@ export default function InvoicesPage() {
               </select>
             </div>
           </div>
+          )}
 
-          {statusFilter !== 'ALL' && (
+          {!viewInvoice && statusFilter !== 'ALL' && (
             <div className="flex items-center justify-between bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800/50 px-4 py-2.5 rounded-xl text-xs text-sky-800 dark:text-sky-300">
               <span className="font-semibold">
                 Filtered view: {statusFilter.replace('_', ' ')} invoices ({filteredInvoices.length})
@@ -1302,7 +1316,7 @@ export default function InvoicesPage() {
 
           {/* View Mode: Split Master-Detail View when an invoice is clicked, or Full Table View */}
           {viewInvoice ? (
-            <div className="flex flex-col lg:flex-row gap-5 items-stretch lg:h-[calc(100vh-140px)]">
+            <div className="flex flex-col lg:flex-row gap-4 items-stretch lg:h-[calc(100vh-105px)]">
               {/* Left Column: Compact All Invoices List */}
               <div className="w-full lg:w-60 xl:w-64 glass-card rounded-2xl overflow-hidden shrink-0 flex flex-col max-h-[380px] lg:max-h-none lg:h-full shadow-sm border border-slate-200 dark:border-slate-800">
                 <div className="p-3.5 border-b border-slate-200 dark:border-slate-800 bg-slate-100/70 dark:bg-slate-950/70 flex items-center justify-between">
@@ -1513,7 +1527,7 @@ export default function InvoicesPage() {
                 </div>
 
                 {/* Independent Scrollable Document & Summary Area */}
-                <div className="flex-1 overflow-y-auto space-y-4 pr-1">
+                <div ref={detailScrollRef} className="flex-1 overflow-y-auto space-y-4 pr-1">
                 {paymentModalOpen && selectedInvoice ? (
                   <div className="glass-card rounded-2xl p-6 space-y-4 border border-slate-200 dark:border-slate-800 max-w-xl">
                     <div className="flex justify-between items-center pb-3 border-b border-slate-200 dark:border-slate-800">
@@ -2379,7 +2393,7 @@ export default function InvoicesPage() {
                             <option value="BANKGIRO">Bankgiro</option>
                             <option value="CARD_PAYMENT">Card Payment</option>
                             <option value="IBAN_TRANSFER">IBAN Transfer</option>
-                            <option value="IATA_EASY_PAY">IATA Easy Pay</option>
+                            <option value="IATA_EASY_PAY">BG-IATA Easy Pay</option>
                           </select>
                         </div>
 

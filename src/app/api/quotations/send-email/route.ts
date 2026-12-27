@@ -102,24 +102,25 @@ export async function POST(req: NextRequest) {
       ? buildPassengerEmailHTML(bodyText)
       : `
       <div style="font-family: Arial, sans-serif; color: #1e293b; max-width: 600px; margin: 0 auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 12px;">
-        <h2 style="color: #0284c7; margin: 0 0 12px;">Flight Quotation ${quotation.quotationNumber}</h2>
+        <h2 style="color: #0284c7; margin: 0 0 12px;">Flight Quote ${quotation.quotationNumber}</h2>
         <p style="font-size: 14px; line-height: 1.6;">Dear ${custForPdf.displayName},</p>
         <p style="font-size: 14px; line-height: 1.6;">
-          Please find attached your quotation <strong>${quotation.quotationNumber}</strong> from <strong>${companyName}</strong>.
+          Please find attached your quote <strong>${quotation.quotationNumber}</strong> from <strong>${companyName}</strong>.
         </p>
         <div style="background: #f8fafc; padding: 14px; border-radius: 8px; margin: 16px 0; font-size: 13px;">
-          <div><strong>Quotation #:</strong> ${quotation.quotationNumber}</div>
+          <div><strong>Quote #:</strong> ${quotation.quotationNumber}</div>
           <div><strong>Date:</strong> ${quotation.quotationDate || '-'}</div>
           ${quotation.validUntil ? `<div><strong>Valid Until:</strong> ${quotation.validUntil}</div>` : ''}
           <div><strong>Total Amount:</strong> ${currency} ${totalFormatted}</div>
         </div>
         <p style="font-size: 13px; color: #64748b;">Thank you for choosing ${companyName}.</p>
+        <div style="margin-top: 20px;">
+          <img src="cid:seasontravels_logo" alt="SEASON TRAVELS" style="height: 32px; width: auto; display: block;" />
+        </div>
       </div>
     `;
 
-    if (bodyText) {
-      attachments.push(getLogoCidAttachment());
-    }
+    attachments.push(getLogoCidAttachment());
 
     const sendRes = await sendEmail({
       to: recipientEmail,

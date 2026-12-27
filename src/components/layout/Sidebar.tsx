@@ -123,7 +123,7 @@ export function Sidebar() {
       label: 'Sales',
       icon: Receipt,
       items: [
-        { label: 'Quotations', href: '/sales/quotations' },
+        { label: 'Quotes', href: '/sales/quotations' },
         { label: 'Invoices', href: '/sales/invoices' },
         { label: 'Payments', href: '/sales/payments' },
         { label: 'Credit Notes', href: '/sales/credit-notes' },

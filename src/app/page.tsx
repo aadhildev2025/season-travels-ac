@@ -310,7 +310,7 @@ export default function DashboardPage() {
                 </span>
               </h1>
               <p className="text-xs text-slate-300 mt-1">
-                Air Ticketing, Sales, Quotation & Accounting Dashboard | FY: {selectedFY ? `FY ${selectedFY.yearLabel} (${selectedFY.status})` : 'All Years'}
+                Air Ticketing, Sales, Quotes & Accounting Dashboard | FY: {selectedFY ? `FY ${selectedFY.yearLabel} (${selectedFY.status})` : 'All Years'}
               </p>
             </div>
 
@@ -428,7 +428,7 @@ export default function DashboardPage() {
               <FileText className="w-8 h-8 text-purple-600 dark:text-purple-400 p-1.5 bg-purple-50 dark:bg-purple-500/10 rounded-xl" />
               <div>
                 <div className="text-lg font-bold text-slate-900 dark:text-slate-100">{metrics?.todayQuotationsCount || 0}</div>
-                <div className="text-xs text-slate-500 dark:text-slate-400">Today Quotations</div>
+                <div className="text-xs text-slate-500 dark:text-slate-400">Today Quotes</div>
               </div>
             </div>
           </div>

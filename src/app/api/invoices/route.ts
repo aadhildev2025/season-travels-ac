@@ -111,12 +111,23 @@ export async function GET(req: NextRequest) {
       ];
     }
 
-    const [invoices, allCompaniesList, allCustomersList, catalogDocs] = await Promise.all([
+    const [invoicesRaw, allCompaniesList, allCustomersList, catalogDocs] = await Promise.all([
       Invoice.find(query).sort({ createdAt: -1 }).lean(),
       Company.find({}).select('_id name code country defaultCurrency prefixes startingNumbers').lean(),
       Customer.find({}).select('customerId fullName displayName').lean(),
       Item.find(!allCompanies && companyId ? { companyId } : {}).select('name companyId imageUrl').lean(),
     ]);
+
+    const extractSeqNum = (numStr: any) => {
+      const m = String(numStr || '').match(/(\d+)(?!.*\d)/);
+      return m ? parseInt(m[1], 10) : 0;
+    };
+    const invoices = [...invoicesRaw].sort((a: any, b: any) => {
+      const na = extractSeqNum(a.invoiceNumber);
+      const nb = extractSeqNum(b.invoiceNumber);
+      if (nb !== na) return nb - na;
+      return new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime();
+    });
 
     const compMap = new Map(allCompaniesList.map((c) => [c._id.toString(), c]));
     const custMap = new Map(allCustomersList.map((cu: any) => [cu.customerId, cu.displayName || cu.fullName]));

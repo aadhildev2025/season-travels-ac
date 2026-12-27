@@ -69,18 +69,18 @@ You will receive a digital boarding pass automatically after check-in to your E-
 
 Baggage Split Rules
 
-* 40 KG Baggage Split Flexibility: You may split the 40 kg across multiple bags (e.g., two 20 kg bags or 25 kg + 15 kg)
+40 KG Baggage Split Flexibility: You may split the 40 kg across multiple bags (e.g., two 20 kg bags or 25 kg + 15 kg)
 
-* 45 KG Baggage Split Flexibility: You may split the 45 kg across multiple bags (e.g 25 kg + 20 kg)
+45 KG Baggage Split Flexibility: You may split the 45 kg across multiple bags (e.g 25 kg + 20 kg)
 
-* 46 KG Baggage Split Flexibility: You may split the 46 kg across multiple bags (e.g 26 kg + 20 kg)
+46 KG Baggage Split Flexibility: You may split the 46 kg across multiple bags (e.g 26 kg + 20 kg)
 
 Visa
-*Just make sure you have obtained an approved Electronic Travel Authorisation (ETA) VISA if you are travelling to a country that requires.
+Just make sure you have obtained an approved Electronic Travel Authorisation (ETA) VISA if you are travelling to a country that requires.
 
 Passport Information
 
-*Please ensure that your passport is valid and meets the required validity period for your travel dates to avoid any travel complications.
+Please ensure that your passport is valid and meets the required validity period for your travel dates to avoid any travel complications.
 
 THANK YOU FOR CONTACTING US.
 

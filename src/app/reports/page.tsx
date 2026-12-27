@@ -7,7 +7,7 @@ import { Sidebar } from '@/components/layout/Sidebar';
 import { fetchApi, withBasePath } from '@/lib/client-api';
 import { getAirlineLogoUrl } from '@/lib/countries';
 import { exportToExcel } from '@/lib/excel-export';
-import { generatePnLStatementPDF, generateReportPDF } from '@/lib/pdf-generator';
+import { generatePnLStatementPDF, generateReportPDF, generateStatementPDF } from '@/lib/pdf-generator';
 import {
   BarChart3,
   Download,
@@ -198,10 +198,92 @@ export default function ReportsPage() {
     setDownloadingPdf(true);
     try {
       if (reportType === 'pnl') {
-        const doc = await generatePnLStatementPDF(reportData, selectedCompany, selectedFY);
-        doc.save('Profit & Loss Statement.pdf');
+        if (selectedVendor) {
+          const bills: any[] = Array.isArray(selectedVendor.bills) ? selectedVendor.bills : [];
+          let runningBal = 0;
+          const statementLines: any[] = [];
+          bills
+            .slice()
+            .sort((a, b) => String(a.billDate || '').localeCompare(String(b.billDate || '')))
+            .forEach((b) => {
+              const amt = Number(b.totalAmount || 0);
+              const paid = Number(b.paidAmount || 0);
+              runningBal += amt;
+              const itemsDesc = Array.isArray(b.items) ? b.items.map((x: any) => x.itemName).filter(Boolean).join(', ') : '';
+              statementLines.push({
+                date: b.billDate || '-',
+                transactionType: 'Bill',
+                details: [b.billNumber || b.orderNumber, itemsDesc, b.dueDate ? `due on ${b.dueDate}` : ''].filter(Boolean).join(' - '),
+                amount: amt,
+                payments: 0,
+                balance: runningBal,
+              });
+              if (paid > 0) {
+                runningBal = Math.max(0, runningBal - paid);
+                statementLines.push({
+                  date: b.billDate || '-',
+                  transactionType: 'Payment Made',
+                  details: `${b.billNumber || ''}\n${b.currency || currency} ${paid.toLocaleString('en-US', { minimumFractionDigits: 2 })} for payment of ${b.orderNumber || b.billNumber || '-'}`.trim(),
+                  amount: 0,
+                  payments: paid,
+                  balance: runningBal,
+                });
+              }
+            });
+          const doc = generateStatementPDF(
+            'STATEMENT OF ACCOUNTS',
+            {
+              vendorName: selectedVendor.vendorName,
+              vendorId: selectedVendor.vendorId || '-',
+              periodLabel: `${dateRange.startDate} To ${dateRange.endDate}`,
+              openingBalance: 0,
+              billedAmount: Number(selectedVendor.totalAmount || 0),
+              paidAmount: Number(selectedVendor.paidAmount || 0),
+              balanceDue: Math.max(0, Number(selectedVendor.totalAmount || 0) - Number(selectedVendor.paidAmount || 0)),
+            },
+            selectedCompany,
+            statementLines,
+            currency
+          );
+          doc.save(`Vendor_Statement_${(selectedVendor.vendorName || 'Vendor').replace(/[^a-zA-Z0-9_-]/g, '_')}.pdf`);
+        } else if (selectedIncomeCat) {
+          const doc = await generateReportPDF(
+            'income-category-detail',
+            { ...selectedIncomeCat, currency, periodLabel: dateRange.label },
+            selectedCompany,
+            selectedFY
+          );
+          doc.save(`${selectedIncomeCat.label || 'Income'}_${dateRange.label}.pdf`);
+        } else {
+          const doc = await generatePnLStatementPDF(reportData, selectedCompany, selectedFY);
+          doc.save('Profit & Loss Statement.pdf');
+        }
+      } else if (reportType === 'staff-sales' && selectedStaff) {
+        const doc = await generateReportPDF(
+          'staff-detail',
+          { ...selectedStaff, currency, periodLabel: dateRange.label },
+          selectedCompany,
+          selectedFY
+        );
+        doc.save(`Sales_By_Staff_${(selectedStaff.staffName || 'Staff').replace(/[^a-zA-Z0-9_-]/g, '_')}.pdf`);
+      } else if (reportType === 'customer-sales' && selectedCustomer) {
+        const doc = await generateReportPDF(
+          'customer-detail',
+          { ...selectedCustomer, currency, periodLabel: dateRange.label },
+          selectedCompany,
+          selectedFY
+        );
+        doc.save(`Sales_By_Customer_${(selectedCustomer.customerName || 'Customer').replace(/[^a-zA-Z0-9_-]/g, '_')}.pdf`);
+      } else if (reportType === 'item-sales' && selectedItem) {
+        const doc = await generateReportPDF(
+          'item-detail',
+          { ...selectedItem, currency, periodLabel: dateRange.label },
+          selectedCompany,
+          selectedFY
+        );
+        doc.save(`Sales_By_Item_${(selectedItem.itemName || 'Item').replace(/[^a-zA-Z0-9_-]/g, '_')}.pdf`);
       } else {
-        const doc = await generateReportPDF(reportType, reportData, selectedCompany, selectedFY);
+        const doc = await generateReportPDF(reportType, { ...reportData, periodLabel: dateRange.label }, selectedCompany, selectedFY);
         const fileName = `${reportType}_${selectedCompany.code || 'STA'}_${datePreset}.pdf`;
         doc.save(fileName);
       }
@@ -634,16 +716,26 @@ export default function ReportsPage() {
                     <ArrowLeft className="w-3.5 h-3.5" />
                     <span>Back to Profit & Loss</span>
                   </button>
-                  <div className="text-right">
-                    <div className="text-sm font-bold text-slate-900 dark:text-white uppercase">
-                      {selectedVendor.vendorName}
+                  <div className="flex items-center gap-4">
+                    <div className="text-right">
+                      <div className="text-sm font-bold text-slate-900 dark:text-white uppercase">
+                        {selectedVendor.vendorName}
+                      </div>
+                      <div className="text-xs text-slate-500">
+                        {selectedVendor.billCount} Bill(s) • Total:{' '}
+                        <span className="font-mono font-bold text-rose-600 dark:text-rose-400">
+                          {currency} {Number(selectedVendor.totalAmount || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                        </span>
+                      </div>
                     </div>
-                    <div className="text-xs text-slate-500">
-                      {selectedVendor.billCount} Bill(s) • Total:{' '}
-                      <span className="font-mono font-bold text-rose-600 dark:text-rose-400">
-                        {currency} {Number(selectedVendor.totalAmount || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                      </span>
-                    </div>
+                    <button
+                      type="button"
+                      onClick={handleExportPDF}
+                      disabled={downloadingPdf}
+                      className="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold flex items-center space-x-1.5 cursor-pointer disabled:opacity-50"
+                    >
+                      <span>{downloadingPdf ? 'Generating...' : 'Statement PDF'}</span>
+                    </button>
                   </div>
                 </div>
 

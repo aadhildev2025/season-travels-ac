@@ -84,11 +84,22 @@ export async function GET(req: NextRequest) {
       ];
     }
 
-    const [quotations, catalogDocs, customerDocs] = await Promise.all([
+    const [quotationsRaw, catalogDocs, customerDocs] = await Promise.all([
       Quotation.find(query).sort({ createdAt: -1 }).lean(),
       Item.find({ companyId }).select('name imageUrl').lean(),
       Customer.find({ companyId }).select('customerId displayName fullName email mobile').lean(),
     ]);
+
+    const extractQuoteNum = (numStr: any) => {
+      const m = String(numStr || '').match(/(\d+)(?!.*\d)/);
+      return m ? parseInt(m[1], 10) : 0;
+    };
+    const quotations = [...quotationsRaw].sort((a: any, b: any) => {
+      const na = extractQuoteNum(a.quotationNumber);
+      const nb = extractQuoteNum(b.quotationNumber);
+      if (nb !== na) return nb - na;
+      return new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime();
+    });
 
     const customerMap = new Map<string, any>();
     customerDocs.forEach((c: any) => {
