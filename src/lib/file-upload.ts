@@ -63,3 +63,32 @@ export async function uploadAttachmentFile(
     mimeType,
   };
 }
+
+/**
+ * Delete uploaded attachment files from One.com `/BMS/uploads/` storage.
+ */
+export async function deleteAttachmentFiles(urls: string[]): Promise<number> {
+  if (!Array.isArray(urls) || urls.length === 0) return 0;
+  const isLocalhost =
+    typeof window !== 'undefined' &&
+    (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+  if (isLocalhost) return 0;
+
+  try {
+    const formData = new FormData();
+    formData.append('action', 'delete');
+    formData.append('urls', JSON.stringify(urls));
+
+    const uploadEndpoint =
+      (process.env.NEXT_PUBLIC_UPLOAD_URL || '').trim() || withBasePath('/upload.php');
+
+    const res = await fetch(uploadEndpoint, {
+      method: 'POST',
+      body: formData,
+    });
+    const data = await res.json().catch(() => null);
+    return Number(data?.deleted || 0);
+  } catch {
+    return 0;
+  }
+}

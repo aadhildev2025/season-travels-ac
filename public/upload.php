@@ -15,6 +15,30 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     exit;
 }
 
+if (isset($_POST['action']) && $_POST['action'] === 'delete') {
+    $rawUrls = isset($_POST['urls']) ? json_decode($_POST['urls'], true) : [];
+    $deleted = 0;
+    $uploadsRoot = realpath(__DIR__ . '/uploads');
+    if ($uploadsRoot && is_array($rawUrls)) {
+        foreach ($rawUrls as $url) {
+            if (!is_string($url)) continue;
+            $pos = strpos($url, '/uploads/');
+            if ($pos === false) continue;
+            $rel = substr($url, $pos + strlen('/uploads/'));
+            $rel = urldecode(str_replace('\\', '/', $rel));
+            if (strpos($rel, '..') !== false) continue;
+            $target = realpath($uploadsRoot . '/' . $rel);
+            if ($target && strpos($target, $uploadsRoot) === 0 && is_file($target)) {
+                if (@unlink($target)) {
+                    $deleted++;
+                }
+            }
+        }
+    }
+    echo json_encode(['success' => true, 'deleted' => $deleted]);
+    exit;
+}
+
 if (!isset($_FILES['file']) || $_FILES['file']['error'] !== UPLOAD_ERR_OK) {
     $errCode = isset($_FILES['file']) ? $_FILES['file']['error'] : -1;
     http_response_code(400);

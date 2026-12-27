@@ -6,6 +6,7 @@ import { Header } from '@/components/layout/Header';
 import { Sidebar } from '@/components/layout/Sidebar';
 import { CountryFlag } from '@/components/ui/CountryFlag';
 import { fetchApi, clearApiCache } from '@/lib/client-api';
+import { deleteAttachmentFiles } from '@/lib/file-upload';
 import {
   Building2,
   Save,
@@ -68,6 +69,59 @@ export default function CompaniesPage() {
   const [saved, setSaved] = useState(false);
   const [clearingTestData, setClearingTestData] = useState(false);
   const [clearTestMsg, setClearTestMsg] = useState<string | null>(null);
+  const [attachmentCleanupYear, setAttachmentCleanupYear] = useState<string>(() =>
+    String(new Date().getFullYear())
+  );
+  const [clearingAttachments, setClearingAttachments] = useState(false);
+  const [clearAttMsg, setClearAttMsg] = useState<string | null>(null);
+
+  const handleClearAttachmentsByYear = async (scope: 'current' | 'all' = 'current') => {
+    const targetCompanyId = scope === 'current' && selectedCompany?._id ? selectedCompany._id : 'ALL';
+    const targetLabel =
+      scope === 'current' && selectedCompany?.name
+        ? `the ${selectedCompany.name} branch`
+        : 'ALL branches';
+    const yearLabel = attachmentCleanupYear === 'ALL' ? 'ALL years' : `year ${attachmentCleanupYear}`;
+
+    if (
+      !confirm(
+        `Are you sure you want to permanently remove ALL uploaded attachments (JPG, PNG, PDF) from Invoices and Vendor Bills for ${yearLabel} in ${targetLabel}?`
+      )
+    ) {
+      return;
+    }
+
+    setClearingAttachments(true);
+    setClearAttMsg(null);
+    try {
+      const res = await fetchApi('/api/admin/clear-attachments', {
+        method: 'POST',
+        body: JSON.stringify({
+          year: attachmentCleanupYear,
+          companyId: targetCompanyId,
+        }),
+      });
+      if (res.success && res.data) {
+        const urls: string[] = Array.isArray(res.data.deletedUrls) ? res.data.deletedUrls : [];
+        let filesDeleted = 0;
+        if (urls.length > 0) {
+          filesDeleted = await deleteAttachmentFiles(urls);
+        }
+        clearApiCache();
+        setClearAttMsg(
+          `✓ Removed attachments from ${res.data.clearedInvoices || 0} invoice(s) and ${res.data.clearedBills || 0} bill(s) for ${yearLabel}${
+            filesDeleted > 0 ? ` (${filesDeleted} file(s) deleted from One.com)` : ''
+          }.`
+        );
+      } else {
+        alert(res.error || 'Failed to remove attachments');
+      }
+    } catch (err: any) {
+      alert(err?.message || 'Failed to remove attachments');
+    } finally {
+      setClearingAttachments(false);
+    }
+  };
 
   const handleClearTestData = async (scope: 'current' | 'all' = 'all') => {
     const targetCompanyId = scope === 'current' && selectedCompany?._id ? selectedCompany._id : 'ALL';
@@ -1561,6 +1615,79 @@ export default function CompaniesPage() {
                 <span>{saving ? 'Saving Changes...' : 'Save Company Branding & Settings'}</span>
               </button>
             </form>
+
+            {['SUPER_ADMIN', 'COMPANY_ADMIN'].includes(user?.role || '') && (
+              <div className="glass-card p-6 rounded-2xl border border-amber-200 dark:border-amber-900/60 bg-amber-50/40 dark:bg-amber-950/20 space-y-3">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div>
+                    <h2 className="text-sm font-bold text-amber-800 dark:text-amber-300 flex items-center space-x-2">
+                      <Trash2 className="w-4 h-4" />
+                      <span>Remove All Attachments by Year</span>
+                    </h2>
+                    <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">
+                      Select a year to delete all JPG, PNG, and PDF attachments from Invoices and Vendor Bills (including files stored on One.com).
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <select
+                      value={attachmentCleanupYear}
+                      onChange={(e) => setAttachmentCleanupYear(e.target.value)}
+                      className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 dark:text-slate-100 cursor-pointer"
+                    >
+                      {(() => {
+                        const cur = new Date().getFullYear();
+                        const yrs = new Set<string>([
+                          String(cur - 1),
+                          String(cur),
+                          String(cur + 1),
+                          String(cur + 2),
+                        ]);
+                        return Array.from(yrs)
+                          .sort()
+                          .map((y) => (
+                            <option key={y} value={y}>
+                              Year {y}
+                            </option>
+                          ));
+                      })()}
+                      <option value="ALL">All Years</option>
+                    </select>
+
+                    {selectedCompany?._id && (
+                      <button
+                        type="button"
+                        disabled={clearingAttachments}
+                        onClick={() => handleClearAttachmentsByYear('current')}
+                        className="px-4 py-2 bg-amber-600 hover:bg-amber-700 disabled:opacity-50 text-white text-xs font-bold rounded-xl flex items-center space-x-2 shadow-sm transition cursor-pointer shrink-0"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>
+                          {clearingAttachments
+                            ? 'Removing...'
+                            : `Remove (${selectedCompany.code || selectedCompany.name})`}
+                        </span>
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      disabled={clearingAttachments}
+                      onClick={() => handleClearAttachmentsByYear('all')}
+                      className="px-4 py-2 bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white text-xs font-bold rounded-xl flex items-center space-x-2 shadow-sm transition cursor-pointer shrink-0"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>{clearingAttachments ? 'Removing...' : 'Remove All Branches'}</span>
+                    </button>
+                  </div>
+                </div>
+                {clearAttMsg && (
+                  <div className="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                    {clearAttMsg}
+                  </div>
+                )}
+              </div>
+            )}
 
             {['SUPER_ADMIN', 'COMPANY_ADMIN'].includes(user?.role || '') && (
               <div className="glass-card p-6 rounded-2xl border border-rose-200 dark:border-rose-900/60 bg-rose-50/40 dark:bg-rose-950/20 space-y-3">
