@@ -63,7 +63,8 @@ try {
     elseif ($route === 'refund-notes') handleRefundNotes();
     elseif ($route === 'refund-notes/send-email') handleSendDocumentEmail('refund-note');
 
-    elseif ($route === 'email/send' || $route === 'email/newsletter') handleSendDocumentEmail('general');
+    elseif ($route === 'email/newsletter') handleNewsletterEmail();
+    elseif ($route === 'email/send') handleSendDocumentEmail('general');
 
     elseif ($route === 'airlines') handleGenericCrud('airlines', false);
     elseif ($route === 'expenses') handleGenericCrud('expenses', true);

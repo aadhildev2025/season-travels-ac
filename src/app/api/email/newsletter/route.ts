@@ -9,7 +9,7 @@ export async function POST(req: NextRequest) {
     if (!auth) return jsonError('Unauthorized', 401);
 
     const body = await req.json();
-    const { companyId, recipientEmails = [], subject, message, pdfBase64, pdfFileName } = body;
+    const { companyId, recipientEmails = [], subject, message, htmlContent, pdfBase64, pdfFileName } = body;
 
     if (!recipientEmails.length || !subject || !message) {
       return jsonError('recipientEmails, subject, and message are required', 400);
@@ -45,7 +45,7 @@ export async function POST(req: NextRequest) {
           from,
           to: email,
           subject,
-          html: `<div style="font-family: Arial, sans-serif; line-height: 1.6;">${message.replace(/\n/g, '<br/>')}</div>`,
+          html: htmlContent || `<div style="font-family: Arial, sans-serif; line-height: 1.6;">${message.replace(/\n/g, '<br/>')}</div>`,
           attachments,
         });
         sentCount++;
