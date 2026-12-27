@@ -38,3 +38,6 @@ next-env.d.ts
 # mongo data & scratch
 .mongo-data/
 scratch-test.html
+
+# Keep exported live JSON database files local (included in out/ for One.com, not committed to git)
+public/api/data/*.json

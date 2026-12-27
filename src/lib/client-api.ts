@@ -212,7 +212,12 @@ async function executeRequest(url: string, options: RequestInit, method: string,
         (window.location.hostname === 'localhost' ||
           window.location.hostname === '127.0.0.1' ||
           window.location.hostname.endsWith('.vercel.app'));
-      const requestUrl = !isSameOriginApp && apiBase && url.startsWith('/') ? `${apiBase}${url}` : url;
+      const requestUrl =
+        !isSameOriginApp && url.startsWith('/')
+          ? apiBase === 'SAME_ORIGIN' || !apiBase
+            ? withBasePath(url)
+            : `${apiBase}${url}`
+          : url;
 
       const response = await fetch(requestUrl, {
         ...options,
