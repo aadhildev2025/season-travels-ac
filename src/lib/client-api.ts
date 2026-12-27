@@ -15,8 +15,8 @@ const apiCache = new Map<string, CacheEntry>();
 const inFlightRequests = new Map<string, Promise<any>>();
 let cacheGeneration = 0;
 const REQUEST_TIMEOUT_MS = 12000;
-const FRESH_CACHE_TTL_MS = 60 * 1000; // 60 seconds completely fresh
-const STALE_CACHE_TTL_MS = 15 * 60 * 1000; // 15 minutes stale-while-revalidate
+const FRESH_CACHE_TTL_MS = 120 * 1000; // 2 minutes completely fresh
+const STALE_CACHE_TTL_MS = 30 * 60 * 1000; // 30 minutes stale-while-revalidate
 
 function getStorageCache(key: string): CacheEntry | null {
   if (typeof window === 'undefined') return null;

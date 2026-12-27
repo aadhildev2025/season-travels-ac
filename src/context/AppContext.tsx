@@ -158,6 +158,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
               prefetchApi(`/api/financial-years?companyId=${c._id}`);
             }
           });
+
+          // Pre-warm core modules for active branch so page switches feel instant
+          if (matched._id) {
+            prefetchApi(`/api/invoices?companyId=${matched._id}`);
+            prefetchApi(`/api/quotations?companyId=${matched._id}`);
+            prefetchApi(`/api/customers?companyId=${matched._id}&limit=500`);
+            prefetchApi(`/api/vendors?companyId=${matched._id}`);
+            prefetchApi(`/api/items?companyId=${matched._id}`);
+            prefetchApi(`/api/bills?companyId=${matched._id}`);
+          }
         }
       } else if (res.unauthorized) {
         setUser(null);
