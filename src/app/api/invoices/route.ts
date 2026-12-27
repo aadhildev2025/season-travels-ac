@@ -579,8 +579,8 @@ export async function PUT(req: NextRequest) {
         itemIndex: Number(it.itemIndex),
         itemName: it.itemName || '',
         description: (it.description || '').trim(),
-        vendorId: vendorCostVendorId || '',
-        vendorName: resolvedVendorName,
+        vendorId: it.vendorId || vendorCostVendorId || '',
+        vendorName: it.vendorName || resolvedVendorName,
         amount: Number(it.amount) || 0,
         currency: vendorBillCurrency,
         date: effectiveDate,
@@ -612,89 +612,131 @@ export async function PUT(req: NextRequest) {
 
     const updated = await Invoice.findByIdAndUpdate(id, { $set: updateData }, { new: true });
 
-    // When marked as PAID with a valid vendor and amount, sync to Purchase Bills
+    // When marked as PAID (or Draft) with a valid vendor and amount, sync to Purchase Bills (grouped by per-item vendor)
     const finalVendorId = vendorCostVendorId !== undefined ? vendorCostVendorId : invoice.vendorCostVendorId;
     const batchAmount = Number(vendorCostAmount) || 0;
     const finalNote = isDraftBill ? (vendorCostNote || '') : (vendorCostNote || '');
 
-    if (finalVendorId && batchAmount > 0) {
-      const suffix = incomingItems.length > 0 && existingVendorItems.length > 0 ? `-${existingVendorItems.length + 1}` : '';
-      const billNumber = (vendorBillNumber || '').trim() || `BILL${invoice.invoiceNumber}${suffix}`;
-      const orderRef = suffix ? `${invoice.invoiceNumber}${suffix}` : invoice.invoiceNumber;
-
+    if ((finalVendorId || incomingItems.some((x: any) => x.vendorId)) && batchAmount > 0) {
       const catalogDocs = await Item.find({ companyId: invoice.companyId }).lean();
       const catalogMap = new Map<string, any>();
       catalogDocs.forEach((ci: any) => {
         if (ci.name) catalogMap.set(ci.name.trim().toUpperCase(), ci);
       });
 
-      const billItems = buildBillItemsFromInvoice(invoice, incomingItems, batchAmount, catalogMap, vendorDescription);
       const resolvedPayMethod = vendorCostPaymentMethod || 'TRUSTLY_PAYMENT';
+      const cleanInvNum = String(invoice.invoiceNumber || '').replace(/-\d+$/, '').trim();
+      const existingBillsCount = await Bill.countDocuments({
+        companyId: invoice.companyId,
+        orderNumber: { $regex: `^${cleanInvNum}(-\\d+)?$` },
+      });
 
-      const savedBill = await Bill.findOneAndUpdate(
-        { companyId: invoice.companyId, orderNumber: orderRef },
-        {
-          $set: {
-            billNumber,
-            vendorId: finalVendorId,
-            vendorName: resolvedVendorName,
-            companyId: invoice.companyId,
-            financialYearId: invoice.financialYearId || '',
-            billDate: effectiveDate,
-            dueDate: effectiveDate,
-            orderNumber: orderRef,
-            currency: vendorBillCurrency,
-            items: billItems,
-            subtotal: batchAmount,
-            taxAmount: 0,
-            totalAmount: batchAmount,
-            paidAmount: isDraftBill ? 0 : batchAmount,
-            status: isDraftBill ? 'DRAFT' : 'PAID',
-            paymentMethod: resolvedPayMethod,
-            notes: finalNote || '',
-          },
-        },
-        { upsert: true, new: true }
-      );
-
-      if (!isDraftBill && savedBill?._id) {
-        const existingPay = await Payment.findOne({
-          companyId: invoice.companyId,
-          entityType: 'VENDOR',
-          invoiceId: savedBill._id.toString(),
-        }).lean();
-        if (existingPay) {
-          await Payment.updateOne(
-            { _id: (existingPay as any)._id },
-            {
-              $set: {
-                amount: batchAmount,
-                baseAmount: batchAmount,
-                paymentDate: effectiveDate,
-                paymentMethod: resolvedPayMethod,
-              },
+      // Group incoming items by vendorId so different vendors create separate bills: SV1001, SV1001-1, SV1001-2...
+      const groups: Array<{ vId: string; vName: string; items: any[]; amount: number }> = [];
+      if (incomingItems.length > 0) {
+        const groupMap = new Map<string, { vId: string; vName: string; items: any[]; amount: number }>();
+        for (const it of incomingItems) {
+          const vId = String(it.vendorId || finalVendorId || '').trim();
+          if (!vId) continue;
+          let g = groupMap.get(vId);
+          if (!g) {
+            let vName = String(it.vendorName || '').trim();
+            if (!vName) {
+              if (vId === String(vendorCostVendorId || '')) {
+                vName = resolvedVendorName;
+              } else {
+                const vd = await Vendor.findById(vId).lean();
+                vName = (vd as any)?.vendorName || (vd as any)?.displayName || 'Vendor';
+              }
             }
-          );
-        } else {
-          await Payment.create({
+            g = { vId, vName, items: [], amount: 0 };
+            groupMap.set(vId, g);
+            groups.push(g);
+          }
+          g.items.push(it);
+          g.amount += Number(it.amount) || 0;
+        }
+      } else if (finalVendorId) {
+        groups.push({ vId: String(finalVendorId), vName: resolvedVendorName, items: [], amount: batchAmount });
+      }
+
+      for (let gIdx = 0; gIdx < groups.length; gIdx++) {
+        const grp = groups[gIdx];
+        if (grp.amount <= 0) continue;
+        const seqNum = existingBillsCount + gIdx;
+        const suffix = seqNum > 0 ? `-${seqNum}` : '';
+        const billNumber =
+          groups.length === 1 && (vendorBillNumber || '').trim()
+            ? (vendorBillNumber || '').trim()
+            : `BILL${cleanInvNum}${suffix}`;
+        const orderRef = `${cleanInvNum}${suffix}`;
+        const billItems = buildBillItemsFromInvoice(invoice, grp.items, grp.amount, catalogMap, vendorDescription);
+
+        const savedBill = await Bill.findOneAndUpdate(
+          { companyId: invoice.companyId, orderNumber: orderRef },
+          {
+            $set: {
+              billNumber,
+              vendorId: grp.vId,
+              vendorName: grp.vName,
+              companyId: invoice.companyId,
+              financialYearId: invoice.financialYearId || '',
+              billDate: effectiveDate,
+              dueDate: effectiveDate,
+              orderNumber: orderRef,
+              currency: vendorBillCurrency,
+              items: billItems,
+              subtotal: grp.amount,
+              taxAmount: 0,
+              totalAmount: grp.amount,
+              paidAmount: isDraftBill ? 0 : grp.amount,
+              status: isDraftBill ? 'DRAFT' : 'PAID',
+              paymentMethod: resolvedPayMethod,
+              notes: finalNote || '',
+            },
+          },
+          { upsert: true, new: true }
+        );
+
+        if (!isDraftBill && savedBill?._id) {
+          const existingPay = await Payment.findOne({
             companyId: invoice.companyId,
-            financialYearId: invoice.financialYearId || 'DEFAULT',
-            paymentNumber: `VPAY-${Date.now().toString().slice(-6)}`,
             entityType: 'VENDOR',
-            entityId: finalVendorId,
-            entityName: resolvedVendorName,
             invoiceId: savedBill._id.toString(),
-            paymentDate: effectiveDate,
-            amount: batchAmount,
-            currency: vendorBillCurrency,
-            exchangeRate: 1,
-            baseCurrency: vendorBillCurrency,
-            baseAmount: batchAmount,
-            paymentMethod: resolvedPayMethod,
-            referenceNumber: billNumber,
-            notes: finalNote || '',
-            createdBy: auth.userId,
-          });
+          }).lean();
+          if (existingPay) {
+            await Payment.updateOne(
+              { _id: (existingPay as any)._id },
+              {
+                $set: {
+                  amount: grp.amount,
+                  baseAmount: grp.amount,
+                  paymentDate: effectiveDate,
+                  paymentMethod: resolvedPayMethod,
+                },
+              }
+            );
+          } else {
+            await Payment.create({
+              companyId: invoice.companyId,
+              financialYearId: invoice.financialYearId || 'DEFAULT',
+              paymentNumber: `VPAY-${Date.now().toString().slice(-6)}-${gIdx + 1}`,
+              entityType: 'VENDOR',
+              entityId: grp.vId,
+              entityName: grp.vName,
+              invoiceId: savedBill._id.toString(),
+              paymentDate: effectiveDate,
+              amount: grp.amount,
+              currency: vendorBillCurrency,
+              exchangeRate: 1,
+              baseCurrency: vendorBillCurrency,
+              baseAmount: grp.amount,
+              paymentMethod: resolvedPayMethod,
+              referenceNumber: billNumber,
+              notes: finalNote || '',
+              createdBy: auth.userId,
+            });
+          }
         }
       }
     }

@@ -103,6 +103,9 @@ export default function InvoicesPage() {
   const [vendorBillNumber, setVendorBillNumber] = useState('');
   const [vendorCostDraft, setVendorCostDraft] = useState(false);
   const [itemVendorDescriptions, setItemVendorDescriptions] = useState<Record<number, string>>({});
+  const [itemVendorIds, setItemVendorIds] = useState<Record<number, string>>({});
+  const [itemVendorSearches, setItemVendorSearches] = useState<Record<number, string>>({});
+  const [activeItemVendorDropdown, setActiveItemVendorDropdown] = useState<number | null>(null);
   const [selectedVendorItemIndices, setSelectedVendorItemIndices] = useState<number[]>([]);
   const [itemVendorAmounts, setItemVendorAmounts] = useState<Record<number, number>>({});
   const [savingVendorCost, setSavingVendorCost] = useState(false);
@@ -332,6 +335,9 @@ export default function InvoicesPage() {
     // Keep Select Vendor blank until the user chooses one
     setVendorCostVendorId('');
     setVendorSearchQuery('');
+    setItemVendorIds({});
+    setItemVendorSearches({});
+    setActiveItemVendorDropdown(null);
     setVendorCostPaymentMethod('BANK_TRANSFER');
     setVendorCostDate(inv.vendorCostDate || new Date().toISOString().split('T')[0]);
     setVendorBillNumber('');
@@ -357,10 +363,6 @@ export default function InvoicesPage() {
 
   const handleSaveVendorCost = async (saveAsDraft = false) => {
     if (!viewInvoice?._id) return;
-    if (!vendorCostVendorId) {
-      alert('Please select a vendor.');
-      return;
-    }
     const itemsList = viewInvoice.items || [];
     if (itemsList.length > 0 && selectedVendorItemIndices.length === 0) {
       alert('Please select at least one item to pay for the vendor.');
@@ -369,13 +371,24 @@ export default function InvoicesPage() {
 
     const vendorCostItemsPayload = selectedVendorItemIndices.map((idx) => {
       const it = itemsList[idx];
+      const vId = itemVendorIds[idx] || vendorCostVendorId || '';
+      const vDoc = vendors.find((v) => v._id === vId);
       return {
         itemIndex: idx,
         itemName: it?.airlineName || it?.route || `Item #${idx + 1}`,
         amount: Number(itemVendorAmounts[idx]) || 0,
         description: (itemVendorDescriptions[idx] || '').trim(),
+        vendorId: vId,
+        vendorName: vDoc?.vendorName || vDoc?.name || vDoc?.displayName || '',
       };
     });
+
+    if (vendorCostItemsPayload.some((it) => !it.vendorId)) {
+      if (!vendorCostVendorId) {
+        alert('Please select a vendor for each selected item.');
+        return;
+      }
+    }
 
     const totalBatchAmount = vendorCostItemsPayload.reduce((s, it) => s + it.amount, 0);
     if (totalBatchAmount <= 0) {
@@ -383,12 +396,14 @@ export default function InvoicesPage() {
       return;
     }
 
+    const primaryVendorId = vendorCostItemsPayload[0]?.vendorId || vendorCostVendorId;
+
     setSavingVendorCost(true);
     const res = await fetchApi('/api/invoices', {
       method: 'PUT',
       body: JSON.stringify({
         id: viewInvoice._id,
-        vendorCostVendorId,
+        vendorCostVendorId: primaryVendorId,
         vendorCostAmount: totalBatchAmount,
         vendorCostDate,
         vendorCostPaid: !saveAsDraft,
@@ -403,6 +418,11 @@ export default function InvoicesPage() {
       setVendorBillNumber('');
       setVendorCostDraft(false);
       setItemVendorDescriptions({});
+      setItemVendorIds({});
+      setItemVendorSearches({});
+      setActiveItemVendorDropdown(null);
+      setVendorCostVendorId('');
+      setVendorSearchQuery('');
       const updatedInv = res.data?.invoice;
       if (updatedInv) {
         setViewInvoice(updatedInv);
@@ -2153,14 +2173,42 @@ export default function InvoicesPage() {
                             <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300">
                               Select Items & Enter Separate Vendor Cost ({branchCurrency})
                             </label>
-                            <div className="space-y-1.5 max-h-56 overflow-y-auto">
+                            <div className="space-y-2 overflow-visible">
                               {viewInvoice.items.map((it: any, idx: number) => {
                                 const alreadyPaid = paidIdxSet.has(idx);
                                 const checked = selectedVendorItemIndices.includes(idx);
+                                const unpaidListIndices = (viewInvoice.items || [])
+                                  .map((_: any, i: number) => i)
+                                  .filter((i: number) => !paidIdxSet.has(i));
+                                const isFirstUnpaid = unpaidListIndices[0] === idx;
+                                const curItemVendorId = itemVendorIds[idx] || '';
+                                const curItemVendorName =
+                                  vendors.find((v) => v._id === curItemVendorId)?.vendorName ||
+                                  vendors.find((v) => v._id === curItemVendorId)?.name ||
+                                  '';
+                                const isDropdownOpen = activeItemVendorDropdown === idx;
+                                const qStr = (itemVendorSearches[idx] || '').trim().toLowerCase();
+
+                                const handleSelectItemVendor = (vId: string) => {
+                                  if (isFirstUnpaid) {
+                                    // Top item selected -> apply to all unpaid items (user can still override individual items below)
+                                    const nextMap: Record<number, string> = { ...itemVendorIds };
+                                    unpaidListIndices.forEach((uIdx: number) => {
+                                      nextMap[uIdx] = vId;
+                                    });
+                                    setItemVendorIds(nextMap);
+                                    setVendorCostVendorId(vId);
+                                  } else {
+                                    setItemVendorIds((prev) => ({ ...prev, [idx]: vId }));
+                                  }
+                                  setItemVendorSearches((prev) => ({ ...prev, [idx]: '' }));
+                                  setActiveItemVendorDropdown(null);
+                                };
+
                                 return (
                                   <div
                                     key={idx}
-                                    className={`flex items-center justify-between gap-3 p-2.5 rounded-xl border text-xs ${
+                                    className={`grid grid-cols-1 lg:grid-cols-[20px_140px_1fr_188px_124px] items-center gap-2.5 p-2.5 rounded-xl border text-xs ${
                                       alreadyPaid
                                         ? 'bg-emerald-50/40 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-800/50 opacity-60'
                                         : checked
@@ -2168,47 +2216,109 @@ export default function InvoicesPage() {
                                         : 'bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800'
                                     }`}
                                   >
-                                    <label className="flex items-center space-x-2.5 min-w-0 flex-1 cursor-pointer">
-                                      <input
-                                        type="checkbox"
-                                        disabled={alreadyPaid}
-                                        checked={alreadyPaid || checked}
-                                        onChange={(e) => {
-                                          if (e.target.checked) {
-                                            setSelectedVendorItemIndices((prev) => [...prev, idx]);
-                                          } else {
-                                            setSelectedVendorItemIndices((prev) => prev.filter((x) => x !== idx));
-                                          }
-                                        }}
-                                        className="rounded border-slate-300 text-purple-600 focus:ring-purple-500"
-                                      />
-                                      <div className="flex-1 min-w-0 flex items-start gap-3">
-                                        <div className="truncate shrink-0 w-28 sm:w-32 pt-1">
-                                          <span className="font-bold text-slate-800 dark:text-slate-100">
-                                            {it.airlineName || it.route || `Item #${idx + 1}`}
-                                          </span>
-                                        </div>
-                                        {!alreadyPaid && (
-                                          <textarea
-                                            rows={2}
-                                            disabled={!checked}
-                                            value={itemVendorDescriptions[idx] || ''}
-                                            onChange={(e) => setItemVendorDescriptions((prev) => ({ ...prev, [idx]: e.target.value }))}
-                                            placeholder="Description for Bill PDF..."
-                                            className="flex-1 min-w-[140px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg py-1.5 px-2.5 text-xs font-mono text-slate-800 dark:text-slate-100 focus:outline-none focus:border-purple-500 disabled:opacity-50 leading-snug resize-y min-h-[44px]"
-                                          />
-                                        )}
+                                    <input
+                                      type="checkbox"
+                                      disabled={alreadyPaid}
+                                      checked={alreadyPaid || checked}
+                                      onChange={(e) => {
+                                        if (e.target.checked) {
+                                          setSelectedVendorItemIndices((prev) => [...prev, idx]);
+                                        } else {
+                                          setSelectedVendorItemIndices((prev) => prev.filter((x) => x !== idx));
+                                        }
+                                      }}
+                                      className="rounded border-slate-300 text-purple-600 focus:ring-purple-500 cursor-pointer"
+                                    />
+
+                                    <div className="min-w-0">
+                                      <div className="font-bold text-slate-800 dark:text-slate-100 truncate">
+                                        {it.airlineName || it.route || `Item #${idx + 1}`}
                                       </div>
-                                    </label>
+                                      <div className="text-[10px] text-slate-500 font-mono truncate">
+                                        Sale: {viewInvoice.currency} {Number(it.total || 0).toLocaleString()}
+                                      </div>
+                                    </div>
+
                                     {alreadyPaid ? (
-                                      <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400 shrink-0">
-                                        PAID
-                                      </span>
-                                    ) : (
-                                      <div className="flex items-center space-x-2 shrink-0">
-                                        <span className="text-[10px] text-slate-400 font-mono">
-                                          Sale: {viewInvoice.currency} {Number(it.total || 0).toLocaleString()}
+                                      <>
+                                        <div className="lg:col-span-2" />
+                                        <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400 text-right">
+                                          PAID
                                         </span>
+                                      </>
+                                    ) : (
+                                      <>
+                                        <textarea
+                                          rows={1}
+                                          disabled={!checked}
+                                          value={itemVendorDescriptions[idx] || ''}
+                                          onChange={(e) => setItemVendorDescriptions((prev) => ({ ...prev, [idx]: e.target.value }))}
+                                          placeholder="Description for Bill PDF..."
+                                          className="w-full h-9 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg py-2 px-3 text-xs font-mono text-slate-800 dark:text-slate-100 focus:outline-none focus:border-purple-500 disabled:opacity-50 leading-tight resize-y min-h-[36px]"
+                                        />
+
+                                        {/* Per-Item Searchable Vendor Selector */}
+                                        <div className="relative w-full">
+                                          <input
+                                            type="text"
+                                            disabled={!checked}
+                                            placeholder="Select Vendor..."
+                                            value={isDropdownOpen ? (itemVendorSearches[idx] || '') : curItemVendorName}
+                                            onFocus={() => {
+                                              setActiveItemVendorDropdown(idx);
+                                              setItemVendorSearches((prev) => ({ ...prev, [idx]: '' }));
+                                            }}
+                                            onChange={(e) => {
+                                              setItemVendorSearches((prev) => ({ ...prev, [idx]: e.target.value }));
+                                              setActiveItemVendorDropdown(idx);
+                                            }}
+                                            onBlur={() => setTimeout(() => setActiveItemVendorDropdown((cur) => (cur === idx ? null : cur)), 180)}
+                                            className="w-full h-9 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg pl-3 pr-7 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:border-purple-500 disabled:opacity-50 truncate"
+                                          />
+                                          {curItemVendorId && checked && (
+                                            <button
+                                              type="button"
+                                              onMouseDown={(e) => {
+                                                e.preventDefault();
+                                                setItemVendorIds((prev) => ({ ...prev, [idx]: '' }));
+                                                setItemVendorSearches((prev) => ({ ...prev, [idx]: '' }));
+                                              }}
+                                              className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                                              title="Clear vendor"
+                                            >
+                                              <X className="w-3.5 h-3.5" />
+                                            </button>
+                                          )}
+                                          {isDropdownOpen && checked && (
+                                            <div className="absolute z-50 left-0 right-0 mt-1 max-h-44 overflow-y-auto bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-xl divide-y divide-slate-100 dark:divide-slate-800">
+                                              {vendors
+                                                .filter((v) => {
+                                                  if (!qStr) return true;
+                                                  return (
+                                                    (v.vendorName || '').toLowerCase().includes(qStr) ||
+                                                    (v.name || '').toLowerCase().includes(qStr) ||
+                                                    (v.displayName || '').toLowerCase().includes(qStr)
+                                                  );
+                                                })
+                                                .map((v) => (
+                                                  <button
+                                                    key={v._id}
+                                                    type="button"
+                                                    onMouseDown={(e) => {
+                                                      e.preventDefault();
+                                                      handleSelectItemVendor(v._id);
+                                                    }}
+                                                    className={`w-full text-left px-3 py-1.5 text-xs hover:bg-purple-50 dark:hover:bg-purple-950/40 cursor-pointer truncate ${
+                                                      curItemVendorId === v._id ? 'bg-purple-50 dark:bg-purple-950/40 font-bold text-purple-700 dark:text-purple-300' : 'text-slate-800 dark:text-slate-200'
+                                                    }`}
+                                                  >
+                                                    {v.vendorName || v.name}
+                                                  </button>
+                                                ))}
+                                            </div>
+                                          )}
+                                        </div>
+
                                         <input
                                           type="number"
                                           min="0"
@@ -2220,9 +2330,9 @@ export default function InvoicesPage() {
                                             setItemVendorAmounts((prev) => ({ ...prev, [idx]: val }));
                                           }}
                                           placeholder="Vendor Cost"
-                                          className="w-28 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg py-1 px-2 text-xs font-mono text-right text-slate-900 dark:text-slate-100 focus:outline-none focus:border-purple-500 disabled:opacity-50"
+                                          className="w-full h-9 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-3 text-xs font-mono text-right text-slate-900 dark:text-slate-100 focus:outline-none focus:border-purple-500 disabled:opacity-50"
                                         />
-                                      </div>
+                                      </>
                                     )}
                                   </div>
                                 );
@@ -2232,86 +2342,7 @@ export default function InvoicesPage() {
                         );
                       })()}
 
-                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                        {/* Vendor Selector (Searchable & Ordered) */}
-                        <div className="relative">
-                          <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">Select Vendor</label>
-                          <div className="relative">
-                            <input
-                              type="text"
-                              placeholder="-- Search or Select Vendor --"
-                              value={
-                                vendorDropdownOpen
-                                  ? vendorSearchQuery
-                                  : (vendors.find((v) => v._id === vendorCostVendorId)?.vendorName ||
-                                    vendors.find((v) => v._id === vendorCostVendorId)?.name ||
-                                    vendorSearchQuery)
-                              }
-                              onFocus={() => {
-                                setVendorDropdownOpen(true);
-                                setVendorSearchQuery('');
-                              }}
-                              onChange={(e) => {
-                                setVendorSearchQuery(e.target.value);
-                                setVendorDropdownOpen(true);
-                              }}
-                              onBlur={() => setTimeout(() => setVendorDropdownOpen(false), 180)}
-                              className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl py-1.5 pl-3 pr-7 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:border-purple-500"
-                            />
-                            {vendorCostVendorId && (
-                              <button
-                                type="button"
-                                onMouseDown={(e) => {
-                                  e.preventDefault();
-                                  setVendorCostVendorId('');
-                                  setVendorSearchQuery('');
-                                }}
-                                className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
-                                title="Clear vendor"
-                              >
-                                <X className="w-3.5 h-3.5" />
-                              </button>
-                            )}
-                          </div>
-                          {vendorDropdownOpen && (
-                            <div className="absolute z-50 left-0 right-0 mt-1 max-h-52 overflow-y-auto bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-xl divide-y divide-slate-100 dark:divide-slate-800">
-                              {vendors
-                                .filter((v) => {
-                                  const q = vendorSearchQuery.trim().toLowerCase();
-                                  if (!q) return true;
-                                  return (
-                                    (v.vendorName || '').toLowerCase().includes(q) ||
-                                    (v.name || '').toLowerCase().includes(q) ||
-                                    (v.displayName || '').toLowerCase().includes(q)
-                                  );
-                                })
-                                .map((v) => (
-                                  <button
-                                    key={v._id}
-                                    type="button"
-                                    onMouseDown={(e) => {
-                                      e.preventDefault();
-                                      setVendorCostVendorId(v._id);
-                                      setVendorSearchQuery('');
-                                      setVendorDropdownOpen(false);
-                                    }}
-                                    className={`w-full text-left px-3 py-2 text-xs hover:bg-purple-50 dark:hover:bg-purple-950/40 cursor-pointer flex items-center justify-between ${
-                                      vendorCostVendorId === v._id ? 'bg-purple-50 dark:bg-purple-950/40 font-bold text-purple-700 dark:text-purple-300' : 'text-slate-800 dark:text-slate-200'
-                                    }`}
-                                  >
-                                    <span>{v.vendorName || v.name}</span>
-                                  </button>
-                                ))}
-                              {vendors.filter((v) => {
-                                const q = vendorSearchQuery.trim().toLowerCase();
-                                if (!q) return true;
-                                return (v.vendorName || v.name || '').toLowerCase().includes(q);
-                              }).length === 0 && (
-                                <div className="px-3 py-2 text-xs text-slate-400 italic">No matching vendors</div>
-                              )}
-                            </div>
-                          )}
-                        </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
 
                         {/* Date Selection for Vendor */}
                         <div>
@@ -2356,11 +2387,6 @@ export default function InvoicesPage() {
                       {/* Summary row + Save */}
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
                         <div className="text-xs space-y-0.5">
-                          {vendorCostVendorId && (
-                            <div className="text-slate-500 dark:text-slate-400">
-                              Vendor: <span className="font-semibold text-slate-800 dark:text-slate-200">{vendors.find(v => v._id === vendorCostVendorId)?.vendorName || '-'}</span>
-                            </div>
-                          )}
                           {(() => {
                             const totalSelectedCost = selectedVendorItemIndices.reduce((s, i) => s + (Number(itemVendorAmounts[i]) || 0), 0);
                             return totalSelectedCost > 0 ? (

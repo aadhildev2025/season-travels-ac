@@ -10,79 +10,22 @@ export function formatSingleBillItem(
   invItem: any,
   amount: number,
   fallbackName?: string,
-  invoice?: any,
+  _invoice?: any,
   catalogItem?: any,
   vendorDescription?: string
 ) {
   const itemName = (invItem?.airlineName || invItem?.itemName || fallbackName || 'Item').trim();
   const customDesc = (vendorDescription || '').trim();
-  if (customDesc) {
-    const qty = Math.max(1, Number(invItem?.quantity) || 1);
-    const total = Number(amount) || 0;
-    const unitPrice = qty > 0 ? total / qty : total;
-    return {
-      itemName,
-      airlineName: invItem?.airlineName || itemName,
-      airlineCode: invItem?.airlineCode || catalogItem?.airlineCode || '',
-      flightNumber: invItem?.flightNumber || '',
-      imageUrl: invItem?.imageUrl || catalogItem?.imageUrl || '',
-      description: `${itemName}\n${customDesc}`,
-      quantity: qty,
-      unitPrice,
-      total,
-    };
-  }
-  const detailLines: string[] = [];
-
-  // 1. Date (departureDate -> date line in description -> invoiceDate)
-  const descLines = String(invItem?.description || '')
-    .split('\n')
-    .map((l) => l.trim())
-    .filter(Boolean);
-
-  const dateVal =
-    invItem?.departureDate ||
-    descLines.find((l) => /\b\d{1,2}[A-Z]{3}\b|\b\d{4}-\d{2}-\d{2}\b/i.test(l)) ||
-    invoice?.invoiceDate ||
-    '';
-  if (dateVal) {
-    detailLines.push(dateVal.startsWith('Date') ? dateVal : `Date: ${dateVal}`);
-  }
-
-  // 2. Passenger Name (item.passengerName -> invoice.customerName)
-  const rawPassenger = (invItem?.passengerName || '').trim();
-  const passengerName =
-    rawPassenger && rawPassenger.toLowerCase() !== 'passenger' && rawPassenger !== '-'
-      ? rawPassenger
-      : (invoice?.customerName || '').trim();
-  if (passengerName) {
-    detailLines.push(`Passenger: ${passengerName}`);
-  }
-
-  // 3. Baggage Details (item.baggage -> catalogItem.baggage -> baggage line in description)
-  const baggageFromDesc = descLines.find((l) => /baggage|\bkg\b|\bpc\b/i.test(l));
-  const baggageVal = (invItem?.baggage || catalogItem?.baggage || baggageFromDesc || '').trim();
-  if (baggageVal) {
-    detailLines.push(/^baggage/i.test(baggageVal) ? baggageVal : `Baggage: ${baggageVal}`);
-  }
-
-  // Include route if present and not already shown
-  if (invItem?.route && invItem.route !== '-' && !detailLines.some((d) => d.includes(invItem.route))) {
-    detailLines.push(`Route: ${invItem.route}`);
-  }
-
-  const description = detailLines.length > 0 ? `${itemName}\n${detailLines.join('\n')}` : itemName;
   const qty = Math.max(1, Number(invItem?.quantity) || 1);
   const total = Number(amount) || 0;
   const unitPrice = qty > 0 ? total / qty : total;
-
   return {
     itemName,
     airlineName: invItem?.airlineName || itemName,
     airlineCode: invItem?.airlineCode || catalogItem?.airlineCode || '',
     flightNumber: invItem?.flightNumber || '',
     imageUrl: invItem?.imageUrl || catalogItem?.imageUrl || '',
-    description,
+    description: customDesc ? `${itemName}\n${customDesc}` : itemName,
     quantity: qty,
     unitPrice,
     total,

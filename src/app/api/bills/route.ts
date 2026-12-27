@@ -178,7 +178,7 @@ export async function GET(req: NextRequest) {
     const normalizedBills = bills.map((b: any) => ({
       ...b,
       billNumber: String(b.billNumber || '').replace(/-/g, ''),
-      ...(b.orderNumber ? { orderNumber: String(b.orderNumber).replace(/-/g, '') } : {}),
+      ...(b.orderNumber ? { orderNumber: String(b.orderNumber).replace(/^([A-Z]+)-(\d+)/i, '$1$2') } : {}),
       payments: billPaymentsMap.get(String(b._id)) || [],
     }));
     return jsonSuccess(normalizedBills);
