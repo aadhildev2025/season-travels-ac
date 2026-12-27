@@ -2208,7 +2208,7 @@ export default function InvoicesPage() {
                                 return (
                                   <div
                                     key={idx}
-                                    className={`grid grid-cols-1 lg:grid-cols-[20px_140px_1fr_188px_124px] items-center gap-2.5 p-2.5 rounded-xl border text-xs ${
+                                    className={`grid grid-cols-1 lg:grid-cols-[18px_112px_1fr_168px_108px] items-center gap-2 p-2 rounded-xl border text-[11px] ${
                                       alreadyPaid
                                         ? 'bg-emerald-50/40 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-800/50 opacity-60'
                                         : checked
@@ -2231,7 +2231,7 @@ export default function InvoicesPage() {
                                     />
 
                                     <div className="min-w-0">
-                                      <div className="font-bold text-slate-800 dark:text-slate-100 truncate">
+                                      <div className="font-bold text-[11px] text-slate-800 dark:text-slate-100 truncate">
                                         {it.airlineName || it.route || `Item #${idx + 1}`}
                                       </div>
                                       <div className="text-[10px] text-slate-500 font-mono truncate">
@@ -2254,7 +2254,7 @@ export default function InvoicesPage() {
                                           value={itemVendorDescriptions[idx] || ''}
                                           onChange={(e) => setItemVendorDescriptions((prev) => ({ ...prev, [idx]: e.target.value }))}
                                           placeholder="Description for Bill PDF..."
-                                          className="w-full h-9 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg py-2 px-3 text-xs font-mono text-slate-800 dark:text-slate-100 focus:outline-none focus:border-purple-500 disabled:opacity-50 leading-tight resize-y min-h-[36px]"
+                                          className="w-full h-8 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg py-1.5 px-2.5 text-[11px] font-mono text-slate-800 dark:text-slate-100 focus:outline-none focus:border-purple-500 disabled:opacity-50 leading-tight resize-y min-h-[32px]"
                                         />
 
                                         {/* Per-Item Searchable Vendor Selector */}
@@ -2273,7 +2273,7 @@ export default function InvoicesPage() {
                                               setActiveItemVendorDropdown(idx);
                                             }}
                                             onBlur={() => setTimeout(() => setActiveItemVendorDropdown((cur) => (cur === idx ? null : cur)), 180)}
-                                            className="w-full h-9 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg pl-3 pr-7 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:border-purple-500 disabled:opacity-50 truncate"
+                                            className="w-full h-8 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg pl-2.5 pr-6 text-[11px] text-slate-800 dark:text-slate-100 focus:outline-none focus:border-purple-500 disabled:opacity-50 truncate"
                                           />
                                           {curItemVendorId && checked && (
                                             <button
@@ -2283,10 +2283,10 @@ export default function InvoicesPage() {
                                                 setItemVendorIds((prev) => ({ ...prev, [idx]: '' }));
                                                 setItemVendorSearches((prev) => ({ ...prev, [idx]: '' }));
                                               }}
-                                              className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                                              className="absolute right-1.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
                                               title="Clear vendor"
                                             >
-                                              <X className="w-3.5 h-3.5" />
+                                              <X className="w-3 h-3" />
                                             </button>
                                           )}
                                           {isDropdownOpen && checked && (
@@ -2308,7 +2308,7 @@ export default function InvoicesPage() {
                                                       e.preventDefault();
                                                       handleSelectItemVendor(v._id);
                                                     }}
-                                                    className={`w-full text-left px-3 py-1.5 text-xs hover:bg-purple-50 dark:hover:bg-purple-950/40 cursor-pointer truncate ${
+                                                    className={`w-full text-left px-2.5 py-1.5 text-[11px] hover:bg-purple-50 dark:hover:bg-purple-950/40 cursor-pointer truncate ${
                                                       curItemVendorId === v._id ? 'bg-purple-50 dark:bg-purple-950/40 font-bold text-purple-700 dark:text-purple-300' : 'text-slate-800 dark:text-slate-200'
                                                     }`}
                                                   >
@@ -2339,7 +2339,7 @@ export default function InvoicesPage() {
                                             }
                                           }}
                                           placeholder="Vendor Cost"
-                                          className="w-full h-9 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-3 text-xs font-mono text-right text-slate-900 dark:text-slate-100 focus:outline-none focus:border-purple-500 disabled:opacity-50"
+                                          className="w-full h-8 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 text-[11px] font-mono text-right text-slate-900 dark:text-slate-100 focus:outline-none focus:border-purple-500 disabled:opacity-50"
                                         />
                                       </>
                                     )}
