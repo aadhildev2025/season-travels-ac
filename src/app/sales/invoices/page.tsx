@@ -7,6 +7,7 @@ import { Header } from '@/components/layout/Header';
 import { Sidebar } from '@/components/layout/Sidebar';
 import { CountryFlag } from '@/components/ui/CountryFlag';
 import { fetchApi, getCachedApiData, getCachedData, hasCachedApiData, withBasePath } from '@/lib/client-api';
+import { uploadAttachmentFile } from '@/lib/file-upload';
 import { generateInvoicePDF, extractPNR } from '@/lib/pdf-generator';
 import { exportToExcel } from '@/lib/excel-export';
 import { createZipBlob, triggerBlobDownload } from '@/lib/zip-export';
@@ -215,29 +216,24 @@ export default function InvoicesPage() {
     if (!file || !viewInvoice?._id) return;
 
     const allowed = ['image/jpeg', 'image/jpg', 'image/png', 'application/pdf'];
-    if (!allowed.includes(file.type)) {
+    if (!allowed.includes(file.type) && !/\.(jpe?g|png|pdf)$/i.test(file.name)) {
       alert('Only JPG, PNG, and PDF files are allowed.');
       return;
     }
-    if (file.size > 4 * 1024 * 1024) {
-      alert('Attachment size must be under 4MB.');
+    if (file.size > 15 * 1024 * 1024) {
+      alert('Attachment size must be under 15MB.');
       return;
     }
 
     setUploadingAttachment(true);
-    const reader = new FileReader();
-    reader.onload = async () => {
-      const dataUrl = typeof reader.result === 'string' ? reader.result : '';
-      if (!dataUrl) {
-        setUploadingAttachment(false);
-        return;
-      }
+    try {
+      const uploaded = await uploadAttachmentFile(file, 'invoices');
       const nextAttachments = [
         ...(Array.isArray(viewInvoice.attachments) ? viewInvoice.attachments : []),
         {
-          name: file.name,
-          mimeType: file.type,
-          dataUrl,
+          name: uploaded.name,
+          mimeType: uploaded.mimeType,
+          dataUrl: uploaded.url,
           uploadedAt: new Date().toISOString().split('T')[0],
         },
       ];
@@ -253,9 +249,11 @@ export default function InvoicesPage() {
       } else {
         alert(res.error || 'Failed to upload attachment');
       }
+    } catch (err: any) {
+      alert(err?.message || 'Failed to upload attachment');
+    } finally {
       setUploadingAttachment(false);
-    };
-    reader.readAsDataURL(file);
+    }
   };
 
   const handleRemoveInvoiceAttachment = async (idx: number) => {

@@ -6,6 +6,7 @@ import { useApp } from '@/context/AppContext';
 import { Header } from '@/components/layout/Header';
 import { Sidebar } from '@/components/layout/Sidebar';
 import { fetchApi, clearApiCache, getCachedData, hasCachedApiData } from '@/lib/client-api';
+import { uploadAttachmentFile } from '@/lib/file-upload';
 import { IBill, IVendor } from '@/types';
 import { SEASON_TRAVELS_LOGO_BASE64 } from '@/lib/pdf-assets';
 import { createZipBlob, triggerBlobDownload } from '@/lib/zip-export';
@@ -115,22 +116,22 @@ function BillsContent() {
       return;
     }
 
+    if (file.size > 15 * 1024 * 1024) {
+      alert('Attachment size must be under 15MB.');
+      return;
+    }
+
     setUploadingAttachment(true);
     try {
-      const dataUrl: string = await new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(String(reader.result || ''));
-        reader.onerror = () => reject(new Error('Failed to read file'));
-        reader.readAsDataURL(file);
-      });
+      const uploaded = await uploadAttachmentFile(file, 'bills');
 
       const currentAtts = Array.isArray(viewBill.attachments) ? viewBill.attachments : [];
       const nextAtts = [
         ...currentAtts,
         {
-          name: file.name,
-          mimeType: file.type || 'application/octet-stream',
-          dataUrl,
+          name: uploaded.name,
+          mimeType: uploaded.mimeType,
+          dataUrl: uploaded.url,
           uploadedAt: new Date().toISOString().split('T')[0],
         },
       ];
@@ -150,8 +151,8 @@ function BillsContent() {
       } else {
         alert(res.error || 'Failed to upload attachment');
       }
-    } catch {
-      alert('Failed to read attachment file.');
+    } catch (err: any) {
+      alert(err?.message || 'Failed to upload attachment.');
     } finally {
       setUploadingAttachment(false);
     }
