@@ -1637,19 +1637,14 @@ export default function CompaniesPage() {
                     >
                       {(() => {
                         const cur = new Date().getFullYear();
-                        const yrs = new Set<string>([
-                          String(cur - 1),
-                          String(cur),
-                          String(cur + 1),
-                          String(cur + 2),
-                        ]);
-                        return Array.from(yrs)
-                          .sort()
-                          .map((y) => (
-                            <option key={y} value={y}>
-                              Year {y}
-                            </option>
-                          ));
+                        const yrs = [cur, cur + 1, cur + 2]
+                          .filter((y) => y >= 2026)
+                          .map((y) => String(y));
+                        return yrs.map((y) => (
+                          <option key={y} value={y}>
+                            Year {y}
+                          </option>
+                        ));
                       })()}
                       <option value="ALL">All Years</option>
                     </select>
