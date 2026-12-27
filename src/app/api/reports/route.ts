@@ -607,6 +607,93 @@ export async function GET(req: NextRequest) {
       });
     }
 
+    // 2B. PURCHASE BY VENDOR (ALL VENDORS + DATE-FILTERED BILLS & INVOICE VENDOR PAYMENTS)
+    if (reportType === 'vendor-purchases') {
+      const [allVendors, allBills] = await Promise.all([
+        Vendor.find({ companyId }).sort({ displayOrder: 1, vendorName: 1 }).lean(),
+        Bill.find({ companyId, status: { $ne: 'VOID' } }).lean(),
+      ]);
+
+      const bills = allBills.filter((b: any) => inDateRange(b.billDate || b.createdAt));
+
+      const vendorMap = new Map<
+        string,
+        {
+          vendorName: string;
+          vendorId: string;
+          totalAmount: number;
+          paidAmount: number;
+          billCount: number;
+          bills: any[];
+        }
+      >();
+
+      const byVendorId = new Map<string, string>();
+      allVendors.forEach((v: any) => {
+        const vName = String(v.vendorName || v.displayName || 'Vendor').trim();
+        const key = vName.toUpperCase();
+        const vIdStr = String(v._id);
+        byVendorId.set(vIdStr, key);
+        if (v.vendorId) byVendorId.set(String(v.vendorId), key);
+        if (!vendorMap.has(key)) {
+          vendorMap.set(key, {
+            vendorName: vName,
+            vendorId: String(v.vendorId || v._id || ''),
+            totalAmount: 0,
+            paidAmount: 0,
+            billCount: 0,
+            bills: [],
+          });
+        }
+      });
+
+      bills.forEach((b: any) => {
+        const rawName = String(b.vendorName || 'Vendor').trim();
+        const mappedKey = (b.vendorId && byVendorId.get(String(b.vendorId))) || rawName.toUpperCase();
+        const amt = Number(b.totalAmount) || 0;
+        const paid = b.status === 'PAID' ? amt : Number(b.paidAmount) || 0;
+
+        const existing = vendorMap.get(mappedKey) || {
+          vendorName: rawName,
+          vendorId: String(b.vendorId || ''),
+          totalAmount: 0,
+          paidAmount: 0,
+          billCount: 0,
+          bills: [] as any[],
+        };
+        existing.totalAmount += amt;
+        existing.paidAmount += paid;
+        existing.billCount += 1;
+        existing.bills.push({
+          _id: String(b._id),
+          billNumber: String(b.billNumber || '').replace(/-/g, ''),
+          orderNumber: String(b.orderNumber || '').replace(/-/g, ''),
+          billDate: b.billDate || '',
+          dueDate: b.dueDate || b.billDate || '',
+          status: b.status || 'OPEN',
+          totalAmount: amt,
+          paidAmount: paid,
+          currency: b.currency || baseCurrency,
+          paymentMethod: b.paymentMethod || '',
+          notes: b.notes || '',
+          items: Array.isArray(b.items) ? b.items : [],
+        });
+        vendorMap.set(mappedKey, existing);
+      });
+
+      const vendorExpenses = Array.from(vendorMap.values())
+        .map((v) => ({
+          ...v,
+          bills: v.bills.sort((a, b) => String(b.billDate || '').localeCompare(String(a.billDate || ''))),
+        }))
+        .sort((a, b) => b.totalAmount - a.totalAmount || a.vendorName.localeCompare(b.vendorName));
+
+      return jsonSuccess({
+        currency: baseCurrency,
+        vendorExpenses,
+      });
+    }
+
     // 3. SALES BY STAFF REPORT (Section 39)
     if (reportType === 'staff-sales') {
       const [allInvoices, users] = await Promise.all([

@@ -114,7 +114,7 @@ export default function ReportsPage() {
 
   useEffect(() => {
     clearDrillDown();
-  }, [reportType, datePreset, customStart, customEnd, selectedCompany?._id]);
+  }, [reportType, selectedCompany?._id]);
 
   const loadReport = async () => {
     if (!selectedCompany?._id || !reportType) return;
@@ -126,12 +126,39 @@ export default function ReportsPage() {
       (dateRange.startDate ? `&startDate=${encodeURIComponent(dateRange.startDate)}` : '') +
       (dateRange.endDate ? `&endDate=${encodeURIComponent(dateRange.endDate)}` : '');
 
-    const apiType = reportType === 'vendor-purchases' ? 'pnl' : reportType;
     const res = await fetchApi(
-      `/api/reports?companyId=${selectedCompany._id}&type=${apiType}${fyQuery}${dateQuery}`
+      `/api/reports?companyId=${selectedCompany._id}&type=${reportType}${fyQuery}${dateQuery}`
     );
     if (res.success) {
       setReportData(res.data);
+      if (selectedVendor) {
+        const list: any[] =
+          res.data?.vendorExpenses || res.data?.expenses?.vendorDetails || [];
+        const matched = list.find(
+          (v: any) =>
+            (v.vendorName || '').toUpperCase() ===
+            (selectedVendor.vendorName || '').toUpperCase()
+        );
+        setSelectedVendor(matched || null);
+      }
+      if (selectedStaff) {
+        const matched = (res.data?.staffSales || []).find(
+          (s: any) => s.staffName === selectedStaff.staffName
+        );
+        setSelectedStaff(matched || null);
+      }
+      if (selectedCustomer) {
+        const matched = (res.data?.customerSales || []).find(
+          (c: any) => c.customerName === selectedCustomer.customerName
+        );
+        setSelectedCustomer(matched || null);
+      }
+      if (selectedItem) {
+        const matched = (res.data?.itemSales || []).find(
+          (i: any) => i.itemName === selectedItem.itemName
+        );
+        setSelectedItem(matched || null);
+      }
     }
     setLoading(false);
   };
