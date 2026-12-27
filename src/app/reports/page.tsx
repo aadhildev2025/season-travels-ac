@@ -184,7 +184,7 @@ export default function ReportsPage() {
       }));
       exportToExcel(`Sales_By_Customer_${selectedCompany?.code}`, 'CustomerSales', rows);
     } else if (reportType === 'vendor-purchases') {
-      const rows = (reportData.vendorExpenses || []).map((v: any) => ({
+      const rows = (reportData?.vendorExpenses || []).map((v: any) => ({
         Vendor: v.vendorName,
         Bills: v.billCount,
         TotalPurchases: v.totalAmount,
@@ -492,7 +492,7 @@ export default function ReportsPage() {
 
               <div className="w-full">
 
-          {loading ? (
+          {loading || !reportData ? (
             <div className="p-12 text-center text-slate-400 text-xs">Generating report...</div>
           ) : selectedEntry ? (
             /* Inline Document Paper Summary (matching Quotation/Invoice Summary UI) */
@@ -1548,7 +1548,7 @@ export default function ReportsPage() {
                     </span>
                     <span className="text-xs font-mono font-bold text-rose-600 dark:text-rose-400">
                       Total: {currency}{' '}
-                      {(reportData.vendorExpenses || [])
+                      {(reportData?.vendorExpenses || [])
                         .reduce((acc: number, v: any) => acc + Number(v.totalAmount || 0), 0)
                         .toLocaleString(undefined, { minimumFractionDigits: 2 })}
                     </span>
@@ -1564,14 +1564,14 @@ export default function ReportsPage() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-200/60 dark:divide-slate-800/50">
-                      {(reportData.vendorExpenses || []).length === 0 ? (
+                      {(reportData?.vendorExpenses || []).length === 0 ? (
                         <tr>
                           <td colSpan={5} className="p-8 text-center text-slate-400 italic">
                             No vendor purchases found for this period.
                           </td>
                         </tr>
                       ) : (
-                        (reportData.vendorExpenses || []).map((v: any) => {
+                        (reportData?.vendorExpenses || []).map((v: any) => {
                           const total = Number(v.totalAmount || 0);
                           const paid = Number(v.paidAmount || 0);
                           const due = Math.max(0, total - paid);
