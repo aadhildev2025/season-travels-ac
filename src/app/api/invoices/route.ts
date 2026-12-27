@@ -617,7 +617,7 @@ export async function PUT(req: NextRequest) {
     const batchAmount = Number(vendorCostAmount) || 0;
     const finalNote = isDraftBill ? (vendorCostNote || '') : (vendorCostNote || '');
 
-    if ((finalVendorId || incomingItems.some((x: any) => x.vendorId)) && batchAmount > 0) {
+    if ((finalVendorId || incomingItems.some((x: any) => x.vendorId)) && batchAmount >= 0 && (incomingItems.length > 0 || vendorCostAmount !== undefined)) {
       const catalogDocs = await Item.find({ companyId: invoice.companyId }).lean();
       const catalogMap = new Map<string, any>();
       catalogDocs.forEach((ci: any) => {
@@ -662,7 +662,7 @@ export async function PUT(req: NextRequest) {
 
       for (let gIdx = 0; gIdx < groups.length; gIdx++) {
         const grp = groups[gIdx];
-        if (grp.amount <= 0) continue;
+        if (grp.amount < 0) continue;
         const seqNum = existingBillsCount + gIdx;
         const suffix = seqNum > 0 ? `-${seqNum}` : '';
         const billNumber =

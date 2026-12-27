@@ -391,8 +391,8 @@ export default function InvoicesPage() {
     }
 
     const totalBatchAmount = vendorCostItemsPayload.reduce((s, it) => s + it.amount, 0);
-    if (totalBatchAmount <= 0) {
-      alert('Please enter the vendor cost amount for the selected item(s).');
+    if (totalBatchAmount < 0) {
+      alert('Vendor cost amount cannot be negative.');
       return;
     }
 
@@ -2324,10 +2324,19 @@ export default function InvoicesPage() {
                                           min="0"
                                           step="any"
                                           disabled={!checked}
-                                          value={itemVendorAmounts[idx] || ''}
+                                          value={itemVendorAmounts[idx] ?? ''}
                                           onChange={(e) => {
-                                            const val = parseFloat(e.target.value) || 0;
-                                            setItemVendorAmounts((prev) => ({ ...prev, [idx]: val }));
+                                            const raw = e.target.value;
+                                            if (raw === '') {
+                                              setItemVendorAmounts((prev) => {
+                                                const next = { ...prev };
+                                                delete next[idx];
+                                                return next;
+                                              });
+                                            } else {
+                                              const val = parseFloat(raw);
+                                              setItemVendorAmounts((prev) => ({ ...prev, [idx]: isNaN(val) ? 0 : val }));
+                                            }
                                           }}
                                           placeholder="Vendor Cost"
                                           className="w-full h-9 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-3 text-xs font-mono text-right text-slate-900 dark:text-slate-100 focus:outline-none focus:border-purple-500 disabled:opacity-50"
