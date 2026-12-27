@@ -306,7 +306,8 @@ export default function RefundNotesPage() {
       <div className="flex-1 flex flex-col min-w-0">
         <Header />
 
-        <main className="p-8 space-y-6 flex-1 overflow-y-auto">
+        <main className="p-4 lg:p-5 space-y-3 flex-1 overflow-y-auto overflow-x-hidden">
+          {!selectedNote && (
           <div className="flex justify-between items-center">
             <div>
               <h1 className="text-xl font-bold text-slate-900 dark:text-white flex items-center space-x-2">
@@ -326,7 +327,9 @@ export default function RefundNotesPage() {
               <span>Draft Refund Note</span>
             </button>
           </div>
+          )}
 
+          {!selectedNote && (
           <div className="bg-white dark:bg-slate-950 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
             <div className="relative max-w-md">
               <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
@@ -339,9 +342,10 @@ export default function RefundNotesPage() {
               />
             </div>
           </div>
+          )}
 
           {selectedNote ? (
-            <div className="flex flex-col lg:flex-row gap-5 items-stretch lg:h-[calc(100vh-210px)]">
+            <div className="flex flex-col lg:flex-row gap-5 items-stretch lg:h-[calc(100vh-105px)]">
               {/* Left Column: All Refund Notes List */}
               <div className="w-full lg:w-64 glass-card rounded-2xl overflow-hidden shrink-0 flex flex-col max-h-[380px] lg:max-h-none lg:h-full shadow-sm border border-slate-200 dark:border-slate-800">
                 <div className="p-3.5 border-b border-slate-200 dark:border-slate-800 bg-slate-100/70 dark:bg-slate-950/70 flex items-center justify-between">

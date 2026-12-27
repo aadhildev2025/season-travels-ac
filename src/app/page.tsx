@@ -270,7 +270,7 @@ export default function DashboardPage() {
         <Sidebar />
         <div className="flex-1 flex flex-col min-w-0">
           <Header />
-          <main className="p-8 space-y-8 flex-1 overflow-y-auto flex items-center justify-center">
+          <main className="p-4 lg:p-5 space-y-4 flex-1 overflow-y-auto flex items-center justify-center">
             <div className="flex items-center space-x-2 text-slate-400 text-xs">
               <RefreshCw className="w-4 h-4 animate-spin text-sky-500" />
               <span>Loading Season Travels...</span>
@@ -298,7 +298,7 @@ export default function DashboardPage() {
       <div className="flex-1 flex flex-col min-w-0">
         <Header />
 
-        <main className="p-8 space-y-8 flex-1 overflow-y-auto">
+        <main className="p-4 lg:p-5 space-y-4 flex-1 overflow-y-auto">
           {/* Top Banner */}
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-gradient-to-r from-slate-900 via-sky-950 to-slate-900 text-white p-6 rounded-2xl border border-slate-800 shadow-xl">
             <div>

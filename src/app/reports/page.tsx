@@ -301,7 +301,7 @@ export default function ReportsPage() {
       <div className="flex-1 flex flex-col min-w-0">
         <Header />
 
-        <main className="p-6 sm:p-8 space-y-6 flex-1 overflow-y-auto max-w-6xl w-full">
+        <main className="p-4 lg:p-5 space-y-4 flex-1 overflow-y-auto max-w-6xl w-full">
           {/* Header Row */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>

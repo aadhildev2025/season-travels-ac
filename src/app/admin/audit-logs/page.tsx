@@ -51,7 +51,7 @@ export default function AuditLogsPage() {
       <div className="flex-1 flex flex-col min-w-0">
         <Header />
 
-        <main className="p-8 space-y-6 flex-1 overflow-y-auto">
+        <main className="p-4 lg:p-5 space-y-4 flex-1 overflow-y-auto">
           <div>
             <h1 className="text-xl font-bold text-slate-900 dark:text-white flex items-center space-x-2">
               <ShieldCheck className="w-5 h-5 text-sky-600 dark:text-sky-400" />

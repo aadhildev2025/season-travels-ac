@@ -563,7 +563,7 @@ export default function CustomersPage() {
       <div className="flex-1 flex flex-col min-w-0">
         <Header />
 
-        <main className="p-8 space-y-6 flex-1 overflow-y-auto">
+        <main className="p-4 lg:p-5 space-y-4 flex-1 overflow-y-auto">
           {notification && (
             <div
               className={`fixed top-4 left-1/2 -translate-x-1/2 z-50 flex items-center space-x-2.5 px-5 py-3 rounded-2xl shadow-xl text-xs font-semibold backdrop-blur transition-all duration-300 animate-in fade-in slide-in-from-top-4 ${

@@ -201,7 +201,7 @@ export default function NewTicketPage() {
       <div className="flex-1 flex flex-col min-w-0">
         <Header />
 
-        <main className="p-8 space-y-6 flex-1 overflow-y-auto max-w-5xl">
+        <main className="p-4 lg:p-5 space-y-4 flex-1 overflow-y-auto max-w-5xl">
           <div className="flex items-center justify-between">
             <button
               onClick={() => router.back()}

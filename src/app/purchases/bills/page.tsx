@@ -642,8 +642,9 @@ function BillsContent() {
           </div>
         )}
 
-        <main className="p-8 space-y-6 flex-1 overflow-y-auto">
+        <main className="p-4 lg:p-5 space-y-3 flex-1 overflow-y-auto overflow-x-hidden">
           {/* Header */}
+          {(!viewBill || createModalOpen) && (
           <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
             <div>
               <h1 className="text-xl font-bold text-slate-900 dark:text-white flex items-center space-x-2">
@@ -705,6 +706,7 @@ function BillsContent() {
               </button>
             </div>
           </div>
+          )}
 
           {/* KPI Cards (hidden when a bill detail view is open) */}
           {!viewBill && (
@@ -736,6 +738,7 @@ function BillsContent() {
           )}
 
           {/* Filters & Search */}
+          {(!viewBill || createModalOpen) && (
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 bg-white dark:bg-slate-950 p-4 rounded-2xl border border-slate-200 dark:border-slate-800/80 shadow-sm">
             <div className="relative flex-1 max-w-md">
               <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
@@ -769,6 +772,7 @@ function BillsContent() {
               ))}
             </div>
           </div>
+          )}
 
           {/* View Mode: Split Master-Detail View when a bill is clicked, or Full Table View */}
           {!createModalOpen && (viewBill ? (() => {
@@ -778,7 +782,7 @@ function BillsContent() {
             const isBillPaid = viewBill.status === 'PAID' || balanceDue <= 0;
 
             return (
-              <div className="flex flex-col lg:flex-row gap-5 items-stretch lg:h-[calc(100vh-140px)]">
+              <div className="flex flex-col lg:flex-row gap-5 items-stretch lg:h-[calc(100vh-105px)]">
                 {/* Left Column: All Bills List (Zoho Master View) */}
                 <div className="w-full lg:w-60 xl:w-64 glass-card rounded-2xl overflow-hidden shrink-0 flex flex-col max-h-[380px] lg:max-h-none lg:h-full shadow-sm border border-slate-200 dark:border-slate-800">
                   <div className="p-3.5 border-b border-slate-200 dark:border-slate-800 bg-slate-100/70 dark:bg-slate-950/70 flex items-center justify-between">

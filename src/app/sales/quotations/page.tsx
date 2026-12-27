@@ -310,7 +310,7 @@ function QuotationsContent() {
           </div>
         )}
 
-        <main className={`${selectedQuote ? 'p-4 sm:p-5 space-y-3' : 'p-6 sm:p-8 space-y-5'} flex-1 overflow-y-auto [scrollbar-gutter:stable]`}>
+        <main className={`${'p-4 sm:p-5 space-y-3'} flex-1 overflow-y-auto [scrollbar-gutter:stable]`}>
           {/* Header & Add Quote Button */}
           {!selectedQuote && (
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -873,7 +873,7 @@ function QuotationsContent() {
                       <li>Non-refundable air fares for all tickets.</li>
                     </ul>
                     <div className="pt-4 border-t border-slate-200 text-center font-mono font-bold text-slate-600 text-xs">
-                      WWW.SEASONTRAVELS.COM &bull; Stockholm, Copenhagen, Rome, Colombo
+                      www.seasontravels.com
                     </div>
                   </div>
                 </div>

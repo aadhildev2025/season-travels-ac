@@ -1066,7 +1066,7 @@ export default function InvoicesPage() {
           </div>
         )}
 
-        <main className={`${viewInvoice ? 'p-4 sm:p-5 space-y-3' : 'p-6 sm:p-8 space-y-5'} flex-1 overflow-y-auto overflow-x-hidden [scrollbar-gutter:stable]`}>
+        <main className={`${'p-4 sm:p-5 space-y-3'} flex-1 overflow-y-auto overflow-x-hidden [scrollbar-gutter:stable]`}>
           {!viewInvoice && (
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
@@ -2079,7 +2079,7 @@ export default function InvoicesPage() {
                       <li>Non-refundable air fares for all tickets once issued.</li>
                     </ul>
                     <div className="pt-4 border-t border-slate-200 text-center font-mono font-bold text-slate-600 text-xs">
-                      6759-456111611 Handelsbanken BG 5200-1310 &bull; WWW.SEASONTRAVELS.COM
+                      www.seasontravels.com
                     </div>
                   </div>
                 </div>

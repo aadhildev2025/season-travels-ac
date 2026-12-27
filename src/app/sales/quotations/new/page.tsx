@@ -930,7 +930,7 @@ function QuotationFormContent() {
           </div>
         )}
 
-        <main className="p-8 space-y-6 flex-1 overflow-y-auto max-w-6xl mx-auto w-full">
+        <main className="p-4 lg:p-5 space-y-4 flex-1 overflow-y-auto max-w-6xl mx-auto w-full">
           {/* Breadcrumb & Navigation */}
           <div className="flex items-center justify-between">
             <Link

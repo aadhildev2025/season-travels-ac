@@ -201,7 +201,7 @@ export default function ExchangeRatesPage() {
       <div className="flex-1 flex flex-col min-w-0">
         <Header />
 
-        <main className="p-8 space-y-6 flex-1 overflow-y-auto">
+        <main className="p-4 lg:p-5 space-y-4 flex-1 overflow-y-auto">
           {notification && (
             <div className="p-3 bg-emerald-500/10 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 text-xs rounded-xl flex items-center space-x-2">
               <Check className="w-4 h-4" />
