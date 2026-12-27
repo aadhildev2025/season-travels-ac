@@ -61,11 +61,11 @@ export function CountryFlag({ country = '', code = '', className = '', size = 'm
   // Sri Lanka
   if (norm === 'LK' || norm.includes('SRI LANKA') || norm === 'LKR') {
     return (
-      <span className={`inline-block rounded-[3px] overflow-hidden shadow-sm border border-slate-300/40 dark:border-slate-700/60 flex-shrink-0 ${sizeClasses} ${className}`}>
+      <span className={`inline-block rounded-[3px] overflow-hidden shadow-sm border border-slate-300/40 dark:border-slate-700/60 flex-shrink-0 bg-[#FFBE29] ${sizeClasses} ${className}`}>
         <img
           src={withBasePath('/flags/lk.jpg')}
           alt="Sri Lanka"
-          className="w-full h-full object-cover block"
+          className="w-full h-full object-fill block"
         />
       </span>
     );
