@@ -1,5 +1,6 @@
 import React from 'react';
 import { resolveCountry } from '@/lib/countries';
+import { withBasePath } from '@/lib/client-api';
 
 interface CountryFlagProps {
   country?: string;
@@ -61,19 +62,11 @@ export function CountryFlag({ country = '', code = '', className = '', size = 'm
   if (norm === 'LK' || norm.includes('SRI LANKA') || norm === 'LKR') {
     return (
       <span className={`inline-block rounded-[3px] overflow-hidden shadow-sm border border-slate-300/40 dark:border-slate-700/60 flex-shrink-0 ${sizeClasses} ${className}`}>
-        <svg viewBox="0 0 16 10" className="w-full h-full block">
-          {/* Gold outer border */}
-          <rect width="16" height="10" fill="#FFBE29" />
-          {/* Inner stripes */}
-          <rect width="1.8" height="8" x="1" y="1" fill="#005F41" />
-          <rect width="1.8" height="8" x="3.2" y="1" fill="#EB7711" />
-          {/* Main maroon box with lion representation */}
-          <rect width="9" height="8" x="5.5" y="1" fill="#8D1B3D" />
-          {/* Simplified stylized lion & sword in gold */}
-          <circle cx="9.5" cy="4.5" r="1.8" fill="#FFBE29" />
-          <rect width="4.5" height="1.2" x="8" y="6" rx="0.4" fill="#FFBE29" />
-          <rect width="1" height="4" x="12.5" y="3" fill="#FFBE29" />
-        </svg>
+        <img
+          src={withBasePath('/flags/lk.jpg')}
+          alt="Sri Lanka"
+          className="w-full h-full object-cover block"
+        />
       </span>
     );
   }

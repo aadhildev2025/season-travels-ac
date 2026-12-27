@@ -99,70 +99,73 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const refreshData = async () => {
-    if (!user) {
+  const refreshData = async (silent = false) => {
+    const hasCachedUser = typeof window !== 'undefined' && Boolean(localStorage.getItem('cached_user'));
+    if (!silent && !user && !hasCachedUser) {
       setIsLoading(true);
     }
 
-    // If there's no token, or it's expired/malformed, skip the backend call
-    // entirely so the backend never sees an unnecessary 401.
-    const token = getToken();
-    if (!token || isTokenExpired(token)) {
-      localStorage.removeItem('token');
-      setUser(null);
-      localStorage.removeItem('cached_user');
-      setIsLoading(false);
-      return;
-    }
+    try {
+      // If there's no token, or it's expired/malformed, skip the backend call
+      // entirely so the backend never sees an unnecessary 401.
+      const token = getToken();
+      if (!token || isTokenExpired(token)) {
+        localStorage.removeItem('token');
+        setUser(null);
+        localStorage.removeItem('cached_user');
+        return;
+      }
 
-    const res = await fetchApi('/api/auth/me');
-    if (res.success && res.user) {
-      setUser(res.user);
-      localStorage.setItem('cached_user', JSON.stringify(res.user));
+      const res = await fetchApi('/api/auth/me');
+      if (res.success && res.user) {
+        setUser(res.user);
+        localStorage.setItem('cached_user', JSON.stringify(res.user));
 
-      // Prioritize Sweden (SEK) at the top
-      const sortedCompanies = [...(res.companies || [])].sort((a: ICompany, b: ICompany) => {
-        const aIsSE = a.code === 'SE' || a.defaultCurrency === 'SEK' || a.country === 'Sweden';
-        const bIsSE = b.code === 'SE' || b.defaultCurrency === 'SEK' || b.country === 'Sweden';
-        if (aIsSE && !bIsSE) return -1;
-        if (!aIsSE && bIsSE) return 1;
-        return (a.name || '').localeCompare(b.name || '');
-      });
-      setCompanies(sortedCompanies);
-      localStorage.setItem('cached_companies', JSON.stringify(sortedCompanies));
+        // Prioritize Sweden (SEK) at the top
+        const sortedCompanies = [...(res.companies || [])].sort((a: ICompany, b: ICompany) => {
+          const aIsSE = a.code === 'SE' || a.defaultCurrency === 'SEK' || a.country === 'Sweden';
+          const bIsSE = b.code === 'SE' || b.defaultCurrency === 'SEK' || b.country === 'Sweden';
+          if (aIsSE && !bIsSE) return -1;
+          if (!aIsSE && bIsSE) return 1;
+          return (a.name || '').localeCompare(b.name || '');
+        });
+        setCompanies(sortedCompanies);
+        localStorage.setItem('cached_companies', JSON.stringify(sortedCompanies));
 
-      if (sortedCompanies.length > 0) {
-        const savedCompId = localStorage.getItem('selectedCompanyId');
-        const matched = sortedCompanies.find((c: ICompany) => c._id === savedCompId) || sortedCompanies[0];
-        setSelectedCompanyState(matched);
-        localStorage.setItem('cached_selected_company', JSON.stringify(matched));
+        if (sortedCompanies.length > 0) {
+          const savedCompId = localStorage.getItem('selectedCompanyId');
+          const matched = sortedCompanies.find((c: ICompany) => c._id === savedCompId) || sortedCompanies[0];
+          setSelectedCompanyState(matched);
+          localStorage.setItem('cached_selected_company', JSON.stringify(matched));
 
-        let openFY: IFinancialYear | null = null;
-        if (matched._id) {
-          const fyRes = await fetchApi(`/api/financial-years?companyId=${matched._id}`);
-          if (fyRes.success && fyRes.data) {
-            setFinancialYears(fyRes.data);
-            localStorage.setItem('cached_fy_list', JSON.stringify(fyRes.data));
-            openFY = fyRes.data.find((f: IFinancialYear) => f.status === 'OPEN') || fyRes.data[0] || null;
-            if (openFY) {
-              localStorage.setItem('cached_selected_fy', JSON.stringify(openFY));
+          let openFY: IFinancialYear | null = null;
+          if (matched._id) {
+            const fyRes = await fetchApi(`/api/financial-years?companyId=${matched._id}`);
+            if (fyRes.success && fyRes.data) {
+              setFinancialYears(fyRes.data);
+              localStorage.setItem('cached_fy_list', JSON.stringify(fyRes.data));
+              openFY = fyRes.data.find((f: IFinancialYear) => f.status === 'OPEN') || fyRes.data[0] || null;
+              if (openFY) {
+                localStorage.setItem('cached_selected_fy', JSON.stringify(openFY));
+              }
             }
           }
-        }
-        setSelectedFYState(openFY);
+          setSelectedFYState(openFY);
 
-        // Pre-warm financial years for all other companies in background for instant country switching
-        sortedCompanies.forEach((c: ICompany) => {
-          if (c._id && c._id !== matched._id) {
-            prefetchApi(`/api/financial-years?companyId=${c._id}`);
-          }
-        });
+          // Pre-warm financial years for all other companies in background for instant country switching
+          sortedCompanies.forEach((c: ICompany) => {
+            if (c._id && c._id !== matched._id) {
+              prefetchApi(`/api/financial-years?companyId=${c._id}`);
+            }
+          });
+        }
+      } else if (res.unauthorized) {
+        setUser(null);
+        localStorage.removeItem('cached_user');
       }
-    } else {
-      setUser(null);
-      localStorage.removeItem('cached_user');
+    } finally {
+      setIsLoading(false);
     }
-    setIsLoading(false);
   };
 
   const loadFinancialYears = async (companyId: string) => {
@@ -243,7 +246,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (savedUser) setIsLoading(false);
     } catch {}
 
-    refreshData();
+    refreshData(true);
   }, []);
 
   // Global handler: on any 401 Unauthorized API response, clear the bad token,

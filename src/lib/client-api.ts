@@ -14,7 +14,7 @@ const STORAGE_PREFIX = 'st_cache_';
 const apiCache = new Map<string, CacheEntry>();
 const inFlightRequests = new Map<string, Promise<any>>();
 let cacheGeneration = 0;
-const REQUEST_TIMEOUT_MS = 25000;
+const REQUEST_TIMEOUT_MS = 12000;
 const FRESH_CACHE_TTL_MS = 60 * 1000; // 60 seconds completely fresh
 const STALE_CACHE_TTL_MS = 15 * 60 * 1000; // 15 minutes stale-while-revalidate
 
@@ -187,7 +187,7 @@ export async function fetchApi<T = any>(
   return executeRequest(url, options, method);
 }
 
-async function executeRequest(url: string, options: RequestInit, method: string) {
+async function executeRequest(url: string, options: RequestInit, method: string, retryCount = 0): Promise<any> {
   const requestGeneration = cacheGeneration;
   const requestPromise = (async () => {
     const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
@@ -220,6 +220,12 @@ async function executeRequest(url: string, options: RequestInit, method: string)
         headers,
         signal: options.signal ?? controller?.signal,
       });
+
+      if (method === 'GET' && retryCount < 1 && (response.status === 502 || response.status === 503 || response.status === 504)) {
+        if (timeoutId) clearTimeout(timeoutId);
+        await new Promise((r) => setTimeout(r, 300));
+        return executeRequest(url, options, method, retryCount + 1);
+      }
 
       const contentType = response.headers.get('content-type') || '';
       let result: any;
@@ -265,6 +271,11 @@ async function executeRequest(url: string, options: RequestInit, method: string)
 
       return result;
     } catch (error: any) {
+      if (method === 'GET' && retryCount < 1 && error?.name !== 'AbortError') {
+        if (timeoutId) clearTimeout(timeoutId);
+        await new Promise((r) => setTimeout(r, 300));
+        return executeRequest(url, options, method, retryCount + 1);
+      }
       if (error?.name === 'AbortError') {
         return { success: false, error: 'Request timed out. Please try again.' };
       }
