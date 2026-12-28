@@ -149,10 +149,10 @@ export default function NewsletterPage() {
   };
 
   const assembledHtml = useMemo(() => {
-    const cleanMessage = (message || '').replace(/^\s+/, '').replace(/\n/g, '<br/>');
+    const cleanMessage = (message || '').replace(/\n/g, '<br/>');
     const headerBlock =
       headerImageUrl || headerTitle.trim()
-        ? `<div style="background:${headerBgColor};text-align:center;overflow:hidden;line-height:0;">${
+        ? `<div style="background:${headerBgColor};text-align:center;overflow:hidden;">${
             headerImageUrl
               ? `<img src="${headerImageUrl}" data-filename="${headerImageName || 'header.jpg'}" alt="Header" style="width:100%;max-width:640px;max-height:${headerImageHeight}px;height:auto;display:block;margin:0 auto;" />`
               : ''
@@ -165,7 +165,7 @@ export default function NewsletterPage() {
           }</div>`
         : '';
 
-    const bodyBlock = `<div style="padding:12px 20px;color:#1e293b;font-size:14px;line-height:1.6;">${cleanMessage}${
+    const bodyBlock = `<div style="padding:6px 20px 14px 20px;color:#1e293b;font-size:14px;line-height:1.55;">${cleanMessage}${
       bodyImageUrl
         ? `<div style="margin-top:12px;text-align:center;"><img src="${bodyImageUrl}" data-filename="${bodyImageName || 'image.jpg'}" alt="Content" style="max-width:100%;max-height:${bodyImageHeight}px;border-radius:8px;display:inline-block;" /></div>`
         : ''
