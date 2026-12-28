@@ -159,14 +159,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             }
           });
 
-          // Pre-warm core modules for active branch so page switches feel instant
-          if (matched._id) {
-            prefetchApi(`/api/invoices?companyId=${matched._id}`);
-            prefetchApi(`/api/quotations?companyId=${matched._id}`);
-            prefetchApi(`/api/customers?companyId=${matched._id}&limit=500`);
-            prefetchApi(`/api/vendors?companyId=${matched._id}`);
-            prefetchApi(`/api/items?companyId=${matched._id}`);
-            prefetchApi(`/api/bills?companyId=${matched._id}`);
+          // Pre-warm core modules after active page's primary fetch settles
+          if (matched._id && typeof window !== 'undefined') {
+            const compId = matched._id;
+            setTimeout(() => {
+              prefetchApi(`/api/invoices?companyId=${compId}`);
+              prefetchApi(`/api/quotations?companyId=${compId}`);
+              prefetchApi(`/api/customers?companyId=${compId}&limit=500`);
+              prefetchApi(`/api/vendors?companyId=${compId}`);
+              prefetchApi(`/api/items?companyId=${compId}`);
+              prefetchApi(`/api/bills?companyId=${compId}`);
+            }, 400);
           }
         }
       } else if (res.unauthorized) {

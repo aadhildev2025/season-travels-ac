@@ -239,9 +239,9 @@ export default function DashboardPage() {
     }
 
     const [res, invRes, billRes] = await Promise.all([
-      fetchApi(url, { cache: 'no-store' }),
-      fetchApi(`/api/invoices?companyId=${selectedCompany._id}`, { cache: 'no-store' }),
-      fetchApi(`/api/bills?companyId=${selectedCompany._id}`, { cache: 'no-store' }),
+      fetchApi(url),
+      fetchApi(`/api/invoices?companyId=${selectedCompany._id}`),
+      fetchApi(`/api/bills?companyId=${selectedCompany._id}`),
     ]);
 
     if (res.success) {

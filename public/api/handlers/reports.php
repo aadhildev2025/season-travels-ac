@@ -50,13 +50,14 @@ function handleReports(): void {
         return (float)($inv[$field] ?? 0);
     };
 
-    if ($reportType === 'overview') {
+    if ($reportType === 'dashboard' || $reportType === 'overview') {
         $todayStr = date('Y-m-d');
         $monthStart = date('Y-m-01');
         $invoices = JsonStore::find('invoices', fn($i) => $matchesCompFy($i) && ($i['paymentStatus'] ?? '') !== 'CANCELLED');
         $payments = JsonStore::find('payments', $matchesCompFy);
         $creditNotes = JsonStore::find('creditnotes', fn($c) => $matchesCompFy($c) && ($c['status'] ?? '') !== 'CANCELLED');
         $refundNotes = JsonStore::find('refundnotes', fn($r) => $matchesCompFy($r) && ($r['status'] ?? '') !== 'CANCELLED');
+        $tickets = JsonStore::find('tickets', fn($t) => $matchesCompFy($t) && ($t['status'] ?? '') !== 'CANCELLED');
         $expenses = JsonStore::find('expenses', $matchesCompFy);
         $bills = JsonStore::find('bills', fn($b) => (string)($b['companyId'] ?? '') === $companyId && ($b['status'] ?? '') !== 'VOID');
         $quotations = JsonStore::find('quotations', $matchesCompFy);
@@ -112,6 +113,58 @@ function handleReports(): void {
         $topSelling = array_values($ticketMap);
         usort($topSelling, fn($a, $b) => $b['count'] <=> $a['count']);
 
+        // Monthly 6-month trend
+        $monthlyChartData = [];
+        for ($i = 5; $i >= 0; $i--) {
+            $ts = strtotime("-{$i} months");
+            $prefix = date('Y-m', $ts);
+            $label = date('M', $ts);
+            $mRefunds = $sumRefund(array_filter($refundNotes, fn($r) => strpos((string)($r['refundDate'] ?? ''), $prefix) === 0))
+                + $sumCn(array_filter($creditNotes, fn($c) => strpos((string)($c['refundDate'] ?? $c['issueDate'] ?? ''), $prefix) === 0));
+            $mInvs = array_filter($invoices, fn($inv) => strpos((string)($inv['invoiceDate'] ?? ''), $prefix) === 0);
+            $mRev = max(0, $sumInv($mInvs, 'totalAmount') - $mRefunds);
+            $mProf = max(0, array_reduce($mInvs, fn($a, $inv) => $a + (float)($inv['profitTotal'] ?? 0), 0.0) - $mRefunds);
+            $monthlyChartData[] = ['month' => $label, 'revenue' => $mRev, 'profit' => $mProf];
+        }
+
+        $payInBase = function ($p) use ($baseCurrency): float {
+            if (($p['currency'] ?? '') === $baseCurrency) return (float)($p['amount'] ?? 0);
+            if ((float)($p['baseAmount'] ?? 0) > 0 && (empty($p['baseCurrency']) || $p['baseCurrency'] === $baseCurrency)) {
+                return (float)$p['baseAmount'];
+            }
+            return round((float)($p['amount'] ?? 0) * ((float)($p['exchangeRate'] ?? 1)), 2);
+        };
+
+        $negRefunds = array_merge(
+            array_map(fn($r) => ['date' => $r['refundDate'] ?? '', 'amount' => -(float)($r['netRefundAmount'] ?? $r['refundAmount'] ?? 0)], $refundNotes),
+            array_values(array_filter(array_map(function ($cn) use ($cnRefund) {
+                $amt = $cnRefund($cn);
+                return $amt > 0 ? ['date' => $cn['refundDate'] ?? ($cn['issueDate'] ?? ''), 'amount' => -$amt] : null;
+            }, $creditNotes)))
+        );
+
+        $analytics = [
+            'accrualIncome' => array_merge(
+                array_map(fn($inv) => ['date' => $inv['invoiceDate'] ?? '', 'amount' => $invInBase($inv, 'totalAmount')], $invoices),
+                $negRefunds
+            ),
+            'cashIncome' => array_merge(
+                array_map(fn($p) => ['date' => $p['paymentDate'] ?? '', 'amount' => $payInBase($p)], array_values(array_filter($payments, fn($p) => ($p['entityType'] ?? '') === 'CUSTOMER'))),
+                $negRefunds
+            ),
+            'accrualExpenses' => array_merge(
+                array_map(fn($e) => ['date' => $e['expenseDate'] ?? '', 'amount' => (float)($e['amount'] ?? 0), 'category' => $e['category'] ?? 'General Expense'], $expenses),
+                array_map(fn($b) => ['date' => $b['billDate'] ?? '', 'amount' => (float)($b['totalAmount'] ?? 0), 'category' => strtoupper((string)($b['vendorName'] ?? 'Vendor Bill'))], $bills)
+            ),
+            'cashExpenses' => array_merge(
+                array_map(fn($e) => ['date' => $e['expenseDate'] ?? '', 'amount' => (float)($e['amount'] ?? 0), 'category' => $e['category'] ?? 'General Expense'], $expenses),
+                array_map(
+                    fn($b) => ['date' => $b['billDate'] ?? '', 'amount' => ($b['status'] ?? '') === 'PAID' ? (float)($b['totalAmount'] ?? 0) : (float)($b['paidAmount'] ?? 0), 'category' => strtoupper((string)($b['vendorName'] ?? 'Vendor Bill'))],
+                    array_values(array_filter($bills, fn($b) => ($b['status'] ?? '') === 'PAID' || (float)($b['paidAmount'] ?? 0) > 0))
+                )
+            ),
+        ];
+
         jsonSuccess([
             'currency' => $baseCurrency,
             'todaySales' => $todaySales,
@@ -124,14 +177,19 @@ function handleReports(): void {
             'customerOutstanding' => $customerOutstanding,
             'customerOutstandingCurrency' => $baseCurrency,
             'vendorOutstanding' => 0,
+            'ticketsSold' => count($tickets),
             'customersCount' => $customersCount,
             'vendorsCount' => $vendorsCount,
             'todayQuotationsCount' => $todayQuotations,
             'pendingQuotations' => $pendingQuotations,
+            'refundsCount' => count($refundNotes),
+            'creditNotesCount' => count($creditNotes),
             'topSellingTickets' => array_slice($topSelling, 0, 8),
             'recentInvoices' => array_slice(array_reverse($invoices), 0, 5),
             'recentQuotations' => array_slice(array_reverse($quotations), 0, 5),
             'recentPayments' => array_slice(array_reverse($payments), 0, 5),
+            'monthlyChartData' => $monthlyChartData,
+            'analytics' => $analytics,
         ]);
     }
 
