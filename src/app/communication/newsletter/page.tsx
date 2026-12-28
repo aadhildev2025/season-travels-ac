@@ -39,7 +39,7 @@ export default function NewsletterPage() {
   const [headerImageHeight, setHeaderImageHeight] = useState(240);
   const [headerImageFit, setHeaderImageFit] = useState<'cover' | 'contain'>('cover');
   const [headerTitle, setHeaderTitle] = useState('');
-  const [headerBgColor, setHeaderBgColor] = useState('#0f172a');
+  const [headerBgColor, setHeaderBgColor] = useState('#ffffff');
 
   const [bodyImageUrl, setBodyImageUrl] = useState('');
   const [bodyImageHeight, setBodyImageHeight] = useState(200);
@@ -148,7 +148,7 @@ export default function NewsletterPage() {
         ? `<div style="background:${headerBgColor};text-align:center;overflow:hidden;">
             ${
               headerImageUrl
-                ? `<img src="${headerImageUrl}" alt="Header" style="width:100%;height:${headerImageHeight}px;object-fit:${headerImageFit};display:block;margin:0 auto;" />`
+                ? `<img src="${headerImageUrl}" alt="Header" style="width:100%;max-width:640px;max-height:${headerImageHeight}px;height:auto;display:block;margin:0 auto;" />`
                 : ''
             }
             ${
@@ -226,7 +226,9 @@ export default function NewsletterPage() {
     });
 
     if (res.success) {
-      setSentPopup(res.data?.message || `Mail sent to ${selectedEmails.length} customer(s)!`);
+      const msg = res.data?.message || `Mail sent to ${selectedEmails.length} customer(s)!`;
+      setSentPopup(msg);
+      setTimeout(() => setSentPopup(null), 4000);
       setSubject('');
       setMessage('');
       setPdfBase64('');
@@ -265,22 +267,10 @@ export default function NewsletterPage() {
           </div>
 
           {sentPopup && (
-            <div className="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-xs flex items-center justify-center p-4">
-              <div className="bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-800 rounded-2xl p-6 max-w-sm w-full shadow-2xl text-center space-y-4">
-                <div className="w-12 h-12 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mx-auto">
-                  <CheckCircle2 className="w-7 h-7" />
-                </div>
-                <div className="space-y-1">
-                  <h3 className="text-base font-bold text-slate-900 dark:text-white">Mail Sent</h3>
-                  <p className="text-xs text-slate-600 dark:text-slate-300">{sentPopup}</p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setSentPopup(null)}
-                  className="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl cursor-pointer transition"
-                >
-                  OK
-                </button>
+            <div className="fixed top-6 left-1/2 -translate-x-1/2 z-50 transition-all duration-300 animate-in fade-in slide-in-from-top-4">
+              <div className="flex items-center space-x-2 px-5 py-3 bg-emerald-600 text-white font-semibold text-xs rounded-2xl shadow-xl shadow-emerald-600/30 border border-emerald-400">
+                <CheckCircle2 className="w-4 h-4 shrink-0" />
+                <span>✓ {sentPopup}</span>
               </div>
             </div>
           )}

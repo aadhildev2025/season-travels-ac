@@ -15,20 +15,38 @@ export async function POST(req: NextRequest) {
       return jsonError('recipientEmails, subject, and message are required', 400);
     }
 
-    const attachments =
-      pdfBase64 && pdfFileName
-        ? [
-            {
-              filename: pdfFileName,
-              content: Buffer.from(pdfBase64, 'base64'),
-              contentType: 'application/pdf',
-            },
-          ]
-        : [];
+    const attachments: Array<{
+      filename: string;
+      content: Buffer | string;
+      contentType?: string;
+      cid?: string;
+    }> = [];
 
-    const html =
+    let html =
       htmlContent ||
       `<div style="font-family: Arial, sans-serif; line-height: 1.6;">${String(message || '').replace(/\n/g, '<br/>')}</div>`;
+
+    let cidIdx = 0;
+    html = html.replace(/src=["'](data:(image\/[a-zA-Z0-9.+-]+);base64,([^"']+))["']/gi, (_m: string, _full: string, mime: string, b64: string) => {
+      cidIdx++;
+      const cid = `nl_img_${cidIdx}`;
+      const ext = mime.split('/')[1] || 'png';
+      attachments.push({
+        cid,
+        filename: `image_${cidIdx}.${ext}`,
+        content: Buffer.from(b64, 'base64'),
+        contentType: mime,
+      });
+      return `src="cid:${cid}"`;
+    });
+
+    if (pdfBase64 && pdfFileName) {
+      attachments.push({
+        filename: pdfFileName,
+        content: Buffer.from(pdfBase64, 'base64'),
+        contentType: 'application/pdf',
+      });
+    }
 
     let sentCount = 0;
     const errors: string[] = [];
