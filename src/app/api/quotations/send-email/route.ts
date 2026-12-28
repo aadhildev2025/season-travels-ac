@@ -25,6 +25,8 @@ export async function POST(req: NextRequest) {
       bcc,
       subject: customSubject,
       bodyText,
+      pdfBase64,
+      pdfFilename,
       extraAttachments,
       includeDocumentPdf = true,
     } = body;
@@ -74,18 +76,27 @@ export async function POST(req: NextRequest) {
 
     const attachments: any[] = [];
     if (includeDocumentPdf) {
-      try {
-        const doc = await generateQuotationPDF(quotation, company, custForPdf);
-        if (doc) {
-          const arrayBuffer = doc.output('arraybuffer');
-          attachments.push({
-            filename: `${quotation.quotationNumber || 'Quotation'}.pdf`,
-            content: Buffer.from(arrayBuffer),
-            contentType: 'application/pdf',
-          });
+      if (pdfBase64 && typeof pdfBase64 === 'string') {
+        const cleanB64 = pdfBase64.replace(/^data:[^;]+;base64,/, '');
+        attachments.push({
+          filename: pdfFilename || `${quotation.quotationNumber || 'Quote'}.pdf`,
+          content: Buffer.from(cleanB64, 'base64'),
+          contentType: 'application/pdf',
+        });
+      } else {
+        try {
+          const doc = await generateQuotationPDF(quotation, company, custForPdf);
+          if (doc) {
+            const arrayBuffer = doc.output('arraybuffer');
+            attachments.push({
+              filename: `${quotation.quotationNumber || 'Quotation'}.pdf`,
+              content: Buffer.from(arrayBuffer),
+              contentType: 'application/pdf',
+            });
+          }
+        } catch (pdfErr: any) {
+          console.error(`[EMAIL] Failed to generate PDF for quotation ${quotation.quotationNumber}:`, pdfErr?.message);
         }
-      } catch (pdfErr: any) {
-        console.error(`[EMAIL] Failed to generate PDF for quotation ${quotation.quotationNumber}:`, pdfErr?.message);
       }
     }
 

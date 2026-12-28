@@ -6,6 +6,12 @@ import { generateInvoicePDF } from '@/lib/pdf-generator';
 import { SEASON_TRAVELS_LOGO_BASE64 } from '@/lib/pdf-assets';
 
 const transporter = nodemailer.createTransport({
+  pool: true,
+  maxConnections: 5,
+  maxMessages: 100,
+  connectionTimeout: 10000,
+  greetingTimeout: 10000,
+  socketTimeout: 20000,
   host: process.env.SMTP_HOST || 'send.one.com',
   port: Number(process.env.SMTP_PORT) || 587,
   secure: false, // STARTTLS on port 587

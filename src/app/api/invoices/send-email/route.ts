@@ -29,6 +29,8 @@ export async function POST(req: NextRequest) {
       subject: customSubject,
       bodyText,
       bodyHtml,
+      pdfBase64,
+      pdfFilename,
       extraAttachments,
       includeDocumentPdf = true,
     } = body;
@@ -80,18 +82,27 @@ export async function POST(req: NextRequest) {
 
       const attachments: any[] = [];
       if (includeDocumentPdf) {
-        try {
-          const doc = await generateInvoicePDF(invoice, company, custForPdf, quotation, payments);
-          if (doc) {
-            const arrayBuffer = doc.output('arraybuffer');
-            attachments.push({
-              filename: `${invoice.invoiceNumber || 'Invoice'}.pdf`,
-              content: Buffer.from(arrayBuffer),
-              contentType: 'application/pdf',
-            });
+        if (pdfBase64 && typeof pdfBase64 === 'string') {
+          const cleanB64 = pdfBase64.replace(/^data:[^;]+;base64,/, '');
+          attachments.push({
+            filename: pdfFilename || `${invoice.invoiceNumber || 'Invoice'}.pdf`,
+            content: Buffer.from(cleanB64, 'base64'),
+            contentType: 'application/pdf',
+          });
+        } else {
+          try {
+            const doc = await generateInvoicePDF(invoice, company, custForPdf, quotation, payments);
+            if (doc) {
+              const arrayBuffer = doc.output('arraybuffer');
+              attachments.push({
+                filename: `${invoice.invoiceNumber || 'Invoice'}.pdf`,
+                content: Buffer.from(arrayBuffer),
+                contentType: 'application/pdf',
+              });
+            }
+          } catch (pdfErr: any) {
+            console.error(`[EMAIL] Failed to generate PDF for invoice ${invoice.invoiceNumber}:`, pdfErr?.message);
           }
-        } catch (pdfErr: any) {
-          console.error(`[EMAIL] Failed to generate PDF for invoice ${invoice.invoiceNumber}:`, pdfErr?.message);
         }
       }
 
@@ -134,7 +145,7 @@ export async function POST(req: NextRequest) {
         return jsonError(sendRes.error || 'Failed to send email', 500);
       }
 
-      await recordAuditLog({
+      void recordAuditLog({
         userId: auth.userId,
         userName: auth.email,
         companyId: invoice.companyId,

@@ -234,26 +234,42 @@ export default function DashboardPage() {
   const loadDashboardData = async () => {
     const url = getDashboardUrl();
     if (!url || !selectedCompany?._id) return;
-    if (!hasCachedApiData(url)) {
+
+    const invUrl = `/api/invoices?companyId=${selectedCompany._id}`;
+    const billUrl = `/api/bills?companyId=${selectedCompany._id}`;
+
+    // Hydrate immediately from cache on refresh/branch switch so UI never hangs
+    const cachedDash = getCachedData<any>(url);
+    const cachedInv = getCachedData<any[]>(invUrl);
+    const cachedBills = getCachedData<any[]>(billUrl);
+    if (cachedDash) {
+      setMetrics(cachedDash);
+      setLoading(false);
+    } else {
       setLoading(true);
     }
+    if (Array.isArray(cachedInv)) setCompanyInvoices(cachedInv);
+    if (Array.isArray(cachedBills)) setCompanyBills(cachedBills);
 
-    const [res, invRes, billRes] = await Promise.all([
-      fetchApi(url),
-      fetchApi(`/api/invoices?companyId=${selectedCompany._id}`),
-      fetchApi(`/api/bills?companyId=${selectedCompany._id}`),
-    ]);
+    try {
+      const [res, invRes, billRes] = await Promise.all([
+        fetchApi(url),
+        fetchApi(invUrl),
+        fetchApi(billUrl),
+      ]);
 
-    if (res.success) {
-      setMetrics(res.data);
+      if (res.success && res.data) {
+        setMetrics(res.data);
+      }
+      if (invRes.success && Array.isArray(invRes.data)) {
+        setCompanyInvoices(invRes.data);
+      }
+      if (billRes.success && Array.isArray(billRes.data)) {
+        setCompanyBills(billRes.data);
+      }
+    } finally {
+      setLoading(false);
     }
-    if (invRes.success && Array.isArray(invRes.data)) {
-      setCompanyInvoices(invRes.data);
-    }
-    if (billRes.success && Array.isArray(billRes.data)) {
-      setCompanyBills(billRes.data);
-    }
-    setLoading(false);
   };
 
   useEffect(() => {
