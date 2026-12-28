@@ -100,12 +100,8 @@ export default function NewsletterPage() {
     );
   };
 
-  const toggleSelectAll = () => {
-    if (selectedEmails.length > 0) {
-      setSelectedEmails([]);
-    } else {
-      setSelectedEmails(selectableEmails);
-    }
+  const selectAllRecipients = () => {
+    setSelectedEmails(selectableEmails);
   };
 
   const handleImageUpload = async (
@@ -255,7 +251,7 @@ export default function NewsletterPage() {
       <div className="flex-1 flex flex-col min-w-0">
         <Header />
 
-        <main className="p-4 lg:p-5 space-y-4 flex-1 overflow-y-auto max-w-6xl w-full">
+        <main className="p-4 lg:p-5 space-y-4 flex-1 overflow-y-auto max-w-7xl w-full">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h1 className="text-xl font-bold text-slate-900 dark:text-white flex items-center space-x-2">
@@ -285,9 +281,9 @@ export default function NewsletterPage() {
             </div>
           )}
 
-          <form onSubmit={handleSend} className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+          <form onSubmit={handleSend} className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
             {/* Left: Customer Selection */}
-            <div className="glass-card p-5 rounded-2xl space-y-3 h-fit">
+            <div className="lg:col-span-3 glass-card p-4 rounded-2xl space-y-3 h-fit">
               <div className="flex justify-between items-center pb-2 border-b border-slate-100 dark:border-slate-800">
                 <span className="text-xs font-bold text-slate-700 dark:text-slate-200 uppercase">
                   Recipients ({selectedEmails.length}/{selectableEmails.length})
@@ -305,7 +301,7 @@ export default function NewsletterPage() {
                   {selectedEmails.length < selectableEmails.length && (
                     <button
                       type="button"
-                      onClick={toggleSelectAll}
+                      onClick={selectAllRecipients}
                       className="text-[11px] text-sky-600 dark:text-sky-400 hover:underline font-semibold cursor-pointer"
                     >
                       Select All
@@ -314,7 +310,7 @@ export default function NewsletterPage() {
                 </div>
               </div>
 
-              <div className="space-y-2 max-h-[540px] overflow-y-auto">
+              <div className="space-y-2 max-h-[620px] overflow-y-auto">
                 {customers.map((c) => {
                   const selected = selectedEmails.includes(c.email);
                   return (
@@ -344,8 +340,8 @@ export default function NewsletterPage() {
               </div>
             </div>
 
-            {/* Right: Header / Body / Footer Customizer + Live Preview */}
-            <div className="lg:col-span-2 space-y-5">
+            {/* Middle: Header / Body / Footer Customizer */}
+            <div className={`${showPreview ? 'lg:col-span-5' : 'lg:col-span-9'} space-y-4`}>
               {/* 1. HEADER SECTION */}
               <div className="glass-card p-5 rounded-2xl space-y-3">
                 <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2">
@@ -582,32 +578,49 @@ export default function NewsletterPage() {
                 </div>
               </div>
 
-              {/* LIVE PREVIEW */}
-              {showPreview && (
-                <div className="glass-card p-5 rounded-2xl space-y-2.5">
+              {!showPreview && (
+                <button
+                  type="submit"
+                  disabled={sending}
+                  className="w-full py-3 bg-sky-500 hover:bg-sky-600 active:bg-sky-700 text-white font-semibold text-xs rounded-xl shadow-sm shadow-sky-500/20 flex items-center justify-center space-x-2 transition cursor-pointer disabled:opacity-50"
+                >
+                  <Send className="w-4 h-4" />
+                  <span>
+                    {sending
+                      ? 'Dispatching Email Campaign...'
+                      : `Send Email to ${selectedEmails.length} Customer(s)`}
+                  </span>
+                </button>
+              )}
+            </div>
+
+            {/* Right: Sticky Live Preview & Send Button beside Editor */}
+            {showPreview && (
+              <div className="lg:col-span-4 lg:sticky lg:top-4 space-y-3">
+                <div className="glass-card p-4 rounded-2xl space-y-2.5">
                   <div className="text-xs font-bold uppercase tracking-wider text-slate-500">
                     Live Email Preview
                   </div>
                   <div
-                    className="bg-slate-100 dark:bg-slate-950 p-4 rounded-xl overflow-x-auto"
+                    className="bg-slate-100 dark:bg-slate-950 p-3 rounded-xl overflow-x-auto max-h-[600px] overflow-y-auto"
                     dangerouslySetInnerHTML={{ __html: assembledHtml }}
                   />
                 </div>
-              )}
 
-              <button
-                type="submit"
-                disabled={sending}
-                className="w-full py-3 bg-sky-500 hover:bg-sky-600 active:bg-sky-700 text-white font-semibold text-xs rounded-xl shadow-sm shadow-sky-500/20 flex items-center justify-center space-x-2 transition cursor-pointer disabled:opacity-50"
-              >
-                <Send className="w-4 h-4" />
-                <span>
-                  {sending
-                    ? 'Dispatching Email Campaign...'
-                    : `Send Email to ${selectedEmails.length} Customer(s)`}
-                </span>
-              </button>
-            </div>
+                <button
+                  type="submit"
+                  disabled={sending}
+                  className="w-full py-3 bg-sky-500 hover:bg-sky-600 active:bg-sky-700 text-white font-semibold text-xs rounded-xl shadow-sm shadow-sky-500/20 flex items-center justify-center space-x-2 transition cursor-pointer disabled:opacity-50"
+                >
+                  <Send className="w-4 h-4" />
+                  <span>
+                    {sending
+                      ? 'Dispatching Email Campaign...'
+                      : `Send Email to ${selectedEmails.length} Customer(s)`}
+                  </span>
+                </button>
+              </div>
+            )}
           </form>
         </main>
       </div>
