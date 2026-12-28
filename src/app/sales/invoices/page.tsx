@@ -354,6 +354,13 @@ export default function InvoicesPage() {
       }
     });
     setItemVendorAmounts(initialAmounts);
+    if (Array.isArray(inv.attachments) && inv.attachments.some((a: any) => !a.dataUrl)) {
+      fetchApi(`/api/invoices?id=${inv._id}`).then((fullRes) => {
+        if (fullRes.success && fullRes.data) {
+          setViewInvoice((prev: any) => (prev?._id === inv._id ? { ...prev, ...fullRes.data } : prev));
+        }
+      });
+    }
     if (inv.quotationId) {
       setLoadingInvoiceDetail(true);
       const qRes = await fetchApi(`/api/quotations?companyId=${selectedCompany?._id}&id=${inv.quotationId}`);
@@ -747,6 +754,13 @@ export default function InvoicesPage() {
       customer = custRes.data?.customers?.find((c: any) => c.customerId === inv.customerId || c._id === inv.customerId) || custRes.data?.customers?.[0];
     }
     let quotationData: any = null;
+    if (Array.isArray(inv.attachments) && inv.attachments.some((a: any) => !a.dataUrl)) {
+      fetchApi(`/api/invoices?id=${inv._id}`).then((fullRes) => {
+        if (fullRes.success && fullRes.data) {
+          setViewInvoice((prev: any) => (prev?._id === inv._id ? { ...prev, ...fullRes.data } : prev));
+        }
+      });
+    }
     if (inv.quotationId) {
       const qRes = await fetchApi(`/api/quotations?companyId=${selectedCompany?._id}&id=${inv.quotationId}`);
       if (qRes.success && qRes.data) {

@@ -111,11 +111,13 @@ export async function GET(req: NextRequest) {
       ];
     }
 
-    const [invoicesRaw, allCompaniesList, allCustomersList, catalogDocs] = await Promise.all([
-      Invoice.find(query).sort({ createdAt: -1 }).lean(),
+    const [invoicesRaw, allCompaniesList, allCustomersList] = await Promise.all([
+      Invoice.find(query)
+        .select('-attachments.dataUrl -items.imageUrl -items.logoUrl')
+        .sort({ createdAt: -1 })
+        .lean(),
       Company.find({}).select('_id name code country defaultCurrency prefixes startingNumbers').lean(),
       Customer.find({}).select('customerId fullName displayName').lean(),
-      Item.find(!allCompanies && companyId ? { companyId } : {}).select('name companyId imageUrl').lean(),
     ]);
 
     const extractSeqNum = (numStr: any) => {
@@ -131,33 +133,13 @@ export async function GET(req: NextRequest) {
 
     const compMap = new Map(allCompaniesList.map((c) => [c._id.toString(), c]));
     const custMap = new Map(allCustomersList.map((cu: any) => [cu.customerId, cu.displayName || cu.fullName]));
-    const catalogLogoMap = new Map<string, string>();
-    catalogDocs.forEach((ci: any) => {
-      if (ci.name && ci.imageUrl) {
-        catalogLogoMap.set(`${ci.companyId || ''}::${ci.name.trim().toUpperCase()}`, ci.imageUrl);
-        catalogLogoMap.set(`::${ci.name.trim().toUpperCase()}`, ci.imageUrl);
-      }
-    });
 
     const enrichedInvoices = invoices.map((inv: any) => {
       const comp = compMap.get(inv.companyId?.toString());
       const custName = inv.customerName || custMap.get(inv.customerId) || inv.customerId;
-      const hydratedItems = Array.isArray(inv.items)
-        ? inv.items.map((it: any) => {
-            const key = (it.airlineName || it.itemName || '').trim().toUpperCase();
-            const catalogLogo = key
-              ? catalogLogoMap.get(`${inv.companyId || ''}::${key}`) || catalogLogoMap.get(`::${key}`) || ''
-              : '';
-            return {
-              ...it,
-              imageUrl: catalogLogo || it.imageUrl || it.logoUrl || '',
-            };
-          })
-        : [];
       return {
         ...inv,
         invoiceNumber: String(inv.invoiceNumber || '').replace(/-/g, ''),
-        items: hydratedItems,
         customerName: custName,
         companyName: comp?.name || '',
         companyCode: comp?.code || '',

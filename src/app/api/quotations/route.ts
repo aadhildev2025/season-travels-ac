@@ -84,9 +84,11 @@ export async function GET(req: NextRequest) {
       ];
     }
 
-    const [quotationsRaw, catalogDocs, customerDocs] = await Promise.all([
-      Quotation.find(query).sort({ createdAt: -1 }).lean(),
-      Item.find({ companyId }).select('name imageUrl').lean(),
+    const [quotationsRaw, customerDocs] = await Promise.all([
+      Quotation.find(query)
+        .select('-items.imageUrl -items.logoUrl')
+        .sort({ createdAt: -1 })
+        .lean(),
       Customer.find({ companyId }).select('customerId displayName fullName email mobile').lean(),
     ]);
 
@@ -107,13 +109,6 @@ export async function GET(req: NextRequest) {
       if (c._id) customerMap.set(String(c._id), c);
     });
 
-    const catalogLogoMap = new Map<string, string>();
-    catalogDocs.forEach((ci: any) => {
-      if (ci.name && ci.imageUrl) {
-        catalogLogoMap.set(ci.name.trim().toUpperCase(), ci.imageUrl);
-      }
-    });
-
     const enrichedQuotations = quotations.map((q: any) => {
       const cust = q.customerId ? customerMap.get(String(q.customerId)) : null;
       return {
@@ -122,16 +117,6 @@ export async function GET(req: NextRequest) {
         customerEmail: cust?.email || q.customerEmail,
         customerMobile: cust?.mobile || q.customerMobile,
         quotationNumber: String(q.quotationNumber || '').replace(/-/g, ''),
-        items: Array.isArray(q.items)
-          ? q.items.map((it: any) => {
-              const key = (it.airlineName || it.itemName || '').trim().toUpperCase();
-              const catalogLogo = key ? catalogLogoMap.get(key) : '';
-              return {
-                ...it,
-                imageUrl: catalogLogo || it.imageUrl || it.logoUrl || '',
-              };
-            })
-          : [],
       };
     });
 

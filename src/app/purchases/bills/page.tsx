@@ -390,6 +390,16 @@ function BillsContent() {
     loadData();
   }, [selectedCompany?._id]);
 
+  useEffect(() => {
+    if (viewBill?._id && Array.isArray(viewBill.attachments) && viewBill.attachments.some((a: any) => !a.dataUrl)) {
+      fetchApi(`/api/bills?id=${viewBill._id}`).then((fullRes) => {
+        if (fullRes.success && fullRes.data) {
+          setViewBill((prev: any) => (prev?._id === viewBill._id ? { ...prev, ...fullRes.data } : prev));
+        }
+      });
+    }
+  }, [viewBill?._id]);
+
   const handleOpenCreate = () => {
     setEditingBill(null);
     const nextNum = `BILL-${String(bills.length + 1).padStart(4, '0')}`;

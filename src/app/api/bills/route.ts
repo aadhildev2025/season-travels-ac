@@ -34,7 +34,22 @@ export async function GET(req: NextRequest) {
       ];
     }
 
-    const bills = await Bill.find(query).sort({ createdAt: -1 }).lean();
+    const idParam = searchParams.get('id') || searchParams.get('_id');
+    if (idParam) {
+      const single = await Bill.findById(idParam).lean();
+      if (!single) return jsonError('Bill not found', 404);
+      const vPays = await Payment.find({ entityType: 'VENDOR', invoiceId: String(single._id) })
+        .select('invoiceId amount paymentDate paymentMethod referenceNumber')
+        .sort({ paymentDate: 1, createdAt: 1 })
+        .lean();
+      if (vPays.length > 0) (single as any).payments = vPays;
+      return jsonSuccess(single);
+    }
+
+    const bills = await Bill.find(query)
+      .select('-attachments.dataUrl -items.imageUrl -items.logoUrl')
+      .sort({ createdAt: -1 })
+      .lean();
 
     // Hydrate vendor payments onto bills so PDF & preview Notes show payment method
     const billIdsForPay = bills.map((b: any) => String(b._id)).filter(Boolean);
