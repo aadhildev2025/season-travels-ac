@@ -23,9 +23,10 @@ interface EmailOptions {
   subject: string;
   html: string;
   attachments?: Array<{
-    filename: string;
+    filename?: string | false;
     content: Buffer | string;
     contentType?: string;
+    contentDisposition?: 'inline' | 'attachment';
     cid?: string;
   }>;
   cc?: string;

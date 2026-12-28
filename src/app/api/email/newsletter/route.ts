@@ -16,7 +16,7 @@ export async function POST(req: NextRequest) {
     }
 
     const attachments: Array<{
-      filename: string;
+      filename?: string | false;
       content: Buffer | string;
       contentType?: string;
       contentDisposition?: 'inline' | 'attachment';
@@ -33,13 +33,9 @@ export async function POST(req: NextRequest) {
       (_m: string, before: string, _full: string, mime: string, b64: string, after: string) => {
         cidIdx++;
         const cid = `nl_img_${cidIdx}`;
-        const ext = mime.split('/')[1] || 'png';
-        const attrs = `${before} ${after}`;
-        const nameMatch = attrs.match(/data-filename=["']([^"']+)["']/i);
-        const filename = nameMatch ? nameMatch[1] : `image_${cidIdx}.${ext}`;
         attachments.push({
           cid,
-          filename,
+          filename: false,
           content: Buffer.from(b64, 'base64'),
           contentType: mime,
           contentDisposition: 'inline',
