@@ -652,25 +652,6 @@ export default function InvoicesPage() {
     if (!viewInvoice?._id) return;
     setSendingEmailId(viewInvoice._id);
     try {
-      let pdfBase64 = '';
-      const pdfFilename = `${viewInvoice.invoiceNumber || 'Invoice'}.pdf`;
-      if (payload.includeDocumentPdf && selectedCompany) {
-        try {
-          const cust = customers.find(
-            (c) => c.customerId === viewInvoice.customerId || c._id === viewInvoice.customerId
-          );
-          const doc = await generateInvoicePDF(
-            viewInvoice,
-            selectedCompany,
-            cust || { fullName: viewInvoice.customerName || 'Customer' },
-            viewInvoiceQuote,
-            payments.filter((p) => p.invoiceId === viewInvoice._id)
-          );
-          const dataUri = doc.output('datauristring');
-          pdfBase64 = String(dataUri.split(',')[1] || '');
-        } catch {}
-      }
-
       const res = await fetchApi('/api/invoices/send-email', {
         method: 'POST',
         body: JSON.stringify({
@@ -683,8 +664,6 @@ export default function InvoicesPage() {
           bodyText: payload.bodyText,
           bodyHtml: payload.bodyHtml,
           includeDocumentPdf: payload.includeDocumentPdf,
-          pdfBase64: pdfBase64 || undefined,
-          pdfFilename,
           extraAttachments: payload.extraAttachments,
         }),
       });

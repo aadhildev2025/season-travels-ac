@@ -56,22 +56,33 @@ export async function POST(req: NextRequest) {
       });
     }
 
+    const validEmails = recipientEmails
+      .map((raw: any) => String(raw || '').trim())
+      .filter((email: string) => Boolean(email && email.includes('@') && email !== 'customer@season.local'));
+
     let sentCount = 0;
     const errors: string[] = [];
 
-    for (const rawEmail of recipientEmails) {
-      const email = String(rawEmail || '').trim();
-      if (!email || !email.includes('@') || email === 'customer@season.local') continue;
-      const result = await sendEmail({
-        to: email,
-        subject,
-        html,
-        attachments,
-      });
-      if (result.success) {
-        sentCount++;
+    const results = await Promise.allSettled(
+      validEmails.map((email: string) =>
+        sendEmail({
+          to: email,
+          subject,
+          html,
+          attachments,
+        }).then((result) => ({ email, result }))
+      )
+    );
+
+    for (const r of results) {
+      if (r.status === 'fulfilled') {
+        if (r.value.result.success) {
+          sentCount++;
+        } else {
+          errors.push(`${r.value.email}: ${r.value.result.error || 'Failed'}`);
+        }
       } else {
-        errors.push(`${email}: ${result.error || 'Failed'}`);
+        errors.push(r.reason?.message || 'Failed');
       }
     }
 
@@ -79,7 +90,7 @@ export async function POST(req: NextRequest) {
       return jsonError(errors[0], 500);
     }
 
-    await recordAuditLog({
+    void recordAuditLog({
       userId: auth.userId,
       userName: auth.email,
       companyId,

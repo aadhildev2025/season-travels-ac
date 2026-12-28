@@ -78,29 +78,12 @@ export default function RefundNotesPage() {
     const recipient = prompt('Send Refund Note PDF to customer email:', defaultEmail);
     if (!recipient || !recipient.includes('@')) return;
     setSendingEmail(true);
-    let pdfBase64 = '';
-    const pdfFilename = `${rn.refundNumber || 'RefundNote'}.pdf`;
-    if (selectedCompany) {
-      try {
-        const details = getCustomerDetails(rn.customerId, rn.invoiceId);
-        const { generateRefundNotePDF } = await import('@/lib/pdf-generator');
-        const doc = await generateRefundNotePDF(
-          rn,
-          selectedCompany,
-          { fullName: details.name, email: details.email, mobile: details.mobile, address: details.address },
-          { download: false }
-        );
-        pdfBase64 = String(doc.output('datauristring').split(',')[1] || '');
-      } catch {}
-    }
     const res = await fetchApi('/api/refund-notes/send-email', {
       method: 'POST',
       body: JSON.stringify({
         refundNoteId: rn._id,
         companyId: selectedCompany?._id,
         email: recipient.trim(),
-        pdfBase64: pdfBase64 || undefined,
-        pdfFilename,
       }),
     });
     setSendingEmail(false);
