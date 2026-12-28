@@ -123,8 +123,12 @@ function handleNewsletterEmail(): void {
         'newValues' => ['recipientCount' => count($recipients), 'subject' => $subject],
     ]);
 
+    if ($sentCount === 0 && !empty($errors)) {
+        jsonError($errors[0], 500);
+    }
+
     jsonSuccess([
-        'message' => "Newsletter dispatched to {$sentCount} recipient(s).",
+        'message' => "Mail sent to {$sentCount} customer(s).",
         'sentCount' => $sentCount,
         'errors' => $errors,
     ]);

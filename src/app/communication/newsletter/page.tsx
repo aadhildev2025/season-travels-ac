@@ -15,6 +15,8 @@ import {
   Image as ImageIcon,
   Eye,
   Trash2,
+  CheckCircle2,
+  X,
 } from 'lucide-react';
 
 export default function NewsletterPage() {
@@ -54,14 +56,32 @@ export default function NewsletterPage() {
   const [pdfBase64, setPdfBase64] = useState<string>('');
   const [pdfFileName, setPdfFileName] = useState<string>('');
   const [sending, setSending] = useState(false);
-  const [statusMsg, setStatusMsg] = useState('');
+  const [sentPopup, setSentPopup] = useState<string | null>(null);
+
+  const selectableEmails = useMemo(() => {
+    const unique = new Set<string>();
+    customers.forEach((c) => {
+      const em = String(c?.email || '').trim();
+      if (em && em.includes('@') && em !== 'customer@season.local') {
+        unique.add(em);
+      }
+    });
+    return Array.from(unique);
+  }, [customers]);
 
   const loadCustomers = async () => {
     if (!selectedCompany?._id) return;
     const res = await fetchApi(`/api/customers?companyId=${selectedCompany._id}&limit=100`);
     if (res.success && res.data?.customers) {
       setCustomers(res.data.customers);
-      setSelectedEmails(res.data.customers.map((c: any) => c.email).filter(Boolean));
+      const valid = Array.from(
+        new Set<string>(
+          res.data.customers
+            .map((c: any) => String(c?.email || '').trim())
+            .filter((e: string) => Boolean(e && e.includes('@') && e !== 'customer@season.local'))
+        )
+      );
+      setSelectedEmails(valid);
     }
   };
 
@@ -70,16 +90,18 @@ export default function NewsletterPage() {
   }, [selectedCompany?._id]);
 
   const toggleEmail = (email: string) => {
+    const clean = String(email || '').trim();
+    if (!clean || !clean.includes('@')) return;
     setSelectedEmails((prev) =>
-      prev.includes(email) ? prev.filter((e) => e !== email) : [...prev, email]
+      prev.includes(clean) ? prev.filter((e) => e !== clean) : [...prev, clean]
     );
   };
 
   const toggleSelectAll = () => {
-    if (selectedEmails.length === customers.length) {
+    if (selectedEmails.length > 0) {
       setSelectedEmails([]);
     } else {
-      setSelectedEmails(customers.map((c) => c.email).filter(Boolean));
+      setSelectedEmails(selectableEmails);
     }
   };
 
@@ -188,7 +210,7 @@ export default function NewsletterPage() {
     }
 
     setSending(true);
-    setStatusMsg('Dispatching personalized emails...');
+    setSentPopup(null);
 
     const res = await fetchApi('/api/email/newsletter', {
       method: 'POST',
@@ -204,13 +226,13 @@ export default function NewsletterPage() {
     });
 
     if (res.success) {
-      setStatusMsg(`Success! ${res.data?.message || 'Emails sent.'}`);
+      setSentPopup(res.data?.message || `Mail sent to ${selectedEmails.length} customer(s)!`);
       setSubject('');
       setMessage('');
       setPdfBase64('');
       setPdfFileName('');
     } else {
-      setStatusMsg(`Error: ${res.error}`);
+      alert(res.error || 'Failed to send email. Please check email settings.');
     }
     setSending(false);
   };
@@ -242,9 +264,24 @@ export default function NewsletterPage() {
             </button>
           </div>
 
-          {statusMsg && (
-            <div className="p-3.5 bg-sky-500/10 border border-sky-500/30 rounded-xl text-sky-600 dark:text-sky-400 text-xs font-mono">
-              {statusMsg}
+          {sentPopup && (
+            <div className="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-xs flex items-center justify-center p-4">
+              <div className="bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-800 rounded-2xl p-6 max-w-sm w-full shadow-2xl text-center space-y-4">
+                <div className="w-12 h-12 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mx-auto">
+                  <CheckCircle2 className="w-7 h-7" />
+                </div>
+                <div className="space-y-1">
+                  <h3 className="text-base font-bold text-slate-900 dark:text-white">Mail Sent</h3>
+                  <p className="text-xs text-slate-600 dark:text-slate-300">{sentPopup}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSentPopup(null)}
+                  className="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl cursor-pointer transition"
+                >
+                  OK
+                </button>
+              </div>
             </div>
           )}
 
@@ -253,15 +290,28 @@ export default function NewsletterPage() {
             <div className="glass-card p-5 rounded-2xl space-y-3 h-fit">
               <div className="flex justify-between items-center pb-2 border-b border-slate-100 dark:border-slate-800">
                 <span className="text-xs font-bold text-slate-700 dark:text-slate-200 uppercase">
-                  Recipients ({selectedEmails.length}/{customers.length})
+                  Recipients ({selectedEmails.length}/{selectableEmails.length})
                 </span>
-                <button
-                  type="button"
-                  onClick={toggleSelectAll}
-                  className="text-[11px] text-sky-600 dark:text-sky-400 hover:underline font-semibold cursor-pointer"
-                >
-                  {selectedEmails.length === customers.length ? 'Deselect All' : 'Select All'}
-                </button>
+                <div className="flex items-center gap-2">
+                  {selectedEmails.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setSelectedEmails([])}
+                      className="text-[11px] text-rose-600 dark:text-rose-400 hover:underline font-semibold cursor-pointer"
+                    >
+                      Unselect All
+                    </button>
+                  )}
+                  {selectedEmails.length < selectableEmails.length && (
+                    <button
+                      type="button"
+                      onClick={toggleSelectAll}
+                      className="text-[11px] text-sky-600 dark:text-sky-400 hover:underline font-semibold cursor-pointer"
+                    >
+                      Select All
+                    </button>
+                  )}
+                </div>
               </div>
 
               <div className="space-y-2 max-h-[540px] overflow-y-auto">

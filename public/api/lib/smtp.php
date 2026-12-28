@@ -27,56 +27,65 @@ function sendEmailWithAttachment(array $opts): array {
     $relBoundary = '==Rel_' . bin2hex(random_bytes(8));
     $altBoundary = '==Alt_' . bin2hex(random_bytes(8));
 
+    $cidAttachments = array_values(array_filter($attachments, fn($a) => !empty($a['cid']) && !empty($a['content'])));
+    $fileAttachments = array_values(array_filter($attachments, fn($a) => empty($a['cid']) && !empty($a['content'])));
+
     $headers = [
         'MIME-Version: 1.0',
         'From: =?UTF-8?B?' . base64_encode($fromName) . '?= <' . $fromEmail . '>',
         'Reply-To: ' . $fromEmail,
-        'Content-Type: multipart/mixed; boundary="' . $mixedBoundary . '"',
     ];
 
-    $body = "--{$mixedBoundary}\r\n";
-    $body .= "Content-Type: multipart/related; boundary=\"{$relBoundary}\"\r\n\r\n";
+    $altPart = function () use ($text, $html, $altBoundary): string {
+        $out = "--{$altBoundary}\r\n";
+        $out .= "Content-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n";
+        $out .= chunk_split(base64_encode($text)) . "\r\n";
+        $out .= "--{$altBoundary}\r\n";
+        $out .= "Content-Type: text/html; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n";
+        $out .= chunk_split(base64_encode($html)) . "\r\n";
+        $out .= "--{$altBoundary}--\r\n";
+        return $out;
+    };
 
-    $body .= "--{$relBoundary}\r\n";
-    $body .= "Content-Type: multipart/alternative; boundary=\"{$altBoundary}\"\r\n\r\n";
-
-    $body .= "--{$altBoundary}\r\n";
-    $body .= "Content-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n";
-    $body .= chunk_split(base64_encode($text)) . "\r\n";
-
-    $body .= "--{$altBoundary}\r\n";
-    $body .= "Content-Type: text/html; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n";
-    $body .= chunk_split(base64_encode($html)) . "\r\n";
-    $body .= "--{$altBoundary}--\r\n";
-
-    // Inline CID attachments
-    foreach ($attachments as $att) {
-        if (empty($att['cid']) || empty($att['content'])) continue;
-        $rawBytes = !empty($att['isBase64']) ? base64_decode($att['content']) : $att['content'];
-        $mime = $att['contentType'] ?? 'image/png';
-        $fname = $att['filename'] ?? 'inline.png';
-        $body .= "--{$relBoundary}\r\n";
-        $body .= "Content-Type: {$mime}; name=\"{$fname}\"\r\n";
-        $body .= "Content-Transfer-Encoding: base64\r\n";
-        $body .= "Content-ID: <{$att['cid']}>\r\n";
-        $body .= "Content-Disposition: inline; filename=\"{$fname}\"\r\n\r\n";
-        $body .= chunk_split(base64_encode($rawBytes)) . "\r\n";
+    if (empty($cidAttachments) && empty($fileAttachments)) {
+        $headers[] = 'Content-Type: multipart/alternative; boundary="' . $altBoundary . '"';
+        $body = $altPart();
+    } else {
+        $headers[] = 'Content-Type: multipart/mixed; boundary="' . $mixedBoundary . '"';
+        $body = "--{$mixedBoundary}\r\n";
+        if (!empty($cidAttachments)) {
+            $body .= "Content-Type: multipart/related; boundary=\"{$relBoundary}\"\r\n\r\n";
+            $body .= "--{$relBoundary}\r\n";
+            $body .= "Content-Type: multipart/alternative; boundary=\"{$altBoundary}\"\r\n\r\n";
+            $body .= $altPart();
+            foreach ($cidAttachments as $att) {
+                $rawBytes = !empty($att['isBase64']) ? base64_decode($att['content']) : $att['content'];
+                $mime = $att['contentType'] ?? 'image/png';
+                $fname = $att['filename'] ?? 'inline.png';
+                $body .= "--{$relBoundary}\r\n";
+                $body .= "Content-Type: {$mime}; name=\"{$fname}\"\r\n";
+                $body .= "Content-Transfer-Encoding: base64\r\n";
+                $body .= "Content-ID: <{$att['cid']}>\r\n";
+                $body .= "Content-Disposition: inline; filename=\"{$fname}\"\r\n\r\n";
+                $body .= chunk_split(base64_encode($rawBytes)) . "\r\n";
+            }
+            $body .= "--{$relBoundary}--\r\n";
+        } else {
+            $body .= "Content-Type: multipart/alternative; boundary=\"{$altBoundary}\"\r\n\r\n";
+            $body .= $altPart();
+        }
+        foreach ($fileAttachments as $att) {
+            $rawBytes = !empty($att['isBase64']) ? base64_decode($att['content']) : $att['content'];
+            $mime = $att['contentType'] ?? 'application/pdf';
+            $fname = $att['filename'] ?? 'document.pdf';
+            $body .= "--{$mixedBoundary}\r\n";
+            $body .= "Content-Type: {$mime}; name=\"{$fname}\"\r\n";
+            $body .= "Content-Transfer-Encoding: base64\r\n";
+            $body .= "Content-Disposition: attachment; filename=\"{$fname}\"\r\n\r\n";
+            $body .= chunk_split(base64_encode($rawBytes)) . "\r\n";
+        }
+        $body .= "--{$mixedBoundary}--\r\n";
     }
-    $body .= "--{$relBoundary}--\r\n";
-
-    // File attachments
-    foreach ($attachments as $att) {
-        if (!empty($att['cid']) || empty($att['content'])) continue;
-        $rawBytes = !empty($att['isBase64']) ? base64_decode($att['content']) : $att['content'];
-        $mime = $att['contentType'] ?? 'application/pdf';
-        $fname = $att['filename'] ?? 'document.pdf';
-        $body .= "--{$mixedBoundary}\r\n";
-        $body .= "Content-Type: {$mime}; name=\"{$fname}\"\r\n";
-        $body .= "Content-Transfer-Encoding: base64\r\n";
-        $body .= "Content-Disposition: attachment; filename=\"{$fname}\"\r\n\r\n";
-        $body .= chunk_split(base64_encode($rawBytes)) . "\r\n";
-    }
-    $body .= "--{$mixedBoundary}--\r\n";
 
     // If SMTP credentials exist, use direct SMTP socket
     if ($smtpHost && $smtpUser && $smtpPass) {
@@ -84,9 +93,9 @@ function sendEmailWithAttachment(array $opts): array {
         if ($res['success']) return $res;
     }
 
-    // Fallback to One.com native PHP mail()
+    // Fallback to One.com native PHP mail() with envelope sender (-f)
     $encodedSubj = '=?UTF-8?B?' . base64_encode($subject) . '?=';
-    $ok = @mail($to, $encodedSubj, $body, implode("\r\n", $headers));
+    $ok = @mail($to, $encodedSubj, $body, implode("\r\n", $headers), "-f{$fromEmail}");
     if ($ok) {
         return ['success' => true];
     }
