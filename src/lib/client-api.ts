@@ -14,7 +14,8 @@ const STORAGE_PREFIX = 'st_cache_';
 const apiCache = new Map<string, CacheEntry>();
 const inFlightRequests = new Map<string, Promise<any>>();
 let cacheGeneration = 0;
-const REQUEST_TIMEOUT_MS = 12000;
+const GET_TIMEOUT_MS = 15000;
+const WRITE_TIMEOUT_MS = 45000;
 const FRESH_CACHE_TTL_MS = 120 * 1000; // 2 minutes completely fresh
 const STALE_CACHE_TTL_MS = 30 * 60 * 1000; // 30 minutes stale-while-revalidate
 
@@ -189,10 +190,11 @@ export async function fetchApi<T = any>(
 
 async function executeRequest(url: string, options: RequestInit, method: string, retryCount = 0): Promise<any> {
   const requestGeneration = cacheGeneration;
+  const timeoutMs = method === 'GET' && !url.includes('send-email') ? GET_TIMEOUT_MS : WRITE_TIMEOUT_MS;
   const requestPromise = (async () => {
     const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
     const timeoutId = controller
-      ? setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS)
+      ? setTimeout(() => controller.abort(), timeoutMs)
       : null;
 
     try {
