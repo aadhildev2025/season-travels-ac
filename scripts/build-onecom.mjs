@@ -5,7 +5,7 @@ import { execSync } from 'node:child_process';
 const root = process.cwd();
 const tmpDir = path.join(root, '.tmp_onecom_build');
 const outDest = path.join(root, 'out');
-const backendUrl = (process.env.NEXT_PUBLIC_API_URL || 'SAME_ORIGIN').replace(/\/$/, '');
+const backendUrl = (process.env.NEXT_PUBLIC_API_URL || 'https://season-travels-ac-backend.vercel.app').replace(/\/$/, '');
 const basePath = (process.env.NEXT_PUBLIC_BASE_PATH ?? '/BMS').replace(/\/$/, '');
 
 console.log(`Building static frontend for One.com using backend: ${backendUrl} (basePath: ${basePath || '/'})`);
