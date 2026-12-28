@@ -232,9 +232,23 @@ function QuotationsContent() {
     );
     if (!recipient || !recipient.trim()) return;
     setSendingEmail(true);
+    let pdfBase64 = '';
+    const pdfFilename = `${q.quotationNumber || 'Quote'}.pdf`;
+    if (selectedCompany) {
+      try {
+        const doc = await generateQuotationPDF(q, selectedCompany, cust || { fullName: q.customerName || 'Customer' });
+        pdfBase64 = String(doc.output('datauristring').split(',')[1] || '');
+      } catch {}
+    }
     const res = await fetchApi('/api/quotations/send-email', {
       method: 'POST',
-      body: JSON.stringify({ quotationId: q._id, email: recipient.trim() }),
+      body: JSON.stringify({
+        quotationId: q._id,
+        companyId: selectedCompany?._id,
+        email: recipient.trim(),
+        pdfBase64: pdfBase64 || undefined,
+        pdfFilename,
+      }),
     });
     setSendingEmail(false);
     if (res.success) {

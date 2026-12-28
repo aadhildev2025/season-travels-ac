@@ -6,28 +6,56 @@ function handleSendDocumentEmail(string $docType): void {
     if (!$auth) jsonError('Unauthorized', 401);
 
     $body = getJsonBody();
-    $to = trim((string)($body['toEmail'] ?? $body['to'] ?? ''));
+    $to = trim((string)($body['email'] ?? $body['toEmail'] ?? $body['to'] ?? ''));
+    $cc = trim((string)($body['cc'] ?? ''));
+    $bcc = trim((string)($body['bcc'] ?? ''));
     $subject = trim((string)($body['subject'] ?? 'Season Travels Document'));
     $bodyText = (string)($body['bodyText'] ?? $body['message'] ?? '');
+    $bodyHtml = (string)($body['bodyHtml'] ?? '');
+    $includePdf = $body['includeDocumentPdf'] ?? true;
     $pdfBase64 = (string)($body['pdfBase64'] ?? '');
     $pdfFilename = (string)($body['pdfFilename'] ?? 'document.pdf');
     $companyId = (string)($body['companyId'] ?? '');
 
     if ($docType === 'invoice' && !empty($body['invoiceId'])) {
         $inv = JsonStore::findById('invoices', (string)$body['invoiceId']);
-        if ($inv) $companyId = $companyId ?: (string)($inv['companyId'] ?? '');
+        if ($inv) {
+            $companyId = $companyId ?: (string)($inv['companyId'] ?? '');
+            if (!$to) $to = trim((string)($inv['customerEmail'] ?? ''));
+        }
     } elseif ($docType === 'quotation' && !empty($body['quotationId'])) {
         $qt = JsonStore::findById('quotations', (string)$body['quotationId']);
-        if ($qt) $companyId = $companyId ?: (string)($qt['companyId'] ?? '');
+        if ($qt) {
+            $companyId = $companyId ?: (string)($qt['companyId'] ?? '');
+            if (!$to) $to = trim((string)($qt['customerEmail'] ?? ''));
+        }
+    } elseif ($docType === 'credit-note' && !empty($body['creditNoteId'])) {
+        $cn = JsonStore::findById('creditnotes', (string)$body['creditNoteId']);
+        if ($cn) {
+            $companyId = $companyId ?: (string)($cn['companyId'] ?? '');
+            if (!$to) $to = trim((string)($cn['customerEmail'] ?? ''));
+        }
+    } elseif ($docType === 'refund-note' && !empty($body['refundNoteId'])) {
+        $rn = JsonStore::findById('refundnotes', (string)$body['refundNoteId']);
+        if ($rn) {
+            $companyId = $companyId ?: (string)($rn['companyId'] ?? '');
+            if (!$to) $to = trim((string)($rn['customerEmail'] ?? ''));
+        }
+    }
+
+    if (!$to || strpos($to, '@') === false) {
+        jsonError('Valid recipient email address is required.', 400);
     }
 
     $company = $companyId ? JsonStore::findById('companies', $companyId) : null;
-    $html = '<div style="font-family:Segoe UI,Arial,sans-serif;font-size:14px;color:#1e293b;line-height:1.6;">'
-        . nl2br(htmlspecialchars($bodyText))
-        . '<br/><br/><img src="cid:seasontravels_logo" alt="Season Travels" style="height:28px;width:auto;" /></div>';
+    $html = $bodyHtml
+        ? $bodyHtml
+        : '<div style="font-family:Segoe UI,Arial,sans-serif;font-size:14px;color:#1e293b;line-height:1.6;">'
+            . nl2br(htmlspecialchars($bodyText ?: 'Please find attached your document from Season Travels.'))
+            . '</div>';
 
     $attachments = [];
-    if ($pdfBase64) {
+    if ($includePdf && $pdfBase64) {
         $cleanB64 = preg_replace('/^data:[^;]+;base64,/', '', $pdfBase64);
         $attachments[] = [
             'filename' => $pdfFilename,
@@ -36,22 +64,42 @@ function handleSendDocumentEmail(string $docType): void {
             'isBase64' => true,
         ];
     }
-    $logoB64 = getLogoBase64FromPublic();
-    if ($logoB64) {
-        $attachments[] = [
-            'cid' => 'seasontravels_logo',
-            'filename' => 'logo.png',
-            'content' => $logoB64,
-            'contentType' => 'image/png',
-            'isBase64' => true,
-        ];
+
+    if (!empty($body['extraAttachments']) && is_array($body['extraAttachments'])) {
+        foreach ($body['extraAttachments'] as $ex) {
+            $exB64 = (string)($ex['contentBase64'] ?? $ex['dataUrl'] ?? $ex['content'] ?? '');
+            $exName = (string)($ex['filename'] ?? $ex['name'] ?? 'attachment');
+            if (!$exB64) continue;
+            $cleanEx = preg_replace('/^data:[^;]+;base64,/', '', $exB64);
+            $attachments[] = [
+                'filename' => $exName,
+                'content' => $cleanEx,
+                'contentType' => (string)($ex['contentType'] ?? $ex['mimeType'] ?? 'application/octet-stream'),
+                'isBase64' => true,
+            ];
+        }
+    }
+
+    if (strpos($html, 'cid:seasontravels_logo') !== false) {
+        $logoB64 = getLogoBase64FromPublic();
+        if ($logoB64) {
+            $attachments[] = [
+                'cid' => 'seasontravels_logo',
+                'filename' => 'logo.png',
+                'content' => $logoB64,
+                'contentType' => 'image/png',
+                'isBase64' => true,
+            ];
+        }
     }
 
     $res = sendEmailWithAttachment([
         'to' => $to,
+        'cc' => $cc,
+        'bcc' => $bcc,
         'subject' => $subject,
         'html' => $html,
-        'text' => $bodyText,
+        'text' => $bodyText ?: strip_tags($html),
         'company' => $company ?? [],
         'attachments' => $attachments,
     ]);
@@ -59,7 +107,7 @@ function handleSendDocumentEmail(string $docType): void {
     if (!$res['success']) {
         jsonError($res['error'] ?? 'Failed to send email', 500);
     }
-    jsonSuccess(['sent' => true]);
+    jsonSuccess(['sent' => true, 'recipient' => $to]);
 }
 
 function handleNewsletterEmail(): void {

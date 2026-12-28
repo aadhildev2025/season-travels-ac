@@ -2,6 +2,8 @@
 
 function sendEmailWithAttachment(array $opts): array {
     $to = trim((string)($opts['to'] ?? ''));
+    $cc = trim((string)($opts['cc'] ?? ''));
+    $bcc = trim((string)($opts['bcc'] ?? ''));
     $subject = (string)($opts['subject'] ?? 'Season Travels');
     $html = (string)($opts['html'] ?? '');
     $text = (string)($opts['text'] ?? strip_tags($html));
@@ -35,6 +37,8 @@ function sendEmailWithAttachment(array $opts): array {
         'From: =?UTF-8?B?' . base64_encode($fromName) . '?= <' . $fromEmail . '>',
         'Reply-To: ' . $fromEmail,
     ];
+    if ($cc) $headers[] = 'Cc: ' . $cc;
+    if ($bcc) $headers[] = 'Bcc: ' . $bcc;
 
     $altPart = function () use ($text, $html, $altBoundary): string {
         $out = "--{$altBoundary}\r\n";

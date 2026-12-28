@@ -1216,6 +1216,29 @@ export async function generateBillPDF(bill: any, company?: any, options?: { down
     });
   }
 
+  // Terms & Conditions for Bill if configured in branch PDF settings
+  const rawBillTerms = company?.pdfSettings?.billTerms || '';
+  if (rawBillTerms.trim()) {
+    const bTermsLines = rawBillTerms.split('\n').map((l: string) => l.trim()).filter(Boolean);
+    let bTermsY = Math.max(finalY + (billPaymentLines.length > 0 ? 18 : 6), 232);
+    if (bTermsY + bTermsLines.length * 4 > 266) {
+      doc.addPage();
+      bTermsY = 20;
+    }
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8.5);
+    doc.setTextColor(15, 23, 42);
+    doc.text('TERMS & CONDITIONS', 14, bTermsY);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.8);
+    doc.setTextColor(45, 45, 45);
+    let btY = bTermsY + 4.8;
+    bTermsLines.forEach((tl: string) => {
+      doc.text(tl, 14, btY);
+      btY += 4.0;
+    });
+  }
+
   // Footer
   if (!useLetterhead) {
     drawConfiguredFooter(doc, company, 'bill');
@@ -2678,6 +2701,29 @@ export async function generateCreditNotePDF(
   doc.setTextColor(15, 23, 42);
   doc.text('Remaining Balance', 145, nextSumY + 6.5, { align: 'right' });
   doc.text(`${cur}${remBal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, 194, nextSumY + 6.5, { align: 'right' });
+
+  // Terms & Conditions for Credit Note if configured in branch PDF settings
+  const rawCnTerms = company?.pdfSettings?.creditNoteTerms || company?.termsAndConditions || '';
+  if (rawCnTerms.trim()) {
+    const cnTermsLines = rawCnTerms.split('\n').map((l: string) => l.trim()).filter(Boolean);
+    let cnTermsY = Math.max(summaryY + 26, 232);
+    if (cnTermsY + cnTermsLines.length * 4 > 266) {
+      doc.addPage();
+      cnTermsY = 20;
+    }
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8.5);
+    doc.setTextColor(15, 23, 42);
+    doc.text('TERMS & CONDITIONS', 14, cnTermsY);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.8);
+    doc.setTextColor(45, 45, 45);
+    let cntY = cnTermsY + 4.8;
+    cnTermsLines.forEach((tl: string) => {
+      doc.text(tl, 14, cntY);
+      cntY += 4.0;
+    });
+  }
 
   // Footer
   if (!useLetterhead) {

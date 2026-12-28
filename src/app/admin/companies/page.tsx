@@ -1012,6 +1012,17 @@ export default function CompaniesPage() {
 
     if (res.success) {
       setSaved(true);
+      if (res.data) {
+        setSelectedCompany(res.data);
+        try {
+          localStorage.setItem('cached_selected_company', JSON.stringify(res.data));
+          const cachedCompanies = JSON.parse(localStorage.getItem('cached_companies') || '[]');
+          const updatedCompanies = cachedCompanies.map((c: any) =>
+            c._id === res.data._id ? res.data : c
+          );
+          localStorage.setItem('cached_companies', JSON.stringify(updatedCompanies));
+        } catch {}
+      }
       await refreshData();
       setTimeout(() => setSaved(false), 3000);
     } else {

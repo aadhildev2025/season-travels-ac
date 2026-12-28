@@ -185,9 +185,31 @@ export default function CreditNotesPage() {
     const recipient = prompt('Send Credit Note PDF to customer email:', defaultEmail);
     if (!recipient || !recipient.includes('@')) return;
     setSendingEmail(true);
+    let pdfBase64 = '';
+    const pdfFilename = `${cn.creditNoteNumber || 'CreditNote'}.pdf`;
+    if (selectedCompany) {
+      try {
+        const linkedInv = getLinkedInvoice(cn);
+        const details = getCustomerDetails(cn.customerId, cn.passengerInvoiceId || cn.invoiceId);
+        const { generateCreditNotePDF } = await import('@/lib/pdf-generator');
+        const doc = await generateCreditNotePDF(
+          cn,
+          selectedCompany,
+          { fullName: details.name, email: details.email, mobile: details.mobile, address: details.address },
+          { download: false, invoice: linkedInv }
+        );
+        pdfBase64 = String(doc.output('datauristring').split(',')[1] || '');
+      } catch {}
+    }
     const res = await fetchApi('/api/credit-notes/send-email', {
       method: 'POST',
-      body: JSON.stringify({ creditNoteId: cn._id, email: recipient.trim() }),
+      body: JSON.stringify({
+        creditNoteId: cn._id,
+        companyId: selectedCompany?._id,
+        email: recipient.trim(),
+        pdfBase64: pdfBase64 || undefined,
+        pdfFilename,
+      }),
     });
     setSendingEmail(false);
     if (res.success) {

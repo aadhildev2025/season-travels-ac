@@ -291,7 +291,7 @@ function recordAuditLog(array $entry): void {
 function getCompanyInvoicePrefix(?array $company): string {
     $code = strtoupper(trim((string)($company['code'] ?? '')));
     $country = strtolower(trim((string)($company['country'] ?? '')));
-    if ($code === 'SE' || strpos($country, 'sweden') !== false) return 'SVE';
+    if ($code === 'SE' || strpos($country, 'sweden') !== false) return 'SV';
     if ($code === 'DK' || strpos($country, 'denmark') !== false) return 'DK';
     if ($code === 'IT' || strpos($country, 'italy') !== false) return 'IT';
     if ($code === 'LK' || strpos($country, 'sri lanka') !== false) return 'LK';
