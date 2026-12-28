@@ -65,21 +65,8 @@ export function Header() {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  const prefetchCompanyData = (compId?: string) => {
-    if (!compId || compId === selectedCompany?._id) return;
-    prefetchApi(`/api/financial-years?companyId=${compId}`);
-    const routeApiMap: Record<string, string> = {
-      '/': `/api/reports?type=overview&companyId=${compId}`,
-      '/vendors': `/api/vendors?companyId=${compId}&search=`,
-      '/purchases/bills': `/api/bills?companyId=${compId}`,
-      '/items': `/api/items?companyId=${compId}`,
-      '/customers': `/api/customers?companyId=${compId}&search=`,
-      '/sales/quotations': `/api/quotations?companyId=${compId}`,
-      '/sales/invoices': `/api/invoices?companyId=${compId}`,
-      '/ticketing/tickets': `/api/tickets?companyId=${compId}`,
-    };
-    const url = routeApiMap[pathname];
-    if (url) prefetchApi(url);
+  const prefetchCompanyData = (_compId?: string) => {
+    // Disabled eager multi-company prefetch to keep connection pool free for active page
   };
 
   const handleSelectCompany = (comp: any) => {

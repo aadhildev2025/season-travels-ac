@@ -151,26 +151,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             }
           }
           setSelectedFYState(openFY);
-
-          // Pre-warm financial years for all other companies in background for instant country switching
-          sortedCompanies.forEach((c: ICompany) => {
-            if (c._id && c._id !== matched._id) {
-              prefetchApi(`/api/financial-years?companyId=${c._id}`);
-            }
-          });
-
-          // Pre-warm core modules after active page's primary fetch settles
-          if (matched._id && typeof window !== 'undefined') {
-            const compId = matched._id;
-            setTimeout(() => {
-              prefetchApi(`/api/invoices?companyId=${compId}`);
-              prefetchApi(`/api/quotations?companyId=${compId}`);
-              prefetchApi(`/api/customers?companyId=${compId}&limit=500`);
-              prefetchApi(`/api/vendors?companyId=${compId}`);
-              prefetchApi(`/api/items?companyId=${compId}`);
-              prefetchApi(`/api/bills?companyId=${compId}`);
-            }, 400);
-          }
         }
       } else if (res.unauthorized) {
         setUser(null);

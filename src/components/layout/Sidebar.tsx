@@ -41,28 +41,10 @@ export function Sidebar() {
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(cachedOpenGroups);
   const [optimisticHref, setOptimisticHref] = useState<string | null>(null);
 
-  // Clear optimistic href once route changes
+  // Only clear optimistic href once route changes
   useEffect(() => {
     setOptimisticHref(null);
   }, [pathname]);
-
-  // Background idle prefetch of all sidebar routes so clicks feel instant
-  useEffect(() => {
-    if (!selectedCompany?._id) return;
-    const allRoutes = navGroups.flatMap((g) => (g.href ? [g.href] : (g.items || []).map((i) => i.href)));
-    let idx = 0;
-    const timer = setInterval(() => {
-      if (idx >= allRoutes.length) {
-        clearInterval(timer);
-        return;
-      }
-      const route = allRoutes[idx++];
-      if (route !== pathname) {
-        router.prefetch(route);
-      }
-    }, 200);
-    return () => clearInterval(timer);
-  }, [selectedCompany?._id]);
 
   const activePath = optimisticHref || pathname;
 
@@ -77,34 +59,18 @@ export function Sidebar() {
   };
 
   const prefetchRoute = (href: string) => {
-    router.prefetch(href);
-    const compId = selectedCompany?._id;
-    if (!compId) return;
-    const fyParam = selectedFY?._id ? `&financialYearId=${selectedFY._id}` : '';
-    const apiMap: Record<string, string> = {
-      '/vendors': `/api/vendors?companyId=${compId}&search=`,
-      '/purchases/bills': `/api/bills?companyId=${compId}`,
-      '/items': `/api/items?companyId=${compId}`,
-      '/customers': `/api/customers?companyId=${compId}&search=`,
-      '/sales/quotations': `/api/quotations?companyId=${compId}${fyParam}`,
-      '/sales/invoices': `/api/invoices?companyId=${compId}${fyParam}`,
-    };
-    const apiUrl = apiMap[href];
-    if (apiUrl && !hasCachedApiData(apiUrl)) {
-      void fetchApi(apiUrl);
+    if (process.env.NODE_ENV === 'production') {
+      router.prefetch(href);
     }
   };
 
-  const toggleGroup = (label: string, isCurrentlyOpen: boolean, items?: { label: string; href: string }[]) => {
+  const toggleGroup = (label: string, isCurrentlyOpen: boolean, _items?: { label: string; href: string }[]) => {
     setOpenGroups(() => {
       // Single-accordion: explicitly set every group so active groups stay closed when switching
       const updated: Record<string, boolean> = {};
       navGroups.forEach((g) => {
         updated[g.label] = g.label === label ? !isCurrentlyOpen : false;
       });
-      if (!isCurrentlyOpen) {
-        items?.forEach((it) => prefetchRoute(it.href));
-      }
       cachedOpenGroups = updated;
       return updated;
     });
@@ -210,8 +176,7 @@ export function Sidebar() {
         {/* Dashboard Direct Link */}
         <Link
           href="/"
-          prefetch={true}
-          onPointerDown={() => handleNavigate('/')}
+          prefetch={false}
           onClick={() => handleNavigate('/')}
           className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors duration-75 active:scale-[0.98] ${
             activePath === '/'
@@ -236,9 +201,8 @@ export function Sidebar() {
               <div key={group.label} className="pt-1">
                 <Link
                   href={group.href}
-                  prefetch={true}
+                  prefetch={false}
                   onMouseEnter={() => prefetchRoute(group.href!)}
-                  onPointerDown={() => handleNavigate(group.href!)}
                   onClick={() => handleNavigate(group.href!)}
                   className={`w-full flex items-center justify-between px-3.5 py-2 rounded-xl text-xs font-semibold uppercase tracking-wider transition ${
                     isDirectActive
@@ -298,10 +262,8 @@ export function Sidebar() {
                         <Link
                           key={item.href}
                           href={item.href}
-                          prefetch={true}
+                          prefetch={false}
                           onMouseEnter={() => prefetchRoute(item.href)}
-                          onFocus={() => prefetchRoute(item.href)}
-                          onPointerDown={() => handleNavigate(item.href)}
                           onClick={() => handleNavigate(item.href)}
                           className={`flex items-center justify-between px-3 py-1.5 rounded-lg text-xs font-medium transition-colors duration-75 active:scale-[0.98] ${
                             isActive
