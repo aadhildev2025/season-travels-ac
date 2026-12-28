@@ -19,6 +19,7 @@ export async function POST(req: NextRequest) {
       filename: string;
       content: Buffer | string;
       contentType?: string;
+      contentDisposition?: 'inline' | 'attachment';
       cid?: string;
     }> = [];
 
@@ -27,18 +28,25 @@ export async function POST(req: NextRequest) {
       `<div style="font-family: Arial, sans-serif; line-height: 1.6;">${String(message || '').replace(/\n/g, '<br/>')}</div>`;
 
     let cidIdx = 0;
-    html = html.replace(/src=["'](data:(image\/[a-zA-Z0-9.+-]+);base64,([^"']+))["']/gi, (_m: string, _full: string, mime: string, b64: string) => {
-      cidIdx++;
-      const cid = `nl_img_${cidIdx}`;
-      const ext = mime.split('/')[1] || 'png';
-      attachments.push({
-        cid,
-        filename: `image_${cidIdx}.${ext}`,
-        content: Buffer.from(b64, 'base64'),
-        contentType: mime,
-      });
-      return `src="cid:${cid}"`;
-    });
+    html = html.replace(
+      /<img\b([^>]*?)src=["'](data:(image\/[a-zA-Z0-9.+-]+);base64,([^"']+))["']([^>]*)>/gi,
+      (_m: string, before: string, _full: string, mime: string, b64: string, after: string) => {
+        cidIdx++;
+        const cid = `nl_img_${cidIdx}`;
+        const ext = mime.split('/')[1] || 'png';
+        const attrs = `${before} ${after}`;
+        const nameMatch = attrs.match(/data-filename=["']([^"']+)["']/i);
+        const filename = nameMatch ? nameMatch[1] : `image_${cidIdx}.${ext}`;
+        attachments.push({
+          cid,
+          filename,
+          content: Buffer.from(b64, 'base64'),
+          contentType: mime,
+          contentDisposition: 'inline',
+        });
+        return `<img${before}src="cid:${cid}"${after}>`;
+      }
+    );
 
     if (pdfBase64 && pdfFileName) {
       attachments.push({

@@ -36,15 +36,18 @@ export default function NewsletterPage() {
 
   // Custom Header / Body / Footer state
   const [headerImageUrl, setHeaderImageUrl] = useState('');
+  const [headerImageName, setHeaderImageName] = useState('');
   const [headerImageHeight, setHeaderImageHeight] = useState(240);
   const [headerImageFit, setHeaderImageFit] = useState<'cover' | 'contain'>('cover');
   const [headerTitle, setHeaderTitle] = useState('');
   const [headerBgColor, setHeaderBgColor] = useState('#ffffff');
 
   const [bodyImageUrl, setBodyImageUrl] = useState('');
+  const [bodyImageName, setBodyImageName] = useState('');
   const [bodyImageHeight, setBodyImageHeight] = useState(200);
 
   const [footerImageUrl, setFooterImageUrl] = useState('');
+  const [footerImageName, setFooterImageName] = useState('');
   const [footerImageHeight, setFooterImageHeight] = useState(48);
   const [footerText, setFooterText] = useState(
     'Season Travels\n+46 737887845 SWEDEN & DENMARK | +39 0599127871 ITALY\nWWW.SEASONTRAVELS.COM'
@@ -119,9 +122,16 @@ export default function NewsletterPage() {
     setUploadingImg(target);
     try {
       const uploaded = await uploadAttachmentFile(file, 'attachments');
-      if (target === 'header') setHeaderImageUrl(uploaded.url);
-      else if (target === 'body') setBodyImageUrl(uploaded.url);
-      else setFooterImageUrl(uploaded.url);
+      if (target === 'header') {
+        setHeaderImageUrl(uploaded.url);
+        setHeaderImageName(uploaded.name || file.name);
+      } else if (target === 'body') {
+        setBodyImageUrl(uploaded.url);
+        setBodyImageName(uploaded.name || file.name);
+      } else {
+        setFooterImageUrl(uploaded.url);
+        setFooterImageName(uploaded.name || file.name);
+      }
     } catch (err: any) {
       alert(err?.message || 'Failed to upload image');
     } finally {
@@ -148,7 +158,7 @@ export default function NewsletterPage() {
         ? `<div style="background:${headerBgColor};text-align:center;overflow:hidden;">
             ${
               headerImageUrl
-                ? `<img src="${headerImageUrl}" alt="Header" style="width:100%;max-width:640px;max-height:${headerImageHeight}px;height:auto;display:block;margin:0 auto;" />`
+                ? `<img src="${headerImageUrl}" data-filename="${headerImageName || 'header.jpg'}" alt="Header" style="width:100%;max-width:640px;max-height:${headerImageHeight}px;height:auto;display:block;margin:0 auto;" />`
                 : ''
             }
             ${
@@ -165,7 +175,7 @@ export default function NewsletterPage() {
       ${(message || '').replace(/\n/g, '<br/>')}
       ${
         bodyImageUrl
-          ? `<div style="margin-top:18px;text-align:center;"><img src="${bodyImageUrl}" alt="Content" style="max-width:100%;max-height:${bodyImageHeight}px;border-radius:8px;display:inline-block;" /></div>`
+          ? `<div style="margin-top:18px;text-align:center;"><img src="${bodyImageUrl}" data-filename="${bodyImageName || 'image.jpg'}" alt="Content" style="max-width:100%;max-height:${bodyImageHeight}px;border-radius:8px;display:inline-block;" /></div>`
           : ''
       }
     </div>`;
@@ -175,7 +185,7 @@ export default function NewsletterPage() {
         ? `<div style="background:#f8fafc;border-top:1px solid #e2e8f0;padding:18px 24px;text-align:center;color:#475569;font-size:12px;line-height:1.6;">
             ${
               footerImageUrl
-                ? `<div style="margin-bottom:10px;"><img src="${footerImageUrl}" alt="Footer" style="height:${footerImageHeight}px;width:auto;max-width:100%;display:inline-block;" /></div>`
+                ? `<div style="margin-bottom:10px;"><img src="${footerImageUrl}" data-filename="${footerImageName || 'footer.png'}" alt="Footer" style="height:${footerImageHeight}px;width:auto;max-width:100%;display:inline-block;" /></div>`
                 : ''
             }
             ${footerText.trim() ? `<div>${footerText.trim().replace(/\n/g, '<br/>')}</div>` : ''}
