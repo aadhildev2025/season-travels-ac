@@ -50,6 +50,23 @@ function sendEmailWithAttachment(array $opts): array {
     if (empty($cidAttachments) && empty($fileAttachments)) {
         $headers[] = 'Content-Type: multipart/alternative; boundary="' . $altBoundary . '"';
         $body = $altPart();
+    } elseif (!empty($cidAttachments) && empty($fileAttachments)) {
+        $headers[] = 'Content-Type: multipart/related; boundary="' . $relBoundary . '"';
+        $body = "--{$relBoundary}\r\n";
+        $body .= "Content-Type: multipart/alternative; boundary=\"{$altBoundary}\"\r\n\r\n";
+        $body .= $altPart();
+        foreach ($cidAttachments as $att) {
+            $rawBytes = !empty($att['isBase64']) ? base64_decode($att['content']) : $att['content'];
+            $mime = $att['contentType'] ?? 'image/png';
+            $body .= "--{$relBoundary}\r\n";
+            $body .= "Content-Type: {$mime}\r\n";
+            $body .= "Content-Transfer-Encoding: base64\r\n";
+            $body .= "Content-ID: <{$att['cid']}>\r\n";
+            $body .= "X-Attachment-Id: {$att['cid']}\r\n";
+            $body .= "Content-Disposition: inline\r\n\r\n";
+            $body .= chunk_split(base64_encode($rawBytes)) . "\r\n";
+        }
+        $body .= "--{$relBoundary}--\r\n";
     } else {
         $headers[] = 'Content-Type: multipart/mixed; boundary="' . $mixedBoundary . '"';
         $body = "--{$mixedBoundary}\r\n";
