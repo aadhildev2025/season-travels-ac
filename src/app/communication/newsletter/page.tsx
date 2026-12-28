@@ -149,50 +149,38 @@ export default function NewsletterPage() {
   };
 
   const assembledHtml = useMemo(() => {
+    const cleanMessage = (message || '').replace(/^\s+/, '').replace(/\n/g, '<br/>');
     const headerBlock =
       headerImageUrl || headerTitle.trim()
-        ? `<div style="background:${headerBgColor};text-align:center;overflow:hidden;">
-            ${
-              headerImageUrl
-                ? `<img src="${headerImageUrl}" data-filename="${headerImageName || 'header.jpg'}" alt="Header" style="width:100%;max-width:640px;max-height:${headerImageHeight}px;height:auto;display:block;margin:0 auto;" />`
-                : ''
-            }
-            ${
-              headerTitle.trim()
-                ? `<div style="padding:14px 20px;color:#ffffff;font-size:20px;font-weight:700;letter-spacing:0.3px;">${headerTitle
-                    .trim()
-                    .replace(/\n/g, '<br/>')}</div>`
-                : ''
-            }
-          </div>`
+        ? `<div style="background:${headerBgColor};text-align:center;overflow:hidden;line-height:0;">${
+            headerImageUrl
+              ? `<img src="${headerImageUrl}" data-filename="${headerImageName || 'header.jpg'}" alt="Header" style="width:100%;max-width:640px;max-height:${headerImageHeight}px;height:auto;display:block;margin:0 auto;" />`
+              : ''
+          }${
+            headerTitle.trim()
+              ? `<div style="padding:10px 20px;color:#ffffff;font-size:20px;font-weight:700;letter-spacing:0.3px;line-height:1.3;">${headerTitle
+                  .trim()
+                  .replace(/\n/g, '<br/>')}</div>`
+              : ''
+          }</div>`
         : '';
 
-    const bodyBlock = `<div style="padding:24px;color:#1e293b;font-size:14px;line-height:1.7;">
-      ${(message || '').replace(/\n/g, '<br/>')}
-      ${
-        bodyImageUrl
-          ? `<div style="margin-top:18px;text-align:center;"><img src="${bodyImageUrl}" data-filename="${bodyImageName || 'image.jpg'}" alt="Content" style="max-width:100%;max-height:${bodyImageHeight}px;border-radius:8px;display:inline-block;" /></div>`
-          : ''
-      }
-    </div>`;
+    const bodyBlock = `<div style="padding:12px 20px;color:#1e293b;font-size:14px;line-height:1.6;">${cleanMessage}${
+      bodyImageUrl
+        ? `<div style="margin-top:12px;text-align:center;"><img src="${bodyImageUrl}" data-filename="${bodyImageName || 'image.jpg'}" alt="Content" style="max-width:100%;max-height:${bodyImageHeight}px;border-radius:8px;display:inline-block;" /></div>`
+        : ''
+    }</div>`;
 
     const footerBlock =
       footerImageUrl || footerText.trim()
-        ? `<div style="background:#f8fafc;border-top:1px solid #e2e8f0;padding:18px 24px;text-align:center;color:#475569;font-size:12px;line-height:1.6;">
-            ${
-              footerImageUrl
-                ? `<div style="margin-bottom:10px;"><img src="${footerImageUrl}" data-filename="${footerImageName || 'footer.png'}" alt="Footer" style="height:${footerImageHeight}px;width:auto;max-width:100%;display:inline-block;" /></div>`
-                : ''
-            }
-            ${footerText.trim() ? `<div>${footerText.trim().replace(/\n/g, '<br/>')}</div>` : ''}
-          </div>`
+        ? `<div style="background:#f8fafc;border-top:1px solid #e2e8f0;padding:12px 20px;text-align:center;color:#475569;font-size:12px;line-height:1.5;">${
+            footerImageUrl
+              ? `<div style="margin-bottom:8px;"><img src="${footerImageUrl}" data-filename="${footerImageName || 'footer.png'}" alt="Footer" style="height:${footerImageHeight}px;width:auto;max-width:100%;display:inline-block;" /></div>`
+              : ''
+          }${footerText.trim() ? `<div>${footerText.trim().replace(/\n/g, '<br/>')}</div>` : ''}</div>`
         : '';
 
-    return `<div style="max-width:640px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;font-family:Segoe UI,Arial,sans-serif;">
-      ${headerBlock}
-      ${bodyBlock}
-      ${footerBlock}
-    </div>`;
+    return `<div style="max-width:640px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;font-family:Segoe UI,Arial,sans-serif;">${headerBlock}${bodyBlock}${footerBlock}</div>`;
   }, [
     headerImageUrl,
     headerImageHeight,
