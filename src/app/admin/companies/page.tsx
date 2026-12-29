@@ -763,8 +763,8 @@ export default function CompaniesPage() {
       setPdfQuotationTitle(ps.quotationTitle || 'FLIGHT QUOTATION');
       setPdfBillTitle(ps.billTitle || 'VENDOR BILL');
       setPdfCreditNoteTitle(ps.creditNoteTitle || 'CREDIT NOTE');
-      setPdfInvoiceTerms(ps.invoiceTerms || selectedCompany.termsAndConditions || '');
-      setPdfQuotationTerms(ps.quotationTerms || selectedCompany.termsAndConditions || '');
+      setPdfInvoiceTerms(ps.invoiceTerms || '');
+      setPdfQuotationTerms(ps.quotationTerms || '');
       setPdfBillTerms(ps.billTerms || '');
       setPdfCreditNoteTerms(ps.creditNoteTerms || '');
       setPdfFooterNotes(ps.footerNotes || selectedCompany.footerText || '');
@@ -1587,33 +1587,6 @@ export default function CompaniesPage() {
                       className="w-full bg-slate-50 dark:bg-slate-900/80 border border-slate-200 dark:border-slate-700 rounded-xl p-2.5 text-xs text-slate-900 dark:text-slate-100 font-mono focus:outline-none focus:border-sky-500"
                     />
                   </div>
-                </div>
-              </div>
-
-              {/* Terms */}
-              <div className="glass-card p-6 rounded-2xl space-y-4 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 shadow-sm">
-                <h2 className="text-sm font-bold text-sky-600 dark:text-sky-400 uppercase tracking-wider">
-                  Terms & Footer Text
-                </h2>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Standard Terms & Conditions</label>
-                  <textarea
-                    rows={3}
-                    value={terms}
-                    onChange={(e) => setTerms(e.target.value)}
-                    className="w-full bg-slate-50 dark:bg-slate-900/80 border border-slate-200 dark:border-slate-700 rounded-xl p-2.5 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">PDF Footer Text</label>
-                  <input
-                    type="text"
-                    value={footer}
-                    onChange={(e) => setFooter(e.target.value)}
-                    className="w-full bg-slate-50 dark:bg-slate-900/80 border border-slate-200 dark:border-slate-700 rounded-xl p-2.5 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500"
-                  />
                 </div>
               </div>
 

@@ -851,36 +851,30 @@ export async function generateInvoicePDF(
     { align: 'right' }
   );
 
-  // 6. Terms & Conditions
+  // 6. Terms & Conditions (only from branch PDF settings)
   const isInvMultiPage = doc.getNumberOfPages() > 1;
   let termsY = isInvMultiPage ? Math.max(totalBoxY + 12, nY + 6) : Math.max(totalBoxY + 16, nY + 4, 226);
-  const rawTerms = company?.pdfSettings?.invoiceTerms || company?.termsAndConditions;
-  const termsLines = rawTerms
-    ? rawTerms.split('\n').map((l: string) => l.trim()).filter(Boolean)
-    : [
-        '*The current schedule can be canceled without prior notice from the airline',
-        '*The current air ticket itinerary date changes, penalties apply',
-        '*The entirely booked flights cancellations by the airline, you are legally entitled to a full refund. However, agency admin fees apply to the process of refund',
-        '*Skip the first flight without notifying the airline, and the return flight will automatically be canceled.',
-        '*Non -Refundable air fares for all tickets',
-      ];
-  if (termsY + termsLines.length * 4 > 266) {
-    doc.addPage();
-    termsY = 20;
-  }
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(8.5);
-  doc.setTextColor(20, 20, 20);
-  doc.text('TERMS & CONDITIONS', 14, termsY);
+  const rawTerms = company?.pdfSettings?.invoiceTerms || '';
+  if (rawTerms.trim()) {
+    const termsLines = rawTerms.split('\n').map((l: string) => l.trim()).filter(Boolean);
+    if (termsY + termsLines.length * 4 > 266) {
+      doc.addPage();
+      termsY = 20;
+    }
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8.5);
+    doc.setTextColor(20, 20, 20);
+    doc.text('TERMS & CONDITIONS', 14, termsY);
 
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(7.8);
-  doc.setTextColor(45, 45, 45);
-  let tY = termsY + 4.8;
-  termsLines.forEach((tl: string) => {
-    doc.text(tl, 14, tY);
-    tY += 4.0;
-  });
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.8);
+    doc.setTextColor(45, 45, 45);
+    let tY = termsY + 4.8;
+    termsLines.forEach((tl: string) => {
+      doc.text(tl, 14, tY);
+      tY += 4.0;
+    });
+  }
 
   // 7. Footer (Pinned at bottom - only drawn if not using custom pre-designed letterhead)
   if (!useLetterhead) {
@@ -1692,36 +1686,30 @@ export async function generateQuotationPDF(quotation: any, company: any, custome
     );
   }
 
-  // 7. Terms & Conditions
+  // 7. Terms & Conditions (only from branch PDF settings)
   const isQuoteMultiPage = doc.getNumberOfPages() > 1;
   let termsY = isQuoteMultiPage ? totalBoxY + 12 : Math.max(totalBoxY + 16, 226);
-  const rawQuoteTerms = company?.pdfSettings?.quotationTerms || company?.termsAndConditions;
-  const termsLines = rawQuoteTerms
-    ? rawQuoteTerms.split('\n').map((l: string) => l.trim()).filter(Boolean)
-    : [
-        '*The current schedule can be canceled without prior notice from the airline',
-        '*The current air ticket itinerary date changes, penalties apply',
-        '*The entirely booked flights cancellations by the airline, you are legally entitled to a full refund. However, agency admin fees apply to the process of refund',
-        '*Skip the first flight without notifying the airline, and the return flight will automatically be canceled.',
-        '*Non-Refundable air fares for all tickets',
-      ];
-  if (termsY + termsLines.length * 4 > 266) {
-    doc.addPage();
-    termsY = 20;
-  }
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(8.5);
-  doc.setTextColor(20, 20, 20);
-  doc.text('TERMS & CONDITIONS', 14, termsY);
+  const rawQuoteTerms = company?.pdfSettings?.quotationTerms || '';
+  if (rawQuoteTerms.trim()) {
+    const termsLines = rawQuoteTerms.split('\n').map((l: string) => l.trim()).filter(Boolean);
+    if (termsY + termsLines.length * 4 > 266) {
+      doc.addPage();
+      termsY = 20;
+    }
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8.5);
+    doc.setTextColor(20, 20, 20);
+    doc.text('TERMS & CONDITIONS', 14, termsY);
 
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(7.8);
-  doc.setTextColor(45, 45, 45);
-  let tY = termsY + 4.8;
-  termsLines.forEach((tl: string) => {
-    doc.text(tl, 14, tY);
-    tY += 4.0;
-  });
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.8);
+    doc.setTextColor(45, 45, 45);
+    let tY = termsY + 4.8;
+    termsLines.forEach((tl: string) => {
+      doc.text(tl, 14, tY);
+      tY += 4.0;
+    });
+  }
 
   // 8. Footer (Pinned at bottom - only drawn if not using custom pre-designed letterhead)
   if (!qUseLetterhead) {
@@ -2734,7 +2722,7 @@ export async function generateCreditNotePDF(
   doc.text(`${cur}${remBal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, 194, nextSumY + 6.5, { align: 'right' });
 
   // Terms & Conditions for Credit Note if configured in branch PDF settings
-  const rawCnTerms = company?.pdfSettings?.creditNoteTerms || company?.termsAndConditions || '';
+  const rawCnTerms = company?.pdfSettings?.creditNoteTerms || '';
   if (rawCnTerms.trim()) {
     const cnTermsLines = rawCnTerms.split('\n').map((l: string) => l.trim()).filter(Boolean);
     let cnTermsY = Math.max(summaryY + 26, 232);
