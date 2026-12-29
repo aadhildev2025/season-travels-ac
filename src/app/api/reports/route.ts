@@ -557,10 +557,12 @@ export async function GET(req: NextRequest) {
         const direct = String(b.bookingReference || b.pnr || '').trim();
         if (direct && direct !== '-') return direct;
         const rawOrder = String(b.orderNumber || '').trim().toUpperCase();
-        if (!rawOrder) return '';
-        const splitMatch = rawOrder.match(/^([A-Z0-9]+)-(\d+)$/);
-        const baseOrder = splitMatch ? splitMatch[1] : rawOrder.replace(/-/g, '');
-        const invRef = invPnrMap.get(baseOrder) || invPnrMap.get(rawOrder) || '';
+        const rawBill = String(b.billNumber || '').trim().toUpperCase().replace(/^BILL-?/, '');
+        const candidate = rawOrder || rawBill;
+        if (!candidate) return '';
+        const splitMatch = candidate.match(/^([A-Z]+-?\d+)-(\d+)$/);
+        const baseOrder = (splitMatch ? splitMatch[1] : candidate).replace(/-/g, '');
+        const invRef = invPnrMap.get(baseOrder) || invPnrMap.get(candidate.replace(/-/g, '')) || '';
         if (!invRef) return '';
         if (splitMatch) {
           const idx = parseInt(splitMatch[2], 10);
@@ -654,10 +656,12 @@ export async function GET(req: NextRequest) {
         const direct = String(b.bookingReference || b.pnr || '').trim();
         if (direct && direct !== '-') return direct;
         const rawOrder = String(b.orderNumber || '').trim().toUpperCase();
-        if (!rawOrder) return '';
-        const splitMatch = rawOrder.match(/^([A-Z0-9]+)-(\d+)$/);
-        const baseOrder = splitMatch ? splitMatch[1] : rawOrder.replace(/-/g, '');
-        const invRef = invPnrMap.get(baseOrder) || invPnrMap.get(rawOrder) || '';
+        const rawBill = String(b.billNumber || '').trim().toUpperCase().replace(/^BILL-?/, '');
+        const candidate = rawOrder || rawBill;
+        if (!candidate) return '';
+        const splitMatch = candidate.match(/^([A-Z]+-?\d+)-(\d+)$/);
+        const baseOrder = (splitMatch ? splitMatch[1] : candidate).replace(/-/g, '');
+        const invRef = invPnrMap.get(baseOrder) || invPnrMap.get(candidate.replace(/-/g, '')) || '';
         if (!invRef) return '';
         if (splitMatch) {
           const idx = parseInt(splitMatch[2], 10);

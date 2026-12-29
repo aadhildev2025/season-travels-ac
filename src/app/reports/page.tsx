@@ -250,7 +250,7 @@ export default function ReportsPage() {
               statementLines.push({
                 date: b.billDate || '-',
                 transactionType: 'Bill',
-                details: [b.billNumber || b.orderNumber, b.bookingReference ? `PNR: ${b.bookingReference}` : '', itemsDesc, b.dueDate ? `due on ${b.dueDate}` : ''].filter(Boolean).join(' - '),
+                details: [b.billNumber || b.orderNumber, b.bookingReference ? `Booking Ref: ${b.bookingReference}` : '', itemsDesc, b.dueDate ? `due on ${b.dueDate}` : ''].filter(Boolean).join(' - '),
                 amount: amt,
                 payments: 0,
                 balance: runningBal,
@@ -311,7 +311,7 @@ export default function ReportsPage() {
               statementLines.push({
                 date: b.billDate || '-',
                 transactionType: 'Bill',
-                details: [b.billNumber || b.orderNumber, b.bookingReference ? `PNR: ${b.bookingReference}` : '', itemsDesc, b.dueDate ? `due on ${b.dueDate}` : ''].filter(Boolean).join(' - '),
+                details: [b.billNumber || b.orderNumber, b.bookingReference ? `Booking Ref: ${b.bookingReference}` : '', itemsDesc, b.dueDate ? `due on ${b.dueDate}` : ''].filter(Boolean).join(' - '),
                 amount: amt,
                 payments: 0,
                 balance: runningBal,
@@ -827,7 +827,7 @@ export default function ReportsPage() {
                         <th className="p-3">Date</th>
                         <th className="p-3">Vendor Bill #</th>
                         <th className="p-3">Order / Invoice #</th>
-                        <th className="p-3">PNR</th>
+                        <th className="p-3">Booking Ref</th>
                         <th className="p-3">Items / Description</th>
                         <th className="p-3 text-center">Status</th>
                         <th className="p-3 text-right">Amount</th>
@@ -1484,7 +1484,7 @@ export default function ReportsPage() {
                           <th className="p-3">Date</th>
                           <th className="p-3">Vendor Bill #</th>
                           <th className="p-3">Order / Invoice #</th>
-                          <th className="p-3">PNR</th>
+                          <th className="p-3">Booking Ref</th>
                           <th className="p-3">Items / Description</th>
                           <th className="p-3 text-center">Status</th>
                           <th className="p-3 text-right">Amount</th>
