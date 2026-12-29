@@ -250,7 +250,8 @@ export default function ReportsPage() {
               statementLines.push({
                 date: b.billDate || '-',
                 transactionType: 'Bill',
-                details: [b.billNumber || b.orderNumber, b.bookingReference ? `Booking Ref: ${b.bookingReference}` : '', itemsDesc, b.dueDate ? `due on ${b.dueDate}` : ''].filter(Boolean).join(' - '),
+                bookingReference: b.bookingReference || '-',
+                details: [b.billNumber || b.orderNumber, itemsDesc, b.dueDate ? `due on ${b.dueDate}` : ''].filter(Boolean).join(' - '),
                 amount: amt,
                 payments: 0,
                 balance: runningBal,
@@ -260,6 +261,7 @@ export default function ReportsPage() {
                 statementLines.push({
                   date: b.billDate || '-',
                   transactionType: 'Payment Made',
+                  bookingReference: b.bookingReference || '-',
                   details: `${b.billNumber || ''}\n${b.currency || currency} ${paid.toLocaleString('en-US', { minimumFractionDigits: 2 })} for payment of ${b.orderNumber || b.billNumber || '-'}`.trim(),
                   amount: 0,
                   payments: paid,
@@ -311,7 +313,8 @@ export default function ReportsPage() {
               statementLines.push({
                 date: b.billDate || '-',
                 transactionType: 'Bill',
-                details: [b.billNumber || b.orderNumber, b.bookingReference ? `Booking Ref: ${b.bookingReference}` : '', itemsDesc, b.dueDate ? `due on ${b.dueDate}` : ''].filter(Boolean).join(' - '),
+                bookingReference: b.bookingReference || '-',
+                details: [b.billNumber || b.orderNumber, itemsDesc, b.dueDate ? `due on ${b.dueDate}` : ''].filter(Boolean).join(' - '),
                 amount: amt,
                 payments: 0,
                 balance: runningBal,
@@ -321,6 +324,7 @@ export default function ReportsPage() {
                 statementLines.push({
                   date: b.billDate || '-',
                   transactionType: 'Payment Made',
+                  bookingReference: b.bookingReference || '-',
                   details: `${b.billNumber || ''}\n${b.currency || currency} ${paid.toLocaleString('en-US', { minimumFractionDigits: 2 })} for payment of ${b.orderNumber || b.billNumber || '-'}`.trim(),
                   amount: 0,
                   payments: paid,

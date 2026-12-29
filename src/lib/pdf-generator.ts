@@ -1805,19 +1805,39 @@ export function generateStatementPDF(title: string, entity: any, company: any, s
     doc.text('Balance Due', boxX + 2.5, boxY + 34.5);
     doc.text(fmtAmt(balanceDue), 196 - 1.5, boxY + 34.5, { align: 'right' });
 
-    const tableHead = [['Date', 'Transactions', 'Details', 'Amount', 'Payments', 'Balance']];
-    const tableData = statementLines.map((line: any) => [
-      line.date || '-',
-      line.transactionType || line.reference || '-',
-      line.details || line.description || '-',
-      line.amount !== undefined
-        ? (line.amount > 0 ? Number(line.amount).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '')
-        : (line.debit ? Number(line.debit).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : ''),
-      line.payments !== undefined
-        ? (line.payments > 0 ? Number(line.payments).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '')
-        : (line.credit ? Number(line.credit).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : ''),
-      Number(line.balance || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
-    ]);
+    const hasBookingRef = statementLines.some((line: any) => line.bookingReference !== undefined);
+    const tableHead = hasBookingRef
+      ? [['Date', 'Transactions', 'Booking Ref', 'Details', 'Amount', 'Payments', 'Balance']]
+      : [['Date', 'Transactions', 'Details', 'Amount', 'Payments', 'Balance']];
+    const tableData = statementLines.map((line: any) => {
+      const amtStr =
+        line.amount !== undefined
+          ? (line.amount > 0 ? Number(line.amount).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '')
+          : (line.debit ? Number(line.debit).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '');
+      const payStr =
+        line.payments !== undefined
+          ? (line.payments > 0 ? Number(line.payments).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '')
+          : (line.credit ? Number(line.credit).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '');
+      const balStr = Number(line.balance || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      return hasBookingRef
+        ? [
+            line.date || '-',
+            line.transactionType || line.reference || '-',
+            line.bookingReference || '-',
+            line.details || line.description || '-',
+            amtStr,
+            payStr,
+            balStr,
+          ]
+        : [
+            line.date || '-',
+            line.transactionType || line.reference || '-',
+            line.details || line.description || '-',
+            amtStr,
+            payStr,
+            balStr,
+          ];
+    });
 
     autoTable(doc, {
       startY: boxY + 43,
@@ -1827,16 +1847,27 @@ export function generateStatementPDF(title: string, entity: any, company: any, s
       headStyles: { fillColor: [40, 44, 38], textColor: [255, 255, 255], fontStyle: 'bold', fontSize: 8.5 },
       alternateRowStyles: { fillColor: [244, 248, 242] },
       styles: { fontSize: 8, cellPadding: 3, textColor: [30, 41, 59] },
-      columnStyles: {
-        0: { cellWidth: 23 },
-        1: { cellWidth: 28 },
-        2: { cellWidth: 55 },
-        3: { cellWidth: 26, halign: 'right' },
-        4: { cellWidth: 26, halign: 'right' },
-        5: { cellWidth: 24, halign: 'right', fontStyle: 'bold' },
-      },
+      columnStyles: hasBookingRef
+        ? {
+            0: { cellWidth: 21 },
+            1: { cellWidth: 24 },
+            2: { cellWidth: 22 },
+            3: { cellWidth: 45 },
+            4: { cellWidth: 24, halign: 'right' },
+            5: { cellWidth: 24, halign: 'right' },
+            6: { cellWidth: 22, halign: 'right', fontStyle: 'bold' },
+          }
+        : {
+            0: { cellWidth: 23 },
+            1: { cellWidth: 28 },
+            2: { cellWidth: 55 },
+            3: { cellWidth: 26, halign: 'right' },
+            4: { cellWidth: 26, halign: 'right' },
+            5: { cellWidth: 24, halign: 'right', fontStyle: 'bold' },
+          },
       didParseCell: (data) => {
-        if (data.section === 'head' && data.column.index >= 3) {
+        const rightStartIdx = hasBookingRef ? 4 : 3;
+        if (data.section === 'head' && data.column.index >= rightStartIdx) {
           data.cell.styles.halign = 'right';
         }
       },
