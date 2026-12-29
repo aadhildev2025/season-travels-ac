@@ -361,11 +361,15 @@ export async function GET(req: NextRequest) {
 
     if (reportType === 'pnl') {
       const [allInvoices, allRefundNotes, allCreditNotes, allExpenses, allBills] = await Promise.all([
-        Invoice.find({ ...baseFilter, paymentStatus: { $ne: 'CANCELLED' } }).lean(),
+        Invoice.find({ ...baseFilter, paymentStatus: { $ne: 'CANCELLED' } })
+          .select('-attachments.dataUrl -items.imageUrl -items.logoUrl')
+          .lean(),
         RefundNote.find({ ...baseFilter, status: { $ne: 'CANCELLED' } }).lean(),
         CreditNote.find({ ...baseFilter, status: { $ne: 'CANCELLED' } }).lean(),
         Expense.find({ ...baseFilter }).lean(),
-        Bill.find({ companyId, status: { $ne: 'VOID' } }).lean(),
+        Bill.find({ companyId, status: { $ne: 'VOID' } })
+          .select('-attachments.dataUrl -items.imageUrl -items.logoUrl')
+          .lean(),
       ]);
 
       const invoices = allInvoices.filter((i: any) => inDateRange(i.invoiceDate || i.createdAt));
@@ -611,7 +615,9 @@ export async function GET(req: NextRequest) {
     if (reportType === 'vendor-purchases') {
       const [allVendors, allBills] = await Promise.all([
         Vendor.find({ companyId }).sort({ displayOrder: 1, vendorName: 1 }).lean(),
-        Bill.find({ companyId, status: { $ne: 'VOID' } }).lean(),
+        Bill.find({ companyId, status: { $ne: 'VOID' } })
+          .select('-attachments.dataUrl -items.imageUrl -items.logoUrl')
+          .lean(),
       ]);
 
       const bills = allBills.filter((b: any) => inDateRange(b.billDate || b.createdAt));
@@ -698,7 +704,9 @@ export async function GET(req: NextRequest) {
     // 3. SALES BY STAFF REPORT (Section 39)
     if (reportType === 'staff-sales') {
       const [allInvoices, users] = await Promise.all([
-        Invoice.find({ ...baseFilter, paymentStatus: { $nin: ['CANCELLED', 'CREDIT'] } }).lean(),
+        Invoice.find({ ...baseFilter, paymentStatus: { $nin: ['CANCELLED', 'CREDIT'] } })
+          .select('-attachments.dataUrl -items.imageUrl -items.logoUrl')
+          .lean(),
         User.find({}).select('name email').lean(),
       ]);
 
@@ -765,7 +773,9 @@ export async function GET(req: NextRequest) {
     if (reportType === 'customer-sales') {
       const [customers, allInvoices] = await Promise.all([
         Customer.find({ companyId }).select('customerId displayName fullName email mobile').lean(),
-        Invoice.find({ ...baseFilter, paymentStatus: { $nin: ['CANCELLED', 'CREDIT'] } }).lean(),
+        Invoice.find({ ...baseFilter, paymentStatus: { $nin: ['CANCELLED', 'CREDIT'] } })
+          .select('-attachments.dataUrl -items.imageUrl -items.logoUrl')
+          .lean(),
       ]);
 
       const invoices = allInvoices.filter((i: any) => inDateRange(i.invoiceDate || i.createdAt));
@@ -841,7 +851,9 @@ export async function GET(req: NextRequest) {
       const allInvoices = await Invoice.find({
         ...baseFilter,
         paymentStatus: { $nin: ['CANCELLED', 'CREDIT'] },
-      }).lean();
+      })
+        .select('-attachments.dataUrl -items.imageUrl -items.logoUrl')
+        .lean();
 
       const invoices = allInvoices.filter((i: any) => inDateRange(i.invoiceDate || i.createdAt));
       const itemMap = new Map<
@@ -915,11 +927,13 @@ export async function GET(req: NextRequest) {
     // 4. CUSTOMER OUTSTANDING REPORT (Section 40)
     if (reportType === 'customer-outstanding') {
       const [customers, invoices, payments, creditNotes, refundNotes] = await Promise.all([
-        Customer.find({ companyId }),
-        Invoice.find({ ...baseFilter, paymentStatus: { $nin: ['CANCELLED', 'CREDIT'] } }),
-        Payment.find({ ...baseFilter, entityType: 'CUSTOMER' }),
-        CreditNote.find({ ...baseFilter, status: { $ne: 'CANCELLED' } }),
-        RefundNote.find({ ...baseFilter, status: { $ne: 'CANCELLED' } }),
+        Customer.find({ companyId }).lean(),
+        Invoice.find({ ...baseFilter, paymentStatus: { $nin: ['CANCELLED', 'CREDIT'] } })
+          .select('-attachments.dataUrl -items.imageUrl -items.logoUrl')
+          .lean(),
+        Payment.find({ ...baseFilter, entityType: 'CUSTOMER' }).lean(),
+        CreditNote.find({ ...baseFilter, status: { $ne: 'CANCELLED' } }).lean(),
+        RefundNote.find({ ...baseFilter, status: { $ne: 'CANCELLED' } }).lean(),
       ]);
 
       const customerReport = customers.map(c => {
