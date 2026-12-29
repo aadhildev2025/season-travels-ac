@@ -547,6 +547,29 @@ export async function GET(req: NextRequest) {
         totalExpenses += amt;
       });
 
+      const invPnrMap = new Map<string, string>();
+      allInvoices.forEach((inv: any) => {
+        const num = String(inv.invoiceNumber || '').replace(/-/g, '').trim().toUpperCase();
+        const ref = String(inv.bookingReference || inv.pnr || '').trim();
+        if (num && ref && ref !== 'HOLD') invPnrMap.set(num, ref);
+      });
+      const resolvePnlBillPnr = (b: any) => {
+        const direct = String(b.bookingReference || b.pnr || '').trim();
+        if (direct && direct !== '-') return direct;
+        const rawOrder = String(b.orderNumber || '').trim().toUpperCase();
+        if (!rawOrder) return '';
+        const splitMatch = rawOrder.match(/^([A-Z0-9]+)-(\d+)$/);
+        const baseOrder = splitMatch ? splitMatch[1] : rawOrder.replace(/-/g, '');
+        const invRef = invPnrMap.get(baseOrder) || invPnrMap.get(rawOrder) || '';
+        if (!invRef) return '';
+        if (splitMatch) {
+          const idx = parseInt(splitMatch[2], 10);
+          const parts = invRef.split('-').map((s) => s.trim()).filter(Boolean);
+          if (parts.length > 1) return parts[idx] || parts[parts.length - 1] || invRef;
+        }
+        return invRef;
+      };
+
       // All vendors considered as Expenses
       bills.forEach((b: any) => {
         const vName = (b.vendorName || 'Vendor').trim();
@@ -572,7 +595,7 @@ export async function GET(req: NextRequest) {
           _id: String(b._id),
           billNumber: String(b.billNumber || '').replace(/-/g, ''),
           orderNumber: String(b.orderNumber || '').replace(/-/g, ''),
-          bookingReference: String(b.bookingReference || b.pnr || '').trim(),
+          bookingReference: resolvePnlBillPnr(b),
           billDate: b.billDate || '',
           dueDate: b.dueDate || b.billDate || '',
           status: b.status || 'OPEN',
@@ -613,12 +636,36 @@ export async function GET(req: NextRequest) {
 
     // 2B. PURCHASE BY VENDOR (ALL VENDORS + DATE-FILTERED BILLS & INVOICE VENDOR PAYMENTS)
     if (reportType === 'vendor-purchases') {
-      const [allVendors, allBills] = await Promise.all([
+      const [allVendors, allBills, allVendorInvoices] = await Promise.all([
         Vendor.find({ companyId }).sort({ displayOrder: 1, vendorName: 1 }).lean(),
         Bill.find({ companyId, status: { $ne: 'VOID' } })
           .select('-attachments.dataUrl -items.imageUrl -items.logoUrl')
           .lean(),
+        Invoice.find({ companyId }).select('invoiceNumber bookingReference pnr').lean(),
       ]);
+
+      const invPnrMap = new Map<string, string>();
+      allVendorInvoices.forEach((inv: any) => {
+        const num = String(inv.invoiceNumber || '').replace(/-/g, '').trim().toUpperCase();
+        const ref = String(inv.bookingReference || inv.pnr || '').trim();
+        if (num && ref && ref !== 'HOLD') invPnrMap.set(num, ref);
+      });
+      const resolveVendorBillPnr = (b: any) => {
+        const direct = String(b.bookingReference || b.pnr || '').trim();
+        if (direct && direct !== '-') return direct;
+        const rawOrder = String(b.orderNumber || '').trim().toUpperCase();
+        if (!rawOrder) return '';
+        const splitMatch = rawOrder.match(/^([A-Z0-9]+)-(\d+)$/);
+        const baseOrder = splitMatch ? splitMatch[1] : rawOrder.replace(/-/g, '');
+        const invRef = invPnrMap.get(baseOrder) || invPnrMap.get(rawOrder) || '';
+        if (!invRef) return '';
+        if (splitMatch) {
+          const idx = parseInt(splitMatch[2], 10);
+          const parts = invRef.split('-').map((s) => s.trim()).filter(Boolean);
+          if (parts.length > 1) return parts[idx] || parts[parts.length - 1] || invRef;
+        }
+        return invRef;
+      };
 
       const bills = allBills.filter((b: any) => inDateRange(b.billDate || b.createdAt));
 
@@ -674,7 +721,7 @@ export async function GET(req: NextRequest) {
           _id: String(b._id),
           billNumber: String(b.billNumber || '').replace(/-/g, ''),
           orderNumber: String(b.orderNumber || '').replace(/-/g, ''),
-          bookingReference: String(b.bookingReference || b.pnr || '').trim(),
+          bookingReference: resolveVendorBillPnr(b),
           billDate: b.billDate || '',
           dueDate: b.dueDate || b.billDate || '',
           status: b.status || 'OPEN',
