@@ -10,6 +10,7 @@ import {
   Quotation,
   Customer,
   Vendor,
+  Item,
   Company,
   User,
   Bill
@@ -223,6 +224,29 @@ export async function GET(req: NextRequest) {
       });
       const topSellingTickets = Array.from(ticketMap.values()).sort((a, b) => b.count - a.count);
 
+      const ticketCodes = topSellingTickets.map((t) => t.label).filter(Boolean);
+      const itemLogos: Record<string, string> = {};
+      if (ticketCodes.length > 0) {
+        const codeRegex = new RegExp(`^(${ticketCodes.map((c) => c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})(?:\\b|\\s|$)`, 'i');
+        const matchingItems = await Item.find({
+          companyId,
+          imageUrl: { $exists: true, $ne: '' },
+          $or: [{ airlineCode: { $in: ticketCodes } }, { name: { $regex: codeRegex } }],
+        })
+          .select('name airlineCode imageUrl')
+          .lean();
+        matchingItems.forEach((ci: any) => {
+          const url = String(ci.imageUrl || '').trim();
+          if (!url) return;
+          const code = String(ci.airlineCode || '').trim().toUpperCase();
+          const name = String(ci.name || '').trim().toUpperCase();
+          const firstTok = name.split(/\s+/)[0] || '';
+          if (code && !itemLogos[code]) itemLogos[code] = url;
+          if (name && !itemLogos[name]) itemLogos[name] = url;
+          if (/^[A-Z0-9]{2}$/.test(firstTok) && !itemLogos[firstTok]) itemLogos[firstTok] = url;
+        });
+      }
+
       // Build last-6-months revenue line chart data
       const monthlyChartData: { month: string; revenue: number; profit: number }[] = [];
       for (let i = 5; i >= 0; i--) {
@@ -335,6 +359,7 @@ export async function GET(req: NextRequest) {
         recentQuotations,
         recentPayments,
         topSellingTickets,
+        itemLogos,
         monthlyChartData,
         analytics,
       });

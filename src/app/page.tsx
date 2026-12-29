@@ -595,11 +595,11 @@ export default function DashboardPage() {
                       return;
                     }
 
+                    const itemLogosMap: Record<string, string> = metrics?.itemLogos || {};
                     const itemLogo =
-                      String(it.imageUrl || it.logoUrl || '').trim() ||
-                      getAirlineLogoUrl(key);
-
-                    if (!itemLogo) return;
+                      itemLogosMap[key] ||
+                      itemLogosMap[rawTitle.toUpperCase()] ||
+                      String(it.imageUrl || it.logoUrl || '').trim();
 
                     const existing = ticketMap.get(key);
                     if (existing) {
@@ -653,8 +653,7 @@ export default function DashboardPage() {
                         <div className="text-xs text-slate-400 italic py-4">No ticket sales recorded for this period.</div>
                       ) : (
                         displayTickets.map((t: any) => {
-                          const logoSrc =
-                            t.logoUrl || (/^[A-Z]{2}$/.test(String(t.label || '')) ? getAirlineLogoUrl(t.label) : '');
+                          const logoSrc = t.logoUrl || '';
                           return (
                             <div
                               key={t.label}
@@ -710,8 +709,7 @@ export default function DashboardPage() {
                           </div>
                           <div className="p-3 flex-1 min-h-0 overflow-y-auto overscroll-contain space-y-1.5">
                             {displayTickets.map((t: any) => {
-                              const logoSrc =
-                                t.logoUrl || (/^[A-Z]{2}$/.test(String(t.label || '')) ? getAirlineLogoUrl(t.label) : '');
+                              const logoSrc = t.logoUrl || '';
                               return (
                                 <div
                                   key={t.label}
