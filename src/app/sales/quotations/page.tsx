@@ -865,12 +865,7 @@ function QuotationsContent() {
                   </div>
 
                   {/* Financial Totals */}
-                  <div className="py-6 flex flex-col sm:flex-row justify-between items-start gap-6 border-b border-slate-200 text-xs">
-                    <div className="space-y-1 max-w-sm text-slate-600 text-[11px]">
-                      <span className="font-bold text-slate-500 uppercase tracking-wider block">Quotation Notice</span>
-                      <p>Fares and seat availability are subject to change until tickets are officially issued.</p>
-                    </div>
-
+                  <div className="py-6 flex flex-col sm:flex-row justify-end items-start gap-6 border-b border-slate-200 text-xs">
                     <div className="w-full sm:w-64 space-y-2 text-right">
                       <div className="flex justify-between items-start text-slate-600">
                         <div className="text-left">
