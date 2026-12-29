@@ -174,26 +174,32 @@ function QuotationFormContent() {
     });
 
     // 3. Fetch Catalog Items from Item section (preserving custom drag-and-drop order)
-    fetchApi(`/api/items?companyId=${selectedCompany._id}`).then((res) => {
-      if (res.success && Array.isArray(res.data)) {
-        let ordered = res.data;
-        try {
-          const rawOrder = localStorage.getItem(`season_travels_item_order_${selectedCompany._id || 'all'}`);
-          if (rawOrder) {
-            const savedIds: string[] = JSON.parse(rawOrder);
-            if (Array.isArray(savedIds) && savedIds.length > 0) {
-              const orderMap = new Map(savedIds.map((id, idx) => [id, idx]));
-              ordered = [...res.data].sort((a: any, b: any) => {
-                const idxA = a._id && orderMap.has(a._id) ? orderMap.get(a._id)! : Number.MAX_SAFE_INTEGER;
-                const idxB = b._id && orderMap.has(b._id) ? orderMap.get(b._id)! : Number.MAX_SAFE_INTEGER;
-                return idxA - idxB;
-              });
-            }
+    const applyCatalogOrder = (list: any[]) => {
+      let ordered = list;
+      try {
+        const rawOrder = localStorage.getItem(`season_travels_item_order_${selectedCompany._id || 'all'}`);
+        if (rawOrder) {
+          const savedIds: string[] = JSON.parse(rawOrder);
+          if (Array.isArray(savedIds) && savedIds.length > 0) {
+            const orderMap = new Map(savedIds.map((id, idx) => [id, idx]));
+            ordered = [...list].sort((a: any, b: any) => {
+              const idxA = a._id && orderMap.has(a._id) ? orderMap.get(a._id)! : Number.MAX_SAFE_INTEGER;
+              const idxB = b._id && orderMap.has(b._id) ? orderMap.get(b._id)! : Number.MAX_SAFE_INTEGER;
+              return idxA - idxB;
+            });
           }
-        } catch {
-          // ignore storage errors
         }
-        setCatalogItems(ordered);
+      } catch {}
+      return ordered;
+    };
+    const itemsUrl = `/api/items?companyId=${selectedCompany._id}`;
+    const cachedItems = getCachedData<any[]>(itemsUrl);
+    if (Array.isArray(cachedItems) && cachedItems.length > 0) {
+      setCatalogItems(applyCatalogOrder(cachedItems));
+    }
+    fetchApi(itemsUrl).then((res) => {
+      if (res.success && Array.isArray(res.data)) {
+        setCatalogItems(applyCatalogOrder(res.data));
       }
     });
 

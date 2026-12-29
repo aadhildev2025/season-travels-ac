@@ -116,6 +116,16 @@ export default function InvoicesPage() {
   // Bulk select & export state
   const [selectedInvoiceIds, setSelectedInvoiceIds] = useState<string[]>([]);
   const [bulkDownloading, setBulkDownloading] = useState(false);
+  const [itemLogosMap, setItemLogosMap] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    if (!selectedCompany?._id) return;
+    fetchApi(`/api/items?action=logos&companyId=${selectedCompany._id}`).then((res) => {
+      if (res.success && res.data && typeof res.data === 'object') {
+        setItemLogosMap(res.data);
+      }
+    });
+  }, [selectedCompany?._id]);
 
   // Direct Create Invoice (without quote) state
   const [createInvoiceOpen, setCreateInvoiceOpen] = useState(false);
@@ -2017,10 +2027,17 @@ export default function InvoicesPage() {
                           </thead>
                           <tbody className="divide-y divide-slate-100">
                             {(() => {
-                              const anyHasLogo = items.some((x: any) => Boolean(x.imageUrl || x.logoUrl));
+                              const getItemLogo = (it: any) => {
+                                const direct = it.imageUrl || it.logoUrl;
+                                if (direct) return direct;
+                                const nameKey = String(it.airlineName || it.itemName || '').trim().toUpperCase();
+                                const codeKey = String(it.airlineCode || (it.flightNumber ? it.flightNumber.slice(0, 2) : '') || (nameKey.split(/\s+/)[0] || '')).trim().toUpperCase();
+                                return itemLogosMap[nameKey] || itemLogosMap[codeKey] || '';
+                              };
+                              const anyHasLogo = items.some((x: any) => Boolean(getItemLogo(x)));
                               return items.map((it: any, i: number) => {
                                 const airlineCode = it.airlineCode || (it.flightNumber ? it.flightNumber.slice(0, 2) : '');
-                                const logoSrc = it.imageUrl || it.logoUrl;
+                                const logoSrc = getItemLogo(it);
 
                                 return (
                                   <tr key={i} className="hover:bg-slate-50/50">

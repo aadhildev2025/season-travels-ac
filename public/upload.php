@@ -97,7 +97,7 @@ $htaccessPath = $baseUploadsDir . '/.htaccess';
 if (!file_exists($htaccessPath)) {
     @file_put_contents(
         $htaccessPath,
-        "Options -Indexes\n<FilesMatch \"\\.(php|phtml|php3|php4|php5|phps)$\">\n  Require all denied\n</FilesMatch>\n"
+        "Options -Indexes\n<IfModule mod_headers.c>\n  Header set Access-Control-Allow-Origin \"*\"\n</IfModule>\n<FilesMatch \"\\.(php|phtml|php3|php4|php5|phps)$\">\n  Require all denied\n</FilesMatch>\n"
     );
 }
 

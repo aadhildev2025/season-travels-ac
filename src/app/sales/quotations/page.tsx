@@ -123,6 +123,17 @@ function QuotationsContent() {
     }
   }, [searchParams]);
 
+  const [itemLogosMap, setItemLogosMap] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    if (!selectedCompany?._id) return;
+    fetchApi(`/api/items?action=logos&companyId=${selectedCompany._id}`).then((res) => {
+      if (res.success && res.data && typeof res.data === 'object') {
+        setItemLogosMap(res.data);
+      }
+    });
+  }, [selectedCompany?._id]);
+
   const loadQuotations = async () => {
     const url = getQuotationsUrl();
     if (!url) return;
@@ -803,10 +814,17 @@ function QuotationsContent() {
                       </thead>
                       <tbody className="divide-y divide-slate-100">
                         {(() => {
-                          const anyHasLogo = (selectedQuote.items || []).some((x: any) => Boolean(x.imageUrl || x.logoUrl));
+                          const getItemLogo = (it: any) => {
+                            const direct = it.imageUrl || it.logoUrl;
+                            if (direct) return direct;
+                            const nameKey = String(it.airlineName || it.itemName || '').trim().toUpperCase();
+                            const codeKey = String(it.airlineCode || (it.flightNumber ? it.flightNumber.slice(0, 2) : '') || (nameKey.split(/\s+/)[0] || '')).trim().toUpperCase();
+                            return itemLogosMap[nameKey] || itemLogosMap[codeKey] || '';
+                          };
+                          const anyHasLogo = (selectedQuote.items || []).some((x: any) => Boolean(getItemLogo(x)));
                           return (selectedQuote.items || []).map((it: any, i: number) => {
                             const airlineCode = it.airlineCode || (it.flightNumber ? it.flightNumber.slice(0, 2) : '');
-                            const logoSrc = it.imageUrl || it.logoUrl;
+                            const logoSrc = getItemLogo(it);
 
                             return (
                               <tr key={i} className="hover:bg-slate-50/50">

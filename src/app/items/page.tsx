@@ -6,6 +6,7 @@ import { useApp } from '@/context/AppContext';
 import { Header } from '@/components/layout/Header';
 import { Sidebar } from '@/components/layout/Sidebar';
 import { fetchApi, getCachedData, hasCachedApiData, clearApiCache } from '@/lib/client-api';
+import { uploadAttachmentFile } from '@/lib/file-upload';
 import { detectAirlineFromItemName, findAirlineByIata, DetectedAirline, AIRLINE_DIRECTORY, getAirlineLogoUrl } from '@/lib/countries';
 import { IItem } from '@/types';
 import {
@@ -129,7 +130,43 @@ function ItemsContent() {
     }
     const res = await fetchApi<IItem[]>(url);
     if (res.success && Array.isArray(res.data)) {
-      setItems(applySavedOrder(res.data));
+      const ordered = applySavedOrder(res.data);
+      setItems(ordered);
+      // Silently migrate any legacy base64 item logos to One.com storage when running on One.com
+      const isLocalhost =
+        typeof window !== 'undefined' &&
+        (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+      if (!isLocalhost) {
+        const legacyItems = ordered.filter(
+          (it: any) => it._id && typeof it.imageUrl === 'string' && it.imageUrl.startsWith('data:image')
+        );
+        if (legacyItems.length > 0) {
+          (async () => {
+            let migratedAny = false;
+            for (const it of legacyItems) {
+              try {
+                const resp = await fetch(it.imageUrl!);
+                const blob = await resp.blob();
+                const ext = blob.type.includes('jpeg') || blob.type.includes('jpg') ? 'jpg' : 'png';
+                const safeName = String(it.name || 'logo').replace(/[^a-zA-Z0-9_-]/g, '_');
+                const file = new File([blob], `${safeName}.${ext}`, { type: blob.type || 'image/png' });
+                const uploaded = await uploadAttachmentFile(file, 'logos');
+                if (uploaded?.url && !uploaded.url.startsWith('data:')) {
+                  await fetchApi('/api/items', {
+                    method: 'PUT',
+                    body: JSON.stringify({ _id: it._id, imageUrl: uploaded.url }),
+                  });
+                  migratedAny = true;
+                  setItems((prev) =>
+                    prev.map((p) => (p._id === it._id ? { ...p, imageUrl: uploaded.url } : p))
+                  );
+                }
+              } catch {}
+            }
+            if (migratedAny) clearApiCache();
+          })();
+        }
+      }
     } else {
       setItems([]);
     }
@@ -214,7 +251,7 @@ function ItemsContent() {
       if (typeof reader.result !== 'string') return;
       const rawUrl = reader.result;
       const img = new Image();
-      img.onload = () => {
+      img.onload = async () => {
         const maxDim = 220;
         const scale = Math.min(1, maxDim / Math.max(img.width || maxDim, img.height || maxDim));
         const canvas = document.createElement('canvas');
@@ -223,6 +260,17 @@ function ItemsContent() {
         const ctx = canvas.getContext('2d');
         if (ctx) {
           ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
+          if (blob) {
+            try {
+              const compressedFile = new File([blob], file.name.replace(/\.[^.]+$/, '') + '.png', { type: 'image/png' });
+              const uploaded = await uploadAttachmentFile(compressedFile, 'logos');
+              setImageUrl(uploaded.url);
+              setCustomImageChosen(true);
+              setError('');
+              return;
+            } catch {}
+          }
           const compressed = canvas.toDataURL('image/png');
           setImageUrl(compressed.length < rawUrl.length ? compressed : rawUrl);
         } else {
@@ -231,8 +279,13 @@ function ItemsContent() {
         setCustomImageChosen(true);
         setError('');
       };
-      img.onerror = () => {
-        setImageUrl(rawUrl);
+      img.onerror = async () => {
+        try {
+          const uploaded = await uploadAttachmentFile(file, 'logos');
+          setImageUrl(uploaded.url);
+        } catch {
+          setImageUrl(rawUrl);
+        }
         setCustomImageChosen(true);
         setError('');
       };

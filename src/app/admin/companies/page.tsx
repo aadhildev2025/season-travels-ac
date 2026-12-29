@@ -147,9 +147,6 @@ export default function CompaniesPage() {
       });
       if (res.success) {
         clearApiCache();
-        if (typeof refreshData === 'function') {
-          await refreshData();
-        }
         setClearTestMsg(
           `✓ All Quotations, Invoices, Bills, Refund Notes, Credit Notes, Payments, and Expenses have been cleared for ${targetLabel}.`
         );
