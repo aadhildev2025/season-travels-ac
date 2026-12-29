@@ -211,11 +211,32 @@ function ItemsContent() {
 
     const reader = new FileReader();
     reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        setImageUrl(reader.result);
+      if (typeof reader.result !== 'string') return;
+      const rawUrl = reader.result;
+      const img = new Image();
+      img.onload = () => {
+        const maxDim = 220;
+        const scale = Math.min(1, maxDim / Math.max(img.width || maxDim, img.height || maxDim));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round((img.width || maxDim) * scale));
+        canvas.height = Math.max(1, Math.round((img.height || maxDim) * scale));
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          const compressed = canvas.toDataURL('image/png');
+          setImageUrl(compressed.length < rawUrl.length ? compressed : rawUrl);
+        } else {
+          setImageUrl(rawUrl);
+        }
         setCustomImageChosen(true);
         setError('');
-      }
+      };
+      img.onerror = () => {
+        setImageUrl(rawUrl);
+        setCustomImageChosen(true);
+        setError('');
+      };
+      img.src = rawUrl;
     };
     reader.onerror = () => {
       setError('Failed to read image file');

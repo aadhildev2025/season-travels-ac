@@ -14,8 +14,30 @@ export async function GET(req: NextRequest) {
     const { searchParams } = new URL(req.url);
     const companyId = searchParams.get('companyId');
     const search = searchParams.get('search') || '';
+    const action = searchParams.get('action') || '';
 
     await connectToDatabase();
+
+    if (action === 'logos' && companyId && companyId !== 'ALL') {
+      const logoDocs = await Item.find({
+        companyId,
+        imageUrl: { $exists: true, $ne: '' },
+      })
+        .select('name airlineCode imageUrl')
+        .lean();
+      const itemLogos: Record<string, string> = {};
+      logoDocs.forEach((ci: any) => {
+        const url = String(ci.imageUrl || '').trim();
+        if (!url) return;
+        const code = String(ci.airlineCode || '').trim().toUpperCase();
+        const name = String(ci.name || '').trim().toUpperCase();
+        const firstTok = name.split(/\s+/)[0] || '';
+        if (code && !itemLogos[code]) itemLogos[code] = url;
+        if (name && !itemLogos[name]) itemLogos[name] = url;
+        if (/^[A-Z0-9]{2}$/.test(firstTok) && !itemLogos[firstTok]) itemLogos[firstTok] = url;
+      });
+      return jsonSuccess(itemLogos);
+    }
 
     const query: any = {};
     if (companyId && companyId !== 'ALL') {

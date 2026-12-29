@@ -37,7 +37,13 @@ export async function POST(req: NextRequest) {
 
     await connectToDatabase();
 
-    const quotation = await Quotation.findById(quotationId);
+    const hasClientPdf = !includeDocumentPdf || Boolean(pdfBase64 && typeof pdfBase64 === 'string');
+
+    const quotation: any = hasClientPdf
+      ? await Quotation.findById(quotationId)
+          .select('quotationNumber companyId customerId customerName customerEmail customerMobile bookingReference totalAmount currency status')
+          .lean()
+      : await Quotation.findById(quotationId).lean();
     if (!quotation) {
       return jsonError('Quotation not found', 404);
     }
@@ -47,13 +53,17 @@ export async function POST(req: NextRequest) {
     }
 
     const [company, customer] = await Promise.all([
-      Company.findById(quotation.companyId).lean(),
+      hasClientPdf
+        ? Company.findById(quotation.companyId).select('name email country').lean()
+        : Company.findById(quotation.companyId).lean(),
       Customer.findOne({
         $or: [
           { customerId: quotation.customerId },
           ...(mongoose.Types.ObjectId.isValid(quotation.customerId) ? [{ _id: quotation.customerId }] : []),
         ],
-      }).lean(),
+      })
+        .select('customerId displayName fullName email mobile companyName address')
+        .lean(),
     ]);
 
     const recipientEmail =

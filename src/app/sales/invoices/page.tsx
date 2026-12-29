@@ -662,6 +662,29 @@ export default function InvoicesPage() {
     if (!viewInvoice?._id) return;
     setSendingEmailId(viewInvoice._id);
     try {
+      let pdfBase64: string | undefined;
+      let pdfFilename: string | undefined;
+      if (payload.includeDocumentPdf !== false) {
+        try {
+          let fullInv = viewInvoice;
+          if (Array.isArray(viewInvoice.items) && viewInvoice.items.some((it: any) => !it.imageUrl && !it.logoUrl)) {
+            const fullRes = await fetchApi(`/api/invoices?id=${viewInvoice._id}`);
+            if (fullRes.success && fullRes.data) fullInv = { ...viewInvoice, ...fullRes.data };
+          }
+          const cust = customers.find((c) => c.customerId === fullInv.customerId || c._id === fullInv.customerId) || {
+            displayName: fullInv.customerName || fullInv.customerId,
+            fullName: fullInv.customerName || fullInv.customerId,
+            email: payload.to || fullInv.customerEmail,
+            mobile: fullInv.customerMobile,
+          };
+          const invPayments = payments.filter((p: any) => p.invoiceId === fullInv._id);
+          const doc = await generateInvoicePDF(fullInv, selectedCompany, cust, viewInvoiceQuote, invPayments);
+          if (doc) {
+            pdfBase64 = doc.output('datauristring');
+            pdfFilename = `${fullInv.invoiceNumber || 'Invoice'}.pdf`;
+          }
+        } catch {}
+      }
       const res = await fetchApi('/api/invoices/send-email', {
         method: 'POST',
         body: JSON.stringify({
@@ -675,6 +698,7 @@ export default function InvoicesPage() {
           bodyHtml: payload.bodyHtml,
           includeDocumentPdf: payload.includeDocumentPdf,
           extraAttachments: payload.extraAttachments,
+          ...(pdfBase64 ? { pdfBase64, pdfFilename } : {}),
         }),
       });
       if (res.success) {
@@ -738,50 +762,49 @@ export default function InvoicesPage() {
   };
 
   const handleDownloadPDF = async (inv: any) => {
-    // Always fetch freshest company data so saved template changes are reflected
     const targetCompanyId = inv.companyId || selectedCompany?._id;
-    let freshCompany: any = selectedCompany;
-    if (targetCompanyId) {
-      try {
-        const compRes = await fetchApi(`/api/companies?id=${targetCompanyId}`);
-        if (compRes.success && compRes.data) {
-          freshCompany = Array.isArray(compRes.data)
-            ? compRes.data.find((c: any) => c._id === targetCompanyId) || compRes.data[0]
-            : compRes.data;
-        }
-      } catch {}
-    }
-    let customer: any = customers.find(c => c.customerId === inv.customerId || c._id === inv.customerId);
-    if (!customer) {
-      const custRes = await fetchApi(`/api/customers?companyId=${selectedCompany?._id}&search=${inv.customerId}`);
-      customer = custRes.data?.customers?.find((c: any) => c.customerId === inv.customerId || c._id === inv.customerId) || custRes.data?.customers?.[0];
-    }
-    let fullInv = inv;
     const needsHydration =
       (Array.isArray(inv.attachments) && inv.attachments.some((a: any) => !a.dataUrl)) ||
       (Array.isArray(inv.items) && inv.items.some((it: any) => !it.imageUrl && !it.logoUrl));
-    if (needsHydration) {
-      const fullRes = await fetchApi(`/api/invoices?id=${inv._id}`);
-      if (fullRes.success && fullRes.data) {
-        fullInv = { ...inv, ...fullRes.data };
-        setViewInvoice((prev: any) => (prev?._id === inv._id ? { ...prev, ...fullRes.data } : prev));
-      }
+    const existingCust = customers.find((c) => c.customerId === inv.customerId || c._id === inv.customerId);
+
+    const [compRes, fullRes, qRes, custRes] = await Promise.all([
+      targetCompanyId ? fetchApi(`/api/companies?id=${targetCompanyId}`).catch(() => null) : Promise.resolve(null),
+      needsHydration ? fetchApi(`/api/invoices?id=${inv._id}`).catch(() => null) : Promise.resolve(null),
+      inv.quotationId ? fetchApi(`/api/quotations?companyId=${selectedCompany?._id}&id=${inv.quotationId}`).catch(() => null) : Promise.resolve(null),
+      !existingCust ? fetchApi(`/api/customers?companyId=${selectedCompany?._id}&search=${inv.customerId}`).catch(() => null) : Promise.resolve(null),
+    ]);
+
+    let freshCompany: any = selectedCompany;
+    if (compRes?.success && compRes.data) {
+      freshCompany = Array.isArray(compRes.data)
+        ? compRes.data.find((c: any) => c._id === targetCompanyId) || compRes.data[0]
+        : compRes.data;
     }
+
+    let fullInv = inv;
+    if (fullRes?.success && fullRes.data) {
+      fullInv = { ...inv, ...fullRes.data };
+      setViewInvoice((prev: any) => (prev?._id === inv._id ? { ...prev, ...fullRes.data } : prev));
+    }
+
+    let customer: any = existingCust;
+    if (!customer && custRes?.data?.customers) {
+      customer = custRes.data.customers.find((c: any) => c.customerId === inv.customerId || c._id === inv.customerId) || custRes.data.customers[0];
+    }
+
     let quotationData: any = null;
-    if (fullInv.quotationId) {
-      const qRes = await fetchApi(`/api/quotations?companyId=${selectedCompany?._id}&id=${fullInv.quotationId}`);
-      if (qRes.success && qRes.data) {
-        quotationData = qRes.data;
-        if (!customer || !customer.displayName) {
-          customer = {
-            displayName: quotationData.customerName,
-            fullName: quotationData.customerName,
-            email: quotationData.customerEmail,
-            mobile: quotationData.customerMobile,
-            companyName: customer?.companyName,
-            address: customer?.address,
-          };
-        }
+    if (qRes?.success && qRes.data) {
+      quotationData = qRes.data;
+      if (!customer || !customer.displayName) {
+        customer = {
+          displayName: quotationData.customerName,
+          fullName: quotationData.customerName,
+          email: quotationData.customerEmail,
+          mobile: quotationData.customerMobile,
+          companyName: customer?.companyName,
+          address: customer?.address,
+        };
       }
     }
     const invPayments = payments.filter((p: any) => p.invoiceId === fullInv._id);

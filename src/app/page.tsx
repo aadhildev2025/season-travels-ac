@@ -76,6 +76,7 @@ export default function DashboardPage() {
   const [ieBasis, setIeBasis] = useState<'ACCRUAL' | 'CASH'>('ACCRUAL');
   const [expPeriod, setExpPeriod] = useState<'THIS_FY' | 'THIS_Q' | 'THIS_M' | 'PREV_FY' | 'PREV_Q' | 'PREV_M' | 'LAST_6' | 'LAST_12'>('THIS_FY');
   const [companyBills, setCompanyBills] = useState<any[]>([]);
+  const [itemLogosMap, setItemLogosMap] = useState<Record<string, string>>({});
   const [selectedExpenseVendor, setSelectedExpenseVendor] = useState<string | null>(null);
 
   useEffect(() => {
@@ -250,6 +251,15 @@ export default function DashboardPage() {
     }
     if (Array.isArray(cachedInv)) setCompanyInvoices(cachedInv);
     if (Array.isArray(cachedBills)) setCompanyBills(cachedBills);
+
+    const logosUrl = `/api/items?action=logos&companyId=${selectedCompany._id}`;
+    const cachedLogos = getCachedData<Record<string, string>>(logosUrl);
+    if (cachedLogos && typeof cachedLogos === 'object') setItemLogosMap(cachedLogos);
+    fetchApi(logosUrl).then((lRes) => {
+      if (lRes.success && lRes.data && typeof lRes.data === 'object') {
+        setItemLogosMap(lRes.data);
+      }
+    });
 
     try {
       const [res, invRes, billRes] = await Promise.all([
@@ -595,7 +605,6 @@ export default function DashboardPage() {
                       return;
                     }
 
-                    const itemLogosMap: Record<string, string> = metrics?.itemLogos || {};
                     const itemLogo =
                       itemLogosMap[key] ||
                       itemLogosMap[rawTitle.toUpperCase()] ||

@@ -41,7 +41,13 @@ export async function POST(req: NextRequest) {
 
     await connectToDatabase();
 
-    const invoice = await Invoice.findById(invoiceId);
+    const hasClientPdf = !includeDocumentPdf || Boolean(pdfBase64 && typeof pdfBase64 === 'string');
+
+    const invoice: any = hasClientPdf
+      ? await Invoice.findById(invoiceId)
+          .select('invoiceNumber companyId customerId customerName customerEmail customerMobile bookingReference totalAmount paidAmount currency paymentStatus quotationId')
+          .lean()
+      : await Invoice.findById(invoiceId).lean();
     if (!invoice) {
       return jsonError('Invoice not found', 404);
     }
@@ -51,15 +57,19 @@ export async function POST(req: NextRequest) {
     }
 
     const [company, customer, quotation, payments] = await Promise.all([
-      Company.findById(invoice.companyId).lean(),
+      hasClientPdf
+        ? Company.findById(invoice.companyId).select('name email country').lean()
+        : Company.findById(invoice.companyId).lean(),
       Customer.findOne({
         $or: [
           { customerId: invoice.customerId },
           ...(mongoose.Types.ObjectId.isValid(invoice.customerId) ? [{ _id: invoice.customerId }] : []),
         ],
-      }).lean(),
-      invoice.quotationId ? Quotation.findById(invoice.quotationId).lean() : null,
-      Payment.find({ invoiceId: invoice._id.toString() }).lean(),
+      })
+        .select('customerId displayName fullName email mobile companyName address')
+        .lean(),
+      !hasClientPdf && invoice.quotationId ? Quotation.findById(invoice.quotationId).lean() : null,
+      !hasClientPdf ? Payment.find({ invoiceId: invoice._id.toString() }).lean() : Promise.resolve([]),
     ]);
 
     const recipientEmail =

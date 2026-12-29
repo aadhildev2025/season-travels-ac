@@ -276,31 +276,26 @@ function QuotationsContent() {
   // Download PDF
   const handleDownloadPDF = async (quotation: any) => {
     if (!selectedCompany) return;
-    // Always fetch the freshest company data so saved template changes are applied
     const targetCompanyId = quotation.companyId || selectedCompany._id;
-    let fullQuotation = quotation;
-    if (
+    const needsHydration =
       quotation?._id &&
       Array.isArray(quotation.items) &&
-      quotation.items.some((it: any) => !it.imageUrl && !it.logoUrl)
-    ) {
-      try {
-        const qRes = await fetchApi(`/api/quotations?companyId=${targetCompanyId}&id=${quotation._id}`);
-        if (qRes.success && qRes.data) {
-          fullQuotation = { ...quotation, ...qRes.data };
-        }
-      } catch {}
+      quotation.items.some((it: any) => !it.imageUrl && !it.logoUrl);
+
+    const [qRes, compRes] = await Promise.all([
+      needsHydration ? fetchApi(`/api/quotations?companyId=${targetCompanyId}&id=${quotation._id}`).catch(() => null) : Promise.resolve(null),
+      fetchApi(`/api/companies?id=${targetCompanyId}`).catch(() => null),
+    ]);
+
+    if (qRes?.success && qRes.data) {
+      quotation = { ...quotation, ...qRes.data };
     }
-    quotation = fullQuotation;
     let freshCompany: any = selectedCompany;
-    try {
-      const compRes = await fetchApi(`/api/companies?id=${targetCompanyId}`);
-      if (compRes.success && compRes.data) {
-        freshCompany = Array.isArray(compRes.data)
-          ? compRes.data.find((c: any) => c._id === targetCompanyId) || compRes.data[0]
-          : compRes.data;
-      }
-    } catch {}
+    if (compRes?.success && compRes.data) {
+      freshCompany = Array.isArray(compRes.data)
+        ? compRes.data.find((c: any) => c._id === targetCompanyId) || compRes.data[0]
+        : compRes.data;
+    }
     const cust = customers.find(
       (c) => c.customerId === quotation.customerId || c._id === quotation.customerId
     ) || {
