@@ -2415,7 +2415,7 @@ export default function CompaniesPage() {
                                   {
                                     id: `ftxt-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
                                     type: 'TEXT',
-                                    text: 'www.seasontravels.com',
+                                    text: 'WWW.SEASONTRAVELS.COM',
                                     x: 50,
                                     y: 30,
                                     fontSize: 8.5,

@@ -74,6 +74,21 @@ function QuotationsContent() {
   const [updatingStatusId, setUpdatingStatusId] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [selectedQuote, setSelectedQuote] = useState<any | null>(null);
+  const handleSelectQuote = (q: any) => {
+    setSelectedQuote(q);
+    if (
+      q?._id &&
+      selectedCompany?._id &&
+      Array.isArray(q.items) &&
+      q.items.some((it: any) => !it.imageUrl && !it.logoUrl)
+    ) {
+      fetchApi(`/api/quotations?companyId=${selectedCompany._id}&id=${q._id}`).then((res) => {
+        if (res.success && res.data) {
+          setSelectedQuote((prev: any) => (prev?._id === q._id ? { ...prev, ...res.data } : prev));
+        }
+      });
+    }
+  };
   const [customerViewMode, setCustomerViewMode] = useState(false);
   useEffect(() => {
     setCustomerViewMode(false);
@@ -263,6 +278,20 @@ function QuotationsContent() {
     if (!selectedCompany) return;
     // Always fetch the freshest company data so saved template changes are applied
     const targetCompanyId = quotation.companyId || selectedCompany._id;
+    let fullQuotation = quotation;
+    if (
+      quotation?._id &&
+      Array.isArray(quotation.items) &&
+      quotation.items.some((it: any) => !it.imageUrl && !it.logoUrl)
+    ) {
+      try {
+        const qRes = await fetchApi(`/api/quotations?companyId=${targetCompanyId}&id=${quotation._id}`);
+        if (qRes.success && qRes.data) {
+          fullQuotation = { ...quotation, ...qRes.data };
+        }
+      } catch {}
+    }
+    quotation = fullQuotation;
     let freshCompany: any = selectedCompany;
     try {
       const compRes = await fetchApi(`/api/companies?id=${targetCompanyId}`);
@@ -464,7 +493,7 @@ function QuotationsContent() {
                     return (
                       <div
                         key={q._id}
-                        onClick={() => setSelectedQuote(q)}
+                        onClick={() => handleSelectQuote(q)}
                         style={{
                           borderLeftWidth: '4px',
                           borderLeftStyle: 'solid',
@@ -935,7 +964,7 @@ function QuotationsContent() {
                         return (
                           <tr
                             key={q._id}
-                            onClick={() => setSelectedQuote(q)}
+                            onClick={() => handleSelectQuote(q)}
                             className="hover:bg-sky-50/60 dark:hover:bg-slate-800/50 transition cursor-pointer group"
                           >
                             <td className="p-4" onClick={(e) => e.stopPropagation()}>

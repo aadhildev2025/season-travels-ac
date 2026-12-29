@@ -31,7 +31,7 @@ Ticketing Team
 
 Njalsgade 21F, 2 S 2300
 Copenhagen, Denmark
-www.seasontravels.com`;
+WWW.SEASONTRAVELS.COM`;
 
 export interface EmailExtraAttachment {
   filename: string;

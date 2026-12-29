@@ -156,9 +156,13 @@ export default function CreditNotesPage() {
   const getCustomerName = (cid: string, invId?: string) => getCustomerDetails(cid, invId).name;
 
   const getBookingRef = (cn: any) => {
-    if (cn.bookingReference || cn.bookingRef) return cn.bookingReference || cn.bookingRef;
+    if (cn.bookingReference || cn.bookingRef || cn.pnr) return cn.bookingReference || cn.bookingRef || cn.pnr;
     const inv = getLinkedInvoice(cn);
-    return inv?.bookingReference || inv?.bookingRef || '—';
+    if (inv?.bookingReference || inv?.bookingRef || inv?.pnr) {
+      return inv.bookingReference || inv.bookingRef || inv.pnr;
+    }
+    const itemRef = (inv?.items || []).find((it: any) => it?.pnr || it?.bookingReference);
+    return itemRef?.pnr || itemRef?.bookingReference || '—';
   };
 
   const handleDownloadPDF = async (cn: any) => {
@@ -263,7 +267,7 @@ export default function CreditNotesPage() {
   const handleSelectFormInvoice = (inv: any) => {
     setFormInvoiceObj(inv);
     setFormInvoiceQuery(inv.invoiceNumber || '');
-    setFormBookingRef(inv.bookingReference || formBookingRef);
+    setFormBookingRef(inv.bookingReference || inv.pnr || formBookingRef);
     setFormCurrency(inv.currency || formCurrency);
     if (formMode === 'create' && (!formAmount || formAmount === 0)) {
       setFormAmount(Number(inv.paidAmount ?? inv.totalAmount ?? 0));
@@ -1342,6 +1346,7 @@ export default function CreditNotesPage() {
                       <th className="p-4">Date</th>
                       <th className="p-4">CN No</th>
                       <th className="p-4">Order No</th>
+                      <th className="p-4">Booking Ref</th>
                       <th className="p-4">Customer Name</th>
                       <th className="p-4 text-right">Total Amount</th>
                       <th className="p-4 text-right">Due Balance</th>
@@ -1352,11 +1357,11 @@ export default function CreditNotesPage() {
                   <tbody className="divide-y divide-slate-200/60 dark:divide-slate-800/50">
                     {loading ? (
                       <tr>
-                        <td colSpan={9} className="p-8 text-center text-slate-400">Loading credit notes...</td>
+                        <td colSpan={10} className="p-8 text-center text-slate-400">Loading credit notes...</td>
                       </tr>
                     ) : filteredCreditNotes.length === 0 ? (
                       <tr>
-                        <td colSpan={9} className="p-8 text-center text-slate-400 italic">No credit notes issued.</td>
+                        <td colSpan={10} className="p-8 text-center text-slate-400 italic">No credit notes issued.</td>
                       </tr>
                     ) : (
                       filteredCreditNotes.map((cn) => {
@@ -1384,6 +1389,7 @@ export default function CreditNotesPage() {
                             <td className="p-4 font-bold text-slate-900 dark:text-slate-100 whitespace-nowrap">{cn.issueDate}</td>
                             <td className="p-4 font-mono font-bold text-indigo-600 dark:text-indigo-400 whitespace-nowrap">{cn.creditNoteNumber}</td>
                             <td className="p-4 font-mono text-slate-700 dark:text-slate-200 whitespace-nowrap">{orderNo}</td>
+                            <td className="p-4 font-mono font-semibold text-slate-700 dark:text-slate-200 whitespace-nowrap">{getBookingRef(cn)}</td>
                             <td className="p-4">
                               <div className="font-semibold text-slate-900 dark:text-slate-100">{getCustomerName(cn.customerId)}</div>
                             </td>

@@ -2508,7 +2508,7 @@ export async function generateCreditNotePDF(
   const invNo = creditNote.passengerInvoiceNumber || linkedInv?.invoiceNumber || '-';
   const cnDate = creditNote.issueDate || '-';
   const refDate = creditNote.refundDate || '';
-  const bRef = creditNote.bookingReference || creditNote.bookingRef || linkedInv?.bookingReference || '-';
+  const bRef = extractPNR(creditNote, linkedInv) || '-';
 
   let rightY = useLetterhead ? contentTopMargin : 54;
   const metaRows = [

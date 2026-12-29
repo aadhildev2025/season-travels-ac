@@ -666,7 +666,7 @@ export default function DashboardPage() {
                                     src={logoSrc}
                                     alt={t.label}
                                     title={t.label}
-                                    className="w-5 h-5 rounded object-contain bg-white border border-slate-200 dark:border-slate-700 p-0.5 shrink-0"
+                                    className="w-8 h-8 rounded-md object-contain bg-white border border-slate-200 dark:border-slate-700 p-0.5 shrink-0"
                                   />
                                 )}
                                 <span className="font-mono font-bold text-slate-800 dark:text-slate-200">
@@ -723,7 +723,7 @@ export default function DashboardPage() {
                                         src={logoSrc}
                                         alt={t.label}
                                         title={t.label}
-                                        className="w-6 h-6 rounded-md object-contain bg-white border border-slate-200 dark:border-slate-700 p-0.5 shrink-0"
+                                        className="w-9 h-9 rounded-md object-contain bg-white border border-slate-200 dark:border-slate-700 p-0.5 shrink-0"
                                       />
                                     )}
                                     <span className="font-mono font-bold text-slate-800 dark:text-slate-200">

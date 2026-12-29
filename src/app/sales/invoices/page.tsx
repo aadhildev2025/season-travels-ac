@@ -354,7 +354,10 @@ export default function InvoicesPage() {
       }
     });
     setItemVendorAmounts(initialAmounts);
-    if (Array.isArray(inv.attachments) && inv.attachments.some((a: any) => !a.dataUrl)) {
+    const needsHydration =
+      (Array.isArray(inv.attachments) && inv.attachments.some((a: any) => !a.dataUrl)) ||
+      (Array.isArray(inv.items) && inv.items.some((it: any) => !it.imageUrl && !it.logoUrl));
+    if (needsHydration) {
       fetchApi(`/api/invoices?id=${inv._id}`).then((fullRes) => {
         if (fullRes.success && fullRes.data) {
           setViewInvoice((prev: any) => (prev?._id === inv._id ? { ...prev, ...fullRes.data } : prev));
@@ -753,16 +756,20 @@ export default function InvoicesPage() {
       const custRes = await fetchApi(`/api/customers?companyId=${selectedCompany?._id}&search=${inv.customerId}`);
       customer = custRes.data?.customers?.find((c: any) => c.customerId === inv.customerId || c._id === inv.customerId) || custRes.data?.customers?.[0];
     }
-    let quotationData: any = null;
-    if (Array.isArray(inv.attachments) && inv.attachments.some((a: any) => !a.dataUrl)) {
-      fetchApi(`/api/invoices?id=${inv._id}`).then((fullRes) => {
-        if (fullRes.success && fullRes.data) {
-          setViewInvoice((prev: any) => (prev?._id === inv._id ? { ...prev, ...fullRes.data } : prev));
-        }
-      });
+    let fullInv = inv;
+    const needsHydration =
+      (Array.isArray(inv.attachments) && inv.attachments.some((a: any) => !a.dataUrl)) ||
+      (Array.isArray(inv.items) && inv.items.some((it: any) => !it.imageUrl && !it.logoUrl));
+    if (needsHydration) {
+      const fullRes = await fetchApi(`/api/invoices?id=${inv._id}`);
+      if (fullRes.success && fullRes.data) {
+        fullInv = { ...inv, ...fullRes.data };
+        setViewInvoice((prev: any) => (prev?._id === inv._id ? { ...prev, ...fullRes.data } : prev));
+      }
     }
-    if (inv.quotationId) {
-      const qRes = await fetchApi(`/api/quotations?companyId=${selectedCompany?._id}&id=${inv.quotationId}`);
+    let quotationData: any = null;
+    if (fullInv.quotationId) {
+      const qRes = await fetchApi(`/api/quotations?companyId=${selectedCompany?._id}&id=${fullInv.quotationId}`);
       if (qRes.success && qRes.data) {
         quotationData = qRes.data;
         if (!customer || !customer.displayName) {
@@ -777,20 +784,20 @@ export default function InvoicesPage() {
         }
       }
     }
-    const invPayments = payments.filter((p: any) => p.invoiceId === inv._id);
+    const invPayments = payments.filter((p: any) => p.invoiceId === fullInv._id);
     const doc = await generateInvoicePDF(
-      inv,
+      fullInv,
       freshCompany,
       customer || {
-        displayName: inv.customerName || inv.customerId,
-        fullName: inv.customerName || inv.customerId,
-        email: inv.customerEmail,
-        mobile: inv.customerMobile,
+        displayName: fullInv.customerName || fullInv.customerId,
+        fullName: fullInv.customerName || fullInv.customerId,
+        email: fullInv.customerEmail,
+        mobile: fullInv.customerMobile,
       },
       quotationData,
       invPayments
     );
-    doc.save(`${inv.invoiceNumber}.pdf`);
+    doc.save(`${fullInv.invoiceNumber}.pdf`);
   };
 
   const handleDeleteInvoice = async (id: string, invoiceNumber: string) => {
@@ -810,7 +817,15 @@ export default function InvoicesPage() {
     try {
       const { default: jsPDF } = await import('jspdf');
       let combinedDoc: any = null;
-      for (const inv of selected) {
+      for (const rawInv of selected) {
+        let inv = rawInv;
+        if (
+          (Array.isArray(rawInv.attachments) && rawInv.attachments.some((a: any) => !a.dataUrl)) ||
+          (Array.isArray(rawInv.items) && rawInv.items.some((it: any) => !it.imageUrl && !it.logoUrl))
+        ) {
+          const fullRes = await fetchApi(`/api/invoices?id=${rawInv._id}`);
+          if (fullRes.success && fullRes.data) inv = { ...rawInv, ...fullRes.data };
+        }
         const cust = customers.find((c) => c.customerId === inv.customerId || c._id === inv.customerId);
         const invPayments = payments.filter((p: any) => p.invoiceId === inv._id);
         const doc = await generateInvoicePDF(
@@ -854,7 +869,15 @@ export default function InvoicesPage() {
     setBulkDownloading(true);
     try {
       const entries: { name: string; data: Uint8Array }[] = [];
-      for (const inv of selected) {
+      for (const rawInv of selected) {
+        let inv = rawInv;
+        if (
+          (Array.isArray(rawInv.attachments) && rawInv.attachments.some((a: any) => !a.dataUrl)) ||
+          (Array.isArray(rawInv.items) && rawInv.items.some((it: any) => !it.imageUrl && !it.logoUrl))
+        ) {
+          const fullRes = await fetchApi(`/api/invoices?id=${rawInv._id}`);
+          if (fullRes.success && fullRes.data) inv = { ...rawInv, ...fullRes.data };
+        }
         const cust = customers.find((c) => c.customerId === inv.customerId || c._id === inv.customerId);
         const invPayments = payments.filter((p: any) => p.invoiceId === inv._id);
         const doc = await generateInvoicePDF(

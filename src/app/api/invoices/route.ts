@@ -26,10 +26,28 @@ export async function GET(req: NextRequest) {
 
     const invoiceIdParam = searchParams.get('id');
     if (invoiceIdParam) {
-      const inv = await Invoice.findById(invoiceIdParam).lean();
+      const inv: any = await Invoice.findById(invoiceIdParam).lean();
       if (!inv) return jsonError('Invoice not found', 404);
-      if (!hasCompanyAccess(auth, (inv as any).companyId)) {
+      if (!hasCompanyAccess(auth, inv.companyId)) {
         return jsonError('Forbidden: No access to requested company', 403);
+      }
+      if (Array.isArray(inv.items) && inv.items.some((it: any) => !it.imageUrl && !it.logoUrl)) {
+        const names = inv.items.map((it: any) => it.airlineName || it.itemName).filter(Boolean);
+        if (names.length > 0) {
+          const catalogItems = await Item.find({ companyId: inv.companyId, name: { $in: names } })
+            .select('name imageUrl')
+            .lean();
+          const imgMap = new Map<string, string>();
+          catalogItems.forEach((ci: any) => {
+            if (ci.name && ci.imageUrl) imgMap.set(ci.name.trim().toUpperCase(), ci.imageUrl);
+          });
+          inv.items = inv.items.map((it: any) => {
+            if (it.imageUrl || it.logoUrl) return it;
+            const key = String(it.airlineName || it.itemName || '').trim().toUpperCase();
+            const found = imgMap.get(key);
+            return found ? { ...it, imageUrl: found } : it;
+          });
+        }
       }
       return jsonSuccess(inv);
     }
@@ -653,6 +671,12 @@ export async function PUT(req: NextRequest) {
         groups.push({ vId: String(finalVendorId), vName: resolvedVendorName, items: [], amount: batchAmount });
       }
 
+      const rawInvoicePnr = String(invoice.bookingReference || (invoice as any).pnr || '').trim();
+      const splitPnrs = rawInvoicePnr
+        .split('-')
+        .map((s) => s.trim())
+        .filter(Boolean);
+
       for (let gIdx = 0; gIdx < groups.length; gIdx++) {
         const grp = groups[gIdx];
         if (grp.amount < 0) continue;
@@ -664,6 +688,11 @@ export async function PUT(req: NextRequest) {
             : `BILL${cleanInvNum}${suffix}`;
         const orderRef = `${cleanInvNum}${suffix}`;
         const billItems = buildBillItemsFromInvoice(invoice, grp.items, grp.amount, catalogMap, vendorDescription);
+        const isMultiVendorSplit = groups.length > 1 || existingBillsCount > 0;
+        const billBookingRef =
+          isMultiVendorSplit && splitPnrs.length > 1
+            ? splitPnrs[seqNum] || splitPnrs[splitPnrs.length - 1] || rawInvoicePnr
+            : rawInvoicePnr;
 
         const savedBill = await Bill.findOneAndUpdate(
           { companyId: invoice.companyId, orderNumber: orderRef },
@@ -677,6 +706,8 @@ export async function PUT(req: NextRequest) {
               billDate: effectiveDate,
               dueDate: effectiveDate,
               orderNumber: orderRef,
+              bookingReference: billBookingRef,
+              pnr: billBookingRef,
               currency: vendorBillCurrency,
               items: billItems,
               subtotal: grp.amount,

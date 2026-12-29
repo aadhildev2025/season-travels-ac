@@ -28,7 +28,7 @@ export async function GET(req: NextRequest) {
     await connectToDatabase();
 
     if (id) {
-      let quotation = null;
+      let quotation: any = null;
       if (mongoose.Types.ObjectId.isValid(id)) {
         quotation = await Quotation.findOne({ _id: id, companyId }).lean();
       }
@@ -36,6 +36,24 @@ export async function GET(req: NextRequest) {
         quotation = await Quotation.findOne({ quotationNumber: id, companyId }).lean();
       }
       if (!quotation) return jsonError('Quotation not found', 404);
+      if (Array.isArray(quotation.items) && quotation.items.some((it: any) => !it.imageUrl && !it.logoUrl)) {
+        const names = quotation.items.map((it: any) => it.airlineName || it.itemName).filter(Boolean);
+        if (names.length > 0) {
+          const catalogItems = await Item.find({ companyId: quotation.companyId, name: { $in: names } })
+            .select('name imageUrl')
+            .lean();
+          const imgMap = new Map<string, string>();
+          catalogItems.forEach((ci: any) => {
+            if (ci.name && ci.imageUrl) imgMap.set(ci.name.trim().toUpperCase(), ci.imageUrl);
+          });
+          quotation.items = quotation.items.map((it: any) => {
+            if (it.imageUrl || it.logoUrl) return it;
+            const key = String(it.airlineName || it.itemName || '').trim().toUpperCase();
+            const found = imgMap.get(key);
+            return found ? { ...it, imageUrl: found } : it;
+          });
+        }
+      }
       return jsonSuccess(quotation);
     }
 
