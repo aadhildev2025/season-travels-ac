@@ -553,23 +553,29 @@ export async function GET(req: NextRequest) {
         const ref = String(inv.bookingReference || inv.pnr || '').trim();
         if (num && ref && ref !== 'HOLD') invPnrMap.set(num, ref);
       });
+      const pnlBillCountByBase = new Map<string, number>();
+      bills.forEach((b: any) => {
+        const rawOrder = String(b.orderNumber || '').trim().toUpperCase();
+        const base = rawOrder.replace(/-\d+$/, '').replace(/-/g, '');
+        if (base) pnlBillCountByBase.set(base, (pnlBillCountByBase.get(base) || 0) + 1);
+      });
       const resolvePnlBillPnr = (b: any) => {
-        const direct = String(b.bookingReference || b.pnr || '').trim();
-        if (direct && direct !== '-') return direct;
         const rawOrder = String(b.orderNumber || '').trim().toUpperCase();
         const rawBill = String(b.billNumber || '').trim().toUpperCase().replace(/^BILL-?/, '');
         const candidate = rawOrder || rawBill;
-        if (!candidate) return '';
         const splitMatch = candidate.match(/^([A-Z]+-?\d+)-(\d+)$/);
         const baseOrder = (splitMatch ? splitMatch[1] : candidate).replace(/-/g, '');
         const invRef = invPnrMap.get(baseOrder) || invPnrMap.get(candidate.replace(/-/g, '')) || '';
-        if (!invRef) return '';
-        if (splitMatch) {
-          const idx = parseInt(splitMatch[2], 10);
-          const parts = invRef.split('-').map((s) => s.trim()).filter(Boolean);
-          if (parts.length > 1) return parts[idx] || parts[parts.length - 1] || invRef;
+        const direct = String(b.bookingReference || b.pnr || '').trim();
+        const sourceRef = invRef || (direct && direct !== '-' ? direct : '');
+        if (!sourceRef) return '';
+        const parts = sourceRef.split('-').map((s) => s.trim()).filter(Boolean);
+        const isSplitGroup = (pnlBillCountByBase.get(baseOrder) || 0) > 1 || Boolean(splitMatch);
+        if (isSplitGroup && parts.length > 1) {
+          const idx = splitMatch ? parseInt(splitMatch[2], 10) : 0;
+          return parts[idx] || parts[parts.length - 1] || sourceRef;
         }
-        return invRef;
+        return direct && direct !== '-' ? direct : sourceRef;
       };
 
       // All vendors considered as Expenses
@@ -652,23 +658,29 @@ export async function GET(req: NextRequest) {
         const ref = String(inv.bookingReference || inv.pnr || '').trim();
         if (num && ref && ref !== 'HOLD') invPnrMap.set(num, ref);
       });
+      const vendorBillCountByBase = new Map<string, number>();
+      allBills.forEach((b: any) => {
+        const rawOrder = String(b.orderNumber || '').trim().toUpperCase();
+        const base = rawOrder.replace(/-\d+$/, '').replace(/-/g, '');
+        if (base) vendorBillCountByBase.set(base, (vendorBillCountByBase.get(base) || 0) + 1);
+      });
       const resolveVendorBillPnr = (b: any) => {
-        const direct = String(b.bookingReference || b.pnr || '').trim();
-        if (direct && direct !== '-') return direct;
         const rawOrder = String(b.orderNumber || '').trim().toUpperCase();
         const rawBill = String(b.billNumber || '').trim().toUpperCase().replace(/^BILL-?/, '');
         const candidate = rawOrder || rawBill;
-        if (!candidate) return '';
         const splitMatch = candidate.match(/^([A-Z]+-?\d+)-(\d+)$/);
         const baseOrder = (splitMatch ? splitMatch[1] : candidate).replace(/-/g, '');
         const invRef = invPnrMap.get(baseOrder) || invPnrMap.get(candidate.replace(/-/g, '')) || '';
-        if (!invRef) return '';
-        if (splitMatch) {
-          const idx = parseInt(splitMatch[2], 10);
-          const parts = invRef.split('-').map((s) => s.trim()).filter(Boolean);
-          if (parts.length > 1) return parts[idx] || parts[parts.length - 1] || invRef;
+        const direct = String(b.bookingReference || b.pnr || '').trim();
+        const sourceRef = invRef || (direct && direct !== '-' ? direct : '');
+        if (!sourceRef) return '';
+        const parts = sourceRef.split('-').map((s) => s.trim()).filter(Boolean);
+        const isSplitGroup = (vendorBillCountByBase.get(baseOrder) || 0) > 1 || Boolean(splitMatch);
+        if (isSplitGroup && parts.length > 1) {
+          const idx = splitMatch ? parseInt(splitMatch[2], 10) : 0;
+          return parts[idx] || parts[parts.length - 1] || sourceRef;
         }
-        return invRef;
+        return direct && direct !== '-' ? direct : sourceRef;
       };
 
       const bills = allBills.filter((b: any) => inDateRange(b.billDate || b.createdAt));

@@ -677,6 +677,13 @@ export async function PUT(req: NextRequest) {
         .map((s) => s.trim())
         .filter(Boolean);
 
+      if (existingBillsCount > 0 && splitPnrs.length > 1) {
+        await Bill.updateOne(
+          { companyId: invoice.companyId, orderNumber: cleanInvNum },
+          { $set: { bookingReference: splitPnrs[0], pnr: splitPnrs[0] } }
+        );
+      }
+
       for (let gIdx = 0; gIdx < groups.length; gIdx++) {
         const grp = groups[gIdx];
         if (grp.amount < 0) continue;

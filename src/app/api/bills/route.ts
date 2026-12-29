@@ -126,12 +126,29 @@ export async function GET(req: NextRequest) {
         if (ci.name) catalogMap.set(ci.name.trim().toUpperCase(), ci);
       });
 
+      const billCountByBase = new Map<string, number>();
       bills.forEach((b: any) => {
         if (!b.orderNumber) return;
         const baseOrder = String(b.orderNumber).replace(/-\d+$/, '').trim();
+        if (baseOrder) billCountByBase.set(baseOrder, (billCountByBase.get(baseOrder) || 0) + 1);
+      });
+
+      bills.forEach((b: any) => {
+        if (!b.orderNumber) return;
+        const rawOrder = String(b.orderNumber).trim();
+        const baseOrder = rawOrder.replace(/-\d+$/, '').trim();
         const inv = invoiceMap.get(baseOrder);
         if (!inv) return;
-        b.bookingReference = inv.bookingReference || '';
+        const invRef = String(inv.bookingReference || '').trim();
+        const splitParts = invRef.split('-').map((s) => s.trim()).filter(Boolean);
+        const splitMatch = rawOrder.match(/-(\d+)$/);
+        const isSplitGroup = (billCountByBase.get(baseOrder) || 0) > 1 || Boolean(splitMatch);
+        if (isSplitGroup && splitParts.length > 1) {
+          const seqIdx = splitMatch ? parseInt(splitMatch[1], 10) : 0;
+          b.bookingReference = splitParts[seqIdx] || splitParts[splitParts.length - 1] || invRef;
+        } else if (!b.bookingReference || b.bookingReference === '-') {
+          b.bookingReference = invRef;
+        }
 
         if (isGenericBillItems(b.items)) {
           const vcItems = Array.isArray(inv.vendorCostItems)
