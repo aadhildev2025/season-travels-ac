@@ -277,7 +277,7 @@ export async function POST(req: NextRequest) {
     });
 
     try {
-      await recordAuditLog({
+      void recordAuditLog({
         userId: auth.userId,
         userName: auth.email,
         companyId: bill.companyId,

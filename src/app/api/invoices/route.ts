@@ -215,27 +215,27 @@ export async function POST(req: NextRequest) {
 
     await connectToDatabase();
 
-    let resolvedFyId = financialYearId;
-    if (!resolvedFyId) {
-      const openFy = await FinancialYear.findOne({ companyId, status: 'OPEN' }).lean() || await FinancialYear.findOne({ companyId }).lean();
-      if (!openFy) return jsonError('Financial Year not found for company', 404);
-      resolvedFyId = (openFy as any)._id.toString();
-    }
+    const [fyDoc, company, existingInvoices] = await Promise.all([
+      financialYearId
+        ? FinancialYear.findById(financialYearId).lean()
+        : FinancialYear.findOne({ companyId, status: 'OPEN' }).lean().then((f) => f || FinancialYear.findOne({ companyId }).lean()),
+      Company.findById(companyId).select('defaultCurrency code country name prefixes startingNumbers termsAndConditions').lean(),
+      Invoice.find({ companyId }, { invoiceNumber: 1 }).lean(),
+    ]);
 
-    const fy = await FinancialYear.findById(resolvedFyId);
-    if (!fy) return jsonError('Financial Year not found', 404);
+    const fy: any = fyDoc;
+    if (!fy) return jsonError('Financial Year not found for company', 404);
+    const resolvedFyId = fy._id.toString();
 
     if (fy.status === 'CLOSED' && !['SUPER_ADMIN', 'COMPANY_ADMIN', 'ACCOUNTANT'].includes(auth.role)) {
       return jsonError('Financial year is closed. Modifying closed years requires administrator privileges.', 403);
     }
 
-    const company = await Company.findById(companyId);
     if (!company) return jsonError('Company not found', 404);
 
     // Backend Unique Per-Company Invoice Numbering Engine (Collision-Free)
     const prefix = getCompanyInvoicePrefix(company);
-    const existingInvoices = await Invoice.find({ companyId }, { invoiceNumber: 1 }).lean();
-    let maxNum = (company.startingNumbers?.invoice || 1000) - 1;
+    let maxNum = ((company as any).startingNumbers?.invoice || 1000) - 1;
     existingInvoices.forEach((inv) => {
       if (inv.invoiceNumber) {
         const match = inv.invoiceNumber.match(/(\d+)$/);
@@ -320,7 +320,7 @@ export async function POST(req: NextRequest) {
       createdBy: auth.userId,
     });
 
-    // Create Accounting Transaction (Accounts Receivable -> Sales Revenue)
+    // Create Accounting Transaction (Accounts Receivable -> Sales Revenue) & fire-and-forget audit log
     await AccountingTransaction.create({
       transactionNumber: `TX-${Date.now()}`,
       companyId,
@@ -334,12 +334,12 @@ export async function POST(req: NextRequest) {
       amount: numTotal,
       currency,
       exchangeRate: numRate,
-      baseCurrency: company.defaultCurrency,
+      baseCurrency: (company as any).defaultCurrency,
       baseAmount: numTotal * numRate,
       createdBy: auth.userId,
     });
 
-    await recordAuditLog({
+    void recordAuditLog({
       userId: auth.userId,
       userName: auth.email,
       companyId,
@@ -382,21 +382,22 @@ export async function DELETE(req: NextRequest) {
       return jsonError('Forbidden: No access to company', 403);
     }
 
-    await Invoice.findByIdAndDelete(existing._id);
-    await AccountingTransaction.deleteMany({ sourceId: existing._id.toString() });
-    await Payment.deleteMany({ invoiceId: existing._id.toString(), entityType: 'CUSTOMER' });
-
-    // Revert any linked quotation back to DRAFT so it can be edited or re-invoiced
     const quoteFilters: any[] = [{ convertedInvoiceId: existing._id.toString() }];
     if (existing.quotationId && mongoose.Types.ObjectId.isValid(existing.quotationId)) {
       quoteFilters.push({ _id: existing.quotationId });
     }
-    await Quotation.updateMany(
-      { $or: quoteFilters },
-      { $set: { status: 'DRAFT' }, $unset: { convertedInvoiceId: 1 } }
-    );
 
-    await recordAuditLog({
+    await Promise.all([
+      Invoice.findByIdAndDelete(existing._id),
+      AccountingTransaction.deleteMany({ sourceId: existing._id.toString() }),
+      Payment.deleteMany({ invoiceId: existing._id.toString(), entityType: 'CUSTOMER' }),
+      Quotation.updateMany(
+        { $or: quoteFilters },
+        { $set: { status: 'DRAFT' }, $unset: { convertedInvoiceId: 1 } }
+      ),
+    ]);
+
+    void recordAuditLog({
       userId: auth.userId,
       userName: auth.email,
       companyId: existing.companyId,
@@ -640,7 +641,7 @@ export async function PUT(req: NextRequest) {
     const finalNote = isDraftBill ? (vendorCostNote || '') : (vendorCostNote || '');
 
     if ((finalVendorId || incomingItems.some((x: any) => x.vendorId)) && batchAmount >= 0 && (incomingItems.length > 0 || vendorCostAmount !== undefined)) {
-      const catalogDocs = await Item.find({ companyId: invoice.companyId }).lean();
+      const catalogDocs = await Item.find({ companyId: invoice.companyId }).select('name airlineCode').lean();
       const catalogMap = new Map<string, any>();
       catalogDocs.forEach((ci: any) => {
         if (ci.name) catalogMap.set(ci.name.trim().toUpperCase(), ci);

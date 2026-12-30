@@ -174,7 +174,7 @@ export async function POST(req: NextRequest) {
       createdBy: auth.userId,
     });
 
-    await recordAuditLog({
+    void recordAuditLog({
       userId: auth.userId,
       userName: auth.email,
       companyId,
@@ -267,7 +267,7 @@ export async function PUT(req: NextRequest) {
     );
 
     try {
-      await recordAuditLog({
+      void recordAuditLog({
         userId: auth.userId,
         userName: auth.email,
         companyId: payment.companyId,
@@ -349,7 +349,7 @@ export async function DELETE(req: NextRequest) {
     await AccountingTransaction.deleteMany({ sourceModule: 'PAYMENT', sourceId: payment._id.toString() });
     await Payment.findByIdAndDelete(id);
 
-    await recordAuditLog({
+    void recordAuditLog({
       userId: auth.userId,
       userName: auth.email,
       companyId: payment.companyId,

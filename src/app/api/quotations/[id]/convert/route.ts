@@ -140,31 +140,31 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
       createdBy: auth.userId,
     });
 
-    // Post Accounting Transaction (Accounts Receivable -> Sales Revenue)
-    await AccountingTransaction.create({
-      transactionNumber: `TX-${Date.now()}`,
-      companyId: quotation.companyId,
-      financialYearId: quotation.financialYearId,
-      transactionDate: invoiceDate,
-      sourceModule: 'INVOICE',
-      sourceId: invoice._id.toString(),
-      description: `Invoice ${invoiceNumber} created from Quotation ${quotation.quotationNumber}`,
-      accountDebit: 'Accounts Receivable',
-      accountCredit: 'Sales Revenue',
-      amount: quotation.totalAmount,
-      currency: quotation.currency,
-      exchangeRate: quotation.exchangeRate,
-      baseCurrency: quotation.baseCurrency,
-      baseAmount: quotation.baseTotalAmount,
-      createdBy: auth.userId,
-    });
-
-    // Update Quotation Status
     quotation.status = 'INVOICED';
     quotation.convertedInvoiceId = invoice._id.toString();
-    await quotation.save();
 
-    await recordAuditLog({
+    await Promise.all([
+      AccountingTransaction.create({
+        transactionNumber: `TX-${Date.now()}`,
+        companyId: quotation.companyId,
+        financialYearId: quotation.financialYearId,
+        transactionDate: invoiceDate,
+        sourceModule: 'INVOICE',
+        sourceId: invoice._id.toString(),
+        description: `Invoice ${invoiceNumber} created from Quotation ${quotation.quotationNumber}`,
+        accountDebit: 'Accounts Receivable',
+        accountCredit: 'Sales Revenue',
+        amount: quotation.totalAmount,
+        currency: quotation.currency,
+        exchangeRate: quotation.exchangeRate,
+        baseCurrency: quotation.baseCurrency,
+        baseAmount: quotation.baseTotalAmount,
+        createdBy: auth.userId,
+      }),
+      quotation.save(),
+    ]);
+
+    void recordAuditLog({
       userId: auth.userId,
       userName: auth.email,
       companyId: quotation.companyId,

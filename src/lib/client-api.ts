@@ -16,7 +16,7 @@ const inFlightRequests = new Map<string, Promise<any>>();
 let cacheGeneration = 0;
 const GET_TIMEOUT_MS = 30000;
 const WRITE_TIMEOUT_MS = 45000;
-const FRESH_CACHE_TTL_MS = 120 * 1000; // 2 minutes completely fresh
+const FRESH_CACHE_TTL_MS = 3 * 1000; // 3 seconds fresh to deduplicate simultaneous mounts; always revalidate after
 const STALE_CACHE_TTL_MS = 30 * 60 * 1000; // 30 minutes stale-while-revalidate
 
 function getStorageCache(key: string): CacheEntry | null {
@@ -111,7 +111,8 @@ export function hasCachedApiData(url: string): boolean {
 
 export function seedApiCache(url: string, data: any) {
   if (typeof window === 'undefined' || !url || !data) return;
-  const entry: CacheEntry = { data, timestamp: Date.now() };
+  // Seed as stale (timestamp: 1) so cached/One.com snapshot renders in 0ms while live DB still refreshes
+  const entry: CacheEntry = { data, timestamp: 1 };
   apiCache.set(url, entry);
   setStorageCache(url, entry);
 }

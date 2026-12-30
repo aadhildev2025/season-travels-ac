@@ -310,7 +310,7 @@ export async function POST(req: NextRequest) {
       createdBy: auth.userId,
     });
 
-    await recordAuditLog({
+    void recordAuditLog({
       userId: auth.userId,
       userName: auth.email,
       companyId,
@@ -523,7 +523,7 @@ export async function PUT(req: NextRequest) {
       await Invoice.findByIdAndUpdate(linkedInvoice._id, { $set: invUpdate });
     }
 
-    await recordAuditLog({
+    void recordAuditLog({
       userId: auth.userId,
       userName: auth.email,
       companyId: existing.companyId,
@@ -578,7 +578,7 @@ export async function PATCH(req: NextRequest) {
 
     const updated = await Quotation.findByIdAndUpdate(existing._id, updateData, { new: true });
 
-    await recordAuditLog({
+    void recordAuditLog({
       userId: auth.userId,
       userName: auth.email,
       companyId: existing.companyId,
@@ -619,7 +619,7 @@ export async function DELETE(req: NextRequest) {
 
     await Quotation.findByIdAndDelete(existing._id);
 
-    await recordAuditLog({
+    void recordAuditLog({
       userId: auth.userId,
       userName: auth.email,
       companyId: existing.companyId,

@@ -283,9 +283,9 @@ export default function DashboardPage() {
 
     try {
       const [res, invRes, billRes] = await Promise.all([
-        fetchApi(url),
-        fetchApi(invUrl),
-        fetchApi(billUrl),
+        fetchApi(url, { cache: 'no-store' }),
+        fetchApi(invUrl, { cache: 'no-store' }),
+        fetchApi(billUrl, { cache: 'no-store' }),
       ]);
 
       if (res.success && res.data) {
