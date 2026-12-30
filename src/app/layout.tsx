@@ -3,6 +3,7 @@ import React, { Suspense } from 'react';
 import './globals.css';
 import { AppProvider } from '@/context/AppContext';
 import { TopProgressBar } from '@/components/ui/TopProgressBar';
+import { StartupSplashScreen } from '@/components/ui/StartupSplashScreen';
 
 const basePath = (process.env.NEXT_PUBLIC_BASE_PATH || '').replace(/\/$/, '');
 
@@ -32,6 +33,7 @@ export default function RootLayout({
           <Suspense fallback={null}>
             <TopProgressBar />
           </Suspense>
+          <StartupSplashScreen />
           {children}
         </AppProvider>
       </body>
