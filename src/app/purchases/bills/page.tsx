@@ -475,6 +475,12 @@ function BillsContent() {
     const vendorObj = vendors.find((v) => v._id === vendorId || v.vendorId === vendorId);
     const vendorName = vendorObj?.vendorName || vendorObj?.displayName || 'Vendor';
 
+    const cleanItems = (Array.isArray(items) ? items : []).map((it: any) => {
+      const rawImg = String(it?.imageUrl || it?.logoUrl || '');
+      const safeImg = rawImg.startsWith('data:') && rawImg.length > 8192 ? '' : rawImg;
+      return { ...it, imageUrl: safeImg, logoUrl: safeImg };
+    });
+
     const payload = {
       ...(editingBill?._id ? { _id: editingBill._id } : {}),
       billNumber: billNumber.trim(),
@@ -486,7 +492,7 @@ function BillsContent() {
       dueDate,
       orderNumber,
       currency,
-      items,
+      items: cleanItems,
       subtotal,
       totalAmount: subtotal,
       paidAmount: status === 'PAID' ? subtotal : (editingBill ? Number(editingBill.paidAmount) || 0 : 0),
@@ -500,9 +506,15 @@ function BillsContent() {
     });
 
     if (res.success) {
-      clearApiCache();
-      if (editingBill?._id && viewBill?._id === editingBill._id && res.data) {
-        setViewBill({ ...viewBill, ...res.data, items: viewBill.items });
+      if (res.data) {
+        if (editingBill?._id) {
+          setBills((prev) => prev.map((b) => (b._id === editingBill._id ? { ...b, ...res.data } : b)));
+          if (viewBill?._id === editingBill._id) {
+            setViewBill({ ...viewBill, ...res.data, items: viewBill.items });
+          }
+        } else {
+          setBills((prev) => [res.data, ...prev]);
+        }
       }
       setCreateModalOpen(false);
       setEditingBill(null);

@@ -257,6 +257,12 @@ export async function POST(req: NextRequest) {
       resolvedVendorName = (vendor as any)?.vendorName || (vendor as any)?.displayName || 'Vendor';
     }
 
+    const cleanItems = (Array.isArray(items) ? items : []).map((it: any) => {
+      const rawImg = String(it?.imageUrl || it?.logoUrl || '');
+      const safeImg = rawImg.startsWith('data:') && rawImg.length > 8192 ? '' : rawImg;
+      return { ...it, imageUrl: safeImg, logoUrl: safeImg };
+    });
+
     const bill = await Bill.create({
       billNumber: billNumber.trim(),
       vendorId,
@@ -267,7 +273,7 @@ export async function POST(req: NextRequest) {
       dueDate: dueDate || '',
       orderNumber: orderNumber?.trim() || '',
       currency: currency || 'SEK',
-      items: Array.isArray(items) ? items : [],
+      items: cleanItems,
       subtotal: Number(subtotal) || 0,
       taxAmount: Number(taxAmount) || 0,
       totalAmount: Number(totalAmount) || 0,
@@ -319,44 +325,44 @@ export async function PUT(req: NextRequest) {
       const nextPaid = Math.min(totalAmt, prevPaid + amt);
       const nextStatus = nextPaid >= totalAmt ? 'PAID' : 'OPEN';
 
-      const updated = await Bill.findByIdAndUpdate(
-        _id,
-        { $set: { paidAmount: nextPaid, status: nextStatus } },
-        { new: true }
-      );
+      const [updated, billCompany] = await Promise.all([
+        Bill.findByIdAndUpdate(_id, { $set: { paidAmount: nextPaid, status: nextStatus } }, { new: true })
+          .select('-attachments.dataUrl -items.imageUrl -items.logoUrl')
+          .lean(),
+        bill.currency ? Promise.resolve(null) : Company.findById(bill.companyId).select('defaultCurrency').lean(),
+      ]);
 
       // Record vendor payment entry in branch currency
-      const billCompany = await Company.findById(bill.companyId).lean();
-      const payCurrency = (billCompany as any)?.defaultCurrency || bill.currency || 'SEK';
+      const payCurrency = bill.currency || (billCompany as any)?.defaultCurrency || 'SEK';
       const payNum = `VPAY-${Date.now().toString().slice(-6)}`;
-      await Payment.create({
-        companyId: bill.companyId,
-        financialYearId: bill.financialYearId || 'DEFAULT',
-        paymentNumber: payNum,
-        entityType: 'VENDOR',
-        entityId: bill.vendorId || '',
-        entityName: bill.vendorName || 'Vendor',
-        invoiceId: bill._id.toString(),
-        paymentDate: paymentDate || new Date().toISOString().split('T')[0],
-        amount: amt,
-        currency: payCurrency,
-        exchangeRate: 1,
-        baseCurrency: payCurrency,
-        baseAmount: amt,
-        paymentMethod: paymentMethod || 'TRUSTLY_PAYMENT',
-        referenceNumber: referenceNumber || '',
-        notes: payNotes || `Vendor payment for Bill ${bill.billNumber}`,
-        createdBy: auth.userId,
-      });
-
-      // Sync linked invoice vendorCostPaid if bill is now fully paid
-      if (nextStatus === 'PAID' && bill.orderNumber) {
-        const baseInvNum = String(bill.orderNumber).replace(/-\d+$/, '');
-        await Invoice.updateMany(
-          { companyId: bill.companyId, invoiceNumber: { $in: [bill.orderNumber, baseInvNum] } },
-          { $set: { vendorCostPaid: true } }
-        );
-      }
+      const baseInvNum = bill.orderNumber ? String(bill.orderNumber).replace(/-\d+$/, '') : '';
+      const [createdPayment] = await Promise.all([
+        Payment.create({
+          companyId: bill.companyId,
+          financialYearId: bill.financialYearId || 'DEFAULT',
+          paymentNumber: payNum,
+          entityType: 'VENDOR',
+          entityId: bill.vendorId || '',
+          entityName: bill.vendorName || 'Vendor',
+          invoiceId: bill._id.toString(),
+          paymentDate: paymentDate || new Date().toISOString().split('T')[0],
+          amount: amt,
+          currency: payCurrency,
+          exchangeRate: 1,
+          baseCurrency: payCurrency,
+          baseAmount: amt,
+          paymentMethod: paymentMethod || 'TRUSTLY_PAYMENT',
+          referenceNumber: referenceNumber || '',
+          notes: payNotes || `Vendor payment for Bill ${bill.billNumber}`,
+          createdBy: auth.userId,
+        }),
+        nextStatus === 'PAID' && bill.orderNumber
+          ? Invoice.updateMany(
+              { companyId: bill.companyId, invoiceNumber: { $in: [bill.orderNumber, baseInvNum] } },
+              { $set: { vendorCostPaid: true } }
+            ).exec()
+          : Promise.resolve(),
+      ]);
 
       const billPayments = await Payment.find({
         invoiceId: bill._id.toString(),
@@ -365,11 +371,19 @@ export async function PUT(req: NextRequest) {
         .sort({ paymentDate: 1, createdAt: 1 })
         .lean();
 
-      const updatedObj = updated && typeof (updated as any).toObject === 'function' ? (updated as any).toObject() : updated;
-      return jsonSuccess({ ...updatedObj, payments: billPayments });
+      return jsonSuccess({ ...(updated as any), payments: billPayments.length > 0 ? billPayments : [createdPayment] });
     }
 
-    const updated = await Bill.findByIdAndUpdate(_id, updateData, { new: true });
+    if (Array.isArray(updateData.items)) {
+      updateData.items = updateData.items.map((it: any) => {
+        const rawImg = String(it?.imageUrl || it?.logoUrl || '');
+        const safeImg = rawImg.startsWith('data:') && rawImg.length > 8192 ? '' : rawImg;
+        return { ...it, imageUrl: safeImg, logoUrl: safeImg };
+      });
+    }
+    const updated = await Bill.findByIdAndUpdate(_id, updateData, { new: true })
+      .select('-attachments.dataUrl -items.imageUrl -items.logoUrl')
+      .lean();
     if (!updated) return jsonError('Bill not found', 404);
 
     return jsonSuccess(updated);
