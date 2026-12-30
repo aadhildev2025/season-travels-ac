@@ -48,27 +48,9 @@ function BillsContent() {
     router.push(`/sales/invoices?invoice=${encodeURIComponent(trimmed)}`);
   };
 
-  const [bills, setBills] = useState<IBill[]>(() => {
-    if (typeof window !== 'undefined' && selectedCompany?._id) {
-      const cached = getCachedData(`/api/bills?companyId=${selectedCompany._id}`);
-      return Array.isArray(cached) ? cached : [];
-    }
-    return [];
-  });
-  const [vendors, setVendors] = useState<IVendor[]>(() => {
-    if (typeof window !== 'undefined' && selectedCompany?._id) {
-      const cached = getCachedData(`/api/vendors?companyId=${selectedCompany._id}`) ||
-                     getCachedData(`/api/vendors?companyId=${selectedCompany._id}&search=`);
-      return Array.isArray(cached) ? cached : (cached?.vendors || []);
-    }
-    return [];
-  });
-  const [loading, setLoading] = useState<boolean>(() => {
-    if (typeof window !== 'undefined' && selectedCompany?._id) {
-      return !hasCachedApiData(`/api/bills?companyId=${selectedCompany._id}`);
-    }
-    return true;
-  });
+  const [bills, setBills] = useState<IBill[]>([]);
+  const [vendors, setVendors] = useState<IVendor[]>([]);
+  const [loading, setLoading] = useState<boolean>(true);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'OPEN' | 'PAID' | 'DRAFT'>('ALL');
 
@@ -387,11 +369,25 @@ function BillsContent() {
 
   useEffect(() => {
     setViewBill(null);
+    const compId = selectedCompany?._id || 'ALL';
+    const cachedBills = getCachedData(`/api/bills?companyId=${compId}`);
+    if (Array.isArray(cachedBills) && cachedBills.length > 0) {
+      setBills(cachedBills);
+      setLoading(false);
+    }
+    const cachedVendors = getCachedData(`/api/vendors?companyId=${compId}`) || getCachedData(`/api/vendors?companyId=${compId}&search=`);
+    if (cachedVendors) {
+      setVendors(Array.isArray(cachedVendors) ? cachedVendors : (cachedVendors?.vendors || []));
+    }
     loadData();
   }, [selectedCompany?._id]);
 
   useEffect(() => {
-    if (viewBill?._id && Array.isArray(viewBill.attachments) && viewBill.attachments.some((a: any) => !a.dataUrl)) {
+    if (!viewBill?._id) return;
+    const needsHydration =
+      (Array.isArray(viewBill.attachments) && viewBill.attachments.some((a: any) => !a.dataUrl)) ||
+      (Array.isArray(viewBill.items) && viewBill.items.some((it: any) => !it.imageUrl && !it.logoUrl));
+    if (needsHydration) {
       fetchApi(`/api/bills?id=${viewBill._id}`).then((fullRes) => {
         if (fullRes.success && fullRes.data) {
           setViewBill((prev: any) => (prev?._id === viewBill._id ? { ...prev, ...fullRes.data } : prev));

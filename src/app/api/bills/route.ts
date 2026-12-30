@@ -36,13 +36,30 @@ export async function GET(req: NextRequest) {
 
     const idParam = searchParams.get('id') || searchParams.get('_id');
     if (idParam) {
-      const single = await Bill.findById(idParam).lean();
+      const single: any = await Bill.findById(idParam).lean();
       if (!single) return jsonError('Bill not found', 404);
-      const vPays = await Payment.find({ entityType: 'VENDOR', invoiceId: String(single._id) })
-        .select('invoiceId amount paymentDate paymentMethod referenceNumber')
-        .sort({ paymentDate: 1, createdAt: 1 })
-        .lean();
-      if (vPays.length > 0) (single as any).payments = vPays;
+      const [vPays, catalogDocs] = await Promise.all([
+        Payment.find({ entityType: 'VENDOR', invoiceId: String(single._id) })
+          .select('invoiceId amount paymentDate paymentMethod referenceNumber')
+          .sort({ paymentDate: 1, createdAt: 1 })
+          .lean(),
+        Array.isArray(single.items) && single.items.some((it: any) => !it.imageUrl && !it.logoUrl)
+          ? Item.find({ companyId: single.companyId }).select('name imageUrl airlineCode').lean()
+          : Promise.resolve([]),
+      ]);
+      if (vPays.length > 0) single.payments = vPays;
+      if (Array.isArray(catalogDocs) && catalogDocs.length > 0) {
+        const imgMap = new Map<string, string>();
+        catalogDocs.forEach((ci: any) => {
+          if (ci.name && ci.imageUrl) imgMap.set(ci.name.trim().toUpperCase(), ci.imageUrl);
+        });
+        single.items = single.items.map((it: any) => {
+          if (it.imageUrl || it.logoUrl) return it;
+          const k = String(it.itemName || it.airlineName || '').trim().toUpperCase();
+          const url = imgMap.get(k);
+          return url ? { ...it, imageUrl: url } : it;
+        });
+      }
       return jsonSuccess(single);
     }
 
@@ -50,33 +67,6 @@ export async function GET(req: NextRequest) {
       .select('-attachments.dataUrl -items.imageUrl -items.logoUrl')
       .sort({ createdAt: -1 })
       .lean();
-
-    // Hydrate vendor payments onto bills so PDF & preview Notes show payment method
-    const billIdsForPay = bills.map((b: any) => String(b._id)).filter(Boolean);
-    if (billIdsForPay.length > 0) {
-      const { Payment } = await import('@/models');
-      const vPayments = await Payment.find({
-        entityType: 'VENDOR',
-        invoiceId: { $in: billIdsForPay },
-      })
-        .select('invoiceId amount paymentDate paymentMethod referenceNumber')
-        .sort({ paymentDate: 1, createdAt: 1 })
-        .lean();
-      const payByBill = new Map<string, any[]>();
-      vPayments.forEach((p: any) => {
-        const k = String(p.invoiceId || '');
-        if (!k) return;
-        const list = payByBill.get(k) || [];
-        list.push(p);
-        payByBill.set(k, list);
-      });
-      bills.forEach((b: any) => {
-        const list = payByBill.get(String(b._id));
-        if (list && list.length > 0) {
-          b.payments = list;
-        }
-      });
-    }
 
     // Hydrate bills from their linked Invoice & Item catalog (for logos, date, passenger name, baggage details)
     const orderNumsToFetch = Array.from(
@@ -112,7 +102,7 @@ export async function GET(req: NextRequest) {
             ...(companyId && companyId !== 'ALL' ? { companyId } : {}),
             name: { $in: Array.from(neededNames) },
           })
-            .select('name imageUrl airlineCode baggage')
+            .select('name airlineCode baggage')
             .lean()
         : [];
 
