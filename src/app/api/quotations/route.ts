@@ -36,6 +36,25 @@ export async function GET(req: NextRequest) {
         quotation = await Quotation.findOne({ quotationNumber: id, companyId }).lean();
       }
       if (!quotation) return jsonError('Quotation not found', 404);
+      if (quotation.status === 'INVOICED') {
+        const invExists = await Invoice.exists({
+          companyId: quotation.companyId,
+          $or: [
+            { quotationId: String(quotation._id) },
+            ...(quotation.convertedInvoiceId && mongoose.Types.ObjectId.isValid(quotation.convertedInvoiceId)
+              ? [{ _id: quotation.convertedInvoiceId }]
+              : []),
+          ],
+        });
+        if (!invExists) {
+          await Quotation.updateOne(
+            { _id: quotation._id },
+            { $set: { status: 'DRAFT' }, $unset: { convertedInvoiceId: 1 } }
+          );
+          quotation.status = 'DRAFT';
+          quotation.convertedInvoiceId = undefined;
+        }
+      }
       if (Array.isArray(quotation.items) && quotation.items.some((it: any) => !it.imageUrl && !it.logoUrl)) {
         const names = quotation.items.map((it: any) => it.airlineName || it.itemName).filter(Boolean);
         if (names.length > 0) {

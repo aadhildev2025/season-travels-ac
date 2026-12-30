@@ -82,7 +82,7 @@ function QuotationsContent() {
       Array.isArray(q.items) &&
       q.items.some((it: any) => !it.imageUrl && !it.logoUrl)
     ) {
-      fetchApi(`/api/quotations?companyId=${selectedCompany._id}&id=${q._id}`).then((res) => {
+      fetchApi(`/api/quotations?companyId=${selectedCompany._id}&id=${q._id}`, { cache: 'no-store' }).then((res) => {
         if (res.success && res.data) {
           setSelectedQuote((prev: any) => (prev?._id === q._id ? { ...prev, ...res.data } : prev));
         }
@@ -153,6 +153,11 @@ function QuotationsContent() {
         ? res.data
         : (Array.isArray(res.data?.quotations) ? res.data.quotations : []);
       setQuotations(data);
+      setSelectedQuote((prev: any) => {
+        if (!prev?._id) return prev;
+        const fresh = data.find((q: any) => q._id === prev._id);
+        return fresh ? { ...prev, ...fresh, items: prev.items || fresh.items } : prev;
+      });
     }
     setLoading(false);
   };
