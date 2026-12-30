@@ -848,6 +848,11 @@ export default function InvoicesPage() {
     if (!confirm(`Are you sure you want to delete invoice ${invoiceNumber}?`)) return;
     const res = await fetchApi(`/api/invoices?id=${id}`, { method: 'DELETE' });
     if (res.success) {
+      if (viewInvoice?._id === id) setViewInvoice(null);
+      setInvoices((prev) => prev.filter((inv) => inv._id !== id));
+      setSelectedInvoiceIds((prev) => prev.filter((selId) => selId !== id));
+      setNotification(`✓ Invoice ${invoiceNumber} deleted! Linked quote reverted to Draft.`);
+      setTimeout(() => setNotification(''), 3500);
       loadInvoices();
     } else {
       alert(res.error || 'Failed to delete invoice');
@@ -962,12 +967,24 @@ export default function InvoicesPage() {
     if (!confirm(`Are you sure you want to delete ${selectedInvoiceIds.length} selected invoice(s)?`)) return;
     setBulkDownloading(true);
     try {
-      await Promise.all(
+      const results = await Promise.all(
         selectedInvoiceIds.map((id) => fetchApi(`/api/invoices?id=${id}`, { method: 'DELETE' }))
       );
+      const deletedIds = selectedInvoiceIds.filter((_, idx) => results[idx]?.success);
+      const failedCount = selectedInvoiceIds.length - deletedIds.length;
+      if (viewInvoice && deletedIds.includes(viewInvoice._id)) {
+        setViewInvoice(null);
+      }
+      setInvoices((prev) => prev.filter((inv) => !deletedIds.includes(inv._id)));
       setSelectedInvoiceIds([]);
-      setNotification(`✓ Deleted ${selectedInvoiceIds.length} invoice(s)`);
-      setTimeout(() => setNotification(''), 3500);
+      if (failedCount > 0) {
+        const firstErr = results.find((r) => !r?.success)?.error || 'Some invoices could not be deleted.';
+        alert(firstErr);
+      }
+      if (deletedIds.length > 0) {
+        setNotification(`✓ Deleted ${deletedIds.length} invoice(s). Linked quotes reverted to Draft.`);
+        setTimeout(() => setNotification(''), 3500);
+      }
       loadInvoices();
     } finally {
       setBulkDownloading(false);

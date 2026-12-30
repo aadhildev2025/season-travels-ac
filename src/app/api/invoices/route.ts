@@ -1,7 +1,7 @@
 import { NextRequest } from 'next/server';
 import mongoose from 'mongoose';
 import { connectToDatabase } from '@/lib/db';
-import { Invoice, Company, FinancialYear, Customer, AccountingTransaction, Vendor, Bill, Item, Payment } from '@/models';
+import { Invoice, Company, FinancialYear, Customer, AccountingTransaction, Vendor, Bill, Item, Payment, Quotation } from '@/models';
 import { verifyApiAuth, hasCompanyAccess, jsonError, jsonSuccess } from '@/lib/auth';
 import { recordAuditLog } from '@/lib/audit';
 import { getCompanyInvoicePrefix } from '@/lib/countries';
@@ -359,8 +359,8 @@ export async function DELETE(req: NextRequest) {
   try {
     const auth = verifyApiAuth(req);
     if (!auth) return jsonError('Unauthorized', 401);
-    if (auth.role !== 'SUPER_ADMIN') {
-      return jsonError('Forbidden: Only Super Admin can delete receipts', 403);
+    if (!['SUPER_ADMIN', 'COMPANY_ADMIN', 'STAFF'].includes(auth.role)) {
+      return jsonError('Forbidden: Insufficient permissions to delete invoice', 403);
     }
 
     const { searchParams } = new URL(req.url);
@@ -369,7 +369,7 @@ export async function DELETE(req: NextRequest) {
 
     await connectToDatabase();
 
-    let existing = null;
+    let existing: any = null;
     if (mongoose.Types.ObjectId.isValid(id)) {
       existing = await Invoice.findById(id);
     }
@@ -384,6 +384,17 @@ export async function DELETE(req: NextRequest) {
 
     await Invoice.findByIdAndDelete(existing._id);
     await AccountingTransaction.deleteMany({ sourceId: existing._id.toString() });
+    await Payment.deleteMany({ invoiceId: existing._id.toString(), entityType: 'CUSTOMER' });
+
+    // Revert any linked quotation back to DRAFT so it can be edited or re-invoiced
+    const quoteFilters: any[] = [{ convertedInvoiceId: existing._id.toString() }];
+    if (existing.quotationId && mongoose.Types.ObjectId.isValid(existing.quotationId)) {
+      quoteFilters.push({ _id: existing.quotationId });
+    }
+    await Quotation.updateMany(
+      { $or: quoteFilters },
+      { $set: { status: 'DRAFT' }, $unset: { convertedInvoiceId: 1 } }
+    );
 
     await recordAuditLog({
       userId: auth.userId,
