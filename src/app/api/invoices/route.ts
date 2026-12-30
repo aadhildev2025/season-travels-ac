@@ -1,7 +1,7 @@
 import { NextRequest } from 'next/server';
 import mongoose from 'mongoose';
 import { connectToDatabase } from '@/lib/db';
-import { Invoice, Company, FinancialYear, Customer, AccountingTransaction, Vendor, Bill, Item, Payment, Quotation } from '@/models';
+import { Invoice, Company, FinancialYear, Customer, AccountingTransaction, Vendor, Bill, Item, Payment, Quotation, CreditNote } from '@/models';
 import { verifyApiAuth, hasCompanyAccess, jsonError, jsonSuccess } from '@/lib/auth';
 import { recordAuditLog } from '@/lib/audit';
 import { getCompanyInvoicePrefix } from '@/lib/countries';
@@ -561,16 +561,29 @@ export async function PUT(req: NextRequest) {
         { $set: { bookingReference: nextBookingRef, pnr: nextBookingRef } },
         { new: true }
       );
-      await Bill.updateMany(
-        {
-          companyId: invoice.companyId,
-          $or: [
-            { invoiceId: id.toString() },
-            ...(invoice.invoiceNumber ? [{ orderNumber: invoice.invoiceNumber }] : []),
-          ],
-        },
-        { $set: { bookingReference: nextBookingRef } }
-      );
+      await Promise.all([
+        Bill.updateMany(
+          {
+            companyId: invoice.companyId,
+            $or: [
+              { invoiceId: id.toString() },
+              ...(invoice.invoiceNumber ? [{ orderNumber: invoice.invoiceNumber }] : []),
+            ],
+          },
+          { $set: { bookingReference: nextBookingRef } }
+        ),
+        CreditNote.updateMany(
+          {
+            companyId: invoice.companyId,
+            $or: [
+              { invoiceId: id.toString() },
+              { passengerInvoiceId: id.toString() },
+              ...(invoice.invoiceNumber ? [{ passengerInvoiceNumber: invoice.invoiceNumber }] : []),
+            ],
+          },
+          { $set: { bookingReference: nextBookingRef } }
+        ),
+      ]);
       return jsonSuccess({ invoice: updatedWithRef });
     }
 

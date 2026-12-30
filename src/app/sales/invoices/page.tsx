@@ -777,6 +777,7 @@ export default function InvoicesPage() {
           invoiceId: inv._id,
           passengerInvoiceId: inv._id,
           passengerInvoiceNumber: inv.invoiceNumber,
+          bookingReference: inv.bookingReference || inv.pnr || '',
           amount: Number(inv.totalAmount) || 0,
           currency: inv.currency || selectedCompany.defaultCurrency,
           exchangeRate: Number(inv.exchangeRate) || 1,

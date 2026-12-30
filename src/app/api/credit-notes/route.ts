@@ -29,11 +29,60 @@ export async function GET(req: NextRequest) {
     }
 
     const creditNotes = await CreditNote.find(query).sort({ createdAt: -1 }).lean();
-    const normalized = creditNotes.map((cn: any) => ({
-      ...cn,
-      creditNoteNumber: String(cn.creditNoteNumber || '').replace(/-/g, ''),
-      ...(cn.passengerInvoiceNumber ? { passengerInvoiceNumber: String(cn.passengerInvoiceNumber).replace(/-/g, '') } : {}),
-    }));
+
+    const invIdsToFetch = Array.from(
+      new Set(
+        creditNotes
+          .flatMap((cn: any) => [cn.passengerInvoiceId, cn.invoiceId])
+          .filter((id: any) => id && /^[0-9a-fA-F]{24}$/.test(String(id)))
+          .map(String)
+      )
+    );
+    const invNumsToFetch = Array.from(
+      new Set(
+        creditNotes
+          .map((cn: any) => cn.passengerInvoiceNumber)
+          .filter(Boolean)
+          .map((n: any) => String(n).trim())
+      )
+    );
+
+    const linkedInvs =
+      invIdsToFetch.length > 0 || invNumsToFetch.length > 0
+        ? await Invoice.find({
+            ...(companyId && companyId !== 'ALL' ? { companyId } : {}),
+            $or: [
+              ...(invIdsToFetch.length > 0 ? [{ _id: { $in: invIdsToFetch } }] : []),
+              ...(invNumsToFetch.length > 0 ? [{ invoiceNumber: { $in: invNumsToFetch } }] : []),
+            ],
+          })
+            .select('_id invoiceNumber bookingReference pnr')
+            .lean()
+        : [];
+
+    const invById = new Map<string, any>();
+    const invByNum = new Map<string, any>();
+    linkedInvs.forEach((inv: any) => {
+      invById.set(String(inv._id), inv);
+      if (inv.invoiceNumber) invByNum.set(String(inv.invoiceNumber).replace(/-/g, '').toUpperCase(), inv);
+    });
+
+    const normalized = creditNotes.map((cn: any) => {
+      const cleanInvNum = cn.passengerInvoiceNumber ? String(cn.passengerInvoiceNumber).replace(/-/g, '') : '';
+      const linkedInv =
+        (cn.passengerInvoiceId && invById.get(String(cn.passengerInvoiceId))) ||
+        (cn.invoiceId && invById.get(String(cn.invoiceId))) ||
+        (cleanInvNum && invByNum.get(cleanInvNum.toUpperCase()));
+      const invRef = String(linkedInv?.bookingReference || linkedInv?.pnr || '').trim();
+      const cnRef = String(cn.bookingReference || '').trim();
+      const resolvedRef = invRef && (!cnRef || cnRef === 'HOLD' || cnRef === '-') ? invRef : cnRef || invRef;
+      return {
+        ...cn,
+        bookingReference: resolvedRef,
+        creditNoteNumber: String(cn.creditNoteNumber || '').replace(/-/g, ''),
+        ...(cleanInvNum ? { passengerInvoiceNumber: cleanInvNum } : {}),
+      };
+    });
     return jsonSuccess(normalized);
   } catch (error: any) {
     return jsonError(error.message, 500);
@@ -139,7 +188,12 @@ export async function POST(req: NextRequest) {
       passengerInvoiceNumber: passengerInvoiceNumber || '',
       bookingReference:
         bookingReference ||
-        (invoiceId ? (await Invoice.findById(invoiceId))?.bookingReference || '' : ''),
+        ((passengerInvoiceId || invoiceId)
+          ? await Invoice.findById(passengerInvoiceId || invoiceId)
+              .select('bookingReference pnr')
+              .lean()
+              .then((inv: any) => inv?.bookingReference || inv?.pnr || '')
+          : ''),
       issueDate: issueDate || new Date().toISOString().split('T')[0],
       refundDate: String(refundDate || ''),
       currency,
