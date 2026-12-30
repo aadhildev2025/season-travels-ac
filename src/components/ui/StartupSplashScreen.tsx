@@ -136,9 +136,9 @@ export function StartupSplashScreen() {
       <div className="w-full max-w-sm px-8 flex flex-col items-center text-center space-y-6">
         <div className="p-4 rounded-2xl bg-white/5 border border-white/10 shadow-2xl">
           <img
-            src={withBasePath('/logo-dark.png')}
+            src={withBasePath('/splash-logo.png')}
             alt="Season Travels"
-            className="h-12 w-auto object-contain"
+            className="h-10 w-auto object-contain"
           />
         </div>
 
