@@ -793,10 +793,13 @@ function QuotationFormContent() {
         paymentStatus: status === 'DRAFT' ? 'DRAFT' : quotePaymentStatus,
         currency: currency || selectedCompany.defaultCurrency || 'SEK',
         exchangeRate: 1,
-        items: items.map((it) => ({
+        items: items.map((it) => {
+          const rawImg = it.imageUrl || it.logoUrl || '';
+          const safeImg = rawImg.startsWith('data:') && rawImg.length > 8192 ? '' : rawImg;
+          return {
           airlineCode: it.airlineCode,
           airlineName: it.airlineName,
-          imageUrl: it.imageUrl || it.logoUrl || '',
+          imageUrl: safeImg,
           flightNumber: it.flightNumber,
           description: it.description,
           baggage: it.baggage,
@@ -813,7 +816,8 @@ function QuotationFormContent() {
             const isValidRoute = firstLine && !firstLine.toLowerCase().includes('baggage') && !firstLine.toLowerCase().includes('online check');
             return isValidRoute ? firstLine.slice(0, 60) : (it.airlineName ? `${it.airlineName} Flight` : 'Flight Option');
           })(),
-        })),
+          };
+        }),
         subtotal,
         discountAmount: totalDiscount,
         totalAmount,
@@ -875,10 +879,13 @@ function QuotationFormContent() {
       hideTotalOnPdf,
       currency: currency || selectedCompany.defaultCurrency || 'SEK',
       exchangeRate: 1,
-      items: items.map((it) => ({
+      items: items.map((it) => {
+        const rawImg = it.imageUrl || it.logoUrl || '';
+        const safeImg = rawImg.startsWith('data:') && rawImg.length > 8192 ? '' : rawImg;
+        return {
         airlineCode: it.airlineCode,
         airlineName: it.airlineName,
-        imageUrl: it.imageUrl || it.logoUrl || '',
+        imageUrl: safeImg,
         flightNumber: it.flightNumber,
         description: it.description,
         baggage: it.baggage,
@@ -894,7 +901,8 @@ function QuotationFormContent() {
           const isValidRoute = firstLine && !firstLine.toLowerCase().includes('baggage') && !firstLine.toLowerCase().includes('online check');
           return isValidRoute ? firstLine.slice(0, 60) : (it.airlineName ? `${it.airlineName} Flight` : 'Flight Option');
         })(),
-      })),
+        };
+      }),
       subtotal,
       discountAmount: totalDiscount,
       totalAmount,

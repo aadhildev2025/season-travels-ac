@@ -220,24 +220,28 @@ export async function POST(req: NextRequest) {
 
     await connectToDatabase();
 
-    const fy = await FinancialYear.findById(financialYearId);
+    const [fy, company, existingQuotes] = await Promise.all([
+      FinancialYear.findById(financialYearId).lean(),
+      Company.findById(companyId).select('defaultCurrency prefixes startingNumbers termsAndConditions').lean(),
+      customQuotationNumber?.trim()
+        ? Promise.resolve([])
+        : Quotation.find({ companyId }, { quotationNumber: 1 }).lean(),
+    ]);
     if (!fy) return jsonError('Financial Year not found', 404);
-    if (fy.status === 'CLOSED' && !['SUPER_ADMIN', 'COMPANY_ADMIN', 'ACCOUNTANT'].includes(auth.role)) {
+    if ((fy as any).status === 'CLOSED' && !['SUPER_ADMIN', 'COMPANY_ADMIN', 'ACCOUNTANT'].includes(auth.role)) {
       return jsonError('Financial year is closed.', 403);
     }
 
-    const company = await Company.findById(companyId);
     if (!company) return jsonError('Company not found', 404);
 
     // Auto Number Generation or Custom Number
     let quotationNumber = customQuotationNumber && customQuotationNumber.trim();
     if (!quotationNumber) {
-      let prefix = company.prefixes?.quotation || 'QT';
+      let prefix = (company as any).prefixes?.quotation || 'QT';
       if (prefix.includes('-QT') || prefix.endsWith('QT')) {
         prefix = 'QT';
       }
-      const existingQuotes = await Quotation.find({ companyId }, { quotationNumber: 1 }).lean();
-      let maxNum = (company.startingNumbers?.quotation || 1000) - 1;
+      let maxNum = ((company as any).startingNumbers?.quotation || 1000) - 1;
       existingQuotes.forEach((q) => {
         if (q.quotationNumber) {
           const match = q.quotationNumber.match(/(\d+)$/);
@@ -271,8 +275,12 @@ export async function POST(req: NextRequest) {
       const itemProfit = itemTotal - itemVendorCost;
       vendorCostTotal += itemVendorCost;
       profitTotal += itemProfit;
+      const rawImg = String(item.imageUrl || item.logoUrl || '');
+      const safeImg = rawImg.startsWith('data:') && rawImg.length > 8192 ? '' : rawImg;
       return {
         ...item,
+        imageUrl: safeImg,
+        logoUrl: safeImg,
         profit: itemProfit,
       };
     });

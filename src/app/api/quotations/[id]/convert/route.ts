@@ -35,7 +35,10 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
     }
 
     const effectiveCompanyId = targetCompanyId || quotation.companyId;
-    const company = await Company.findById(effectiveCompanyId);
+    const [company, existingInvoices] = await Promise.all([
+      Company.findById(effectiveCompanyId).select('defaultCurrency code country name prefixes startingNumbers termsAndConditions').lean(),
+      rawInvoiceNumber ? Promise.resolve([]) : Invoice.find({ companyId: effectiveCompanyId }, { invoiceNumber: 1 }).lean(),
+    ]);
     if (!company) return jsonError('Company not found', 404);
 
     // Generate or format per-company Invoice Number with country prefix (SVE, DK, IT, LK)
@@ -43,8 +46,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
     let invoiceNumber = rawInvoiceNumber;
 
     if (!invoiceNumber) {
-      const existingInvoices = await Invoice.find({ companyId: effectiveCompanyId }, { invoiceNumber: 1 }).lean();
-      let maxNum = (company.startingNumbers?.invoice || 1000) - 1;
+      let maxNum = ((company as any).startingNumbers?.invoice || 1000) - 1;
       existingInvoices.forEach((inv) => {
         if (inv.invoiceNumber) {
           const match = inv.invoiceNumber.match(/(\d+)$/);
@@ -78,11 +80,14 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
     const invoiceDate = new Date().toISOString().split('T')[0];
     const dueDate = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
 
-    const invoiceItems = quotation.items.map((item) => ({
+    const invoiceItems = quotation.items.map((item) => {
+      const rawImg = String((item as any).imageUrl || (item as any).logoUrl || '');
+      const safeImg = rawImg.startsWith('data:') && rawImg.length > 8192 ? '' : rawImg;
+      return {
       airlineName: item.airlineName,
       flightNumber: item.flightNumber,
       airlineCode: item.airlineCode,
-      imageUrl: (item as any).imageUrl || (item as any).logoUrl || '',
+      imageUrl: safeImg,
       passengerName: item.passengerName || 'Passenger',
       route: item.route || item.description || 'Flight Booking',
       description: item.description,
@@ -96,7 +101,8 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
       total: item.total || 0,
       vendorCost: item.vendorCost || 0,
       profit: item.profit || 0,
-    }));
+      };
+    });
 
     const isQuotePaid = quotation.quotePaymentStatus === 'PAID';
     const invoice = await Invoice.create({

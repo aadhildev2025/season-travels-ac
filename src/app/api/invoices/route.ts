@@ -274,8 +274,12 @@ export async function POST(req: NextRequest) {
       const itemProfit = itemTotal - itemVendorCost;
       vendorCostTotal += itemVendorCost;
       profitTotal += itemProfit;
+      const rawImg = String(item.imageUrl || item.logoUrl || '');
+      const safeImg = rawImg.startsWith('data:') && rawImg.length > 8192 ? '' : rawImg;
       return {
         ...item,
+        imageUrl: safeImg,
+        logoUrl: safeImg,
         total: itemTotal,
         profit: itemProfit,
       };
