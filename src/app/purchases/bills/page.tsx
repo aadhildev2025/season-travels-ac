@@ -304,20 +304,20 @@ function BillsContent() {
     if (!hasCachedApiData(billsUrl)) {
       setLoading(true);
     }
-    const [billsRes, vendorsRes, invRes, payRes] = await Promise.all([
-      fetchApi<IBill[]>(billsUrl),
+
+    const billsPromise = fetchApi<IBill[]>(billsUrl).then((billsRes) => {
+      if (billsRes.success && Array.isArray(billsRes.data)) {
+        setBills(billsRes.data);
+      }
+      setLoading(false);
+      return billsRes;
+    });
+
+    const [billsRes, vendorsRes, payRes] = await Promise.all([
+      billsPromise,
       fetchApi<{ vendors: IVendor[] } | IVendor[]>(`/api/vendors?companyId=${compId}`),
-      fetchApi<any[]>(`/api/invoices?companyId=${compId}`),
       fetchApi<any[]>(`/api/payments?companyId=${compId}`),
     ]);
-
-    const invList = invRes.success && Array.isArray(invRes.data) ? invRes.data : [];
-    const invById = new Map<string, any>();
-    const invByNum = new Map<string, any>();
-    invList.forEach((inv: any) => {
-      if (inv._id) invById.set(String(inv._id), inv);
-      if (inv.invoiceNumber) invByNum.set(String(inv.invoiceNumber).toUpperCase(), inv);
-    });
 
     const payList = payRes.success && Array.isArray(payRes.data) ? payRes.data : [];
     const payByBillId = new Map<string, any[]>();
@@ -330,19 +330,15 @@ function BillsContent() {
       }
     });
 
-    if (billsRes.success && Array.isArray(billsRes.data)) {
-      const enrichedBills = billsRes.data.map((b: any) => {
-        const matchedPays = payByBillId.get(String(b._id));
-        const withPays = matchedPays && matchedPays.length > 0 && !(Array.isArray(b.payments) && b.payments.length > 0)
-          ? { ...b, payments: matchedPays }
-          : b;
-        if (withPays.bookingReference) return withPays;
-        const linked =
-          (withPays.invoiceId && invById.get(String(withPays.invoiceId))) ||
-          (withPays.orderNumber && invByNum.get(String(withPays.orderNumber).toUpperCase()));
-        return linked?.bookingReference ? { ...withPays, bookingReference: linked.bookingReference } : withPays;
-      });
-      setBills(enrichedBills);
+    if (billsRes.success && Array.isArray(billsRes.data) && payByBillId.size > 0) {
+      setBills(
+        billsRes.data.map((b: any) => {
+          const matchedPays = payByBillId.get(String(b._id));
+          return matchedPays && matchedPays.length > 0 && !(Array.isArray(b.payments) && b.payments.length > 0)
+            ? { ...b, payments: matchedPays }
+            : b;
+        })
+      );
     }
     if (vendorsRes.success) {
       let vData = Array.isArray(vendorsRes.data) ? vendorsRes.data : (vendorsRes.data as any)?.vendors || [];

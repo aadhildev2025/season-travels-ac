@@ -120,9 +120,16 @@ export default function InvoicesPage() {
 
   useEffect(() => {
     if (!selectedCompany?._id) return;
+    try {
+      const raw = localStorage.getItem(`st_item_logos_${selectedCompany._id}`);
+      if (raw) setItemLogosMap(JSON.parse(raw));
+    } catch {}
     fetchApi(`/api/items?action=logos&companyId=${selectedCompany._id}`).then((res) => {
       if (res.success && res.data && typeof res.data === 'object') {
         setItemLogosMap(res.data);
+        try {
+          localStorage.setItem(`st_item_logos_${selectedCompany._id}`, JSON.stringify(res.data));
+        } catch {}
       }
     });
   }, [selectedCompany?._id]);
@@ -2065,7 +2072,7 @@ export default function InvoicesPage() {
                                 if (direct) return direct;
                                 const nameKey = String(it.airlineName || it.itemName || '').trim().toUpperCase();
                                 const codeKey = String(it.airlineCode || (it.flightNumber ? it.flightNumber.slice(0, 2) : '') || (nameKey.split(/\s+/)[0] || '')).trim().toUpperCase();
-                                return itemLogosMap[nameKey] || itemLogosMap[codeKey] || '';
+                                return itemLogosMap[nameKey] || itemLogosMap[codeKey] || (/^[A-Z0-9]{2}$/.test(codeKey) ? getAirlineLogoUrl(codeKey) : '');
                               };
                               const anyHasLogo = items.some((x: any) => Boolean(getItemLogo(x)));
                               return items.map((it: any, i: number) => {

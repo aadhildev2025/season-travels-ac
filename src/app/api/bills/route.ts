@@ -80,7 +80,7 @@ export async function GET(req: NextRequest) {
 
     if (orderNumsToFetch.length > 0) {
       const linkedInvoices = await Invoice.find({ invoiceNumber: { $in: orderNumsToFetch } })
-        .select('invoiceNumber bookingReference items vendorCostItems customerName invoiceDate')
+        .select('invoiceNumber bookingReference vendorCostItems customerName invoiceDate items.airlineName items.itemName items.airlineCode items.flightNumber items.description items.quantity items.vendorCost')
         .lean();
 
       const neededNames = new Set<string>();
