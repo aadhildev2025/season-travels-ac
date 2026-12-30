@@ -659,16 +659,31 @@ export default function InvoicesPage() {
 
     if (res.success) {
       setPaymentModalOpen(false);
-      if (viewInvoice && viewInvoice._id === selectedInvoice._id && res.data?.invoice) {
-        setViewInvoice(res.data.invoice);
+      if (res.data?.invoice) {
+        const updatedInv = res.data.invoice;
+        setInvoices((prev) =>
+          prev.map((inv) => (inv._id === updatedInv._id ? { ...inv, ...updatedInv } : inv))
+        );
+        if (viewInvoice && viewInvoice._id === updatedInv._id) {
+          setViewInvoice((prev: any) => ({ ...prev, ...updatedInv }));
+        }
       }
-      loadInvoices();
+      if (res.data?.payment) {
+        setPayments((prev) => [...prev, res.data.payment]);
+      }
+      setRecording(false);
       setNotification('✓ Payment recorded successfully!');
       setTimeout(() => setNotification(''), 3500);
+      const countryParam = countryFilter && countryFilter !== 'ALL' ? `&country=${countryFilter}` : '';
+      fetchApi(`/api/invoices?companyId=ALL${countryParam}`).then((invRes) => {
+        if (invRes.success && Array.isArray(invRes.data)) {
+          setInvoices(invRes.data);
+        }
+      });
     } else {
       setError(res.error || 'Failed to record payment');
+      setRecording(false);
     }
-    setRecording(false);
   };
 
   const [emailMode, setEmailMode] = useState(false);

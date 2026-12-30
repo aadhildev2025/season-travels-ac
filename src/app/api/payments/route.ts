@@ -72,17 +72,25 @@ export async function POST(req: NextRequest) {
 
     await connectToDatabase();
 
-    const fy = await FinancialYear.findById(financialYearId);
+    const [fy, company, existingPayments, invoiceDoc]: [any, any, any[], any] = await Promise.all([
+      FinancialYear.findById(financialYearId).select('status').lean(),
+      Company.findById(companyId).select('defaultCurrency prefixes startingNumbers bankDetails').lean(),
+      Payment.find({ companyId }, { paymentNumber: 1 }).lean(),
+      invoiceId
+        ? Invoice.findById(invoiceId)
+            .select('companyId totalAmount paidAmount outstandingAmount currency paymentStatus quotePaymentStatus')
+            .lean()
+        : Promise.resolve(null),
+    ]);
+
     if (!fy) return jsonError('Financial Year not found', 404);
     if (fy.status === 'CLOSED' && !['SUPER_ADMIN', 'COMPANY_ADMIN', 'ACCOUNTANT'].includes(auth.role)) {
       return jsonError('Financial year is closed.', 403);
     }
 
-    const company = await Company.findById(companyId);
     if (!company) return jsonError('Company not found', 404);
 
     const prefix = company.prefixes?.payment || 'PAY';
-    const existingPayments = await Payment.find({ companyId }, { paymentNumber: 1 }).lean();
     let maxNum = (company.startingNumbers?.payment || 1000) - 1;
     existingPayments.forEach((p) => {
       if (p.paymentNumber) {
@@ -107,62 +115,65 @@ export async function POST(req: NextRequest) {
     const targetCurr = targetBaseCurrency || company.defaultCurrency || 'SEK';
     const baseEquivalent = Math.round(numAmount * numRate * 100) / 100;
 
-    let invoice = null;
-    if (invoiceId) {
-      invoice = await Invoice.findById(invoiceId);
-      if (invoice) {
-        if (numAmount > invoice.outstandingAmount + 0.01) {
-          return jsonError(`Payment amount (${numAmount}) cannot exceed outstanding invoice balance (${invoice.outstandingAmount})`, 400);
-        }
-
-        // Preserve original invoice currency while recording SEK equivalent & rate
-        invoice.paidAmount = Math.round((invoice.paidAmount + numAmount) * 100) / 100;
-        invoice.outstandingAmount = Math.max(0, Math.round((invoice.totalAmount - invoice.paidAmount) * 100) / 100);
-        invoice.exchangeRate = numRate;
-
-        invoice.baseTotalAmount = Math.round(invoice.totalAmount * numRate * 100) / 100;
-        invoice.basePaidAmount = Math.round(invoice.paidAmount * numRate * 100) / 100;
-        invoice.baseOutstandingAmount = Math.round(invoice.outstandingAmount * numRate * 100) / 100;
-
-        if (invoice.outstandingAmount === 0) {
-          invoice.paymentStatus = 'PAID';
-          invoice.quotePaymentStatus = 'PAID';
-        } else if (invoice.paidAmount > 0) {
-          invoice.paymentStatus = 'PARTIALLY_PAID';
-        }
-
-        await invoice.save();
+    let invoiceUpdateFields: Record<string, any> | null = null;
+    if (invoiceDoc) {
+      if (numAmount > (Number(invoiceDoc.outstandingAmount) || 0) + 0.01) {
+        return jsonError(`Payment amount (${numAmount}) cannot exceed outstanding invoice balance (${invoiceDoc.outstandingAmount})`, 400);
       }
+
+      const nextPaid = Math.round(((Number(invoiceDoc.paidAmount) || 0) + numAmount) * 100) / 100;
+      const nextOut = Math.max(0, Math.round(((Number(invoiceDoc.totalAmount) || 0) - nextPaid) * 100) / 100);
+      invoiceUpdateFields = {
+        paidAmount: nextPaid,
+        outstandingAmount: nextOut,
+        exchangeRate: numRate,
+        baseTotalAmount: Math.round((Number(invoiceDoc.totalAmount) || 0) * numRate * 100) / 100,
+        basePaidAmount: Math.round(nextPaid * numRate * 100) / 100,
+        baseOutstandingAmount: Math.round(nextOut * numRate * 100) / 100,
+        ...(nextOut === 0
+          ? { paymentStatus: 'PAID', quotePaymentStatus: 'PAID' }
+          : nextPaid > 0
+          ? { paymentStatus: 'PARTIALLY_PAID' }
+          : {}),
+      };
     }
 
-    const payment = await Payment.create({
-      paymentNumber,
-      companyId,
-      financialYearId,
-      entityType,
-      entityId,
-      invoiceId,
-      paymentDate: paymentDate || new Date().toISOString().split('T')[0],
-      amount: numAmount,
-      currency: invoice?.currency || currency,
-      exchangeRate: numRate,
-      baseCurrency: targetCurr,
-      baseAmount: baseEquivalent,
-      paymentMethod,
-      bankAccount: bankAccount || company.bankDetails?.bankName || 'Main Bank Account',
-      referenceNumber,
-      notes,
-      createdBy: auth.userId,
-    });
+    const effectivePayDate = paymentDate || new Date().toISOString().split('T')[0];
 
-    // Accounting Entry
-    await AccountingTransaction.create({
+    const [updatedInvoice, payment] = await Promise.all([
+      invoiceId && invoiceUpdateFields
+        ? Invoice.findByIdAndUpdate(invoiceId, { $set: invoiceUpdateFields }, { new: true })
+            .select('-attachments.dataUrl -items.imageUrl -items.logoUrl')
+            .lean()
+        : Promise.resolve(null),
+      Payment.create({
+        paymentNumber,
+        companyId,
+        financialYearId,
+        entityType,
+        entityId,
+        invoiceId,
+        paymentDate: effectivePayDate,
+        amount: numAmount,
+        currency: invoiceDoc?.currency || currency,
+        exchangeRate: numRate,
+        baseCurrency: targetCurr,
+        baseAmount: baseEquivalent,
+        paymentMethod,
+        bankAccount: bankAccount || company.bankDetails?.bankName || 'Main Bank Account',
+        referenceNumber,
+        notes,
+        createdBy: auth.userId,
+      }),
+    ]);
+
+    void AccountingTransaction.create({
       transactionNumber: `TX-${Date.now()}`,
       companyId,
       financialYearId,
-      transactionDate: payment.paymentDate,
+      transactionDate: effectivePayDate,
       sourceModule: 'PAYMENT',
-      sourceId: payment._id.toString(),
+      sourceId: (payment as any)._id.toString(),
       description: `Payment ${paymentNumber} received (${paymentMethod})`,
       accountDebit: paymentMethod === 'CASH' ? 'Cash in Hand' : 'Bank Account',
       accountCredit: entityType === 'CUSTOMER' ? 'Accounts Receivable' : 'Accounts Payable',
@@ -172,7 +183,7 @@ export async function POST(req: NextRequest) {
       baseCurrency: company.defaultCurrency,
       baseAmount: numAmount * numRate,
       createdBy: auth.userId,
-    });
+    }).catch(() => {});
 
     void recordAuditLog({
       userId: auth.userId,
@@ -180,11 +191,11 @@ export async function POST(req: NextRequest) {
       companyId,
       action: 'RECORD_PAYMENT',
       module: 'PAYMENTS',
-      recordId: payment._id.toString(),
-      newValues: { paymentNumber, amount: numAmount, invoiceStatus: invoice?.paymentStatus },
+      recordId: (payment as any)._id.toString(),
+      newValues: { paymentNumber, amount: numAmount, invoiceStatus: (updatedInvoice as any)?.paymentStatus },
     });
 
-    return jsonSuccess({ payment, invoice }, 201);
+    return jsonSuccess({ payment, invoice: updatedInvoice }, 201);
   } catch (error: any) {
     return jsonError(error.message, 500);
   }

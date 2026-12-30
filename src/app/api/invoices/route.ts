@@ -375,10 +375,10 @@ export async function DELETE(req: NextRequest) {
 
     let existing: any = null;
     if (mongoose.Types.ObjectId.isValid(id)) {
-      existing = await Invoice.findById(id);
+      existing = await Invoice.findById(id).select('_id companyId invoiceNumber quotationId').lean();
     }
     if (!existing) {
-      existing = await Invoice.findOne({ invoiceNumber: id });
+      existing = await Invoice.findOne({ invoiceNumber: id }).select('_id companyId invoiceNumber quotationId').lean();
     }
     if (!existing) return jsonError('Invoice not found', 404);
 
