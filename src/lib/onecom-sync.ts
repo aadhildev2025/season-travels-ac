@@ -40,6 +40,11 @@ export async function loadSnapshotFromOneCom(companyId: string): Promise<boolean
     for (const [url, payload] of Object.entries(endpoints)) {
       if (payload && typeof payload === 'object') {
         seedApiCache(url, payload);
+        if (url.includes('/api/items?action=logos') && (payload as any).data) {
+          try {
+            localStorage.setItem(`st_item_logos_${companyId}`, JSON.stringify((payload as any).data));
+          } catch {}
+        }
         count++;
       }
     }

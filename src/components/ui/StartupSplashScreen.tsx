@@ -74,7 +74,14 @@ export function StartupSplashScreen() {
       Promise.allSettled(
         endpoints.map((url) =>
           fetchApi(url).then((res) => {
-            if (res && res.success) freshMap[url] = res;
+            if (res && res.success) {
+              freshMap[url] = res;
+              if (url.includes('/api/items?action=logos') && res.data) {
+                try {
+                  localStorage.setItem(`st_item_logos_${cid}`, JSON.stringify(res.data));
+                } catch {}
+              }
+            }
           })
         )
       ).then(() => {

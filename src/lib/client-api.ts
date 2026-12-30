@@ -35,7 +35,7 @@ function setStorageCache(key: string, entry: CacheEntry) {
   try {
     // Keep payload reasonable
     const serialized = JSON.stringify(entry);
-    if (serialized.length < 500000) {
+    if (serialized.length < 2500000) {
       sessionStorage.setItem(STORAGE_PREFIX + key, serialized);
     }
   } catch {
