@@ -109,6 +109,13 @@ export function hasCachedApiData(url: string): boolean {
   return !!(result && result.success);
 }
 
+export function seedApiCache(url: string, data: any) {
+  if (typeof window === 'undefined' || !url || !data) return;
+  const entry: CacheEntry = { data, timestamp: Date.now() };
+  apiCache.set(url, entry);
+  setStorageCache(url, entry);
+}
+
 export function prefetchApi(url: string) {
   if (typeof window === 'undefined') return;
   const cached = apiCache.get(url);

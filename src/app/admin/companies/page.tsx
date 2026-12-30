@@ -5,8 +5,9 @@ import { useApp } from '@/context/AppContext';
 import { Header } from '@/components/layout/Header';
 import { Sidebar } from '@/components/layout/Sidebar';
 import { CountryFlag } from '@/components/ui/CountryFlag';
-import { fetchApi, clearApiCache } from '@/lib/client-api';
+import { fetchApi, clearApiCache, withBasePath } from '@/lib/client-api';
 import { deleteAttachmentFiles } from '@/lib/file-upload';
+import { syncBranchToOneCom } from '@/lib/onecom-sync';
 import {
   Building2,
   Save,
@@ -68,6 +69,8 @@ export default function CompaniesPage() {
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [clearingTestData, setClearingTestData] = useState(false);
+  const [syncingOneCom, setSyncingOneCom] = useState(false);
+  const [oneComSyncMsg, setOneComSyncMsg] = useState<string | null>(null);
   const [clearTestMsg, setClearTestMsg] = useState<string | null>(null);
   const [attachmentCleanupYear, setAttachmentCleanupYear] = useState<string>(() =>
     String(new Date().getFullYear())
@@ -1660,6 +1663,55 @@ export default function CompaniesPage() {
                 {clearAttMsg && (
                   <div className="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
                     {clearAttMsg}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {['SUPER_ADMIN', 'COMPANY_ADMIN'].includes(user?.role || '') && selectedCompany?._id && (
+              <div className="glass-card p-6 rounded-2xl border border-sky-200 dark:border-sky-900/60 bg-sky-50/40 dark:bg-sky-950/20 space-y-3">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div>
+                    <h2 className="text-sm font-bold text-sky-700 dark:text-sky-400 flex items-center space-x-2">
+                      <Globe className="w-4 h-4" />
+                      <span>One.com PHP Data Storage &amp; Backup</span>
+                    </h2>
+                    <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">
+                      Save a fast JSON snapshot of {selectedCompany.name} data directly on One.com using PHP for instant startup loading and one-click backup download.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      disabled={syncingOneCom}
+                      onClick={async () => {
+                        setSyncingOneCom(true);
+                        setOneComSyncMsg(null);
+                        const res = await syncBranchToOneCom(selectedCompany._id || '');
+                        setSyncingOneCom(false);
+                        if (res.success) {
+                          setOneComSyncMsg(`✓ Synced ${res.count} data collections to One.com PHP storage.`);
+                        } else {
+                          setOneComSyncMsg(`⚠ ${res.error || 'Sync failed'}`);
+                        }
+                      }}
+                      className="px-4 py-2.5 bg-sky-600 hover:bg-sky-700 disabled:opacity-50 text-white text-xs font-bold rounded-xl flex items-center space-x-2 shadow-sm transition cursor-pointer shrink-0"
+                    >
+                      <Save className="w-3.5 h-3.5" />
+                      <span>{syncingOneCom ? 'Syncing...' : 'Sync Data to One.com'}</span>
+                    </button>
+                    <a
+                      href={withBasePath(`/data-sync.php?action=download&companyId=${encodeURIComponent(selectedCompany._id || '')}`)}
+                      download
+                      className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl flex items-center space-x-2 shadow-sm transition cursor-pointer shrink-0"
+                    >
+                      <span>Download Backup (.json)</span>
+                    </a>
+                  </div>
+                </div>
+                {oneComSyncMsg && (
+                  <div className="p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-300">
+                    {oneComSyncMsg}
                   </div>
                 )}
               </div>

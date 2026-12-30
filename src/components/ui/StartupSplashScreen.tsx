@@ -4,6 +4,11 @@ import React, { useEffect, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { useApp } from '@/context/AppContext';
 import { fetchApi, withBasePath } from '@/lib/client-api';
+import {
+  getBranchSnapshotEndpoints,
+  loadSnapshotFromOneCom,
+  saveSnapshotToOneCom,
+} from '@/lib/onecom-sync';
 
 const SPLASH_KEY = 'st_splash_done';
 
@@ -51,45 +56,73 @@ export function StartupSplashScreen() {
     startedRef.current = true;
 
     const cid = selectedCompany._id;
-    const fyQuery = selectedFY?._id ? `&financialYearId=${selectedFY._id}` : '';
+    const fyId = selectedFY?._id;
+    const endpoints = getBranchSnapshotEndpoints(cid, fyId);
 
-    const endpoints = [
-      `/api/reports?companyId=${cid}&type=dashboard${fyQuery}`,
-      `/api/invoices?companyId=${cid}`,
-      `/api/quotations?companyId=${cid}`,
-      `/api/bills?companyId=${cid}`,
-      `/api/customers?companyId=${cid}`,
-      `/api/vendors?companyId=${cid}`,
-      `/api/items?companyId=${cid}`,
-      `/api/items?action=logos&companyId=${cid}`,
-    ];
-
-    setStatusText(`Loading ${selectedCompany.name || 'branch'} data...`);
-    setProgress(25);
-
-    let completed = 0;
-    const total = endpoints.length;
-
-    Promise.allSettled(
-      endpoints.map((url) =>
-        fetchApi(url).finally(() => {
-          completed += 1;
-          const pct = Math.min(95, 25 + Math.round((completed / total) * 70));
-          setProgress(pct);
-          if (completed === Math.ceil(total / 2)) {
-            setStatusText('Syncing invoices, quotes & items...');
-          }
-        })
-      )
-    ).then(() => {
+    const finishSplash = () => {
       sessionStorage.setItem(SPLASH_KEY, '1');
       setProgress(100);
       setStatusText('Ready!');
       setTimeout(() => {
         setFading(true);
-        setTimeout(() => setVisible(false), 300);
-      }, 150);
-    });
+        setTimeout(() => setVisible(false), 250);
+      }, 120);
+    };
+
+    const syncLiveInBackground = () => {
+      const freshMap: Record<string, any> = {};
+      Promise.allSettled(
+        endpoints.map((url) =>
+          fetchApi(url).then((res) => {
+            if (res && res.success) freshMap[url] = res;
+          })
+        )
+      ).then(() => {
+        if (Object.keys(freshMap).length > 0) {
+          saveSnapshotToOneCom(cid, freshMap);
+        }
+      });
+    };
+
+    (async () => {
+      setStatusText(`Loading ${selectedCompany.name || 'branch'} from One.com...`);
+      setProgress(35);
+
+      const loadedFromOneCom = await loadSnapshotFromOneCom(cid);
+      if (loadedFromOneCom) {
+        // Instant startup from One.com PHP snapshot; refresh live DB & re-sync in background
+        syncLiveInBackground();
+        finishSplash();
+        return;
+      }
+
+      setStatusText(`Loading ${selectedCompany.name || 'branch'} data...`);
+      let completed = 0;
+      const total = endpoints.length;
+      const freshMap: Record<string, any> = {};
+
+      await Promise.allSettled(
+        endpoints.map((url) =>
+          fetchApi(url)
+            .then((res) => {
+              if (res && res.success) freshMap[url] = res;
+            })
+            .finally(() => {
+              completed += 1;
+              const pct = Math.min(95, 35 + Math.round((completed / total) * 60));
+              setProgress(pct);
+              if (completed === Math.ceil(total / 2)) {
+                setStatusText('Syncing invoices, quotes & items...');
+              }
+            })
+        )
+      );
+
+      if (Object.keys(freshMap).length > 0) {
+        saveSnapshotToOneCom(cid, freshMap);
+      }
+      finishSplash();
+    })();
   }, [visible, isLoginPage, isLoading, user, selectedCompany?._id, selectedFY?._id]);
 
   if (!visible || isLoginPage) return null;
