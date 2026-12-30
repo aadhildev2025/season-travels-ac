@@ -76,7 +76,17 @@ export default function DashboardPage() {
   const [ieBasis, setIeBasis] = useState<'ACCRUAL' | 'CASH'>('ACCRUAL');
   const [expPeriod, setExpPeriod] = useState<'THIS_FY' | 'THIS_Q' | 'THIS_M' | 'PREV_FY' | 'PREV_Q' | 'PREV_M' | 'LAST_6' | 'LAST_12'>('THIS_FY');
   const [companyBills, setCompanyBills] = useState<any[]>([]);
-  const [itemLogosMap, setItemLogosMap] = useState<Record<string, string>>({});
+  const [itemLogosMap, setItemLogosMap] = useState<Record<string, string>>(() => {
+    if (typeof window !== 'undefined' && selectedCompany?._id) {
+      const cached = getCachedData<Record<string, string>>(`/api/items?action=logos&companyId=${selectedCompany._id}`);
+      if (cached && typeof cached === 'object') return cached;
+      try {
+        const raw = localStorage.getItem(`st_item_logos_${selectedCompany._id}`);
+        if (raw) return JSON.parse(raw);
+      } catch {}
+    }
+    return {};
+  });
   const [selectedExpenseVendor, setSelectedExpenseVendor] = useState<string | null>(null);
 
   useEffect(() => {
@@ -254,10 +264,20 @@ export default function DashboardPage() {
 
     const logosUrl = `/api/items?action=logos&companyId=${selectedCompany._id}`;
     const cachedLogos = getCachedData<Record<string, string>>(logosUrl);
-    if (cachedLogos && typeof cachedLogos === 'object') setItemLogosMap(cachedLogos);
+    if (cachedLogos && typeof cachedLogos === 'object') {
+      setItemLogosMap(cachedLogos);
+    } else {
+      try {
+        const raw = localStorage.getItem(`st_item_logos_${selectedCompany._id}`);
+        if (raw) setItemLogosMap(JSON.parse(raw));
+      } catch {}
+    }
     fetchApi(logosUrl).then((lRes) => {
       if (lRes.success && lRes.data && typeof lRes.data === 'object') {
         setItemLogosMap(lRes.data);
+        try {
+          localStorage.setItem(`st_item_logos_${selectedCompany._id}`, JSON.stringify(lRes.data));
+        } catch {}
       }
     });
 

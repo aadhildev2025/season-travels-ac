@@ -181,6 +181,44 @@ function ItemsContent() {
     } else if (!liteRes.success) {
       setItems([]);
       setLoading(false);
+    } else if (liteRes.success && Array.isArray(liteRes.data)) {
+      // Full list timed out due to oversized base64 logos; migrate items 1-by-1 via ?id= on One.com
+      const isLocalhost =
+        typeof window !== 'undefined' &&
+        (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+      if (!isLocalhost) {
+        (async () => {
+          let migratedAny = false;
+          for (const it of liteRes.data as any[]) {
+            if (!it._id) continue;
+            try {
+              const singleRes = await fetchApi<any>(`/api/items?id=${it._id}`);
+              const img = singleRes?.data?.imageUrl;
+              if (typeof img === 'string' && img.startsWith('data:image')) {
+                const resp = await fetch(img);
+                const blob = await resp.blob();
+                const ext = blob.type.includes('jpeg') || blob.type.includes('jpg') ? 'jpg' : 'png';
+                const safeName = String(it.name || 'logo').replace(/[^a-zA-Z0-9_-]/g, '_');
+                const file = new File([blob], `${safeName}.${ext}`, { type: blob.type || 'image/png' });
+                const uploaded = await uploadAttachmentFile(file, 'logos');
+                if (uploaded?.url && !uploaded.url.startsWith('data:')) {
+                  await fetchApi('/api/items', {
+                    method: 'PUT',
+                    body: JSON.stringify({ _id: it._id, imageUrl: uploaded.url }),
+                  });
+                  migratedAny = true;
+                  setItems((prev) =>
+                    prev.map((p) => (p._id === it._id ? { ...p, imageUrl: uploaded.url } : p))
+                  );
+                }
+              } else if (typeof img === 'string' && img) {
+                setItems((prev) => prev.map((p) => (p._id === it._id ? { ...p, imageUrl: img } : p)));
+              }
+            } catch {}
+          }
+          if (migratedAny) clearApiCache();
+        })();
+      }
     }
   };
 
