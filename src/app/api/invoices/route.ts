@@ -441,7 +441,9 @@ export async function PUT(req: NextRequest) {
 
     if (!id) return jsonError('Invoice id is required', 400);
 
-    const invoice = await Invoice.findById(id);
+    const invoice: any = await Invoice.findById(id)
+      .select('-attachments.dataUrl -items.imageUrl -items.logoUrl')
+      .lean();
     if (!invoice) return jsonError('Invoice not found', 404);
 
     if (!hasCompanyAccess(auth, invoice.companyId)) {

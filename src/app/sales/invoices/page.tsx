@@ -448,20 +448,29 @@ export default function InvoicesPage() {
       setVendorSearchQuery('');
       const updatedInv = res.data?.invoice;
       if (updatedInv) {
-        setViewInvoice(updatedInv);
+        setViewInvoice((prev: any) => (prev?._id === updatedInv._id ? { ...prev, ...updatedInv } : updatedInv));
+        setInvoices((prev) =>
+          prev.map((inv) => (inv._id === updatedInv._id ? { ...inv, ...updatedInv } : inv))
+        );
         const alreadyPaid = new Set((updatedInv.vendorCostItems || []).map((x: any) => x.itemIndex));
         const remaining = (updatedInv.items || [])
           .map((_: any, i: number) => i)
           .filter((i: number) => !alreadyPaid.has(i));
         setSelectedVendorItemIndices(remaining);
       }
+      setSavingVendorCost(false);
       setNotification('✓ Vendor payment recorded & added to Bills!');
       setTimeout(() => setNotification(''), 3500);
-      loadInvoices();
+      const countryParam = countryFilter && countryFilter !== 'ALL' ? `&country=${countryFilter}` : '';
+      fetchApi(`/api/invoices?companyId=ALL${countryParam}`).then((invRes) => {
+        if (invRes.success && Array.isArray(invRes.data)) {
+          setInvoices(invRes.data);
+        }
+      });
     } else {
       alert(res.error || 'Failed to save vendor cost');
+      setSavingVendorCost(false);
     }
-    setSavingVendorCost(false);
   };
 
   const loadInvoices = async (targetCountry = countryFilter) => {
