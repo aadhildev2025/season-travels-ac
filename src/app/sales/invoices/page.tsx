@@ -62,19 +62,8 @@ export default function InvoicesPage() {
     setEmailMode(false);
     setCustomerViewMode(false);
   }, [selectedCompany?._id, selectedCompany?.country]);
-  const [invoices, setInvoices] = useState<any[]>(() => {
-    if (typeof window !== 'undefined') {
-      const cached = getCachedData<any[]>('/api/invoices?companyId=ALL');
-      if (Array.isArray(cached)) return cached;
-    }
-    return [];
-  });
-  const [loading, setLoading] = useState<boolean>(() => {
-    if (typeof window !== 'undefined') {
-      return !hasCachedApiData('/api/invoices?companyId=ALL');
-    }
-    return true;
-  });
+  const [invoices, setInvoices] = useState<any[]>([]);
+  const [loading, setLoading] = useState<boolean>(true);
   const [pendingInvoiceParam, setPendingInvoiceParam] = useState<string | null>(() => {
     if (typeof window !== 'undefined') {
       return (
@@ -529,6 +518,13 @@ export default function InvoicesPage() {
 
   useEffect(() => {
     setIsMounted(true);
+    const countryParam = countryFilter && countryFilter !== 'ALL' ? `&country=${countryFilter}` : '';
+    const invUrl = `/api/invoices?companyId=ALL${countryParam}`;
+    const cached = getCachedData<any[]>(invUrl) || getCachedData<any[]>('/api/invoices?companyId=ALL');
+    if (Array.isArray(cached) && cached.length > 0) {
+      setInvoices(cached);
+      setLoading(false);
+    }
     loadInvoices(countryFilter);
   }, [countryFilter, selectedCompany]);
 
