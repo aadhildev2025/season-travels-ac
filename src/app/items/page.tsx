@@ -124,14 +124,25 @@ function ItemsContent() {
   };
 
   const loadItems = async () => {
-    const url = getItemsUrl();
-    if (!hasCachedApiData(url)) {
+    const baseUrl = getItemsUrl();
+    const liteUrl = `${baseUrl}${baseUrl.includes('?') ? '&' : '?'}excludeImages=1`;
+    if (!hasCachedApiData(baseUrl) && !hasCachedApiData(liteUrl)) {
       setLoading(true);
     }
-    const res = await fetchApi<IItem[]>(url);
+
+    // 1. Try fast metadata-only load first so the table renders immediately (<150ms)
+    const liteRes = await fetchApi<IItem[]>(liteUrl);
+    if (liteRes.success && Array.isArray(liteRes.data)) {
+      setItems(applySavedOrder(liteRes.data));
+      setLoading(false);
+    }
+
+    // 2. Load full items (with imageUrl) or hydrate logos map
+    const res = await fetchApi<IItem[]>(baseUrl);
     if (res.success && Array.isArray(res.data)) {
       const ordered = applySavedOrder(res.data);
       setItems(ordered);
+      setLoading(false);
       // Silently migrate any legacy base64 item logos to One.com storage when running on One.com
       const isLocalhost =
         typeof window !== 'undefined' &&
@@ -167,10 +178,10 @@ function ItemsContent() {
           })();
         }
       }
-    } else {
+    } else if (!liteRes.success) {
       setItems([]);
+      setLoading(false);
     }
-    setLoading(false);
   };
 
   useEffect(() => {

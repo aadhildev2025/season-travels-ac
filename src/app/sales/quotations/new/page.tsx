@@ -193,9 +193,16 @@ function QuotationFormContent() {
       return ordered;
     };
     const itemsUrl = `/api/items?companyId=${selectedCompany._id}`;
-    const cachedItems = getCachedData<any[]>(itemsUrl);
+    const itemsLiteUrl = `/api/items?companyId=${selectedCompany._id}&excludeImages=1`;
+    const cachedItems = getCachedData<any[]>(itemsUrl) || getCachedData<any[]>(itemsLiteUrl);
     if (Array.isArray(cachedItems) && cachedItems.length > 0) {
       setCatalogItems(applyCatalogOrder(cachedItems));
+    } else {
+      fetchApi(itemsLiteUrl).then((liteRes) => {
+        if (liteRes.success && Array.isArray(liteRes.data)) {
+          setCatalogItems((prev) => (prev.length > 0 ? prev : applyCatalogOrder(liteRes.data)));
+        }
+      });
     }
     fetchApi(itemsUrl).then((res) => {
       if (res.success && Array.isArray(res.data)) {

@@ -15,8 +15,16 @@ export async function GET(req: NextRequest) {
     const companyId = searchParams.get('companyId');
     const search = searchParams.get('search') || '';
     const action = searchParams.get('action') || '';
+    const idParam = searchParams.get('id') || searchParams.get('_id');
+    const excludeImages = searchParams.get('excludeImages') === '1' || searchParams.get('lite') === '1';
 
     await connectToDatabase();
+
+    if (idParam) {
+      const single = await Item.findById(idParam).lean();
+      if (!single) return jsonError('Item not found', 404);
+      return jsonSuccess(single);
+    }
 
     if (action === 'logos' && companyId && companyId !== 'ALL') {
       const logoDocs = await Item.find({
@@ -47,7 +55,11 @@ export async function GET(req: NextRequest) {
       query.name = { $regex: search, $options: 'i' };
     }
 
-    let items = await Item.find(query).sort({ createdAt: -1 }).lean();
+    let itemsQuery = Item.find(query).sort({ createdAt: -1 });
+    if (excludeImages) {
+      itemsQuery = itemsQuery.select('-imageUrl');
+    }
+    let items = await itemsQuery.lean();
 
     // Auto-seed CHILD and INFANT standard presets if not yet created for this company
     if (companyId && !search) {

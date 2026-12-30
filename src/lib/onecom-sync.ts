@@ -9,12 +9,15 @@ export function getBranchSnapshotEndpoints(companyId: string, financialYearId?: 
   const fyQuery = financialYearId ? `&financialYearId=${financialYearId}` : '';
   return [
     `/api/reports?companyId=${companyId}&type=dashboard${fyQuery}`,
+    `/api/invoices?companyId=ALL`,
     `/api/invoices?companyId=${companyId}`,
-    `/api/quotations?companyId=${companyId}`,
+    `/api/quotations?companyId=${companyId}${fyQuery}`,
     `/api/bills?companyId=${companyId}`,
-    `/api/customers?companyId=${companyId}`,
+    `/api/customers?companyId=${companyId}&search=`,
+    `/api/customers?companyId=${companyId}&limit=200`,
+    `/api/vendors?companyId=${companyId}&search=`,
     `/api/vendors?companyId=${companyId}`,
-    `/api/items?companyId=${companyId}`,
+    `/api/items?companyId=${companyId}&excludeImages=1`,
     `/api/items?action=logos&companyId=${companyId}`,
     `/api/payments?companyId=${companyId}${fyQuery}`,
     `/api/credit-notes?companyId=${companyId}${fyQuery}`,
