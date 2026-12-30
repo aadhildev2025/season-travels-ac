@@ -593,9 +593,22 @@ export async function PUT(req: NextRequest) {
     }
 
     const effectiveDate = vendorCostDate || new Date().toISOString().split('T')[0];
-    const [vendorDoc, invCompany] = await Promise.all([
-      vendorCostVendorId ? Vendor.findById(vendorCostVendorId).lean() : null,
-      Company.findById(invoice.companyId).lean(),
+    const cleanInvNum = String(invoice.invoiceNumber || '').replace(/-\d+$/, '').trim();
+    const shouldSyncBills =
+      (vendorCostVendorId !== undefined || invoice.vendorCostVendorId || incomingItems.some((x: any) => x.vendorId)) &&
+      (Number(vendorCostAmount) || 0) >= 0 &&
+      (incomingItems.length > 0 || vendorCostAmount !== undefined);
+
+    const [vendorDoc, invCompany, catalogDocs, existingBillsCount] = await Promise.all([
+      vendorCostVendorId ? Vendor.findById(vendorCostVendorId).select('vendorName displayName').lean() : null,
+      !body.vendorCostCurrency ? Company.findById(invoice.companyId).select('defaultCurrency').lean() : null,
+      shouldSyncBills ? Item.find({ companyId: invoice.companyId }).select('name airlineCode').lean() : Promise.resolve([]),
+      shouldSyncBills
+        ? Bill.countDocuments({
+            companyId: invoice.companyId,
+            orderNumber: { $regex: `^${cleanInvNum}(-\\d+)?$` },
+          })
+        : Promise.resolve(0),
     ]);
     const vendorBillCurrency = body.vendorCostCurrency || (invCompany as any)?.defaultCurrency || invoice.currency || 'SEK';
     const resolvedVendorName = (vendorDoc as any)?.vendorName || (vendorDoc as any)?.displayName || 'Vendor';
@@ -637,26 +650,24 @@ export async function PUT(req: NextRequest) {
     updateData.vendorCostPaid = allItemsPaid;
     if (vendorCostNote !== undefined) updateData.vendorCostNote = vendorCostNote;
 
-    const updated = await Invoice.findByIdAndUpdate(id, { $set: updateData }, { new: true });
+    const invoiceUpdatePromise = Invoice.findByIdAndUpdate(id, { $set: updateData }, { new: true })
+      .select('-attachments.dataUrl -items.imageUrl -items.logoUrl')
+      .lean();
 
     // When marked as PAID (or Draft) with a valid vendor and amount, sync to Purchase Bills (grouped by per-item vendor)
     const finalVendorId = vendorCostVendorId !== undefined ? vendorCostVendorId : invoice.vendorCostVendorId;
     const batchAmount = Number(vendorCostAmount) || 0;
     const finalNote = isDraftBill ? (vendorCostNote || '') : (vendorCostNote || '');
 
-    if ((finalVendorId || incomingItems.some((x: any) => x.vendorId)) && batchAmount >= 0 && (incomingItems.length > 0 || vendorCostAmount !== undefined)) {
-      const catalogDocs = await Item.find({ companyId: invoice.companyId }).select('name airlineCode').lean();
+    let billSyncPromise: Promise<any> = Promise.resolve();
+
+    if (shouldSyncBills && (finalVendorId || incomingItems.some((x: any) => x.vendorId)) && batchAmount >= 0) {
       const catalogMap = new Map<string, any>();
-      catalogDocs.forEach((ci: any) => {
+      (catalogDocs as any[]).forEach((ci: any) => {
         if (ci.name) catalogMap.set(ci.name.trim().toUpperCase(), ci);
       });
 
       const resolvedPayMethod = vendorCostPaymentMethod || 'TRUSTLY_PAYMENT';
-      const cleanInvNum = String(invoice.invoiceNumber || '').replace(/-\d+$/, '').trim();
-      const existingBillsCount = await Bill.countDocuments({
-        companyId: invoice.companyId,
-        orderNumber: { $regex: `^${cleanInvNum}(-\\d+)?$` },
-      });
 
       // Group incoming items by vendorId so different vendors create separate bills: SV1001, SV1001-1, SV1001-2...
       const groups: Array<{ vId: string; vName: string; items: any[]; amount: number }> = [];
@@ -667,15 +678,9 @@ export async function PUT(req: NextRequest) {
           if (!vId) continue;
           let g = groupMap.get(vId);
           if (!g) {
-            let vName = String(it.vendorName || '').trim();
-            if (!vName) {
-              if (vId === String(vendorCostVendorId || '')) {
-                vName = resolvedVendorName;
-              } else {
-                const vd = await Vendor.findById(vId).lean();
-                vName = (vd as any)?.vendorName || (vd as any)?.displayName || 'Vendor';
-              }
-            }
+            const vName =
+              String(it.vendorName || '').trim() ||
+              (vId === String(vendorCostVendorId || '') ? resolvedVendorName : 'Vendor');
             g = { vId, vName, items: [], amount: 0 };
             groupMap.set(vId, g);
             groups.push(g);
@@ -693,16 +698,19 @@ export async function PUT(req: NextRequest) {
         .map((s) => s.trim())
         .filter(Boolean);
 
+      const tasks: Promise<any>[] = [];
+
       if (existingBillsCount > 0 && splitPnrs.length > 1) {
-        await Bill.updateOne(
-          { companyId: invoice.companyId, orderNumber: cleanInvNum },
-          { $set: { bookingReference: splitPnrs[0], pnr: splitPnrs[0] } }
+        tasks.push(
+          Bill.updateOne(
+            { companyId: invoice.companyId, orderNumber: cleanInvNum },
+            { $set: { bookingReference: splitPnrs[0], pnr: splitPnrs[0] } }
+          ).exec()
         );
       }
 
-      for (let gIdx = 0; gIdx < groups.length; gIdx++) {
-        const grp = groups[gIdx];
-        if (grp.amount < 0) continue;
+      groups.forEach((grp, gIdx) => {
+        if (grp.amount < 0) return;
         const seqNum = existingBillsCount + gIdx;
         const suffix = seqNum > 0 ? `-${seqNum}` : '';
         const billNumber =
@@ -717,76 +725,77 @@ export async function PUT(req: NextRequest) {
             ? splitPnrs[seqNum] || splitPnrs[splitPnrs.length - 1] || rawInvoicePnr
             : rawInvoicePnr;
 
-        const savedBill = await Bill.findOneAndUpdate(
-          { companyId: invoice.companyId, orderNumber: orderRef },
-          {
-            $set: {
-              billNumber,
-              vendorId: grp.vId,
-              vendorName: grp.vName,
-              companyId: invoice.companyId,
-              financialYearId: invoice.financialYearId || '',
-              billDate: effectiveDate,
-              dueDate: effectiveDate,
-              orderNumber: orderRef,
-              bookingReference: billBookingRef,
-              pnr: billBookingRef,
-              currency: vendorBillCurrency,
-              items: billItems,
-              subtotal: grp.amount,
-              taxAmount: 0,
-              totalAmount: grp.amount,
-              paidAmount: isDraftBill ? 0 : grp.amount,
-              status: isDraftBill ? 'DRAFT' : 'PAID',
-              paymentMethod: resolvedPayMethod,
-              notes: finalNote || '',
+        tasks.push(
+          Bill.findOneAndUpdate(
+            { companyId: invoice.companyId, orderNumber: orderRef },
+            {
+              $set: {
+                billNumber,
+                vendorId: grp.vId,
+                vendorName: grp.vName,
+                companyId: invoice.companyId,
+                financialYearId: invoice.financialYearId || '',
+                billDate: effectiveDate,
+                dueDate: effectiveDate,
+                orderNumber: orderRef,
+                bookingReference: billBookingRef,
+                pnr: billBookingRef,
+                currency: vendorBillCurrency,
+                items: billItems,
+                subtotal: grp.amount,
+                taxAmount: 0,
+                totalAmount: grp.amount,
+                paidAmount: isDraftBill ? 0 : grp.amount,
+                status: isDraftBill ? 'DRAFT' : 'PAID',
+                paymentMethod: resolvedPayMethod,
+                notes: finalNote || '',
+              },
             },
-          },
-          { upsert: true, new: true }
-        );
-
-        if (!isDraftBill && savedBill?._id) {
-          const existingPay = await Payment.findOne({
-            companyId: invoice.companyId,
-            entityType: 'VENDOR',
-            invoiceId: savedBill._id.toString(),
-          }).lean();
-          if (existingPay) {
-            await Payment.updateOne(
-              { _id: (existingPay as any)._id },
-              {
-                $set: {
-                  amount: grp.amount,
-                  baseAmount: grp.amount,
-                  paymentDate: effectiveDate,
-                  paymentMethod: resolvedPayMethod,
+            { upsert: true, new: true }
+          )
+            .select('_id')
+            .lean()
+            .then((savedBill: any) => {
+              if (isDraftBill || !savedBill?._id) return;
+              return Payment.findOneAndUpdate(
+                {
+                  companyId: invoice.companyId,
+                  entityType: 'VENDOR',
+                  invoiceId: savedBill._id.toString(),
                 },
-              }
-            );
-          } else {
-            await Payment.create({
-              companyId: invoice.companyId,
-              financialYearId: invoice.financialYearId || 'DEFAULT',
-              paymentNumber: `VPAY-${Date.now().toString().slice(-6)}-${gIdx + 1}`,
-              entityType: 'VENDOR',
-              entityId: grp.vId,
-              entityName: grp.vName,
-              invoiceId: savedBill._id.toString(),
-              paymentDate: effectiveDate,
-              amount: grp.amount,
-              currency: vendorBillCurrency,
-              exchangeRate: 1,
-              baseCurrency: vendorBillCurrency,
-              baseAmount: grp.amount,
-              paymentMethod: resolvedPayMethod,
-              referenceNumber: billNumber,
-              notes: finalNote || '',
-              createdBy: auth.userId,
-            });
-          }
-        }
-      }
+                {
+                  $set: {
+                    amount: grp.amount,
+                    baseAmount: grp.amount,
+                    paymentDate: effectiveDate,
+                    paymentMethod: resolvedPayMethod,
+                  },
+                  $setOnInsert: {
+                    companyId: invoice.companyId,
+                    financialYearId: invoice.financialYearId || 'DEFAULT',
+                    paymentNumber: `VPAY-${Date.now().toString().slice(-6)}-${gIdx + 1}`,
+                    entityType: 'VENDOR',
+                    entityId: grp.vId,
+                    entityName: grp.vName,
+                    invoiceId: savedBill._id.toString(),
+                    currency: vendorBillCurrency,
+                    exchangeRate: 1,
+                    baseCurrency: vendorBillCurrency,
+                    referenceNumber: billNumber,
+                    notes: finalNote || '',
+                    createdBy: auth.userId,
+                  },
+                },
+                { upsert: true }
+              ).exec();
+            })
+        );
+      });
+
+      billSyncPromise = Promise.all(tasks);
     }
+
+    const [updated] = await Promise.all([invoiceUpdatePromise, billSyncPromise]);
 
     return jsonSuccess({ invoice: updated });
   } catch (error: any) {
