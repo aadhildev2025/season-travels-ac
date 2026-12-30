@@ -45,7 +45,7 @@ export async function POST(req: NextRequest) {
       code: body.code.toUpperCase(),
     });
 
-    await recordAuditLog({
+    void recordAuditLog({
       userId: auth.userId,
       userName: auth.email,
       companyId: company._id.toString(),
@@ -79,7 +79,7 @@ export async function PUT(req: NextRequest) {
 
     const updated = await Company.findByIdAndUpdate(targetId, updateData, { new: true });
 
-    await recordAuditLog({
+    void recordAuditLog({
       userId: auth.userId,
       userName: auth.email,
       companyId: targetId,

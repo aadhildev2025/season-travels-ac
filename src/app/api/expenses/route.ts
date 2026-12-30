@@ -143,7 +143,7 @@ export async function POST(req: NextRequest) {
       createdBy: auth.userId,
     });
 
-    await recordAuditLog({
+    void recordAuditLog({
       userId: auth.userId,
       userName: auth.email,
       companyId,
@@ -226,7 +226,7 @@ export async function DELETE(req: NextRequest) {
     await Expense.findByIdAndDelete(id);
 
     try {
-      await recordAuditLog({
+      void recordAuditLog({
         userId: auth.userId,
         userName: auth.email,
         companyId: existing.companyId,

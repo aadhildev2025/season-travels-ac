@@ -55,6 +55,27 @@ function clearStorageCache() {
   } catch {}
 }
 
+export function markCacheStale() {
+  for (const [k, entry] of apiCache.entries()) {
+    apiCache.set(k, { ...entry, timestamp: 1 });
+  }
+  if (typeof window !== 'undefined') {
+    try {
+      for (let i = 0; i < sessionStorage.length; i++) {
+        const k = sessionStorage.key(i);
+        if (k && k.startsWith(STORAGE_PREFIX)) {
+          const raw = sessionStorage.getItem(k);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            parsed.timestamp = 1;
+            sessionStorage.setItem(k, JSON.stringify(parsed));
+          }
+        }
+      }
+    } catch {}
+  }
+}
+
 export function clearApiCache() {
   cacheGeneration++;
   apiCache.clear();
@@ -157,9 +178,9 @@ export async function fetchApi<T = any>(
 ): Promise<{ success: boolean; data?: T; token?: string; user?: any; companies?: any; error?: string; [key: string]: any }> {
   const method = (options.method || 'GET').toUpperCase();
 
-  // Clear cache on write operations (POST, PUT, DELETE, PATCH)
+  // Mark cache stale on write operations (POST, PUT, DELETE, PATCH) so UI still renders in 0ms while revalidating
   if (method !== 'GET') {
-    clearApiCache();
+    markCacheStale();
   }
 
   // Check cache for GET requests

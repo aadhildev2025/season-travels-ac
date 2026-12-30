@@ -129,7 +129,7 @@ export async function POST(req: NextRequest) {
     });
 
     try {
-      await recordAuditLog({
+      void recordAuditLog({
         userId: auth.userId,
         userName: auth.email,
         companyId: item.companyId,
@@ -191,7 +191,7 @@ export async function PUT(req: NextRequest) {
     const updated = await Item.findByIdAndUpdate(_id, updateData, { new: true });
 
     try {
-      await recordAuditLog({
+      void recordAuditLog({
         userId: auth.userId,
         userName: auth.email,
         companyId: existing.companyId,
@@ -237,7 +237,7 @@ export async function DELETE(req: NextRequest) {
     const deleted = await Item.findByIdAndDelete(id);
     if (deleted) {
       try {
-        await recordAuditLog({
+        void recordAuditLog({
           userId: auth.userId,
           userName: auth.email,
           companyId: deleted.companyId,

@@ -156,7 +156,7 @@ export async function POST(req: NextRequest) {
       return jsonError(sendRes.error || 'Failed to send quotation email', 500);
     }
 
-    await recordAuditLog({
+    void recordAuditLog({
       userId: auth.userId,
       userName: auth.email,
       companyId: quotation.companyId,

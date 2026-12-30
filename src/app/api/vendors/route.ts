@@ -114,7 +114,7 @@ export async function POST(req: NextRequest) {
       status: 'ACTIVE',
     });
 
-    await recordAuditLog({
+    void recordAuditLog({
       userId: auth.userId,
       userName: auth.email,
       companyId,
@@ -163,7 +163,7 @@ export async function PUT(req: NextRequest) {
 
     const updated = await Vendor.findByIdAndUpdate(targetId, updatePayload, { new: true });
 
-    await recordAuditLog({
+    void recordAuditLog({
       userId: auth.userId,
       userName: auth.email,
       companyId: existing.companyId,
@@ -200,7 +200,7 @@ export async function DELETE(req: NextRequest) {
 
     await Vendor.findByIdAndDelete(id);
 
-    await recordAuditLog({
+    void recordAuditLog({
       userId: auth.userId,
       userName: auth.email,
       companyId: vendor.companyId,

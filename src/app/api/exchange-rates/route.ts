@@ -136,7 +136,7 @@ export async function POST(req: NextRequest) {
       { upsert: true, new: true }
     );
 
-    await recordAuditLog({
+    void recordAuditLog({
       userId: auth.userId,
       userName: auth.email,
       companyId,
@@ -171,7 +171,7 @@ export async function DELETE(req: NextRequest) {
 
     await ExchangeRate.findByIdAndDelete(id);
 
-    await recordAuditLog({
+    void recordAuditLog({
       userId: auth.userId,
       userName: auth.email,
       companyId: rate.companyId,

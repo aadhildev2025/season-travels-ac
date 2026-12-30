@@ -59,7 +59,7 @@ export async function POST(req: NextRequest) {
       status: 'OPEN',
     });
 
-    await recordAuditLog({
+    void recordAuditLog({
       userId: auth.userId,
       userName: auth.email,
       companyId,
@@ -108,7 +108,7 @@ export async function PUT(req: NextRequest) {
 
     await fy.save();
 
-    await recordAuditLog({
+    void recordAuditLog({
       userId: auth.userId,
       userName: auth.email,
       companyId: fy.companyId,

@@ -125,7 +125,7 @@ export async function POST(req: NextRequest) {
       createdBy: auth.userId,
     });
 
-    await recordAuditLog({
+    void recordAuditLog({
       userId: auth.userId,
       userName: auth.email,
       companyId,

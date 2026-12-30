@@ -45,7 +45,7 @@ export async function POST(req: NextRequest) {
       status: 'ACTIVE',
     });
 
-    await recordAuditLog({
+    void recordAuditLog({
       userId: auth.userId,
       userName: auth.email,
       action: 'CREATE_AIRLINE',
@@ -92,7 +92,7 @@ export async function DELETE(req: NextRequest) {
     const deleted = await Airline.findByIdAndDelete(id);
     if (!deleted) return jsonError('Airline not found', 404);
 
-    await recordAuditLog({
+    void recordAuditLog({
       userId: auth.userId,
       userName: auth.email,
       action: 'DELETE_AIRLINE',

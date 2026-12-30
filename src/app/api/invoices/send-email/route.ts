@@ -174,7 +174,7 @@ export async function POST(req: NextRequest) {
       return jsonError(result.error || 'Failed to send email', 400);
     }
 
-    await recordAuditLog({
+    void recordAuditLog({
       userId: auth.userId,
       userName: auth.email,
       companyId: invoice.companyId,

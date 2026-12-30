@@ -197,7 +197,7 @@ export async function POST(req: NextRequest) {
       status: 'ACTIVE',
     });
 
-    await recordAuditLog({
+    void recordAuditLog({
       userId: auth.userId,
       userName: auth.email,
       companyId,
@@ -259,7 +259,7 @@ export async function PUT(req: NextRequest) {
       }
     }
 
-    await recordAuditLog({
+    void recordAuditLog({
       userId: auth.userId,
       userName: auth.email,
       companyId: existing.companyId,
@@ -305,7 +305,7 @@ export async function DELETE(req: NextRequest) {
 
     await Customer.findByIdAndDelete(id);
 
-    await recordAuditLog({
+    void recordAuditLog({
       userId: auth.userId,
       userName: auth.email,
       companyId: existing.companyId,
