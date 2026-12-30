@@ -102,13 +102,41 @@ export async function GET(req: NextRequest) {
       ];
     }
 
-    const [quotationsRaw, customerDocs] = await Promise.all([
+    const [quotationsRaw, customerDocs, companyInvoices] = await Promise.all([
       Quotation.find(query)
         .select('-items.imageUrl -items.logoUrl')
         .sort({ createdAt: -1 })
         .lean(),
       Customer.find({ companyId }).select('customerId displayName fullName email mobile').lean(),
+      Invoice.find(companyId && companyId !== 'ALL' ? { companyId } : {})
+        .select('_id quotationId invoiceNumber')
+        .lean(),
     ]);
+
+    const existingInvIds = new Set<string>();
+    const invByQuoteId = new Map<string, any>();
+    companyInvoices.forEach((inv: any) => {
+      if (inv._id) existingInvIds.add(String(inv._id));
+      if (inv.quotationId) invByQuoteId.set(String(inv.quotationId), inv);
+    });
+
+    const orphanedQuoteIds: any[] = [];
+    quotationsRaw.forEach((q: any) => {
+      if (q.status === 'INVOICED') {
+        const hasByConvId = q.convertedInvoiceId && existingInvIds.has(String(q.convertedInvoiceId));
+        const hasByQuoteId = invByQuoteId.has(String(q._id));
+        if (!hasByConvId && !hasByQuoteId) {
+          orphanedQuoteIds.push(q._id);
+        }
+      }
+    });
+    if (orphanedQuoteIds.length > 0) {
+      await Quotation.updateMany(
+        { _id: { $in: orphanedQuoteIds } },
+        { $set: { status: 'DRAFT' }, $unset: { convertedInvoiceId: 1 } }
+      );
+    }
+    const orphanedSet = new Set(orphanedQuoteIds.map((id) => String(id)));
 
     const extractQuoteNum = (numStr: any) => {
       const m = String(numStr || '').match(/(\d+)(?!.*\d)/);
@@ -129,8 +157,12 @@ export async function GET(req: NextRequest) {
 
     const enrichedQuotations = quotations.map((q: any) => {
       const cust = q.customerId ? customerMap.get(String(q.customerId)) : null;
+      const isOrphaned = orphanedSet.has(String(q._id));
+      const linkedInv = invByQuoteId.get(String(q._id));
       return {
         ...q,
+        status: isOrphaned ? 'DRAFT' : q.status,
+        convertedInvoiceId: isOrphaned ? undefined : q.convertedInvoiceId || (linkedInv ? String(linkedInv._id) : undefined),
         customerName: cust?.displayName || cust?.fullName || q.customerName,
         customerEmail: cust?.email || q.customerEmail,
         customerMobile: cust?.mobile || q.customerMobile,
