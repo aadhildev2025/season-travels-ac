@@ -395,51 +395,57 @@ export async function DELETE(req: NextRequest) {
     if (!id) return jsonError('Bill ID is required', 400);
 
     await connectToDatabase();
-    const deleted = await Bill.findByIdAndDelete(id);
+    const deleted: any = await Bill.findByIdAndDelete(id)
+      .select('companyId orderNumber vendorId items.itemName')
+      .lean();
     if (!deleted) return jsonError('Bill not found', 404);
 
-    // Remove linked vendor payments when bill is deleted
-    await Payment.deleteMany({
-      companyId: deleted.companyId,
-      entityType: 'VENDOR',
-      invoiceId: deleted._id.toString(),
-    });
+    const baseInvNum = deleted.orderNumber ? String(deleted.orderNumber).replace(/-\d+$/, '').trim() : '';
+    const hyphenInvNum = baseInvNum.replace(/^([A-Z]+)(\d+)$/i, '$1-$2');
+    const noHyphenInvNum = baseInvNum.replace(/-/g, '');
+
+    const [, linkedInv]: [any, any] = await Promise.all([
+      Payment.deleteMany({
+        companyId: deleted.companyId,
+        entityType: 'VENDOR',
+        invoiceId: deleted._id.toString(),
+      }),
+      deleted.orderNumber
+        ? Invoice.findOne({
+            companyId: deleted.companyId,
+            invoiceNumber: { $in: [deleted.orderNumber, baseInvNum, hyphenInvNum, noHyphenInvNum] },
+          })
+            .select('_id vendorCostItems items.airlineName items.itemName')
+            .lean()
+        : Promise.resolve(null),
+    ]);
 
     // Revert vendor paid status on linked invoice when its bill is deleted (undo entry)
-    if (deleted.orderNumber) {
-      const baseInvNum = String(deleted.orderNumber).replace(/-\d+$/, '').trim();
-      const hyphenInvNum = baseInvNum.replace(/^([A-Z]+)(\d+)$/i, '$1-$2');
-      const noHyphenInvNum = baseInvNum.replace(/-/g, '');
-      const linkedInv = await Invoice.findOne({
-        companyId: deleted.companyId,
-        invoiceNumber: { $in: [deleted.orderNumber, baseInvNum, hyphenInvNum, noHyphenInvNum] },
+    if (linkedInv) {
+      const existingItems: any[] = Array.isArray(linkedInv.vendorCostItems)
+        ? linkedInv.vendorCostItems
+        : [];
+      const deletedItemNames = new Set(
+        (Array.isArray(deleted.items) ? deleted.items : [])
+          .map((it: any) => String(it.itemName || '').trim().toUpperCase())
+          .filter((n: string) => n && !n.startsWith('VENDOR / TICKET COST'))
+      );
+      const remainingVendorItems = existingItems.filter((vi: any) => {
+        const sameVendor = String(vi.vendorId || '') === String(deleted.vendorId || '');
+        const sameItem = deletedItemNames.size === 0 || deletedItemNames.has(String(vi.itemName || '').trim().toUpperCase());
+        return !(sameVendor && sameItem);
       });
-      if (linkedInv) {
-        const existingItems: any[] = Array.isArray((linkedInv as any).vendorCostItems)
-          ? (linkedInv as any).vendorCostItems
-          : [];
-        const deletedItemNames = new Set(
-          (Array.isArray(deleted.items) ? deleted.items : [])
-            .map((it: any) => String(it.itemName || '').trim().toUpperCase())
-            .filter((n) => n && !n.startsWith('VENDOR / TICKET COST'))
-        );
-        const remainingVendorItems = existingItems.filter((vi: any) => {
-          const sameVendor = String(vi.vendorId || '') === String(deleted.vendorId || '');
-          const sameItem = deletedItemNames.size === 0 || deletedItemNames.has(String(vi.itemName || '').trim().toUpperCase());
-          return !(sameVendor && sameItem);
-        });
-        const nextTotalCost = remainingVendorItems.reduce((sum: number, vi: any) => sum + (Number(vi.amount) || 0), 0);
-        const totalInvItems = Array.isArray(linkedInv.items) ? linkedInv.items.length : 0;
-        const nextPaid = remainingVendorItems.length > 0 && totalInvItems > 0 && remainingVendorItems.length >= totalInvItems;
+      const nextTotalCost = remainingVendorItems.reduce((sum: number, vi: any) => sum + (Number(vi.amount) || 0), 0);
+      const totalInvItems = Array.isArray(linkedInv.items) ? linkedInv.items.length : 0;
+      const nextPaid = remainingVendorItems.length > 0 && totalInvItems > 0 && remainingVendorItems.length >= totalInvItems;
 
-        await Invoice.findByIdAndUpdate(linkedInv._id, {
-          $set: {
-            vendorCostItems: remainingVendorItems,
-            vendorCostAmount: nextTotalCost,
-            vendorCostPaid: nextPaid,
-          },
-        });
-      }
+      await Invoice.findByIdAndUpdate(linkedInv._id, {
+        $set: {
+          vendorCostItems: remainingVendorItems,
+          vendorCostAmount: nextTotalCost,
+          vendorCostPaid: nextPaid,
+        },
+      });
     }
 
     return jsonSuccess({ message: 'Bill deleted successfully' });

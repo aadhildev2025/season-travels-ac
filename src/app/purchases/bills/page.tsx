@@ -5,7 +5,8 @@ import { useRouter } from 'next/navigation';
 import { useApp } from '@/context/AppContext';
 import { Header } from '@/components/layout/Header';
 import { Sidebar } from '@/components/layout/Sidebar';
-import { fetchApi, clearApiCache, getCachedData, hasCachedApiData } from '@/lib/client-api';
+import { fetchApi, getCachedData, hasCachedApiData } from '@/lib/client-api';
+import { getAirlineLogoUrl } from '@/lib/countries';
 import { uploadAttachmentFile } from '@/lib/file-upload';
 import { IBill, IVendor } from '@/types';
 import { SEASON_TRAVELS_LOGO_BASE64 } from '@/lib/pdf-assets';
@@ -51,6 +52,7 @@ function BillsContent() {
   const [bills, setBills] = useState<IBill[]>([]);
   const [vendors, setVendors] = useState<IVendor[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
+  const [itemLogosMap, setItemLogosMap] = useState<Record<string, string>>({});
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'OPEN' | 'PAID' | 'DRAFT'>('ALL');
 
@@ -271,14 +273,18 @@ function BillsContent() {
   const handleBulkDeleteBills = async () => {
     if (selectedBillIds.length === 0) return;
     if (!confirm(`Are you sure you want to delete ${selectedBillIds.length} selected bill(s)?`)) return;
+    const idsToDelete = [...selectedBillIds];
     setBulkDownloading(true);
+    setBills((prev) => prev.filter((b) => !idsToDelete.includes(b._id || '')));
+    setSelectedBillIds([]);
+    if (viewBill && idsToDelete.includes(viewBill._id || '')) {
+      setViewBill(null);
+    }
     try {
       await Promise.all(
-        selectedBillIds.map((id) => fetchApi(`/api/bills?id=${id}`, { method: 'DELETE' }))
+        idsToDelete.map((id) => fetchApi(`/api/bills?id=${id}`, { method: 'DELETE' }))
       );
-      clearApiCache();
-      setSelectedBillIds([]);
-      setNotification(`✓ Deleted ${selectedBillIds.length} bill(s)`);
+      setNotification(`✓ Deleted ${idsToDelete.length} bill(s)`);
       setTimeout(() => setNotification(''), 3500);
       loadData();
     } finally {
@@ -374,6 +380,20 @@ function BillsContent() {
     const cachedVendors = getCachedData(`/api/vendors?companyId=${compId}`) || getCachedData(`/api/vendors?companyId=${compId}&search=`);
     if (cachedVendors) {
       setVendors(Array.isArray(cachedVendors) ? cachedVendors : (cachedVendors?.vendors || []));
+    }
+    if (selectedCompany?._id) {
+      try {
+        const raw = localStorage.getItem(`st_item_logos_${selectedCompany._id}`);
+        if (raw) setItemLogosMap(JSON.parse(raw));
+      } catch {}
+      fetchApi(`/api/items?action=logos&companyId=${selectedCompany._id}`).then((lRes) => {
+        if (lRes.success && lRes.data && typeof lRes.data === 'object') {
+          setItemLogosMap(lRes.data);
+          try {
+            localStorage.setItem(`st_item_logos_${selectedCompany._id}`, JSON.stringify(lRes.data));
+          } catch {}
+        }
+      });
     }
     loadData();
   }, [selectedCompany?._id]);
@@ -594,14 +614,15 @@ function BillsContent() {
 
   const handleDeleteBill = async (id: string, num: string) => {
     if (!confirm(`Are you sure you want to delete bill ${num}?`)) return;
+    setBills((prev) => prev.filter((b) => b._id !== id));
+    if (viewBill?._id === id) setViewBill(null);
     const res = await fetchApi(`/api/bills?id=${id}`, { method: 'DELETE' });
     if (res.success) {
-      clearApiCache();
       setNotification(`✓ Bill ${num} deleted`);
       setTimeout(() => setNotification(''), 4000);
-      setViewBill(null);
       loadData();
     } else {
+      loadData();
       alert(res.error || 'Failed to delete bill');
     }
   };
@@ -1183,7 +1204,14 @@ function BillsContent() {
                         </thead>
                         <tbody className="divide-y divide-slate-200">
                           {(() => {
-                            const anyHasLogo = (viewBill.items || []).some((x: any) => Boolean(x.imageUrl || x.logoUrl));
+                            const getItemLogo = (it: any) => {
+                              const direct = it.imageUrl || it.logoUrl;
+                              if (direct) return direct;
+                              const nameKey = String(it.itemName || it.airlineName || '').trim().toUpperCase();
+                              const codeKey = String(it.airlineCode || (it.flightNumber ? it.flightNumber.slice(0, 2) : '') || (nameKey.split(/\s+/)[0] || '')).trim().toUpperCase();
+                              return itemLogosMap[nameKey] || itemLogosMap[codeKey] || (/^[A-Z0-9]{2}$/.test(codeKey) ? getAirlineLogoUrl(codeKey) : '');
+                            };
+                            const anyHasLogo = (viewBill.items || []).some((x: any) => Boolean(getItemLogo(x)));
                             return (viewBill.items || []).map((it: any, idx: number) => {
                               const qty = Number(it.quantity || 1);
                               const total = Number(it.total || 0);
@@ -1192,7 +1220,7 @@ function BillsContent() {
                                 ? `${it.itemName}\n${it.description}`
                                 : (it.description || it.itemName || 'Item');
                               const [firstLine, ...restLines] = String(rawDesc).split('\n');
-                              const logoSrc = it.imageUrl || it.logoUrl || '';
+                              const logoSrc = getItemLogo(it);
 
                               return (
                                 <tr key={idx}>
