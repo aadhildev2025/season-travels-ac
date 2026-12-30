@@ -1209,7 +1209,7 @@ function BillsContent() {
                               if (direct) return direct;
                               const nameKey = String(it.itemName || it.airlineName || '').trim().toUpperCase();
                               const codeKey = String(it.airlineCode || (it.flightNumber ? it.flightNumber.slice(0, 2) : '') || (nameKey.split(/\s+/)[0] || '')).trim().toUpperCase();
-                              return itemLogosMap[nameKey] || itemLogosMap[codeKey] || (/^[A-Z0-9]{2}$/.test(codeKey) ? getAirlineLogoUrl(codeKey) : '');
+                              return itemLogosMap[nameKey] || itemLogosMap[codeKey] || '';
                             };
                             const anyHasLogo = (viewBill.items || []).some((x: any) => Boolean(getItemLogo(x)));
                             return (viewBill.items || []).map((it: any, idx: number) => {

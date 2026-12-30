@@ -2072,7 +2072,7 @@ export default function InvoicesPage() {
                                 if (direct) return direct;
                                 const nameKey = String(it.airlineName || it.itemName || '').trim().toUpperCase();
                                 const codeKey = String(it.airlineCode || (it.flightNumber ? it.flightNumber.slice(0, 2) : '') || (nameKey.split(/\s+/)[0] || '')).trim().toUpperCase();
-                                return itemLogosMap[nameKey] || itemLogosMap[codeKey] || (/^[A-Z0-9]{2}$/.test(codeKey) ? getAirlineLogoUrl(codeKey) : '');
+                                return itemLogosMap[nameKey] || itemLogosMap[codeKey] || '';
                               };
                               const anyHasLogo = items.some((x: any) => Boolean(getItemLogo(x)));
                               return items.map((it: any, i: number) => {

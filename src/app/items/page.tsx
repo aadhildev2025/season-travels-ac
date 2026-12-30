@@ -704,7 +704,7 @@ function ItemsContent() {
                 <tbody className="divide-y divide-slate-200/60 dark:divide-slate-800/50">
                   {filteredItems.map((item) => {
                     const itemAirline = detectAirlineFromItemName(item.name) || (item.airlineCode ? findAirlineByIata(item.airlineCode) : null);
-                    const displayLogo = item.imageUrl || (itemAirline ? itemAirline.logoUrl : '');
+                    const displayLogo = item.imageUrl || '';
                     const itemId = item._id || '';
                     const isDragged = Boolean(itemId) && draggedItemId === itemId;
                     const isDragOver = Boolean(itemId) && dragOverItemId === itemId && draggedItemId !== itemId;

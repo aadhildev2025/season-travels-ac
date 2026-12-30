@@ -515,7 +515,7 @@ function QuotationFormContent() {
             (cleanName && (ci.name || '').trim().toUpperCase() === cleanName) ||
             (it.airlineCode && ci.airlineCode && String(ci.airlineCode).toUpperCase() === String(it.airlineCode).toUpperCase())
         );
-        const resolved = cat?.imageUrl || (it.airlineCode ? getAirlineLogoUrl(it.airlineCode) : '') || (cat?.airlineCode ? getAirlineLogoUrl(cat.airlineCode) : '');
+        const resolved = cat?.imageUrl || '';
         if (resolved) {
           changed = true;
           return { ...it, logoUrl: resolved, imageUrl: resolved };
