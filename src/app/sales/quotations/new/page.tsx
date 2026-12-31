@@ -80,13 +80,12 @@ function QuotationFormContent() {
   const isEditingInvoice = Boolean(invoiceEditId);
   const isEditing = Boolean(editId) || isEditingInvoice;
   const isInvoiceMode = searchParams.get('mode') === 'invoice' || isEditingInvoice;
-  const { selectedCompany, selectedFY, user } = useApp();
+  const { selectedCompany, selectedFY, user, itemLogosMap } = useApp();
   const descRefs = useRef<Record<number, HTMLTextAreaElement | null>>({});
 
   const [customers, setCustomers] = useState<any[]>([]);
   const [usersList, setUsersList] = useState<any[]>([]);
   const [catalogItems, setCatalogItems] = useState<any[]>([]);
-  const [itemLogosMap, setItemLogosMap] = useState<Record<string, string>>({});
   const [activeDropdownIdx, setActiveDropdownIdx] = useState<number | null>(null);
   const [draggedItemIdx, setDraggedItemIdx] = useState<number | null>(null);
   const [dragOverItemIdx, setDragOverItemIdx] = useState<number | null>(null);
@@ -195,22 +194,6 @@ function QuotationFormContent() {
     };
     const itemsUrl = `/api/items?companyId=${selectedCompany._id}`;
     const itemsLiteUrl = `/api/items?companyId=${selectedCompany._id}&excludeImages=1`;
-    let initialLogos: Record<string, string> = {};
-    try {
-      const raw = localStorage.getItem(`st_item_logos_${selectedCompany._id}`);
-      if (raw) {
-        initialLogos = JSON.parse(raw);
-        setItemLogosMap(initialLogos);
-      }
-    } catch {}
-    fetchApi(`/api/items?action=logos&companyId=${selectedCompany._id}`).then((lRes) => {
-      if (lRes.success && lRes.data && typeof lRes.data === 'object') {
-        setItemLogosMap(lRes.data);
-        try {
-          localStorage.setItem(`st_item_logos_${selectedCompany._id}`, JSON.stringify(lRes.data));
-        } catch {}
-      }
-    });
 
     const cachedItems = getCachedData<any[]>(itemsLiteUrl) || getCachedData<any[]>(itemsUrl);
     if (Array.isArray(cachedItems) && cachedItems.length > 0) {

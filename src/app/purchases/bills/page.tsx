@@ -36,7 +36,7 @@ import {
 
 function BillsContent() {
   const router = useRouter();
-  const { selectedCompany, selectedFY, user } = useApp();
+  const { selectedCompany, selectedFY, user, itemLogosMap } = useApp();
   const isSuperAdmin = user?.role === 'SUPER_ADMIN';
   const currency = selectedCompany?.defaultCurrency || 'SEK';
 
@@ -52,7 +52,6 @@ function BillsContent() {
   const [bills, setBills] = useState<IBill[]>([]);
   const [vendors, setVendors] = useState<IVendor[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
-  const [itemLogosMap, setItemLogosMap] = useState<Record<string, string>>({});
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'OPEN' | 'PAID' | 'DRAFT'>('ALL');
 
@@ -380,20 +379,6 @@ function BillsContent() {
     const cachedVendors = getCachedData(`/api/vendors?companyId=${compId}`) || getCachedData(`/api/vendors?companyId=${compId}&search=`);
     if (cachedVendors) {
       setVendors(Array.isArray(cachedVendors) ? cachedVendors : (cachedVendors?.vendors || []));
-    }
-    if (selectedCompany?._id) {
-      try {
-        const raw = localStorage.getItem(`st_item_logos_${selectedCompany._id}`);
-        if (raw) setItemLogosMap(JSON.parse(raw));
-      } catch {}
-      fetchApi(`/api/items?action=logos&companyId=${selectedCompany._id}`).then((lRes) => {
-        if (lRes.success && lRes.data && typeof lRes.data === 'object') {
-          setItemLogosMap(lRes.data);
-          try {
-            localStorage.setItem(`st_item_logos_${selectedCompany._id}`, JSON.stringify(lRes.data));
-          } catch {}
-        }
-      });
     }
     loadData();
   }, [selectedCompany?._id]);

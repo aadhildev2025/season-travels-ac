@@ -41,7 +41,7 @@ import {
 
 export default function InvoicesPage() {
   const router = useRouter();
-  const { selectedCompany, selectedFY, companies, user } = useApp();
+  const { selectedCompany, selectedFY, companies, user, itemLogosMap } = useApp();
   const isSuperAdmin = user?.role === 'SUPER_ADMIN';
   const branchCurrency = selectedCompany?.defaultCurrency || 'SEK';
 
@@ -116,23 +116,6 @@ export default function InvoicesPage() {
   // Bulk select & export state
   const [selectedInvoiceIds, setSelectedInvoiceIds] = useState<string[]>([]);
   const [bulkDownloading, setBulkDownloading] = useState(false);
-  const [itemLogosMap, setItemLogosMap] = useState<Record<string, string>>({});
-
-  useEffect(() => {
-    if (!selectedCompany?._id) return;
-    try {
-      const raw = localStorage.getItem(`st_item_logos_${selectedCompany._id}`);
-      if (raw) setItemLogosMap(JSON.parse(raw));
-    } catch {}
-    fetchApi(`/api/items?action=logos&companyId=${selectedCompany._id}`).then((res) => {
-      if (res.success && res.data && typeof res.data === 'object') {
-        setItemLogosMap(res.data);
-        try {
-          localStorage.setItem(`st_item_logos_${selectedCompany._id}`, JSON.stringify(res.data));
-        } catch {}
-      }
-    });
-  }, [selectedCompany?._id]);
 
   // Direct Create Invoice (without quote) state
   const [createInvoiceOpen, setCreateInvoiceOpen] = useState(false);

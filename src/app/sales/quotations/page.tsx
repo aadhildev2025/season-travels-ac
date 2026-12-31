@@ -34,7 +34,7 @@ import {
 function QuotationsContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { selectedCompany, selectedFY } = useApp();
+  const { selectedCompany, selectedFY, itemLogosMap } = useApp();
 
   const getQuotationsUrl = () => {
     if (!selectedCompany?._id) return '';
@@ -122,24 +122,6 @@ function QuotationsContent() {
       return () => clearTimeout(timer);
     }
   }, [searchParams]);
-
-  const [itemLogosMap, setItemLogosMap] = useState<Record<string, string>>({});
-
-  useEffect(() => {
-    if (!selectedCompany?._id) return;
-    try {
-      const raw = localStorage.getItem(`st_item_logos_${selectedCompany._id}`);
-      if (raw) setItemLogosMap(JSON.parse(raw));
-    } catch {}
-    fetchApi(`/api/items?action=logos&companyId=${selectedCompany._id}`).then((res) => {
-      if (res.success && res.data && typeof res.data === 'object') {
-        setItemLogosMap(res.data);
-        try {
-          localStorage.setItem(`st_item_logos_${selectedCompany._id}`, JSON.stringify(res.data));
-        } catch {}
-      }
-    });
-  }, [selectedCompany?._id]);
 
   const loadQuotations = async () => {
     const url = getQuotationsUrl();

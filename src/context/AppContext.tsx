@@ -19,6 +19,8 @@ interface AppContextType {
   setSidebarCollapsed: (collapsed: boolean) => void;
   isLoading: boolean;
   refreshData: () => Promise<void>;
+  itemLogosMap: Record<string, string>;
+  refreshItemLogos: (force?: boolean) => Promise<void>;
   logout: () => void;
 }
 
@@ -30,6 +32,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [selectedCompany, setSelectedCompanyState] = useState<ICompany | null>(null);
   const [financialYears, setFinancialYears] = useState<IFinancialYear[]>([]);
   const [selectedFY, setSelectedFYState] = useState<IFinancialYear | null>(null);
+  const [itemLogosMap, setItemLogosMap] = useState<Record<string, string>>({});
   const [isLoading, setIsLoading] = useState<boolean>(true);
   
   // Theme state defaulting to 'light'
@@ -233,7 +236,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
       if (savedUser) setUser(JSON.parse(savedUser));
       if (savedCompanies) setCompanies(JSON.parse(savedCompanies));
-      if (savedCompany) setSelectedCompanyState(JSON.parse(savedCompany));
+      if (savedCompany) {
+        const parsedComp = JSON.parse(savedCompany);
+        setSelectedCompanyState(parsedComp);
+        if (parsedComp?._id) {
+          try {
+            const rawLogos = localStorage.getItem(`st_item_logos_${parsedComp._id}`);
+            if (rawLogos) setItemLogosMap(JSON.parse(rawLogos));
+          } catch {}
+        }
+      }
       if (savedFYs) setFinancialYears(JSON.parse(savedFYs));
       if (savedFY) setSelectedFYState(JSON.parse(savedFY));
       if (savedUser) setIsLoading(false);
@@ -241,6 +253,82 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
     refreshData(true);
   }, []);
+
+  const compressAndStoreLogos = async (companyId: string, rawMap: Record<string, string>) => {
+    if (typeof window === 'undefined' || !companyId || !rawMap) return;
+    const urlCache = new Map<string, string>();
+    const compactMap: Record<string, string> = {};
+
+    await Promise.all(
+      Object.entries(rawMap).map(async ([k, val]) => {
+        if (!val) return;
+        if (!val.startsWith('data:image') || val.length <= 16000) {
+          compactMap[k] = val;
+          return;
+        }
+        if (urlCache.has(val)) {
+          compactMap[k] = urlCache.get(val)!;
+          return;
+        }
+        try {
+          const thumb = await new Promise<string>((resolve) => {
+            const img = new Image();
+            img.onload = () => {
+              const maxDim = 96;
+              const scale = Math.min(1, maxDim / Math.max(img.width || maxDim, img.height || maxDim));
+              const canvas = document.createElement('canvas');
+              canvas.width = Math.max(1, Math.round((img.width || maxDim) * scale));
+              canvas.height = Math.max(1, Math.round((img.height || maxDim) * scale));
+              const ctx = canvas.getContext('2d');
+              if (ctx) {
+                ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                const out = canvas.toDataURL('image/png');
+                resolve(out.length < val.length ? out : val);
+              } else {
+                resolve(val);
+              }
+            };
+            img.onerror = () => resolve(val);
+            img.src = val;
+          });
+          urlCache.set(val, thumb);
+          compactMap[k] = thumb;
+        } catch {
+          compactMap[k] = val;
+        }
+      })
+    );
+
+    setItemLogosMap(compactMap);
+    try {
+      localStorage.setItem(`st_item_logos_${companyId}`, JSON.stringify(compactMap));
+    } catch {}
+  };
+
+  const refreshItemLogos = async (force = false) => {
+    const cid = selectedCompany?._id;
+    if (!cid || !getToken()) return;
+    try {
+      const rawLogos = localStorage.getItem(`st_item_logos_${cid}`);
+      if (rawLogos) {
+        setItemLogosMap(JSON.parse(rawLogos));
+      } else {
+        setItemLogosMap({});
+      }
+    } catch {}
+
+    const url = `/api/items?action=logos&companyId=${cid}`;
+    const res = await fetchApi<Record<string, string>>(url, force ? { cache: 'no-store' } : {});
+    if (res.success && res.data && typeof res.data === 'object') {
+      await compressAndStoreLogos(cid, res.data);
+    }
+  };
+
+  useEffect(() => {
+    if (selectedCompany?._id && user) {
+      refreshItemLogos(false);
+    }
+  }, [selectedCompany?._id, user?._id]);
 
   // Global handler: on any 401 Unauthorized API response, clear the bad token,
   // reset the user session and redirect to login so the page never stays stuck
@@ -278,6 +366,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setSidebarCollapsed,
         isLoading,
         refreshData,
+        itemLogosMap,
+        refreshItemLogos,
         logout,
       }}
     >

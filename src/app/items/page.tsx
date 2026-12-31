@@ -30,7 +30,7 @@ import {
 } from 'lucide-react';
 
 function ItemsContent() {
-  const { selectedCompany } = useApp();
+  const { selectedCompany, itemLogosMap, refreshItemLogos } = useApp();
   const searchParams = useSearchParams();
   const currency = selectedCompany?.defaultCurrency || 'SEK';
 
@@ -41,7 +41,6 @@ function ItemsContent() {
 
   const [isMounted, setIsMounted] = useState(false);
   const [items, setItems] = useState<IItem[]>([]);
-  const [itemLogosMap, setItemLogosMap] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState<boolean>(true);
   const [search, setSearch] = useState('');
   const [draggedItemId, setDraggedItemId] = useState<string | null>(null);
@@ -131,21 +130,6 @@ function ItemsContent() {
       setLoading(true);
     }
 
-    if (selectedCompany?._id) {
-      try {
-        const raw = localStorage.getItem(`st_item_logos_${selectedCompany._id}`);
-        if (raw) setItemLogosMap(JSON.parse(raw));
-      } catch {}
-      fetchApi<Record<string, string>>(`/api/items?action=logos&companyId=${selectedCompany._id}`).then((lRes) => {
-        if (lRes.success && lRes.data && typeof lRes.data === 'object') {
-          setItemLogosMap(lRes.data);
-          try {
-            localStorage.setItem(`st_item_logos_${selectedCompany._id}`, JSON.stringify(lRes.data));
-          } catch {}
-        }
-      });
-    }
-
     // 1. Fast metadata-only load so the table renders immediately (<150ms)
     const liteRes = await fetchApi<IItem[]>(liteUrl);
     if (liteRes.success && Array.isArray(liteRes.data)) {
@@ -202,14 +186,7 @@ function ItemsContent() {
           );
         }
         if (migratedAny && selectedCompany?._id) {
-          fetchApi<Record<string, string>>(`/api/items?action=logos&companyId=${selectedCompany._id}`).then((lRes) => {
-            if (lRes.success && lRes.data && typeof lRes.data === 'object') {
-              setItemLogosMap(lRes.data);
-              try {
-                localStorage.setItem(`st_item_logos_${selectedCompany._id}`, JSON.stringify(lRes.data));
-              } catch {}
-            }
-          });
+          refreshItemLogos(true);
         }
       })();
       return;
@@ -381,9 +358,9 @@ function ItemsContent() {
         });
 
         if (res.success) {
-          clearApiCache();
           setModalOpen(false);
           loadItems();
+          refreshItemLogos(true);
         } else {
           setError(res.error || 'Failed to update item.');
         }
@@ -403,9 +380,9 @@ function ItemsContent() {
         });
 
         if (res.success) {
-          clearApiCache();
           setModalOpen(false);
           loadItems();
+          refreshItemLogos(true);
         } else {
           setError(res.error || 'Failed to create item.');
         }
