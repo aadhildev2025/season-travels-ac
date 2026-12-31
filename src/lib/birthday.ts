@@ -1,6 +1,7 @@
 import { Customer, Company } from '@/models';
 import { sendEmail } from '@/lib/email';
 import { SEASON_TRAVELS_LOGO_BASE64 } from '@/lib/pdf-assets';
+import { BIRTHDAY_CARD_IMAGE_BASE64 } from '@/lib/birthday-assets';
 
 const lastCheckCache = new Map<string, number>();
 const CHECK_COOLDOWN_MS = 5 * 60 * 1000; // 5 minutes
@@ -14,6 +15,21 @@ function buildLogoAttachment() {
       contentType: 'image/png',
       contentDisposition: 'inline' as const,
       cid: 'seasontravels_logo',
+    };
+  } catch {
+    return null;
+  }
+}
+
+function buildBirthdayCardAttachment() {
+  try {
+    const base64Data = BIRTHDAY_CARD_IMAGE_BASE64.replace(/^data:image\/\w+;base64,/, '');
+    return {
+      filename: 'SeasonTravels-Birthday-Greeting.jpg',
+      content: Buffer.from(base64Data, 'base64'),
+      contentType: 'image/jpeg',
+      contentDisposition: 'inline' as const,
+      cid: 'birthday_wish_card',
     };
   } catch {
     return null;
@@ -50,6 +66,10 @@ export async function checkAndSendBirthdayWishes(companyId?: string, force = fal
     if (!dueCustomers.length) return;
 
     const logoAttachment = buildLogoAttachment();
+    const cardAttachment = buildBirthdayCardAttachment();
+    const emailAttachments = [logoAttachment, cardAttachment].filter(
+      (att): att is NonNullable<typeof att> => Boolean(att)
+    );
     const companyNames = new Map<string, string>();
 
     for (const cust of dueCustomers) {
@@ -85,6 +105,7 @@ export async function checkAndSendBirthdayWishes(companyId?: string, force = fal
             </h1>
           </div>
           <div style="padding: 28px 24px; color: #334155; font-size: 15px; line-height: 1.65;">
+            ${cardAttachment ? `<img src="cid:birthday_wish_card" alt="Happy Birthday from Season Travels" style="width: 100%; max-width: 552px; height: auto; display: block; border-radius: 10px; margin: 0 auto 20px auto;" />` : ''}
             <p style="margin: 0 0 14px 0;">Dear <strong>${customerName}</strong>,</p>
             <p style="margin: 0 0 14px 0;">
               Wishing you a very <strong>Happy Birthday</strong>! May your day be filled with joy, good health, and wonderful memories, and may the year ahead bring you exciting journeys.
@@ -104,7 +125,7 @@ export async function checkAndSendBirthdayWishes(companyId?: string, force = fal
         to: email,
         subject,
         html,
-        attachments: logoAttachment ? [logoAttachment] : undefined,
+        attachments: emailAttachments.length > 0 ? emailAttachments : undefined,
       });
 
       if (!res.success) {
