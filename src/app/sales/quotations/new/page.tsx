@@ -86,6 +86,7 @@ function QuotationFormContent() {
   const [customers, setCustomers] = useState<any[]>([]);
   const [usersList, setUsersList] = useState<any[]>([]);
   const [catalogItems, setCatalogItems] = useState<any[]>([]);
+  const [itemLogosMap, setItemLogosMap] = useState<Record<string, string>>({});
   const [activeDropdownIdx, setActiveDropdownIdx] = useState<number | null>(null);
   const [draggedItemIdx, setDraggedItemIdx] = useState<number | null>(null);
   const [dragOverItemIdx, setDragOverItemIdx] = useState<number | null>(null);
@@ -194,19 +195,30 @@ function QuotationFormContent() {
     };
     const itemsUrl = `/api/items?companyId=${selectedCompany._id}`;
     const itemsLiteUrl = `/api/items?companyId=${selectedCompany._id}&excludeImages=1`;
-    const cachedItems = getCachedData<any[]>(itemsUrl) || getCachedData<any[]>(itemsLiteUrl);
+    let initialLogos: Record<string, string> = {};
+    try {
+      const raw = localStorage.getItem(`st_item_logos_${selectedCompany._id}`);
+      if (raw) {
+        initialLogos = JSON.parse(raw);
+        setItemLogosMap(initialLogos);
+      }
+    } catch {}
+    fetchApi(`/api/items?action=logos&companyId=${selectedCompany._id}`).then((lRes) => {
+      if (lRes.success && lRes.data && typeof lRes.data === 'object') {
+        setItemLogosMap(lRes.data);
+        try {
+          localStorage.setItem(`st_item_logos_${selectedCompany._id}`, JSON.stringify(lRes.data));
+        } catch {}
+      }
+    });
+
+    const cachedItems = getCachedData<any[]>(itemsLiteUrl) || getCachedData<any[]>(itemsUrl);
     if (Array.isArray(cachedItems) && cachedItems.length > 0) {
       setCatalogItems(applyCatalogOrder(cachedItems));
-    } else {
-      fetchApi(itemsLiteUrl).then((liteRes) => {
-        if (liteRes.success && Array.isArray(liteRes.data)) {
-          setCatalogItems((prev) => (prev.length > 0 ? prev : applyCatalogOrder(liteRes.data)));
-        }
-      });
     }
-    fetchApi(itemsUrl).then((res) => {
-      if (res.success && Array.isArray(res.data)) {
-        setCatalogItems(applyCatalogOrder(res.data));
+    fetchApi(itemsLiteUrl).then((liteRes) => {
+      if (liteRes.success && Array.isArray(liteRes.data)) {
+        setCatalogItems(applyCatalogOrder(liteRes.data));
       }
     });
 
@@ -502,20 +514,21 @@ function QuotationFormContent() {
     setItems(updated);
   };
 
-  // Hydrate missing item logos from catalogItems or airline code when editing
+  // Hydrate missing item logos from catalogItems or itemLogosMap when editing
   useEffect(() => {
-    if (catalogItems.length === 0) return;
+    if (catalogItems.length === 0 && Object.keys(itemLogosMap).length === 0) return;
     setItems((prev) => {
       let changed = false;
       const next = prev.map((it) => {
         if (it.logoUrl) return it;
         const cleanName = (it.airlineName || '').trim().toUpperCase();
+        const codeKey = String(it.airlineCode || (cleanName.split(/\s+/)[0] || '')).trim().toUpperCase();
         const cat = catalogItems.find(
           (ci: any) =>
             (cleanName && (ci.name || '').trim().toUpperCase() === cleanName) ||
             (it.airlineCode && ci.airlineCode && String(ci.airlineCode).toUpperCase() === String(it.airlineCode).toUpperCase())
         );
-        const resolved = cat?.imageUrl || '';
+        const resolved = cat?.imageUrl || itemLogosMap[cleanName] || itemLogosMap[codeKey] || '';
         if (resolved) {
           changed = true;
           return { ...it, logoUrl: resolved, imageUrl: resolved };
@@ -524,15 +537,18 @@ function QuotationFormContent() {
       });
       return changed ? next : prev;
     });
-  }, [catalogItems]);
+  }, [catalogItems, itemLogosMap]);
 
   // Apply catalog item fields (uploaded logo, price, description) to an item row
   const applyCatalogItemToRow = (current: QuotationItemRow, ci: any): QuotationItemRow => {
     const next = { ...current };
-    next.airlineName = (ci.name || '').toUpperCase();
+    const cleanName = (ci.name || '').trim().toUpperCase();
+    const codeKey = String(ci.airlineCode || (cleanName.split(/\s+/)[0] || '')).trim().toUpperCase();
+    const resolvedLogo = ci.imageUrl || itemLogosMap[cleanName] || itemLogosMap[codeKey] || '';
+    next.airlineName = cleanName;
     next.airlineCode = ci.airlineCode || '';
-    next.logoUrl = ci.imageUrl || '';
-    next.imageUrl = ci.imageUrl || '';
+    next.logoUrl = resolvedLogo;
+    next.imageUrl = resolvedLogo;
 
     if (ci.price && Number(ci.price) > 0) {
       next.rate = Number(ci.price);
@@ -1459,7 +1475,9 @@ function QuotationFormContent() {
                           return (
                             <div className="absolute z-50 left-2 right-2 top-12 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl shadow-xl max-h-56 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-700/60">
                               {filtered.map((ci: any) => {
-                                const ciLogo = ci.imageUrl || '';
+                                const ciName = String(ci.name || '').trim().toUpperCase();
+                                const ciCode = String(ci.airlineCode || (ciName.split(/\s+/)[0] || '')).trim().toUpperCase();
+                                const ciLogo = ci.imageUrl || itemLogosMap[ciName] || itemLogosMap[ciCode] || '';
                                 return (
                                   <button
                                     key={ci._id}

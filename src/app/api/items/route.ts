@@ -61,41 +61,6 @@ export async function GET(req: NextRequest) {
     }
     let items = await itemsQuery.lean();
 
-    // Auto-seed CHILD and INFANT standard presets if not yet created for this company
-    if (companyId && !search) {
-      const hasChild = items.some((i: any) => (i.name || '').toUpperCase().trim() === 'CHILD');
-      const hasInfant = items.some((i: any) => (i.name || '').toUpperCase().trim() === 'INFANT');
-      if (!hasChild || !hasInfant) {
-        const toSeed: any[] = [];
-        if (!hasChild) {
-          toSeed.push({
-            name: 'CHILD',
-            price: 0,
-            airlineCode: '',
-            imageUrl: '',
-            description: '2-11 YEARS',
-            baggage: '7+40KG',
-            companyId,
-          });
-        }
-        if (!hasInfant) {
-          toSeed.push({
-            name: 'INFANT',
-            price: 0,
-            airlineCode: '',
-            imageUrl: '',
-            description: '',
-            baggage: '10KG',
-            companyId,
-          });
-        }
-        if (toSeed.length > 0) {
-          await Item.insertMany(toSeed);
-          items = await Item.find(query).sort({ createdAt: -1 }).lean();
-        }
-      }
-    }
-
     return jsonSuccess(items);
   } catch (error: any) {
     return jsonError(error.message, 500);
