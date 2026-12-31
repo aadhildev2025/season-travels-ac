@@ -3,6 +3,7 @@ import { connectToDatabase } from '@/lib/db';
 import { Customer, Invoice, Quotation, CreditNote } from '@/models';
 import { verifyApiAuth, hasCompanyAccess, jsonError, jsonSuccess } from '@/lib/auth';
 import { recordAuditLog } from '@/lib/audit';
+import { checkAndSendBirthdayWishes } from '@/lib/birthday';
 
 export const dynamic = 'force-dynamic';
 
@@ -24,6 +25,8 @@ export async function GET(req: NextRequest) {
     }
 
     await connectToDatabase();
+
+    void checkAndSendBirthdayWishes(companyId);
 
     const query: any = companyId && companyId !== 'ALL' ? { companyId } : {};
     if (search) {
@@ -136,6 +139,7 @@ export async function POST(req: NextRequest) {
       preferredCurrency,
       taxId,
       notes,
+      dateOfBirth,
     } = body;
 
     const resolvedDisplayName = displayName || rawFullName || [firstName, lastName].filter(Boolean).join(' ') || companyName || 'New Customer';
@@ -152,6 +156,8 @@ export async function POST(req: NextRequest) {
     }
 
     await connectToDatabase();
+
+    void checkAndSendBirthdayWishes(companyId);
 
     // Generate collision-free customerId starting at CUSID0001
     const prefix = 'CUSID';
@@ -194,8 +200,13 @@ export async function POST(req: NextRequest) {
       preferredCurrency: preferredCurrency || 'SEK',
       taxId: taxId || '',
       notes: notes || '',
+      dateOfBirth: dateOfBirth || '',
       status: 'ACTIVE',
     });
+
+    if (dateOfBirth) {
+      void checkAndSendBirthdayWishes(companyId, true);
+    }
 
     void recordAuditLog({
       userId: auth.userId,
@@ -225,6 +236,7 @@ export async function PUT(req: NextRequest) {
     if (!customerDocId) return jsonError('Customer ID is required', 400);
 
     await connectToDatabase();
+
     const existing = await Customer.findById(customerDocId);
     if (!existing) return jsonError('Customer not found', 404);
 
@@ -233,6 +245,10 @@ export async function PUT(req: NextRequest) {
     }
 
     const updated = await Customer.findByIdAndUpdate(customerDocId, updateData, { new: true });
+
+    if (updated?.dateOfBirth) {
+      void checkAndSendBirthdayWishes(existing.companyId, true);
+    }
 
     if (updated) {
       const nextName = updated.displayName || updated.fullName;
@@ -296,6 +312,7 @@ export async function DELETE(req: NextRequest) {
     if (!id) return jsonError('Customer ID is required', 400);
 
     await connectToDatabase();
+
     const existing = await Customer.findById(id);
     if (!existing) return jsonError('Customer not found', 404);
 

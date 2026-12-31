@@ -16,6 +16,7 @@ import {
   Bill
 } from '@/models';
 import { verifyApiAuth, hasCompanyAccess, jsonError, jsonSuccess } from '@/lib/auth';
+import { checkAndSendBirthdayWishes } from '@/lib/birthday';
 
 export const dynamic = 'force-dynamic';
 
@@ -49,6 +50,7 @@ export async function GET(req: NextRequest) {
 
     // 1. DASHBOARD OVERVIEW REPORT
     if (reportType === 'dashboard' || reportType === 'overview') {
+      void checkAndSendBirthdayWishes(companyId);
       const todayStr = new Date().toISOString().split('T')[0];
       const monthStartStr = `${todayStr.slice(0, 7)}-01`;
 

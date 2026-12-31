@@ -1,7 +1,7 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import React, { Suspense, useEffect, useRef, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useApp } from '@/context/AppContext';
 import { Header } from '@/components/layout/Header';
 import { Sidebar } from '@/components/layout/Sidebar';
@@ -39,8 +39,9 @@ import {
   Check,
 } from 'lucide-react';
 
-export default function InvoicesPage() {
+function InvoicesContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { selectedCompany, selectedFY, companies, user, itemLogosMap } = useApp();
   const isSuperAdmin = user?.role === 'SUPER_ADMIN';
   const branchCurrency = selectedCompany?.defaultCurrency || 'SEK';
@@ -58,9 +59,14 @@ export default function InvoicesPage() {
     if (selectedCompany?.country) {
       setCountryFilter(selectedCompany.country);
     }
-    setViewInvoice(null);
-    setEmailMode(false);
-    setCustomerViewMode(false);
+    const hasPendingInv =
+      Boolean(searchParams?.get('invoice')) ||
+      (typeof window !== 'undefined' && Boolean(sessionStorage.getItem('openInvoiceRef')));
+    if (!hasPendingInv) {
+      setViewInvoice(null);
+      setEmailMode(false);
+      setCustomerViewMode(false);
+    }
   }, [selectedCompany?._id, selectedCompany?.country]);
   const [invoices, setInvoices] = useState<any[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
@@ -550,13 +556,21 @@ export default function InvoicesPage() {
   }, []);
 
   useEffect(() => {
+    const qInv = searchParams?.get('invoice');
+    if (qInv) {
+      setPendingInvoiceParam(qInv);
+    }
+  }, [searchParams]);
+
+  useEffect(() => {
     const param =
       pendingInvoiceParam ||
+      searchParams?.get('invoice') ||
       (typeof window !== 'undefined'
         ? new URLSearchParams(window.location.search).get('invoice') ||
           sessionStorage.getItem('openInvoiceRef')
         : null);
-    if (!param || invoices.length === 0) return;
+    if (!param) return;
     const raw = param.trim().toUpperCase();
     // Only strip trailing split-bill suffix when format is e.g. SVE-1023-1 (two hyphens)
     const splitMatch = raw.match(/^([A-Z]+-\d+)-\d+$/);
@@ -576,8 +590,18 @@ export default function InvoicesPage() {
       if (typeof window !== 'undefined') {
         sessionStorage.removeItem('openInvoiceRef');
       }
+    } else if (/^[0-9a-f]{24}$/i.test(param.trim())) {
+      fetchApi(`/api/invoices?id=${encodeURIComponent(param.trim())}`).then((res) => {
+        if (res.success && res.data) {
+          handleOpenViewInvoice(res.data);
+          setPendingInvoiceParam(null);
+          if (typeof window !== 'undefined') {
+            sessionStorage.removeItem('openInvoiceRef');
+          }
+        }
+      });
     }
-  }, [pendingInvoiceParam, invoices]);
+  }, [pendingInvoiceParam, invoices, searchParams]);
 
   const [paymentReceivedInput, setPaymentReceivedInput] = useState<string>('');
 
@@ -3057,5 +3081,13 @@ export default function InvoicesPage() {
         </main>
       </div>
     </div>
+  );
+}
+
+export default function InvoicesPage() {
+  return (
+    <Suspense fallback={null}>
+      <InvoicesContent />
+    </Suspense>
   );
 }

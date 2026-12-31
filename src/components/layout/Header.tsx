@@ -121,9 +121,14 @@ export function Header() {
   ];
 
   const searchFromCache = (qLower: string, compId: string) => {
-    const cachedInv = getCachedData(`/api/invoices?companyId=${compId}`);
+    const cachedInv =
+      getCachedData(`/api/invoices?companyId=${compId}`) ||
+      getCachedData('/api/invoices?companyId=ALL');
     const cachedQt = getCachedData(`/api/quotations?companyId=${compId}`);
-    const cachedCust = getCachedData(`/api/customers?companyId=${compId}&search=`) || getCachedData(`/api/customers?companyId=${compId}`);
+    const cachedCust =
+      getCachedData(`/api/customers?companyId=${compId}&search=`) ||
+      getCachedData(`/api/customers?companyId=${compId}&limit=200`) ||
+      getCachedData(`/api/customers?companyId=${compId}`);
     if (!cachedInv && !cachedQt && !cachedCust) return null;
 
     const invMatches = (Array.isArray(cachedInv) ? cachedInv : []).filter((i: any) =>

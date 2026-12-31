@@ -163,6 +163,8 @@ export interface ICustomer {
   preferredCurrency: string;
   taxId?: string;
   notes?: string;
+  dateOfBirth?: string;
+  lastBirthdayWishedYear?: number;
   status: 'ACTIVE' | 'INACTIVE';
   createdAt?: string;
   updatedAt?: string;

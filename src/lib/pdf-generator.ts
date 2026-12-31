@@ -1169,19 +1169,24 @@ export async function generateBillPDF(bill: any, company?: any, options?: { down
   }
   drawTotalRow('Balance Due', `${currency} ${balanceDue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, true, false, true);
 
+  const formatBillPayMethod = (m: any) => {
+    if (!m) return '';
+    if (String(m).toUpperCase() === 'IATA_EASY_PAY') return ' [BG-IATA Easy Pay]';
+    return ` [${String(m).replace(/_/g, ' ')}]`;
+  };
   const billPaymentLines: string[] = [];
   const billPaymentsList: any[] = Array.isArray(bill.payments) ? bill.payments : [];
   if (billPaymentsList.length > 0) {
     billPaymentsList.forEach((p: any) => {
       const pDate = p.paymentDate || bill.billDate || '-';
       const pAmt = Number(p.amount || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-      const pMethod = p.paymentMethod ? ` [${String(p.paymentMethod).replace(/_/g, ' ')}]` : '';
+      const pMethod = formatBillPayMethod(p.paymentMethod);
       billPaymentLines.push(`${pDate} - Paid ${currency} ${pAmt}${pMethod}`);
     });
   } else if (billPaid > 0) {
     const pDate = bill.billDate || '-';
     const pAmt = billPaid.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-    const pMethod = bill.paymentMethod ? ` [${String(bill.paymentMethod).replace(/_/g, ' ')}]` : '';
+    const pMethod = formatBillPayMethod(bill.paymentMethod);
     billPaymentLines.push(`${pDate} - Paid ${currency} ${pAmt}${pMethod}`);
   }
 
@@ -1795,8 +1800,8 @@ export function generateStatementPDF(title: string, entity: any, company: any, s
 
     const hasBookingRef = statementLines.some((line: any) => line.bookingReference !== undefined);
     const tableHead = hasBookingRef
-      ? [['Date', 'Transactions', 'Booking Ref', 'Details', 'Amount', 'Payments', 'Balance']]
-      : [['Date', 'Transactions', 'Details', 'Amount', 'Payments', 'Balance']];
+      ? [['DATE', 'TRANSACTIONS', 'BOOKING REF', 'DETAILS', 'AMOUNT', 'PAYMENTS', 'BALANCE']]
+      : [['DATE', 'TRANSACTIONS', 'DETAILS', 'AMOUNT', 'PAYMENTS', 'BALANCE']];
     const tableData = statementLines.map((line: any) => {
       const amtStr =
         line.amount !== undefined
@@ -1860,6 +1865,18 @@ export function generateStatementPDF(title: string, entity: any, company: any, s
         }
       },
     });
+
+    const totalPages = doc.getNumberOfPages();
+    for (let p = 1; p <= totalPages; p++) {
+      doc.setPage(p);
+      doc.setDrawColor(210, 210, 210);
+      doc.setLineWidth(0.35);
+      doc.line(14, 274, 196, 274);
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(9);
+      doc.setTextColor(71, 85, 105);
+      doc.text('WWW.SEASONTRAVELS.COM', 105, 282, { align: 'center' });
+    }
 
     return doc;
   }

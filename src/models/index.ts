@@ -159,6 +159,8 @@ const CustomerSchema = new Schema<ICustomer>({
   preferredCurrency: { type: String, required: true },
   taxId: { type: String },
   notes: { type: String },
+  dateOfBirth: { type: String },
+  lastBirthdayWishedYear: { type: Number },
   status: { type: String, enum: ['ACTIVE', 'INACTIVE'], default: 'ACTIVE' },
 }, { timestamps: true });
 

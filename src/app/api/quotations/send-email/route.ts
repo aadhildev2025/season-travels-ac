@@ -87,7 +87,8 @@ export async function POST(req: NextRequest) {
     const attachments: any[] = [];
     if (includeDocumentPdf) {
       if (pdfBase64 && typeof pdfBase64 === 'string') {
-        const cleanB64 = pdfBase64.replace(/^data:[^;]+;base64,/, '');
+        const b64Idx = pdfBase64.indexOf('base64,');
+        const cleanB64 = b64Idx >= 0 ? pdfBase64.slice(b64Idx + 7) : pdfBase64.replace(/^data:.*?;base64,/, '');
         attachments.push({
           filename: pdfFilename || `${quotation.quotationNumber || 'Quote'}.pdf`,
           content: Buffer.from(cleanB64, 'base64'),

@@ -197,12 +197,30 @@ export async function GET(req: NextRequest) {
       billPaymentsMap.set(key, list);
     });
 
-    const normalizedBills = bills.map((b: any) => ({
-      ...b,
-      billNumber: String(b.billNumber || '').replace(/-/g, ''),
-      ...(b.orderNumber ? { orderNumber: String(b.orderNumber).replace(/^([A-Z]+)-(\d+)/i, '$1$2') } : {}),
-      payments: billPaymentsMap.get(String(b._id)) || [],
-    }));
+    const parseOrderSortKey = (b: any) => {
+      const raw = String(b.orderNumber || b.billNumber || '').trim().toUpperCase();
+      const m = raw.match(/(\d+)(?:-(\d+))?$/);
+      return {
+        base: m ? parseInt(m[1], 10) : 0,
+        sub: m && m[2] ? parseInt(m[2], 10) : 0,
+        raw,
+      };
+    };
+
+    const normalizedBills = bills
+      .map((b: any) => ({
+        ...b,
+        billNumber: String(b.billNumber || '').replace(/-/g, ''),
+        ...(b.orderNumber ? { orderNumber: String(b.orderNumber).replace(/^([A-Z]+)-(\d+)/i, '$1$2') } : {}),
+        payments: billPaymentsMap.get(String(b._id)) || [],
+      }))
+      .sort((a: any, b: any) => {
+        const ka = parseOrderSortKey(a);
+        const kb = parseOrderSortKey(b);
+        if (kb.base !== ka.base) return kb.base - ka.base;
+        if (ka.sub !== kb.sub) return ka.sub - kb.sub;
+        return kb.raw.localeCompare(ka.raw);
+      });
     return jsonSuccess(normalizedBills);
   } catch (error: any) {
     return jsonError(error.message, 500);

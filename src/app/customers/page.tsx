@@ -111,6 +111,7 @@ export default function CustomersPage() {
   const [address, setAddress] = useState('');
   const [country, setCountry] = useState('Sweden');
   const [preferredCurrency, setPreferredCurrency] = useState('SEK');
+  const [dateOfBirth, setDateOfBirth] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [deleting, setDeleting] = useState(false);
@@ -431,6 +432,7 @@ export default function CustomersPage() {
     setMobile('');
     setAddress('');
     setCountry('Sweden');
+    setDateOfBirth('');
     if (selectedCompany?.defaultCurrency) setPreferredCurrency(selectedCompany.defaultCurrency);
     setError('');
     setCreateModalOpen(true);
@@ -448,6 +450,7 @@ export default function CustomersPage() {
     setMobile(cust.mobile || '');
     setAddress(cust.address || '');
     setCountry(cust.country || 'Sweden');
+    setDateOfBirth(cust.dateOfBirth || '');
     setPreferredCurrency(cust.preferredCurrency || selectedCompany?.defaultCurrency || 'SEK');
     setError('');
     setCreateModalOpen(true);
@@ -482,6 +485,7 @@ export default function CustomersPage() {
         address,
         country,
         preferredCurrency,
+        dateOfBirth,
       }),
     });
 
@@ -979,6 +983,15 @@ export default function CustomersPage() {
                         <option value="USD">USD (US Dollar)</option>
                         <option value="GBP">GBP (British Pound)</option>
                       </select>
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Birthday Date</label>
+                      <input
+                        type="date"
+                        value={dateOfBirth}
+                        onChange={(e) => setDateOfBirth(e.target.value)}
+                        className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-slate-800 dark:text-slate-100"
+                      />
                     </div>
                   </div>
 

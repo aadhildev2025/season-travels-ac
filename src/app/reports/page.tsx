@@ -828,14 +828,14 @@ export default function ReportsPage() {
                   <table className="w-full text-left text-xs text-slate-700 dark:text-slate-300">
                     <thead className="bg-slate-100/80 dark:bg-slate-950/80 text-slate-600 dark:text-slate-400 uppercase text-[10px] tracking-wider border-b border-slate-200 dark:border-slate-800">
                       <tr>
-                        <th className="p-3">Date</th>
-                        <th className="p-3">Vendor Bill #</th>
-                        <th className="p-3">Order / Invoice #</th>
-                        <th className="p-3">Booking Ref</th>
-                        <th className="p-3">Items / Description</th>
-                        <th className="p-3 text-center">Status</th>
-                        <th className="p-3 text-right">Amount</th>
-                        <th className="p-3 text-right">Paid</th>
+                        <th className="p-3">DATE</th>
+                        <th className="p-3">VENDOR BILL #</th>
+                        <th className="p-3">ORDER / INVOICE #</th>
+                        <th className="p-3">BOOKING REF</th>
+                        <th className="p-3">ITEMS / DESCRIPTION</th>
+                        <th className="p-3 text-center">STATUS</th>
+                        <th className="p-3 text-right">AMOUNT</th>
+                        <th className="p-3 text-right">PAID</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-200/60 dark:divide-slate-800/50">
@@ -1485,14 +1485,14 @@ export default function ReportsPage() {
                     <table className="w-full text-left text-xs text-slate-700 dark:text-slate-300">
                       <thead className="bg-slate-100/80 dark:bg-slate-950/80 text-slate-600 dark:text-slate-400 uppercase text-[10px] tracking-wider border-b border-slate-200 dark:border-slate-800">
                         <tr>
-                          <th className="p-3">Date</th>
-                          <th className="p-3">Vendor Bill #</th>
-                          <th className="p-3">Order / Invoice #</th>
-                          <th className="p-3">Booking Ref</th>
-                          <th className="p-3">Items / Description</th>
-                          <th className="p-3 text-center">Status</th>
-                          <th className="p-3 text-right">Amount</th>
-                          <th className="p-3 text-right">Paid</th>
+                          <th className="p-3">DATE</th>
+                          <th className="p-3">VENDOR BILL #</th>
+                          <th className="p-3">ORDER / INVOICE #</th>
+                          <th className="p-3">BOOKING REF</th>
+                          <th className="p-3">ITEMS / DESCRIPTION</th>
+                          <th className="p-3 text-center">STATUS</th>
+                          <th className="p-3 text-right">AMOUNT</th>
+                          <th className="p-3 text-right">PAID</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-200/60 dark:divide-slate-800/50">

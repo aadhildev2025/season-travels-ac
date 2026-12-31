@@ -646,6 +646,17 @@ function BillsContent() {
       );
     }
     return true;
+  }).sort((a: any, b: any) => {
+    const parseKey = (x: any) => {
+      const raw = String(x.orderNumber || x.billNumber || '').trim().toUpperCase();
+      const m = raw.match(/(\d+)(?:-(\d+))?$/);
+      return { base: m ? parseInt(m[1], 10) : 0, sub: m && m[2] ? parseInt(m[2], 10) : 0, raw };
+    };
+    const ka = parseKey(a);
+    const kb = parseKey(b);
+    if (kb.base !== ka.base) return kb.base - ka.base;
+    if (ka.sub !== kb.sub) return ka.sub - kb.sub;
+    return kb.raw.localeCompare(ka.raw);
   });
 
   return (
@@ -1288,7 +1299,7 @@ function BillsContent() {
                         <div className="font-semibold text-slate-700">Notes:</div>
                         {Array.isArray((viewBill as any).payments) && (viewBill as any).payments.map((p: any, i: number) => (
                           <div key={i}>
-                            {p.paymentDate || viewBill.billDate || '-'} - Paid {viewBill.currency} {Number(p.amount || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}{p.paymentMethod ? ` [${String(p.paymentMethod).replace(/_/g, ' ')}]` : ''}
+                            {p.paymentDate || viewBill.billDate || '-'} - Paid {viewBill.currency} {Number(p.amount || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}{p.paymentMethod ? ` [${p.paymentMethod === 'IATA_EASY_PAY' ? 'BG-IATA Easy Pay' : String(p.paymentMethod).replace(/_/g, ' ')}]` : ''}
                           </div>
                         ))}
                         {viewBill.notes && (
