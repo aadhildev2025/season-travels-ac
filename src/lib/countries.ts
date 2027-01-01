@@ -104,9 +104,21 @@ export function resolveCountry(input: string): CountryData | null {
   return null;
 }
 
+const LOCAL_AIRLINE_LOGO_CODES = new Set([
+  '6E', '8D', 'AA', 'AC', 'AF', 'AI', 'AK', 'AY', 'BA', 'CA',
+  'CX', 'D8', 'DL', 'EK', 'ET', 'EW', 'EY', 'FI', 'FR', 'FZ',
+  'G9', 'GF', 'HV', 'IB', 'KL', 'LH', 'LO', 'LX', 'MH', 'MS',
+  'MU', 'NZ', 'OS', 'PC', 'QF', 'QR', 'SK', 'SN', 'SQ', 'TG',
+  'TK', 'TP', 'U2', 'UL', 'V7', 'VF', 'VN', 'VY', 'W6', 'WY', 'XQ',
+]);
+
 export function getAirlineLogoUrl(iataOrIcao: string): string {
   if (!iataOrIcao) return '';
   const code = iataOrIcao.trim().toUpperCase();
+  if (LOCAL_AIRLINE_LOGO_CODES.has(code)) {
+    const basePath = (process.env.NEXT_PUBLIC_BASE_PATH || '').replace(/\/$/, '');
+    return `${basePath}/images/airlines/${code}.png`;
+  }
   return `https://pics.avs.io/200/200/${code}.png`;
 }
 

@@ -461,6 +461,11 @@ export default function CustomersPage() {
     setError('');
     if (!selectedCompany?._id) return;
 
+    if (customerType === 'INDIVIDUAL' && (!firstName.trim() || !lastName.trim())) {
+      setError('Both First Name and Last Name are required for a customer.');
+      return;
+    }
+
     const resolvedDisplayName =
       displayName.trim() ||
       (customerType === 'BUSINESS'

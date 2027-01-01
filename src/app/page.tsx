@@ -410,9 +410,11 @@ export default function DashboardPage() {
                         : Array.isArray(metrics?.recentInvoices)
                         ? metrics.recentInvoices
                         : [];
-                    const excluded = /^(visa|hotel|refund|insurance|service|fee|transfer|baggage)/i;
+                    const excluded = /^(visa|hotel|refund|insurance|service|fee|transfer|baggage|penalty|air\s*line\s*penalty)/i;
+                    const childOrInfant = /^(child|infant|infad|inf|chd)\b/i;
                     return allInv.reduce((total: number, inv: any) => {
                       const items = Array.isArray(inv.items) ? inv.items : [];
+                      let hasParentTicket = false;
                       return (
                         total +
                         items.reduce((sum: number, it: any) => {
@@ -424,7 +426,11 @@ export default function DashboardPage() {
                               it.description ||
                               ''
                           ).trim();
-                          if (excluded.test(rawTitle)) return sum;
+                          if (!rawTitle || excluded.test(rawTitle)) return sum;
+                          if (childOrInfant.test(rawTitle)) {
+                            return hasParentTicket ? sum + (Number(it.quantity) || 1) : sum;
+                          }
+                          hasParentTicket = true;
                           return sum + (Number(it.quantity) || 1);
                         }, 0)
                       );
@@ -598,7 +604,8 @@ export default function DashboardPage() {
                     const itemLogo =
                       itemLogosMap[key] ||
                       itemLogosMap[rawTitle.toUpperCase()] ||
-                      String(it.imageUrl || it.logoUrl || '').trim();
+                      String(it.imageUrl || it.logoUrl || '').trim() ||
+                      getAirlineLogoUrl(key);
 
                     const existing = ticketMap.get(key);
                     if (existing) {
@@ -665,7 +672,15 @@ export default function DashboardPage() {
                                     alt={t.label}
                                     title={t.label}
                                     className="w-8 h-8 rounded-md object-contain bg-white border border-slate-200 dark:border-slate-700 p-0.5 shrink-0"
-                                    onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                                    onError={(e) => {
+                                      const fallback = getAirlineLogoUrl(t.label);
+                                      if (fallback && e.currentTarget.src !== fallback && !e.currentTarget.dataset.retried) {
+                                        e.currentTarget.dataset.retried = '1';
+                                        e.currentTarget.src = fallback;
+                                        return;
+                                      }
+                                      e.currentTarget.style.display = 'none';
+                                    }}
                                   />
                                 )}
                                 <span className="font-mono font-bold text-slate-800 dark:text-slate-200">

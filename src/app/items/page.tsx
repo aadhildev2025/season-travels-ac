@@ -678,7 +678,7 @@ function ItemsContent() {
                     const itemAirline = detectAirlineFromItemName(item.name) || (item.airlineCode ? findAirlineByIata(item.airlineCode) : null);
                     const nameKey = String(item.name || '').trim().toUpperCase();
                     const codeKey = String(item.airlineCode || (nameKey.split(/\s+/)[0] || '')).trim().toUpperCase();
-                    const displayLogo = item.imageUrl || itemLogosMap[nameKey] || itemLogosMap[codeKey] || '';
+                    const displayLogo = item.imageUrl || itemLogosMap[nameKey] || itemLogosMap[codeKey] || itemAirline?.logoUrl || '';
                     const itemId = item._id || '';
                     const isDragged = Boolean(itemId) && draggedItemId === itemId;
                     const isDragOver = Boolean(itemId) && dragOverItemId === itemId && draggedItemId !== itemId;
