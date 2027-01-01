@@ -2881,37 +2881,47 @@ function InvoicesContent() {
                         </td>
                         <td className="p-4 text-right font-mono font-bold text-amber-600 dark:text-amber-400">{inv.currency} {inv.outstandingAmount.toLocaleString()}</td>
                         <td className="p-4 text-center">
-                          {inv.paymentStatus === 'REFUNDED' ? (
-                            <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-rose-100 dark:bg-rose-500/20 text-rose-700 dark:text-rose-400">
-                              REFUNDED
-                            </span>
-                          ) : inv.paymentStatus === 'CREDIT' ? (
-                            <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-indigo-100 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-400">
-                              CREDIT
-                            </span>
-                          ) : inv.quotePaymentStatus === 'HOLD' ? (
-                            <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-100 dark:bg-amber-500/20 text-amber-700 dark:text-amber-400">
-                              HOLD
-                            </span>
-                          ) : inv.quotePaymentStatus === 'REFUND_PROCESS' ? (
-                            <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-rose-100 dark:bg-rose-500/20 text-rose-700 dark:text-rose-400">
-                              REFUND PROCESS
-                            </span>
-                          ) : inv.quotePaymentStatus === 'OPEN_TICKET' ? (
-                            <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-sky-100 dark:bg-sky-500/20 text-sky-700 dark:text-sky-400">
-                              OPEN TICKET
-                            </span>
-                          ) : inv.quotePaymentStatus === 'PAID' || inv.paymentStatus === 'PAID' || inv.outstandingAmount <= 0 ? (
-                            <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400">
-                              PAID
-                            </span>
-                          ) : (
-                            <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-100 dark:bg-amber-500/20 text-amber-700 dark:text-amber-400">
-                              {inv.quotePaymentStatus === 'PARTLY_PAID' || inv.paymentStatus === 'PARTIALLY_PAID' || (inv.paidAmount > 0 && inv.outstandingAmount > 0)
-                                ? 'BALANCE'
-                                : 'DUE'}
-                            </span>
-                          )}
+                          <div className="inline-flex items-center justify-center gap-1.5">
+                            {inv.paymentStatus === 'REFUNDED' ? (
+                              <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-rose-100 dark:bg-rose-500/20 text-rose-700 dark:text-rose-400">
+                                REFUNDED
+                              </span>
+                            ) : inv.paymentStatus === 'CREDIT' ? (
+                              <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-indigo-100 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-400">
+                                CREDIT
+                              </span>
+                            ) : inv.quotePaymentStatus === 'HOLD' ? (
+                              <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-100 dark:bg-amber-500/20 text-amber-700 dark:text-amber-400">
+                                HOLD
+                              </span>
+                            ) : inv.quotePaymentStatus === 'REFUND_PROCESS' ? (
+                              <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-rose-100 dark:bg-rose-500/20 text-rose-700 dark:text-rose-400">
+                                REFUND PROCESS
+                              </span>
+                            ) : inv.quotePaymentStatus === 'OPEN_TICKET' ? (
+                              <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-sky-100 dark:bg-sky-500/20 text-sky-700 dark:text-sky-400">
+                                OPEN TICKET
+                              </span>
+                            ) : inv.quotePaymentStatus === 'PAID' || inv.paymentStatus === 'PAID' || inv.outstandingAmount <= 0 ? (
+                              <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400">
+                                PAID
+                              </span>
+                            ) : (
+                              <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-100 dark:bg-amber-500/20 text-amber-700 dark:text-amber-400">
+                                {inv.quotePaymentStatus === 'PARTLY_PAID' || inv.paymentStatus === 'PARTIALLY_PAID' || (inv.paidAmount > 0 && inv.outstandingAmount > 0)
+                                  ? 'BALANCE'
+                                  : 'DUE'}
+                              </span>
+                            )}
+                            {Array.isArray(inv.attachments) && inv.attachments.length > 0 && (
+                              <span
+                                className="inline-flex items-center gap-0.5 text-[10px] font-bold text-sky-600 dark:text-sky-400"
+                                title={`${inv.attachments.length} attachment(s)`}
+                              >
+                                <Paperclip className="w-3.5 h-3.5" />
+                              </span>
+                            )}
+                          </div>
                         </td>
                       </tr>
                     ))

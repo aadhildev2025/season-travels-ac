@@ -410,27 +410,30 @@ export default function DashboardPage() {
                         : Array.isArray(metrics?.recentInvoices)
                         ? metrics.recentInvoices
                         : [];
-                    const excluded = /^(visa|hotel|refund|insurance|service|fee|transfer|baggage|penalty|air\s*line\s*penalty)/i;
+                    const excluded = /\b(visa|hotel|refund|insurance|service|fee|fees|transfer|baggage|penalty|charge|seat|lounge|meal|wheelchair|markup)\b/i;
                     const childOrInfant = /^(child|infant|infad|inf|chd)\b/i;
+                    const getItemTitle = (it: any) =>
+                      String(
+                        it?.airlineName ||
+                          it?.itemName ||
+                          it?.title ||
+                          (it?.passengerName && it.passengerName !== 'Passenger' ? it.passengerName : '') ||
+                          it?.description ||
+                          ''
+                      ).trim();
                     return allInv.reduce((total: number, inv: any) => {
                       const items = Array.isArray(inv.items) ? inv.items : [];
-                      let hasParentTicket = false;
+                      if (items.length === 0) return total;
+                      const firstTitle = getItemTitle(items[0]);
+                      const firstIsTicket = Boolean(firstTitle && !excluded.test(firstTitle) && !childOrInfant.test(firstTitle));
                       return (
                         total +
                         items.reduce((sum: number, it: any) => {
-                          const rawTitle = String(
-                            it.airlineName ||
-                              it.itemName ||
-                              it.title ||
-                              (it.passengerName && it.passengerName !== 'Passenger' ? it.passengerName : '') ||
-                              it.description ||
-                              ''
-                          ).trim();
+                          const rawTitle = getItemTitle(it);
                           if (!rawTitle || excluded.test(rawTitle)) return sum;
                           if (childOrInfant.test(rawTitle)) {
-                            return hasParentTicket ? sum + (Number(it.quantity) || 1) : sum;
+                            return firstIsTicket ? sum + (Number(it.quantity) || 1) : sum;
                           }
-                          hasParentTicket = true;
                           return sum + (Number(it.quantity) || 1);
                         }, 0)
                       );

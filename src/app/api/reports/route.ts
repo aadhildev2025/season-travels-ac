@@ -86,6 +86,8 @@ export async function GET(req: NextRequest) {
           $or: [
             { customerType: 'BUSINESS' },
             { lastName: { $exists: true, $type: 'string', $regex: /\S/ } },
+            { fullName: { $regex: /\S+\s+\S+/ } },
+            { displayName: { $regex: /\S+\s+\S+/ } },
           ],
         }),
         Vendor.countDocuments({ companyId }),
