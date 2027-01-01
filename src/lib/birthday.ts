@@ -27,24 +27,24 @@ export async function sendBirthdayWishEmail(
 ): Promise<{ success: boolean; error?: string }> {
   const cardAttachment = buildBirthdayCardAttachment();
   const emailAttachments = cardAttachment ? [cardAttachment] : [];
-  const subject = 'Season Greeting from SeasonTravels';
+  const subject = `Season Greeting for ${customerName}`;
 
   const html = `
     <div style="font-family: 'Segoe UI', Arial, sans-serif; max-width: 600px; margin: 0 auto; background-color: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden;">
       <div style="background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%); padding: 24px; text-align: center;">
         <h1 style="margin: 0; color: #ffffff; font-size: 20px; font-weight: 700; letter-spacing: 0.3px;">
-          Season Greeting from SeasonTravels
+          Season Greeting for ${customerName}
         </h1>
       </div>
-      <div style="padding: 28px 24px; color: #334155; font-size: 15px; line-height: 1.65;">
+      <div style="padding: 28px 24px; color: #334155; font-size: 15px; line-height: 1.65; font-weight: 400;">
         ${cardAttachment ? `<img src="cid:birthday_wish_card" alt="Happy Birthday from Season Travels" style="width: 100%; max-width: 552px; height: auto; display: block; border-radius: 10px; margin: 0 auto 20px auto;" />` : ''}
-        <p style="margin: 0 0 14px 0;">Dear <strong>${customerName}</strong>,</p>
+        <p style="margin: 0 0 14px 0;">Dear ${customerName},</p>
         <p style="margin: 0 0 14px 0;">
-          Wishing you a very <strong>Happy Birthday</strong>! May your day be filled with joy, good health, and wonderful memories, and may the year ahead bring you exciting journeys.
+          Wishing you a very Happy Birthday! May your day be filled with joy, good health, and wonderful memories, and may the year ahead bring you exciting journeys.
         </p>
         <p style="margin: 0;">
           Warm regards,<br />
-          <strong>${branchName}</strong>
+          ${branchName}
         </p>
       </div>
       <div style="background-color: #f8fafc; padding: 14px 24px; text-align: center; font-size: 11px; color: #64748b; border-top: 1px solid #e2e8f0;">
