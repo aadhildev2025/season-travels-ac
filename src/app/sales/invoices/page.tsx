@@ -2100,12 +2100,17 @@ function InvoicesContent() {
                           </thead>
                           <tbody className="divide-y divide-slate-100">
                             {(() => {
+                              const getItemCode = (it: any) => {
+                                const nameKey = String(it.airlineName || it.itemName || '').trim().toUpperCase();
+                                const firstTok = (nameKey.split(/[\s\-_/]+/)[0] || '').trim().toUpperCase();
+                                return String(it.airlineCode || (it.flightNumber ? it.flightNumber.slice(0, 2) : '') || (/^[A-Z0-9]{2}$/.test(firstTok) ? firstTok : '')).trim().toUpperCase();
+                              };
                               const getItemLogo = (it: any) => {
                                 const direct = it.imageUrl || it.logoUrl;
                                 if (direct) return direct;
                                 const nameKey = String(it.airlineName || it.itemName || '').trim().toUpperCase();
-                                const codeKey = String(it.airlineCode || (it.flightNumber ? it.flightNumber.slice(0, 2) : '') || (nameKey.split(/\s+/)[0] || '')).trim().toUpperCase();
-                                return itemLogosMap[nameKey] || itemLogosMap[codeKey] || '';
+                                const codeKey = getItemCode(it);
+                                return itemLogosMap[nameKey] || itemLogosMap[codeKey] || (codeKey ? getAirlineLogoUrl(codeKey) : '');
                               };
                               const anyHasLogo = items.some((x: any) => Boolean(getItemLogo(x)));
                               return items.map((it: any, i: number) => {
@@ -2123,7 +2128,17 @@ function InvoicesContent() {
                                                 src={logoSrc}
                                                 alt={it.airlineName || 'Logo'}
                                                 className="max-w-full max-h-full object-contain"
-                                                onError={(e) => { (e.target as HTMLElement).style.display = 'none'; }}
+                                                onError={(e) => {
+                                                  const imgEl = e.currentTarget;
+                                                  const codeKey = getItemCode(it);
+                                                  const fallback = codeKey ? getAirlineLogoUrl(codeKey) : '';
+                                                  if (fallback && imgEl.src !== fallback && !imgEl.dataset.retried) {
+                                                    imgEl.dataset.retried = '1';
+                                                    imgEl.src = fallback;
+                                                    return;
+                                                  }
+                                                  imgEl.style.display = 'none';
+                                                }}
                                               />
                                             ) : null}
                                           </div>
