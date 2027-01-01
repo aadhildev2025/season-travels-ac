@@ -130,7 +130,7 @@ export default function CustomersPage() {
     if (!hasCachedApiData(url)) {
       setLoading(true);
     }
-    const res = await fetchApi(url);
+    const res = await fetchApi(url, { cache: 'no-store' });
     if (res.success) {
       setCustomers(res.data?.customers || []);
     }
@@ -226,7 +226,7 @@ export default function CustomersPage() {
     if (start) url += `&startDate=${start}`;
     if (end) url += `&endDate=${end}`;
 
-    const res = await fetchApi(url);
+    const res = await fetchApi(url, { cache: 'no-store' });
     if (res.success) {
       setStatementData(res.data);
     }
