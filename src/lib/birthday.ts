@@ -36,6 +36,51 @@ function buildBirthdayCardAttachment() {
   }
 }
 
+export async function sendBirthdayWishEmail(
+  to: string,
+  customerName = 'Valued Customer',
+  branchName = 'Season Travels'
+): Promise<{ success: boolean; error?: string }> {
+  const logoAttachment = buildLogoAttachment();
+  const cardAttachment = buildBirthdayCardAttachment();
+  const emailAttachments = [logoAttachment, cardAttachment].filter(
+    (att): att is NonNullable<typeof att> => Boolean(att)
+  );
+  const subject = 'Season Greeting from SeasonTravels';
+
+  const html = `
+    <div style="font-family: 'Segoe UI', Arial, sans-serif; max-width: 600px; margin: 0 auto; background-color: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden;">
+      <div style="background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%); padding: 28px 24px; text-align: center;">
+        ${logoAttachment ? `<img src="cid:seasontravels_logo" alt="Season Travels" style="max-height: 52px; margin-bottom: 12px;" />` : ''}
+        <h1 style="margin: 0; color: #ffffff; font-size: 20px; font-weight: 700; letter-spacing: 0.3px;">
+          Season Greeting from SeasonTravels
+        </h1>
+      </div>
+      <div style="padding: 28px 24px; color: #334155; font-size: 15px; line-height: 1.65;">
+        ${cardAttachment ? `<img src="cid:birthday_wish_card" alt="Happy Birthday from Season Travels" style="width: 100%; max-width: 552px; height: auto; display: block; border-radius: 10px; margin: 0 auto 20px auto;" />` : ''}
+        <p style="margin: 0 0 14px 0;">Dear <strong>${customerName}</strong>,</p>
+        <p style="margin: 0 0 14px 0;">
+          Wishing you a very <strong>Happy Birthday</strong>! May your day be filled with joy, good health, and wonderful memories, and may the year ahead bring you exciting journeys.
+        </p>
+        <p style="margin: 0;">
+          Warm regards,<br />
+          <strong>${branchName}</strong>
+        </p>
+      </div>
+      <div style="background-color: #f8fafc; padding: 14px 24px; text-align: center; font-size: 11px; color: #64748b; border-top: 1px solid #e2e8f0;">
+        WWW.SEASONTRAVELS.COM
+      </div>
+    </div>
+  `;
+
+  return sendEmail({
+    to,
+    subject,
+    html,
+    attachments: emailAttachments.length > 0 ? emailAttachments : undefined,
+  });
+}
+
 export async function checkAndSendBirthdayWishes(companyId?: string, force = false): Promise<void> {
   try {
     const now = new Date();
@@ -65,11 +110,6 @@ export async function checkAndSendBirthdayWishes(companyId?: string, force = fal
     const dueCustomers = await Customer.find(query).lean();
     if (!dueCustomers.length) return;
 
-    const logoAttachment = buildLogoAttachment();
-    const cardAttachment = buildBirthdayCardAttachment();
-    const emailAttachments = [logoAttachment, cardAttachment].filter(
-      (att): att is NonNullable<typeof att> => Boolean(att)
-    );
     const companyNames = new Map<string, string>();
 
     for (const cust of dueCustomers) {
@@ -94,39 +134,7 @@ export async function checkAndSendBirthdayWishes(companyId?: string, force = fal
       }
 
       const customerName = cust.displayName || cust.fullName || cust.firstName || 'Valued Customer';
-      const subject = 'Season Greeting from SeasonTravels';
-
-      const html = `
-        <div style="font-family: 'Segoe UI', Arial, sans-serif; max-width: 600px; margin: 0 auto; background-color: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden;">
-          <div style="background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%); padding: 28px 24px; text-align: center;">
-            ${logoAttachment ? `<img src="cid:seasontravels_logo" alt="Season Travels" style="max-height: 52px; margin-bottom: 12px;" />` : ''}
-            <h1 style="margin: 0; color: #ffffff; font-size: 20px; font-weight: 700; letter-spacing: 0.3px;">
-              Season Greeting from SeasonTravels
-            </h1>
-          </div>
-          <div style="padding: 28px 24px; color: #334155; font-size: 15px; line-height: 1.65;">
-            ${cardAttachment ? `<img src="cid:birthday_wish_card" alt="Happy Birthday from Season Travels" style="width: 100%; max-width: 552px; height: auto; display: block; border-radius: 10px; margin: 0 auto 20px auto;" />` : ''}
-            <p style="margin: 0 0 14px 0;">Dear <strong>${customerName}</strong>,</p>
-            <p style="margin: 0 0 14px 0;">
-              Wishing you a very <strong>Happy Birthday</strong>! May your day be filled with joy, good health, and wonderful memories, and may the year ahead bring you exciting journeys.
-            </p>
-            <p style="margin: 0;">
-              Warm regards,<br />
-              <strong>${branchName}</strong>
-            </p>
-          </div>
-          <div style="background-color: #f8fafc; padding: 14px 24px; text-align: center; font-size: 11px; color: #64748b; border-top: 1px solid #e2e8f0;">
-            WWW.SEASONTRAVELS.COM
-          </div>
-        </div>
-      `;
-
-      const res = await sendEmail({
-        to: email,
-        subject,
-        html,
-        attachments: emailAttachments.length > 0 ? emailAttachments : undefined,
-      });
+      const res = await sendBirthdayWishEmail(email, customerName, branchName);
 
       if (!res.success) {
         console.error(`[BirthdayGreeting] Failed to send to ${email}:`, res.error);
