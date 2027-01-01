@@ -270,6 +270,33 @@ export async function POST(req: NextRequest) {
     const isMarkedPaid = quotePaymentStatus === 'PAID' || requestedPaymentStatus === 'PAID';
     const isMarkedDraft = requestedPaymentStatus === 'DRAFT';
 
+    if (customerId) {
+      const hasCust = await Customer.exists({
+        companyId,
+        $or: [
+          { customerId },
+          ...(/^[a-f0-9]{24}$/i.test(String(customerId)) ? [{ _id: customerId }] : []),
+        ],
+      });
+      if (!hasCust) {
+        const parts = String(customerName || '').trim().split(/\s+/);
+        await Customer.create({
+          customerId,
+          companyId,
+          customerType: 'INDIVIDUAL',
+          firstName: parts[0] || '',
+          lastName: parts.slice(1).join(' '),
+          displayName: customerName || customerId,
+          fullName: customerName || customerId,
+          email: customerEmail || '',
+          mobile: customerMobile || '',
+          country: company.country || 'Sweden',
+          preferredCurrency: company.defaultCurrency || currency || 'SEK',
+          status: 'ACTIVE',
+        }).catch(() => {});
+      }
+    }
+
     const invoice = await Invoice.create({
       invoiceNumber,
       companyId,

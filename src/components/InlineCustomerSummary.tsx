@@ -46,6 +46,7 @@ export default function InlineCustomerSummary({
   const [displayName, setDisplayName] = useState<string>(
     customerRecord?.displayName || customerRecord?.fullName || customerName || ''
   );
+  const [displayNameEdited, setDisplayNameEdited] = useState<boolean>(false);
   const [email, setEmail] = useState<string>(
     (customerRecord?.email && customerRecord.email !== 'customer@season.local' ? customerRecord.email : '') ||
       (customerEmail && customerEmail !== 'customer@season.local' ? customerEmail : '')
@@ -76,6 +77,7 @@ export default function InlineCustomerSummary({
     setCompanyName(c.companyName || '');
     setOrganizationNumber(c.organizationNumber || '');
     setDisplayName(resolvedDisplay);
+    setDisplayNameEdited(false);
     setEmail(c.email && c.email !== 'customer@season.local' ? c.email : '');
     setMobile(c.mobile || c.phone || '');
     setAddress(c.address || c.billingAddress || '');
@@ -96,10 +98,11 @@ export default function InlineCustomerSummary({
     setLoading(true);
     fetchApi(`/api/customers/${encodeURIComponent(lookupKey)}/statement?companyId=${encodeURIComponent(companyId)}`)
       .then((res) => {
-        if (!cancelled && res && !res.error) {
-          setStatement(res);
-          if (res.customer) {
-            hydrateFromRecord(res.customer);
+        const payload = res?.data || res;
+        if (!cancelled && res?.success !== false && payload && !payload.error) {
+          setStatement(payload);
+          if (payload.customer) {
+            hydrateFromRecord(payload.customer);
           }
         }
       })
@@ -114,7 +117,7 @@ export default function InlineCustomerSummary({
 
   const handleUpdateCustomer = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!docId) {
+    if (!docId && !customerId) {
       setSaveError('Customer record ID not found. Please open from Customers directory.');
       return;
     }
@@ -130,7 +133,9 @@ export default function InlineCustomerSummary({
       const res = await fetchApi('/api/customers', {
         method: 'PUT',
         body: JSON.stringify({
-          _id: docId,
+          ...(docId ? { _id: docId } : {}),
+          customerId,
+          companyId,
           customerType,
           firstName: customerType === 'INDIVIDUAL' ? firstName.trim() : '',
           lastName: customerType === 'INDIVIDUAL' ? lastName.trim() : '',
@@ -240,7 +245,7 @@ export default function InlineCustomerSummary({
                 onChange={(e) => {
                   const val = e.target.value;
                   setFirstName(val);
-                  if (!displayName || displayName === [firstName, lastName].filter(Boolean).join(' ')) {
+                  if (!displayNameEdited || !displayName || displayName === [firstName, lastName].filter(Boolean).join(' ')) {
                     setDisplayName([val, lastName].filter(Boolean).join(' '));
                   }
                 }}
@@ -258,7 +263,7 @@ export default function InlineCustomerSummary({
                 onChange={(e) => {
                   const val = e.target.value;
                   setLastName(val);
-                  if (!displayName || displayName === [firstName, lastName].filter(Boolean).join(' ')) {
+                  if (!displayNameEdited || !displayName || displayName === [firstName, lastName].filter(Boolean).join(' ')) {
                     setDisplayName([firstName, val].filter(Boolean).join(' '));
                   }
                 }}
@@ -311,7 +316,10 @@ export default function InlineCustomerSummary({
             required
             placeholder={customerType === 'BUSINESS' ? 'Nordic Travel Group AB' : 'Lars Svensson'}
             value={displayName}
-            onChange={(e) => setDisplayName(e.target.value)}
+            onChange={(e) => {
+              setDisplayName(e.target.value);
+              setDisplayNameEdited(true);
+            }}
             className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs font-semibold text-slate-800 dark:text-slate-100"
           />
         </div>

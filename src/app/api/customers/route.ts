@@ -248,21 +248,52 @@ export async function PUT(req: NextRequest) {
     if (!auth) return jsonError('Unauthorized', 401);
 
     const body = await req.json();
-    const { _id, id, ...updateData } = body;
+    const { _id, id, customerId: lookupCustId, companyId: lookupCompId, ...updateData } = body;
     const customerDocId = _id || id;
-
-    if (!customerDocId) return jsonError('Customer ID is required', 400);
 
     await connectToDatabase();
 
-    const existing = await Customer.findById(customerDocId);
-    if (!existing) return jsonError('Customer not found', 404);
+    let existing = customerDocId ? await Customer.findById(customerDocId) : null;
+    if (!existing && lookupCustId) {
+      existing = await Customer.findOne({
+        ...(lookupCompId ? { companyId: lookupCompId } : {}),
+        customerId: lookupCustId,
+      }) || await Customer.findOne({ customerId: lookupCustId });
+    }
+
+    if (!existing) {
+      if (lookupCustId && lookupCompId) {
+        if (!hasCompanyAccess(auth, lookupCompId)) {
+          return jsonError('Forbidden: No access to company', 403);
+        }
+        const created = await Customer.create({
+          customerId: lookupCustId,
+          companyId: lookupCompId,
+          customerType: updateData.customerType === 'BUSINESS' ? 'BUSINESS' : 'INDIVIDUAL',
+          firstName: updateData.firstName || '',
+          lastName: updateData.lastName || '',
+          displayName: updateData.displayName || updateData.fullName || lookupCustId,
+          fullName: updateData.fullName || updateData.displayName || lookupCustId,
+          companyName: updateData.companyName || '',
+          organizationNumber: updateData.organizationNumber || '',
+          email: updateData.email || '',
+          mobile: updateData.mobile || '',
+          address: updateData.address || '',
+          country: updateData.country || 'Sweden',
+          preferredCurrency: updateData.preferredCurrency || 'SEK',
+          dateOfBirth: updateData.dateOfBirth || '',
+          status: 'ACTIVE',
+        });
+        return jsonSuccess(created);
+      }
+      return jsonError('Customer not found', 404);
+    }
 
     if (!hasCompanyAccess(auth, existing.companyId)) {
       return jsonError('Forbidden: No access to company', 403);
     }
 
-    const updated = await Customer.findByIdAndUpdate(customerDocId, updateData, { new: true });
+    const updated = await Customer.findByIdAndUpdate(existing._id, updateData, { new: true });
 
     if (updated?.dateOfBirth) {
       void checkAndSendBirthdayWishes(existing.companyId, true);
