@@ -46,7 +46,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
     let invoiceNumber = rawInvoiceNumber;
 
     if (!invoiceNumber) {
-      let maxNum = ((company as any).startingNumbers?.invoice || 1000) - 1;
+      let maxNum = ((company as any).startingNumbers?.invoice ?? 1000) - 1;
       existingInvoices.forEach((inv) => {
         if (inv.invoiceNumber) {
           const match = inv.invoiceNumber.match(/(\d+)$/);
@@ -59,15 +59,17 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
         }
       });
       let nextNum = maxNum + 1;
-      const formattedNum = nextNum < 1000 ? String(nextNum).padStart(4, '0') : String(nextNum);
-      invoiceNumber = `${prefix}${formattedNum}`;
+      invoiceNumber = `${prefix}${String(nextNum).padStart(5, '0')}`;
       while (await Invoice.exists({ companyId: effectiveCompanyId, invoiceNumber })) {
         nextNum++;
-        invoiceNumber = `${prefix}${nextNum < 1000 ? String(nextNum).padStart(4, '0') : nextNum}`;
+        invoiceNumber = `${prefix}${String(nextNum).padStart(5, '0')}`;
       }
     } else {
       let clean = invoiceNumber.trim();
       clean = clean.replace(new RegExp(`^(${prefix}|SV|SVE|DK|IT|LK|SE-INV|DK-INV|IT-INV|LK-INV|INV)[-_ ]*`, 'i'), '').trim();
+      if (/^\d+$/.test(clean)) {
+        clean = clean.padStart(5, '0');
+      }
       invoiceNumber = `${prefix}${clean}`;
     }
 
