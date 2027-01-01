@@ -1,6 +1,7 @@
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { withBasePath } from './client-api';
+import { getAirlineLogoUrl } from './countries';
 import {
   SEASON_TRAVELS_LOGO_BASE64,
   SEASON_TRAVELS_FOOTER_BASE64,
@@ -87,21 +88,26 @@ async function fetchWithTimeout(url: string, timeoutMs = 3500): Promise<Response
 }
 
 export async function resolveAirlineLogo(item: any): Promise<string | null> {
-  const customLogo = (item?.imageUrl || item?.logoUrl || '').trim();
+  const rawName = String(item?.airlineName || item?.itemName || '').trim().toUpperCase();
+  const firstTok = rawName.split(/\s+/)[0] || '';
+  const code = String(item?.airlineCode || (/^[A-Z0-9]{2}$/.test(firstTok) ? firstTok : '')).trim().toUpperCase();
+  const bundledFallback = code ? getAirlineLogoUrl(code) : '';
+  const customLogo = (item?.imageUrl || item?.logoUrl || '').trim() || bundledFallback;
   if (!customLogo) return null;
 
   if (customLogo.startsWith('data:image')) {
     return customLogo;
   }
 
-  if (customLogo.startsWith('http://') || customLogo.startsWith('https://') || customLogo.startsWith('/')) {
-    const cached = resolvedLogoPromiseCache.get(customLogo);
+  const tryFetchDataUrl = async (url: string): Promise<string | null> => {
+    if (!url || !(url.startsWith('http://') || url.startsWith('https://') || url.startsWith('/'))) return null;
+    const cached = resolvedLogoPromiseCache.get(url);
     if (cached) return cached;
 
     const promise = (async () => {
       try {
         if (typeof window !== 'undefined') {
-          const res = await fetchWithTimeout(customLogo, 3500);
+          const res = await fetchWithTimeout(url, 3500);
           if (res.ok) {
             const blob = await res.blob();
             return await new Promise<string | null>((resolve) => {
@@ -112,7 +118,7 @@ export async function resolveAirlineLogo(item: any): Promise<string | null> {
             });
           }
         } else {
-          const res = await fetchWithTimeout(customLogo, 3500);
+          const res = await fetchWithTimeout(url, 3500);
           if (res.ok) {
             const arrayBuffer = await res.arrayBuffer();
             const base64 = Buffer.from(arrayBuffer).toString('base64');
@@ -124,12 +130,17 @@ export async function resolveAirlineLogo(item: any): Promise<string | null> {
       return null;
     })();
 
-    resolvedLogoPromiseCache.set(customLogo, promise);
+    resolvedLogoPromiseCache.set(url, promise);
     const result = await promise;
-    if (!result) resolvedLogoPromiseCache.delete(customLogo);
+    if (!result) resolvedLogoPromiseCache.delete(url);
     return result;
-  }
+  };
 
+  const primary = await tryFetchDataUrl(customLogo);
+  if (primary) return primary;
+  if (bundledFallback && bundledFallback !== customLogo) {
+    return tryFetchDataUrl(bundledFallback);
+  }
   return null;
 }
 

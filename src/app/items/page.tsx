@@ -678,7 +678,8 @@ function ItemsContent() {
                     const itemAirline = detectAirlineFromItemName(item.name) || (item.airlineCode ? findAirlineByIata(item.airlineCode) : null);
                     const nameKey = String(item.name || '').trim().toUpperCase();
                     const codeKey = String(item.airlineCode || (nameKey.split(/\s+/)[0] || '')).trim().toUpperCase();
-                    const displayLogo = item.imageUrl || itemLogosMap[nameKey] || itemLogosMap[codeKey] || itemAirline?.logoUrl || '';
+                    const bundledLogo = itemAirline?.logoUrl || (/^[A-Z0-9]{2}$/.test(codeKey) ? getAirlineLogoUrl(codeKey) : '');
+                    const displayLogo = item.imageUrl || itemLogosMap[nameKey] || itemLogosMap[codeKey] || bundledLogo || '';
                     const itemId = item._id || '';
                     const isDragged = Boolean(itemId) && draggedItemId === itemId;
                     const isDragOver = Boolean(itemId) && dragOverItemId === itemId && draggedItemId !== itemId;
@@ -723,7 +724,7 @@ function ItemsContent() {
                                   className="w-full h-full object-contain"
                                   onError={(e) => {
                                     const imgEl = e.currentTarget;
-                                    const fallback = itemLogosMap[nameKey] || itemLogosMap[codeKey] || '';
+                                    const fallback = bundledLogo || itemLogosMap[nameKey] || itemLogosMap[codeKey] || '';
                                     if (fallback && imgEl.src !== fallback && !imgEl.dataset.retried) {
                                       imgEl.dataset.retried = '1';
                                       imgEl.src = fallback;
