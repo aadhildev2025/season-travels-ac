@@ -1,10 +1,4 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <defs>
-    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#0f172a"/>
-      <stop offset="100%" stop-color="#0284c7"/>
-    </linearGradient>
-  </defs>
-  <rect width="64" height="64" rx="14" fill="url(#bg)"/>
-  <text x="32" y="40" text-anchor="middle" fill="#ffffff" font-family="Segoe UI, Arial, sans-serif" font-size="21" font-weight="800" letter-spacing="0.5">BMS</text>
+  <rect width="64" height="64" rx="14" fill="#08192E"/>
+  <text x="32" y="40" text-anchor="middle" fill="#00D2F2" font-family="Segoe UI, Arial, sans-serif" font-size="22" font-weight="900" letter-spacing="0.3">BMS</text>
 </svg>

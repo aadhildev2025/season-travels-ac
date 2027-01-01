@@ -12,13 +12,13 @@ export const metadata: Metadata = {
   description: 'Enterprise Air Ticketing, Sales, Quotation, Invoicing, Vendor, Customer and Multi-Company Accounting Management System for Season Travels',
   icons: {
     icon: [
-      { url: `${basePath}/bms-icon.svg?v=bms2`, type: 'image/svg+xml' },
-      { url: `${basePath}/favicon.png?v=bms2`, type: 'image/png' },
-      { url: `${basePath}/favicon.ico?v=bms2` },
+      { url: `${basePath}/bms-icon.svg?v=bms3`, type: 'image/svg+xml' },
+      { url: `${basePath}/favicon.png?v=bms3`, type: 'image/png' },
+      { url: `${basePath}/favicon.ico?v=bms3` },
     ],
-    shortcut: [`${basePath}/favicon.ico?v=bms2`],
+    shortcut: [`${basePath}/favicon.ico?v=bms3`],
     apple: [
-      { url: `${basePath}/apple-icon.png?v=bms2` },
+      { url: `${basePath}/apple-icon.png?v=bms3` },
     ],
   },
 };
