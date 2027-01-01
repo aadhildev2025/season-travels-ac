@@ -47,21 +47,19 @@ export default function CustomersPage() {
 
   const getCustomersUrl = (searchTerm: string = '') => {
     if (!selectedCompany?._id) return '';
-    return `/api/customers?companyId=${selectedCompany._id}&search=${encodeURIComponent(searchTerm)}`;
+    return `/api/customers?companyId=${selectedCompany._id}&invoicedOnly=true&search=${encodeURIComponent(searchTerm)}`;
   };
 
   const [customers, setCustomers] = useState<any[]>(() => {
     if (typeof window !== 'undefined' && selectedCompany?._id) {
-      const cached = getCachedData(`/api/customers?companyId=${selectedCompany._id}&search=`) ||
-                     getCachedData(`/api/customers?companyId=${selectedCompany._id}`);
+      const cached = getCachedData(`/api/customers?companyId=${selectedCompany._id}&invoicedOnly=true&search=`);
       return cached?.customers || (Array.isArray(cached) ? cached : []);
     }
     return [];
   });
   const [loading, setLoading] = useState<boolean>(() => {
     if (typeof window !== 'undefined' && selectedCompany?._id) {
-      return !hasCachedApiData(`/api/customers?companyId=${selectedCompany._id}&search=`) &&
-             !hasCachedApiData(`/api/customers?companyId=${selectedCompany._id}`);
+      return !hasCachedApiData(`/api/customers?companyId=${selectedCompany._id}&invoicedOnly=true&search=`);
     }
     return true;
   });

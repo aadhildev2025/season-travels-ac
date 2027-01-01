@@ -17,6 +17,7 @@ export async function GET(req: NextRequest) {
     const search = searchParams.get('search') || '';
     const page = parseInt(searchParams.get('page') || '1');
     const limit = parseInt(searchParams.get('limit') || '50');
+    const invoicedOnly = searchParams.get('invoicedOnly') === 'true' || searchParams.get('invoicedOnly') === '1';
 
     if (!companyId) return jsonError('companyId parameter is required', 400);
 
@@ -29,6 +30,23 @@ export async function GET(req: NextRequest) {
     void checkAndSendBirthdayWishes(companyId);
 
     const query: any = companyId && companyId !== 'ALL' ? { companyId } : {};
+    if (invoicedOnly) {
+      const invMatch = companyId && companyId !== 'ALL'
+        ? { companyId, paymentStatus: { $ne: 'CANCELLED' } }
+        : { paymentStatus: { $ne: 'CANCELLED' } };
+      const invoicedCustIds = await Invoice.distinct('customerId', invMatch);
+      const cleanIds = invoicedCustIds.filter(Boolean).map((id: any) => String(id));
+      const objectIds = cleanIds.filter((id: string) => /^[a-f0-9]{24}$/i.test(id));
+      query.$and = [
+        ...(query.$and || []),
+        {
+          $or: [
+            { customerId: { $in: cleanIds } },
+            ...(objectIds.length > 0 ? [{ _id: { $in: objectIds } }] : []),
+          ],
+        },
+      ];
+    }
     if (search) {
       query.$or = [
         { fullName: { $regex: search, $options: 'i' } },

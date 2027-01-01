@@ -88,6 +88,7 @@ function QuotationFormContent() {
   const [catalogItems, setCatalogItems] = useState<any[]>([]);
   const [activeDropdownIdx, setActiveDropdownIdx] = useState<number | null>(null);
   const [draggedItemIdx, setDraggedItemIdx] = useState<number | null>(null);
+  const [dragHandleActiveIdx, setDragHandleActiveIdx] = useState<number | null>(null);
   const [dragOverItemIdx, setDragOverItemIdx] = useState<number | null>(null);
   const [loadingInitial, setLoadingInitial] = useState(true);
 
@@ -1377,8 +1378,11 @@ function QuotationFormContent() {
                   {items.map((item, idx) => (
                     <tr
                       key={idx}
-                      draggable
-                      onDragStart={() => setDraggedItemIdx(idx)}
+                      draggable={dragHandleActiveIdx === idx}
+                      onDragStart={() => {
+                        if (dragHandleActiveIdx !== idx) return;
+                        setDraggedItemIdx(idx);
+                      }}
                       onDragOver={(e) => {
                         e.preventDefault();
                         if (dragOverItemIdx !== idx) setDragOverItemIdx(idx);
@@ -1393,17 +1397,24 @@ function QuotationFormContent() {
                         }
                         setDraggedItemIdx(null);
                         setDragOverItemIdx(null);
+                        setDragHandleActiveIdx(null);
                       }}
                       onDragEnd={() => {
                         setDraggedItemIdx(null);
                         setDragOverItemIdx(null);
+                        setDragHandleActiveIdx(null);
                       }}
                       className={`align-top group ${draggedItemIdx === idx ? 'opacity-40' : ''} ${
                         dragOverItemIdx === idx && draggedItemIdx !== idx ? 'border-t-2 border-t-sky-500' : ''
                       }`}
                     >
-                      <td className="p-2 border-r border-slate-200 dark:border-slate-800 text-center align-middle text-slate-400">
-                        <span title="Drag to reorder" className="cursor-grab active:cursor-grabbing inline-flex items-center justify-center hover:text-sky-500">
+                      <td
+                        className="p-2 border-r border-slate-200 dark:border-slate-800 text-center align-middle text-slate-400 cursor-grab active:cursor-grabbing"
+                        onMouseDown={() => setDragHandleActiveIdx(idx)}
+                        onMouseUp={() => setDragHandleActiveIdx(null)}
+                        title="Drag to reorder"
+                      >
+                        <span className="inline-flex items-center justify-center hover:text-sky-500">
                           <GripVertical className="w-4 h-4" />
                         </span>
                       </td>
