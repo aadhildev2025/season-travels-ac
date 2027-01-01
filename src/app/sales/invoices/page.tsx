@@ -2913,14 +2913,16 @@ function InvoicesContent() {
                                   : 'DUE'}
                               </span>
                             )}
-                            {Array.isArray(inv.attachments) && inv.attachments.length > 0 && (
-                              <span
-                                className="inline-flex items-center gap-0.5 text-[10px] font-bold text-sky-600 dark:text-sky-400"
-                                title={`${inv.attachments.length} attachment(s)`}
-                              >
-                                <Paperclip className="w-3.5 h-3.5" />
-                              </span>
-                            )}
+                            <span className="w-4 inline-flex items-center justify-center shrink-0">
+                              {Array.isArray(inv.attachments) && inv.attachments.length > 0 && (
+                                <span
+                                  className="inline-flex items-center text-[10px] font-bold text-sky-600 dark:text-sky-400"
+                                  title={`${inv.attachments.length} attachment(s)`}
+                                >
+                                  <Paperclip className="w-3.5 h-3.5" />
+                                </span>
+                              )}
+                            </span>
                           </div>
                         </td>
                       </tr>
