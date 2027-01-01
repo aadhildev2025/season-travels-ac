@@ -26,9 +26,8 @@ export async function GET(req: NextRequest) {
       return jsonSuccess(single);
     }
 
-    if (action === 'logos' && companyId && companyId !== 'ALL') {
+    if (action === 'logos') {
       const logoDocs = await Item.find({
-        companyId,
         imageUrl: { $exists: true, $ne: '' },
       })
         .select('name airlineCode imageUrl')
@@ -48,9 +47,6 @@ export async function GET(req: NextRequest) {
     }
 
     const query: any = {};
-    if (companyId && companyId !== 'ALL') {
-      query.companyId = companyId;
-    }
     if (search) {
       query.name = { $regex: search, $options: 'i' };
     }

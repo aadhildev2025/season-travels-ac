@@ -1453,7 +1453,17 @@ function BillsContent() {
                     </td>
                   </tr>
                 ) : (
-                  filteredBills.map((b) => {
+                  [...filteredBills]
+                    .sort((a, b) => {
+                      const dateA = String(a.billDate || '').slice(0, 10);
+                      const dateB = String(b.billDate || '').slice(0, 10);
+                      if (dateA !== dateB) return dateB.localeCompare(dateA);
+                      const createdA = String(a.createdAt || '');
+                      const createdB = String(b.createdAt || '');
+                      if (createdA !== createdB) return createdB.localeCompare(createdA);
+                      return String(b.orderNumber || b.billNumber || '').localeCompare(String(a.orderNumber || a.billNumber || ''));
+                    })
+                    .map((b) => {
                     const totalAmt = Number(b.totalAmount || 0);
                     const paidAmt = b.status === 'PAID' ? totalAmt : Number(b.paidAmount || 0);
                     const dueBal = Math.max(0, totalAmt - paidAmt);

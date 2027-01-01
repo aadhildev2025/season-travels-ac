@@ -59,6 +59,7 @@ export default function InlineCustomerSummary({
   const [preferredCurrency, setPreferredCurrency] = useState<string>(
     customerRecord?.preferredCurrency || customerRecord?.currency || currency || 'SEK'
   );
+  const [dateOfBirth, setDateOfBirth] = useState<string>(customerRecord?.dateOfBirth || '');
 
   const hydrateFromRecord = (c: any) => {
     if (!c) return;
@@ -79,6 +80,7 @@ export default function InlineCustomerSummary({
     setMobile(c.mobile || c.phone || '');
     setAddress(c.address || c.billingAddress || '');
     setPreferredCurrency(c.preferredCurrency || c.currency || currency || 'SEK');
+    setDateOfBirth(c.dateOfBirth || '');
   };
 
   useEffect(() => {
@@ -140,6 +142,7 @@ export default function InlineCustomerSummary({
           mobile: mobile.trim(),
           address: address.trim(),
           preferredCurrency,
+          dateOfBirth,
         }),
       });
 
@@ -367,6 +370,17 @@ export default function InlineCustomerSummary({
               <option value="USD">USD (US Dollar)</option>
               <option value="GBP">GBP (British Pound)</option>
             </select>
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              Birthday Date
+            </label>
+            <input
+              type="date"
+              value={dateOfBirth}
+              onChange={(e) => setDateOfBirth(e.target.value)}
+              className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-slate-800 dark:text-slate-100"
+            />
           </div>
         </div>
 

@@ -84,7 +84,7 @@ export async function GET(req: NextRequest) {
         prefix = 'QT';
       }
       const existingQuotes = await Quotation.find({ companyId }, { quotationNumber: 1 }).lean();
-      let maxNum = (company.startingNumbers?.quotation || 1000) - 1;
+      let maxNum = (company.startingNumbers?.quotation ?? 1000) - 1;
       existingQuotes.forEach((q) => {
         if (q.quotationNumber) {
           const match = q.quotationNumber.match(/(\d+)$/);
@@ -260,7 +260,7 @@ export async function POST(req: NextRequest) {
       if (prefix.includes('-QT') || prefix.endsWith('QT')) {
         prefix = 'QT';
       }
-      let maxNum = ((company as any).startingNumbers?.quotation || 1000) - 1;
+      let maxNum = ((company as any).startingNumbers?.quotation ?? 1000) - 1;
       existingQuotes.forEach((q) => {
         if (q.quotationNumber) {
           const match = q.quotationNumber.match(/(\d+)$/);

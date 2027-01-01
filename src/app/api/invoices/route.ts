@@ -60,7 +60,7 @@ export async function GET(req: NextRequest) {
       if (!company) return jsonError('Company not found', 404);
       const prefix = getCompanyInvoicePrefix(company);
       const existingInvoices = await Invoice.find({ companyId }, { invoiceNumber: 1 }).lean();
-      let maxNum = ((company as any).startingNumbers?.invoice || 1000) - 1;
+      let maxNum = ((company as any).startingNumbers?.invoice ?? 1000) - 1;
       existingInvoices.forEach((inv: any) => {
         if (inv.invoiceNumber) {
           const match = inv.invoiceNumber.match(/(\d+)$/);
@@ -235,7 +235,7 @@ export async function POST(req: NextRequest) {
 
     // Backend Unique Per-Company Invoice Numbering Engine (Collision-Free)
     const prefix = getCompanyInvoicePrefix(company);
-    let maxNum = ((company as any).startingNumbers?.invoice || 1000) - 1;
+    let maxNum = ((company as any).startingNumbers?.invoice ?? 1000) - 1;
     existingInvoices.forEach((inv) => {
       if (inv.invoiceNumber) {
         const match = inv.invoiceNumber.match(/(\d+)$/);
