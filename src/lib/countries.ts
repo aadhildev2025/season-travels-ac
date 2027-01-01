@@ -219,6 +219,18 @@ export const AIRLINE_DIRECTORY: AirlineItem[] = [
   { name: 'Ethiopian Airlines', iata: 'ET', icao: 'ETH', country: 'Ethiopia', aliases: ['ethiopian airlines', 'ethiopian'] },
   { name: 'Kenya Airways', iata: 'KQ', icao: 'KQA', country: 'Kenya', aliases: ['kenya airways'] },
   { name: 'South African Airways', iata: 'SA', icao: 'SAA', country: 'South Africa', aliases: ['south african airways', 'saa'] },
+
+  // European & Regional Carriers
+  { name: 'Ryanair', iata: 'FR', icao: 'RYR', country: 'Ireland', aliases: ['ryanair'] },
+  { name: 'Norwegian Air International', iata: 'D8', icao: 'IBK', country: 'Norway', aliases: ['norwegian', 'norwegian air'] },
+  { name: 'easyJet', iata: 'U2', icao: 'EZY', country: 'United Kingdom', aliases: ['easyjet', 'easy jet'] },
+  { name: 'Wizz Air', iata: 'W6', icao: 'WZZ', country: 'Hungary', aliases: ['wizz air', 'wizzair'] },
+  { name: 'Vueling', iata: 'VY', icao: 'VLG', country: 'Spain', aliases: ['vueling'] },
+  { name: 'Eurowings', iata: 'EW', icao: 'EWG', country: 'Germany', aliases: ['eurowings'] },
+  { name: 'Transavia', iata: 'HV', icao: 'TRA', country: 'Netherlands', aliases: ['transavia'] },
+  { name: 'Volotea', iata: 'V7', icao: 'VOE', country: 'Spain', aliases: ['volotea'] },
+  { name: 'AJet', iata: 'VF', icao: 'TKJ', country: 'Turkey', aliases: ['ajet', 'anadolujet'] },
+  { name: 'SunExpress', iata: 'XQ', icao: 'SXS', country: 'Turkey', aliases: ['sunexpress', 'sun express'] },
 ];
 
 /**

@@ -61,6 +61,20 @@ export async function GET(req: NextRequest) {
     }
     let items = await itemsQuery.lean();
 
+    // Deduplicate items by normalized name (keep newest, preserve non-empty imageUrl)
+    const seenByName = new Map<string, any>();
+    for (const it of items) {
+      const key = String((it as any).name || '').trim().toUpperCase();
+      if (!key) continue;
+      const existing = seenByName.get(key);
+      if (!existing) {
+        seenByName.set(key, it);
+      } else if (!existing.imageUrl && (it as any).imageUrl) {
+        existing.imageUrl = (it as any).imageUrl;
+      }
+    }
+    items = Array.from(seenByName.values());
+
     return jsonSuccess(items);
   } catch (error: any) {
     return jsonError(error.message, 500);
