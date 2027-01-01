@@ -208,14 +208,14 @@ function QuotationFormContent() {
     // 4. If NOT editing, fetch next quotation or invoice number
     if (!editId && !invoiceEditId) {
       if (isInvoiceMode) {
-        fetchApi(`/api/invoices?companyId=${selectedCompany._id}&action=next-number`).then((res) => {
+        fetchApi(`/api/invoices?companyId=${selectedCompany._id}&action=next-number`, { cache: 'no-store' }).then((res) => {
           if (res.success && res.data?.invoiceNumber) {
             setQuotationNumber(res.data.invoiceNumber);
           }
         });
         setValidUntil(new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString().split('T')[0]);
       } else {
-        fetchApi(`/api/quotations?companyId=${selectedCompany._id}&action=next-number`).then((res) => {
+        fetchApi(`/api/quotations?companyId=${selectedCompany._id}&action=next-number`, { cache: 'no-store' }).then((res) => {
           if (res.success && res.data?.quotationNumber) {
             setQuotationNumber(res.data.quotationNumber);
           }
