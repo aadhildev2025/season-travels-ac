@@ -84,6 +84,7 @@ function InvoicesContent() {
   const [paymentModalOpen, setPaymentModalOpen] = useState(false);
   const [selectedInvoice, setSelectedInvoice] = useState<any>(null);
   const [paymentAmount, setPaymentAmount] = useState<number>(0);
+  const [paymentAmountInput, setPaymentAmountInput] = useState<string>('');
   const [paymentDate, setPaymentDate] = useState<string>(() => new Date().toISOString().split('T')[0]);
   const [paymentMethod, setPaymentMethod] = useState<string>('SWISH');
   const [referenceNumber, setReferenceNumber] = useState('');
@@ -613,6 +614,7 @@ function InvoicesContent() {
     setCustomerViewMode(false);
     setSelectedInvoice(inv);
     setPaymentAmount(inv.outstandingAmount);
+    setPaymentAmountInput(String(Number(inv.outstandingAmount) || ''));
     setPaymentDate(new Date().toISOString().split('T')[0]);
     if (inv.currency === branchCurrency) {
       setPaymentReceivedInput(String(Number(inv.outstandingAmount) || ''));
@@ -628,10 +630,16 @@ function InvoicesContent() {
     if (!selectedCompany?._id || !selectedFY?._id || !selectedInvoice) return;
 
     const receivedNum = parseFloat(paymentReceivedInput) || 0;
+    const parsedPayAmt = parseFloat(paymentAmountInput) || 0;
     const effectiveInvAmount =
       selectedInvoice.currency === branchCurrency
-        ? (receivedNum > 0 ? receivedNum : Number(paymentAmount))
-        : Number(paymentAmount);
+        ? (receivedNum > 0 ? receivedNum : (parsedPayAmt || Number(paymentAmount)))
+        : (parsedPayAmt || Number(paymentAmount));
+
+    if (effectiveInvAmount <= 0) {
+      setError(`Please enter a valid payment amount in ${selectedInvoice.currency}`);
+      return;
+    }
 
     if (selectedInvoice.currency !== branchCurrency && receivedNum <= 0) {
       setError(`Please enter the amount received in ${branchCurrency}`);
@@ -1684,10 +1692,15 @@ function InvoicesContent() {
                           <input
                             type="number"
                             required
+                            min="0.01"
                             max={selectedInvoice.outstandingAmount}
                             step="any"
-                            value={paymentAmount}
-                            onChange={(e) => setPaymentAmount(parseFloat(e.target.value) || 0)}
+                            placeholder={`Enter amount in ${selectedInvoice.currency}`}
+                            value={paymentAmountInput}
+                            onChange={(e) => {
+                              setPaymentAmountInput(e.target.value);
+                              setPaymentAmount(parseFloat(e.target.value) || 0);
+                            }}
                             className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-sky-600 dark:text-sky-400 font-mono font-bold"
                           />
                           <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-1">
@@ -1710,6 +1723,7 @@ function InvoicesContent() {
                           onChange={(e) => {
                             setPaymentReceivedInput(e.target.value);
                             if (selectedInvoice.currency === branchCurrency) {
+                              setPaymentAmountInput(e.target.value);
                               setPaymentAmount(parseFloat(e.target.value) || 0);
                             }
                           }}

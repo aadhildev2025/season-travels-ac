@@ -1304,7 +1304,10 @@ function BillsContent() {
                           </div>
                         ))}
                         {viewBill.notes && (
-                          <div className="whitespace-pre-line">{viewBill.notes}</div>
+                          <div className="whitespace-pre-line">
+                            <span className="font-semibold text-slate-600 dark:text-slate-300">Additional Note: </span>
+                            {viewBill.notes}
+                          </div>
                         )}
                       </div>
                     )}

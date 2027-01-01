@@ -1219,14 +1219,6 @@ export async function generateBillPDF(bill: any, company?: any, options?: { down
     billPaymentLines.push(`${pDate} - Paid ${currency} ${pAmt}${pMethod}`);
   }
 
-  if (bill.notes && String(bill.notes).trim()) {
-    String(bill.notes)
-      .split('\n')
-      .map((l: string) => l.trim())
-      .filter((l: string) => l && !/^Paid via .+ for Invoice /i.test(l) && !/^Vendor payment for Invoice /i.test(l) && !billPaymentLines.includes(l))
-      .forEach((l: string) => billPaymentLines.push(l));
-  }
-
   if (bill.status !== 'DRAFT' && billPaymentLines.length > 0) {
     const noteTopY = Math.min(finalY, 245);
     doc.setFont('helvetica', 'bold');
