@@ -665,6 +665,7 @@ export default function DashboardPage() {
                                     alt={t.label}
                                     title={t.label}
                                     className="w-8 h-8 rounded-md object-contain bg-white border border-slate-200 dark:border-slate-700 p-0.5 shrink-0"
+                                    onError={(e) => { e.currentTarget.style.display = 'none'; }}
                                   />
                                 )}
                                 <span className="font-mono font-bold text-slate-800 dark:text-slate-200">
@@ -721,6 +722,7 @@ export default function DashboardPage() {
                                         alt={t.label}
                                         title={t.label}
                                         className="w-9 h-9 rounded-md object-contain bg-white border border-slate-200 dark:border-slate-700 p-0.5 shrink-0"
+                                        onError={(e) => { e.currentTarget.style.display = 'none'; }}
                                       />
                                     )}
                                     <span className="font-mono font-bold text-slate-800 dark:text-slate-200">
