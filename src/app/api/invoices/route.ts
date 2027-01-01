@@ -4,7 +4,7 @@ import { connectToDatabase } from '@/lib/db';
 import { Invoice, Company, FinancialYear, Customer, AccountingTransaction, Vendor, Bill, Item, Payment, Quotation, CreditNote } from '@/models';
 import { verifyApiAuth, hasCompanyAccess, jsonError, jsonSuccess } from '@/lib/auth';
 import { recordAuditLog } from '@/lib/audit';
-import { getCompanyInvoicePrefix } from '@/lib/countries';
+import { getCompanyInvoicePrefix, computeNextSeqNumber } from '@/lib/countries';
 import { buildBillItemsFromInvoice } from '@/lib/bill-items';
 
 export const dynamic = 'force-dynamic';
@@ -60,17 +60,10 @@ export async function GET(req: NextRequest) {
       if (!company) return jsonError('Company not found', 404);
       const prefix = getCompanyInvoicePrefix(company);
       const existingInvoices = await Invoice.find({ companyId }, { invoiceNumber: 1 }).lean();
-      let maxNum = ((company as any).startingNumbers?.invoice ?? 1000) - 1;
-      existingInvoices.forEach((inv: any) => {
-        if (inv.invoiceNumber) {
-          const match = inv.invoiceNumber.match(/(\d+)$/);
-          if (match) {
-            const num = parseInt(match[1], 10);
-            if (!isNaN(num) && num > maxNum) maxNum = num;
-          }
-        }
-      });
-      let nextNum = maxNum + 1;
+      let nextNum = computeNextSeqNumber(
+        existingInvoices.map((inv: any) => inv.invoiceNumber),
+        (company as any).startingNumbers?.invoice ?? 1000
+      );
       let invoiceNumber = `${prefix}${String(nextNum).padStart(5, '0')}`;
       while (await Invoice.exists({ companyId, invoiceNumber })) {
         nextNum++;
@@ -234,25 +227,16 @@ export async function POST(req: NextRequest) {
 
     // Backend Unique Per-Company Invoice Numbering Engine (Collision-Free)
     const prefix = getCompanyInvoicePrefix(company);
-    let maxNum = ((company as any).startingNumbers?.invoice ?? 1000) - 1;
-    existingInvoices.forEach((inv) => {
-      if (inv.invoiceNumber) {
-        const match = inv.invoiceNumber.match(/(\d+)$/);
-        if (match) {
-          const num = parseInt(match[1], 10);
-          if (!isNaN(num) && num > maxNum) {
-            maxNum = num;
-          }
-        }
-      }
-    });
     let invoiceNumber = (requestedInvoiceNumber || '').trim();
     if (invoiceNumber) {
       if (await Invoice.exists({ companyId, invoiceNumber })) {
         return jsonError(`Invoice number "${invoiceNumber}" already exists.`, 400);
       }
     } else {
-      let nextNum = maxNum + 1;
+      let nextNum = computeNextSeqNumber(
+        existingInvoices.map((inv) => inv.invoiceNumber),
+        (company as any).startingNumbers?.invoice ?? 1000
+      );
       invoiceNumber = `${prefix}${String(nextNum).padStart(5, '0')}`;
       while (await Invoice.exists({ companyId, invoiceNumber })) {
         nextNum++;

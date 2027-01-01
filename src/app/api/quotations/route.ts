@@ -4,6 +4,7 @@ import { connectToDatabase } from '@/lib/db';
 import { Quotation, Company, FinancialYear, Customer, Invoice, Item, Payment } from '@/models';
 import { verifyApiAuth, hasCompanyAccess, jsonError, jsonSuccess } from '@/lib/auth';
 import { recordAuditLog } from '@/lib/audit';
+import { computeNextSeqNumber } from '@/lib/countries';
 
 export const dynamic = 'force-dynamic';
 
@@ -94,19 +95,10 @@ export async function GET(req: NextRequest) {
       if (!company) return jsonError('Company not found', 404);
       const prefix = getQuotationPrefix(company);
       const existingQuotes = await Quotation.find({ companyId }, { quotationNumber: 1 }).lean();
-      let maxNum = (company.startingNumbers?.quotation ?? 1000) - 1;
-      existingQuotes.forEach((q) => {
-        if (q.quotationNumber) {
-          const match = q.quotationNumber.match(/(\d+)$/);
-          if (match) {
-            const num = parseInt(match[1], 10);
-            if (!isNaN(num) && num > maxNum) {
-              maxNum = num;
-            }
-          }
-        }
-      });
-      let nextNum = maxNum + 1;
+      let nextNum = computeNextSeqNumber(
+        existingQuotes.map((q) => q.quotationNumber),
+        company.startingNumbers?.quotation ?? 1000
+      );
       let quotationNumber = `${prefix}00${nextNum}`;
       while (await Quotation.exists({ companyId, quotationNumber })) {
         nextNum++;
@@ -275,19 +267,10 @@ export async function POST(req: NextRequest) {
     let quotationNumber = customQuotationNumber && customQuotationNumber.trim();
     if (!quotationNumber) {
       const prefix = getQuotationPrefix(company);
-      let maxNum = ((company as any).startingNumbers?.quotation ?? 1000) - 1;
-      existingQuotes.forEach((q) => {
-        if (q.quotationNumber) {
-          const match = q.quotationNumber.match(/(\d+)$/);
-          if (match) {
-            const num = parseInt(match[1], 10);
-            if (!isNaN(num) && num > maxNum) {
-              maxNum = num;
-            }
-          }
-        }
-      });
-      let nextNum = maxNum + 1;
+      let nextNum = computeNextSeqNumber(
+        existingQuotes.map((q) => q.quotationNumber),
+        (company as any).startingNumbers?.quotation ?? 1000
+      );
       quotationNumber = `${prefix}00${nextNum}`;
       while (await Quotation.exists({ companyId, quotationNumber })) {
         nextNum++;

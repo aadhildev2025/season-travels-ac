@@ -3,7 +3,7 @@ import { connectToDatabase } from '@/lib/db';
 import { Quotation, Invoice, Company, AccountingTransaction } from '@/models';
 import { verifyApiAuth, hasCompanyAccess, jsonError, jsonSuccess } from '@/lib/auth';
 import { recordAuditLog } from '@/lib/audit';
-import { getCompanyInvoicePrefix } from '@/lib/countries';
+import { getCompanyInvoicePrefix, computeNextSeqNumber } from '@/lib/countries';
 
 export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
   try {
@@ -46,19 +46,10 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
     let invoiceNumber = rawInvoiceNumber;
 
     if (!invoiceNumber) {
-      let maxNum = ((company as any).startingNumbers?.invoice ?? 1000) - 1;
-      existingInvoices.forEach((inv) => {
-        if (inv.invoiceNumber) {
-          const match = inv.invoiceNumber.match(/(\d+)$/);
-          if (match) {
-            const num = parseInt(match[1], 10);
-            if (!isNaN(num) && num > maxNum) {
-              maxNum = num;
-            }
-          }
-        }
-      });
-      let nextNum = maxNum + 1;
+      let nextNum = computeNextSeqNumber(
+        existingInvoices.map((inv) => inv.invoiceNumber),
+        (company as any).startingNumbers?.invoice ?? 1000
+      );
       invoiceNumber = `${prefix}${String(nextNum).padStart(5, '0')}`;
       while (await Invoice.exists({ companyId: effectiveCompanyId, invoiceNumber })) {
         nextNum++;

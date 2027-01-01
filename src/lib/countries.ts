@@ -386,3 +386,36 @@ export function getCompanyInvoicePrefix(company?: { code?: string; country?: str
   return company.prefixes?.invoice || 'INV';
 }
 
+export function computeNextSeqNumber(existingDocNumbers: (string | undefined | null)[], startNum: number): number {
+  const safeStart = Math.max(0, Number.isFinite(startNum) ? startNum : 1000);
+  const usedNums: number[] = [];
+  const usedSet = new Set<number>();
+
+  for (const docNum of existingDocNumbers) {
+    if (!docNum) continue;
+    const match = String(docNum).match(/(\d+)$/);
+    if (!match) continue;
+    const num = parseInt(match[1], 10);
+    if (!isNaN(num)) {
+      usedNums.push(num);
+      usedSet.add(num);
+    }
+  }
+
+  let maxNum = safeStart - 1;
+  for (const num of usedNums) {
+    if (safeStart < 1000 && num >= 1000 && !usedSet.has(999)) {
+      continue;
+    }
+    if (num > maxNum) {
+      maxNum = num;
+    }
+  }
+
+  let nextNum = maxNum + 1;
+  while (usedSet.has(nextNum)) {
+    nextNum++;
+  }
+  return nextNum;
+}
+
