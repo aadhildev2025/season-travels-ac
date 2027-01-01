@@ -80,16 +80,35 @@ export async function GET(req: NextRequest) {
         Expense.find({ ...baseFilter }).select('amount category expenseDate').lean(),
         Bill.find({ companyId, status: { $ne: 'VOID' } }).select('totalAmount paidAmount billDate vendorName status').lean(),
         Quotation.find({ ...baseFilter }).select('status quotationDate').lean(),
-        Customer.countDocuments({
-          companyId,
-          status: { $ne: 'INACTIVE' },
-          $or: [
-            { customerType: 'BUSINESS' },
-            { lastName: { $exists: true, $type: 'string', $regex: /\S/ } },
-            { fullName: { $regex: /\S+\s+\S+/ } },
-            { displayName: { $regex: /\S+\s+\S+/ } },
-          ],
-        }),
+        (async () => {
+          const invoicedCustIds = await Invoice.distinct('customerId', {
+            companyId,
+            paymentStatus: { $ne: 'CANCELLED' },
+          });
+          const cleanIds = invoicedCustIds.filter(Boolean).map((id: any) => String(id));
+          if (cleanIds.length === 0) return 0;
+          const objectIds = cleanIds.filter((id: string) => /^[a-f0-9]{24}$/i.test(id));
+          return Customer.countDocuments({
+            companyId,
+            status: { $ne: 'INACTIVE' },
+            $and: [
+              {
+                $or: [
+                  { customerId: { $in: cleanIds } },
+                  ...(objectIds.length > 0 ? [{ _id: { $in: objectIds } }] : []),
+                ],
+              },
+              {
+                $or: [
+                  { customerType: 'BUSINESS' },
+                  { lastName: { $exists: true, $type: 'string', $regex: /\S/ } },
+                  { fullName: { $regex: /\S+\s+\S+/ } },
+                  { displayName: { $regex: /\S+\s+\S+/ } },
+                ],
+              },
+            ],
+          });
+        })(),
         Vendor.countDocuments({ companyId }),
       ]);
 
