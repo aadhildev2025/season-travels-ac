@@ -365,7 +365,11 @@ export function getCompanyInvoicePrefix(company?: { code?: string; country?: str
   if (!company) return 'SV';
   const code = (company.code || '').toUpperCase();
   const country = (company.country || '').toLowerCase();
-  const rawPrefix = (company.prefixes?.invoice || '').toUpperCase();
+  const rawPrefix = (company.prefixes?.invoice || '').trim().toUpperCase();
+
+  if (rawPrefix && !['INV', 'SE-INV', 'DK-INV', 'IT-INV', 'LK-INV', 'SVE'].includes(rawPrefix)) {
+    return rawPrefix;
+  }
 
   if (code === 'SE' || country.includes('sweden') || rawPrefix.startsWith('SE') || rawPrefix.startsWith('SV')) {
     return 'SV';
@@ -377,7 +381,7 @@ export function getCompanyInvoicePrefix(company?: { code?: string; country?: str
     return 'IT';
   }
   if (code === 'LK' || country.includes('sri lanka') || rawPrefix.startsWith('LK')) {
-    return 'LK';
+    return 'SL';
   }
   return company.prefixes?.invoice || 'INV';
 }

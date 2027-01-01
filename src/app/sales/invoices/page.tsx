@@ -1051,7 +1051,7 @@ function InvoicesContent() {
     Sweden: 'SV',
     Denmark: 'DK',
     Italy: 'IT',
-    'Sri Lanka': 'LK',
+    'Sri Lanka': 'SL',
   };
   const countryInvoices =
     countryFilter && countryFilter !== 'ALL'
@@ -1374,7 +1374,7 @@ function InvoicesContent() {
               { id: 'Sweden', label: 'Sweden', prefix: 'SV', code: 'SE', country: 'Sweden' },
               { id: 'Denmark', label: 'Denmark', prefix: 'DK', code: 'DK', country: 'Denmark' },
               { id: 'Italy', label: 'Italy', prefix: 'IT', code: 'IT', country: 'Italy' },
-              { id: 'Sri Lanka', label: 'Sri Lanka', prefix: 'LK', code: 'LK', country: 'Sri Lanka' },
+              { id: 'Sri Lanka', label: 'Sri Lanka', prefix: 'SL', code: 'LK', country: 'Sri Lanka' },
             ].map((c) => (
               <button
                 key={c.id}
