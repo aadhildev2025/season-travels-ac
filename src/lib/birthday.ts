@@ -27,13 +27,13 @@ export async function sendBirthdayWishEmail(
 ): Promise<{ success: boolean; error?: string }> {
   const cardAttachment = buildBirthdayCardAttachment();
   const emailAttachments = cardAttachment ? [cardAttachment] : [];
-  const subject = `Season Greeting for ${customerName}`;
+  const subject = `Season Greeting to ${customerName}`;
 
   const html = `
     <div style="font-family: 'Segoe UI', Arial, sans-serif; max-width: 600px; margin: 0 auto; background-color: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden;">
       <div style="background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%); padding: 24px; text-align: center;">
         <h1 style="margin: 0; color: #ffffff; font-size: 20px; font-weight: 700; letter-spacing: 0.3px;">
-          Season Greeting for ${customerName}
+          Season Greeting to ${customerName}
         </h1>
       </div>
       <div style="padding: 28px 24px; color: #334155; font-size: 15px; line-height: 1.65; font-weight: 400;">
