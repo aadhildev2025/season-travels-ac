@@ -137,57 +137,49 @@ function ItemsContent() {
       setItems(orderedLite);
       setLoading(false);
 
-      // Hydrate each item's imageUrl in small parallel batches (fast, never times out)
+      // Hydrate all item imageUrls in one single request (fast & reliable)
       // and migrate legacy base64 logos to One.com storage when running on One.com
       const isLocalhost =
         typeof window !== 'undefined' &&
         (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
 
       (async () => {
-        let migratedAny = false;
-        const batchSize = 4;
-        for (let i = 0; i < orderedLite.length; i += batchSize) {
-          const batch = orderedLite.slice(i, i + batchSize);
-          await Promise.all(
-            batch.map(async (it: any) => {
-              if (!it._id) return;
-              try {
-                const singleRes = await fetchApi<any>(`/api/items?id=${it._id}`);
-                const img = singleRes?.data?.imageUrl;
-                if (!img) return;
+        try {
+          const fullRes = await fetchApi<IItem[]>(baseUrl, { cache: 'no-store' });
+          if (!fullRes.success || !Array.isArray(fullRes.data)) return;
 
-                if (!isLocalhost && typeof img === 'string' && img.startsWith('data:image')) {
-                  try {
-                    const resp = await fetch(img);
-                    const blob = await resp.blob();
-                    const ext = blob.type.includes('jpeg') || blob.type.includes('jpg') ? 'jpg' : 'png';
-                    const safeName = String(it.name || 'logo').replace(/[^a-zA-Z0-9_-]/g, '_');
-                    const file = new File([blob], `${safeName}.${ext}`, { type: blob.type || 'image/png' });
-                    const uploaded = await uploadAttachmentFile(file, 'logos');
-                    if (uploaded?.url && !uploaded.url.startsWith('data:')) {
-                      await fetchApi('/api/items', {
-                        method: 'PUT',
-                        body: JSON.stringify({ _id: it._id, imageUrl: uploaded.url }),
-                      });
-                      migratedAny = true;
-                      setItems((prev) =>
-                        prev.map((p) => (p._id === it._id ? { ...p, imageUrl: uploaded.url } : p))
-                      );
-                      return;
-                    }
-                  } catch {}
-                }
+          const orderedFull = applySavedOrder(fullRes.data);
+          setItems(orderedFull);
 
+          if (isLocalhost) return;
+
+          let migratedAny = false;
+          for (const it of orderedFull) {
+            const img = it.imageUrl;
+            if (!it._id || typeof img !== 'string' || !img.startsWith('data:image')) continue;
+            try {
+              const resp = await fetch(img);
+              const blob = await resp.blob();
+              const ext = blob.type.includes('jpeg') || blob.type.includes('jpg') ? 'jpg' : 'png';
+              const safeName = String(it.name || 'logo').replace(/[^a-zA-Z0-9_-]/g, '_');
+              const file = new File([blob], `${safeName}.${ext}`, { type: blob.type || 'image/png' });
+              const uploaded = await uploadAttachmentFile(file, 'logos');
+              if (uploaded?.url && !uploaded.url.startsWith('data:')) {
+                await fetchApi('/api/items', {
+                  method: 'PUT',
+                  body: JSON.stringify({ _id: it._id, name: it.name, imageUrl: uploaded.url }),
+                });
+                migratedAny = true;
                 setItems((prev) =>
-                  prev.map((p) => (p._id === it._id ? { ...p, imageUrl: img } : p))
+                  prev.map((p) => (p._id === it._id ? { ...p, imageUrl: uploaded.url } : p))
                 );
-              } catch {}
-            })
-          );
-        }
-        if (migratedAny && selectedCompany?._id) {
-          refreshItemLogos(true);
-        }
+              }
+            } catch {}
+          }
+          if (migratedAny && selectedCompany?._id) {
+            refreshItemLogos(true);
+          }
+        } catch {}
       })();
       return;
     }
@@ -729,7 +721,16 @@ function ItemsContent() {
                                   src={displayLogo}
                                   alt={item.name}
                                   className="w-full h-full object-contain"
-                                  onError={(e) => { (e.target as HTMLElement).style.display = 'none'; }}
+                                  onError={(e) => {
+                                    const imgEl = e.currentTarget;
+                                    const fallback = itemLogosMap[nameKey] || itemLogosMap[codeKey] || '';
+                                    if (fallback && imgEl.src !== fallback && !imgEl.dataset.retried) {
+                                      imgEl.dataset.retried = '1';
+                                      imgEl.src = fallback;
+                                      return;
+                                    }
+                                    imgEl.style.display = 'none';
+                                  }}
                                 />
                               ) : (
                                 <Package className="w-4 h-4 text-slate-400" />

@@ -124,9 +124,6 @@ export async function PUT(req: NextRequest) {
     if (!_id) {
       return jsonError('Item ID is required', 400);
     }
-    if (!name || !name.trim()) {
-      return jsonError('Item name is required', 400);
-    }
 
     await connectToDatabase();
 
@@ -135,9 +132,14 @@ export async function PUT(req: NextRequest) {
       return jsonError('Item not found', 404);
     }
 
+    const resolvedName = name !== undefined ? String(name).trim() : existing.name;
+    if (!resolvedName) {
+      return jsonError('Item name is required', 400);
+    }
+
     const updateData: any = {
-      name: name.trim(),
-      imageUrl: imageUrl !== undefined ? imageUrl.trim() : existing.imageUrl,
+      name: resolvedName,
+      imageUrl: imageUrl !== undefined ? String(imageUrl).trim() : existing.imageUrl,
     };
 
     if (price !== undefined) {
