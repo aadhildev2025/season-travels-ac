@@ -135,7 +135,7 @@ export async function resolveAirlineLogo(item: any): Promise<string | null> {
 
 function createFitPdf(options?: any) {
   const doc = options ? new jsPDF(options) : new jsPDF();
-  doc.setDisplayMode('fullwidth', 'continuous');
+  doc.setDisplayMode('fullpage', 'single');
   return doc;
 }
 
