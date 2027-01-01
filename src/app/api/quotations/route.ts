@@ -7,6 +7,19 @@ import { recordAuditLog } from '@/lib/audit';
 
 export const dynamic = 'force-dynamic';
 
+function getQuotationPrefix(company: any): string {
+  const code = String(company?.code || '').toUpperCase();
+  const country = String(company?.country || '').toLowerCase();
+  const raw = String(company?.prefixes?.quotation || '').trim().toUpperCase();
+  if (raw && !['QT', 'SE-QT', 'DK-QT', 'IT-QT', 'LK-QT', 'AE-QT'].includes(raw)) {
+    return raw;
+  }
+  if (code === 'DK' || country.includes('denmark')) {
+    return 'DK';
+  }
+  return 'QT';
+}
+
 export async function GET(req: NextRequest) {
   try {
     const auth = verifyApiAuth(req);
@@ -79,10 +92,7 @@ export async function GET(req: NextRequest) {
     if (action === 'next-number') {
       const company = await Company.findById(companyId).lean();
       if (!company) return jsonError('Company not found', 404);
-      let prefix = company.prefixes?.quotation || 'QT';
-      if (prefix.includes('-QT') || prefix.endsWith('QT')) {
-        prefix = 'QT';
-      }
+      const prefix = getQuotationPrefix(company);
       const existingQuotes = await Quotation.find({ companyId }, { quotationNumber: 1 }).lean();
       let maxNum = (company.startingNumbers?.quotation ?? 1000) - 1;
       existingQuotes.forEach((q) => {
@@ -256,10 +266,7 @@ export async function POST(req: NextRequest) {
     // Auto Number Generation or Custom Number
     let quotationNumber = customQuotationNumber && customQuotationNumber.trim();
     if (!quotationNumber) {
-      let prefix = (company as any).prefixes?.quotation || 'QT';
-      if (prefix.includes('-QT') || prefix.endsWith('QT')) {
-        prefix = 'QT';
-      }
+      const prefix = getQuotationPrefix(company);
       let maxNum = ((company as any).startingNumbers?.quotation ?? 1000) - 1;
       existingQuotes.forEach((q) => {
         if (q.quotationNumber) {
