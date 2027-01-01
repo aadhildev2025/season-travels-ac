@@ -71,10 +71,10 @@ export async function GET(req: NextRequest) {
         }
       });
       let nextNum = maxNum + 1;
-      let invoiceNumber = `${prefix}0${nextNum}`;
+      let invoiceNumber = `${prefix}${String(nextNum).padStart(5, '0')}`;
       while (await Invoice.exists({ companyId, invoiceNumber })) {
         nextNum++;
-        invoiceNumber = `${prefix}0${nextNum}`;
+        invoiceNumber = `${prefix}${String(nextNum).padStart(5, '0')}`;
       }
       return jsonSuccess({ invoiceNumber });
     }
@@ -253,10 +253,10 @@ export async function POST(req: NextRequest) {
       }
     } else {
       let nextNum = maxNum + 1;
-      invoiceNumber = `${prefix}0${nextNum}`;
+      invoiceNumber = `${prefix}${String(nextNum).padStart(5, '0')}`;
       while (await Invoice.exists({ companyId, invoiceNumber })) {
         nextNum++;
-        invoiceNumber = `${prefix}0${nextNum}`;
+        invoiceNumber = `${prefix}${String(nextNum).padStart(5, '0')}`;
       }
     }
 
