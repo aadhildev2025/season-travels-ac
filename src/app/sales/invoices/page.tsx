@@ -2521,6 +2521,7 @@ function InvoicesContent() {
                             className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl py-1.5 px-3 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:border-purple-500 cursor-pointer"
                           >
                             <option value="TRUSTLY_PAYMENT">Trustly Payment</option>
+                            <option value="BANK_TRANSFER">Bank Transfer</option>
                             <option value="BANKGIRO">Bankgiro</option>
                             <option value="CARD_PAYMENT">Card Payment</option>
                             <option value="IBAN_TRANSFER">IBAN Transfer</option>

@@ -133,6 +133,12 @@ export async function resolveAirlineLogo(item: any): Promise<string | null> {
   return null;
 }
 
+function createFitPdf(options?: any) {
+  const doc = options ? new jsPDF(options) : new jsPDF();
+  doc.setDisplayMode('fullpage', 'single');
+  return doc;
+}
+
 export function formatFlightItems(rawItems: any[]) {
   return (rawItems || []).map((item: any, idx: number) => {
     const airlineCode = (
@@ -174,7 +180,7 @@ export function formatFlightItems(rawItems: any[]) {
     const bagAndIncLines: string[] = [];
 
     descLines.forEach((l) => {
-      if (/baggage|\*\*|check\s*in|seat/i.test(l)) {
+      if (/baggage|\*\*|check[\s-]*in|boarding\s*pass|seat/i.test(l)) {
         bagAndIncLines.push(l);
       } else {
         flightLines.push(l);
@@ -371,7 +377,7 @@ export async function generateInvoicePDF(
   payments?: any[],
   options?: { existingDoc?: jsPDF }
 ) {
-  const doc = options?.existingDoc ? options.existingDoc : new jsPDF();
+  const doc = options?.existingDoc ? options.existingDoc : createFitPdf();
   if (options?.existingDoc) {
     doc.addPage();
   }
@@ -908,7 +914,7 @@ export async function generateInvoicePDF(
 }
 
 export async function generateBillPDF(bill: any, company?: any, options?: { download?: boolean; existingDoc?: jsPDF }) {
-  const doc = options?.existingDoc ? options.existingDoc : new jsPDF();
+  const doc = options?.existingDoc ? options.existingDoc : createFitPdf();
   if (options?.existingDoc) {
     doc.addPage();
   }
@@ -1274,7 +1280,7 @@ export async function generateBillPDF(bill: any, company?: any, options?: { down
 }
 
 export async function generateQuotationPDF(quotation: any, company: any, customer: any) {
-  const doc = new jsPDF();
+  const doc = createFitPdf();
   const currency = quotation.currency || company?.defaultCurrency || 'SEK';
 
   // Pre-resolve all airline logos in parallel
@@ -1495,7 +1501,7 @@ export async function generateQuotationPDF(quotation: any, company: any, custome
     const bagAndIncLines: string[] = [];
 
     descLines.forEach((l) => {
-      if (/baggage|\*\*|check\s*in|seat/i.test(l)) {
+      if (/baggage|\*\*|check[\s-]*in|boarding\s*pass|seat/i.test(l)) {
         bagAndIncLines.push(l);
       } else {
         flightLines.push(l);
@@ -1748,7 +1754,7 @@ export async function generateQuotationPDF(quotation: any, company: any, custome
 }
 
 export function generateStatementPDF(title: string, entity: any, company: any, statementLines: any[], currency: string) {
-  const doc = new jsPDF();
+  const doc = createFitPdf();
   const isSoa = title.toUpperCase() === 'STATEMENT OF ACCOUNTS' || entity.billedAmount !== undefined;
 
   if (isSoa) {
@@ -1971,7 +1977,7 @@ async function getLogoDataUrl(): Promise<string | null> {
 }
 
 export async function generatePnLStatementPDF(reportData: any, company: any, fy: any) {
-  const doc = new jsPDF();
+  const doc = createFitPdf();
   const currency = reportData.currency || company?.defaultCurrency || 'SEK';
 
   const totalRevenue = reportData.revenue?.totalRevenue ?? reportData.totalRevenue ?? 0;
@@ -2166,7 +2172,7 @@ export async function generateReportPDF(reportType: string, reportData: any, com
     return generatePnLStatementPDF(reportData, company, fy);
   }
 
-  const doc = new jsPDF();
+  const doc = createFitPdf();
   const currency = reportData.currency || company?.defaultCurrency || 'SEK';
   const logoData = company?.pdfSettings?.customLogoUrl || SEASON_TRAVELS_LOGO_BASE64;
 
@@ -2377,7 +2383,7 @@ export async function generateRefundNotePDF(
   customer?: any,
   options?: { download?: boolean }
 ) {
-  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+  const doc = createFitPdf({ orientation: 'portrait', unit: 'mm', format: 'a4' });
   const logo = company?.pdfSettings?.customLogoUrl || SEASON_TRAVELS_LOGO_BASE64;
   try {
     doc.addImage(logo, getPdfImageFormat(logo), 14, 14, 56, 9.1);
@@ -2474,7 +2480,7 @@ export async function generateCreditNotePDF(
   customer?: any,
   options?: { download?: boolean; invoice?: any }
 ) {
-  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+  const doc = createFitPdf({ orientation: 'portrait', unit: 'mm', format: 'a4' });
   const cur = creditNote.currency || company?.defaultCurrency || 'SEK';
   const pdfSettings = company?.pdfSettings || {};
   const useLetterhead = Boolean(pdfSettings.letterheadUrl && pdfSettings.useLetterhead !== false);
@@ -2800,7 +2806,7 @@ export function generateCustomerDirectoryPDF(
   company: any,
   options?: { download?: boolean }
 ) {
-  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+  const doc = createFitPdf({ orientation: 'portrait', unit: 'mm', format: 'a4' });
   const logoSrc = company?.pdfSettings?.customLogoUrl || SEASON_TRAVELS_LOGO_BASE64;
   if (logoSrc) {
     try {

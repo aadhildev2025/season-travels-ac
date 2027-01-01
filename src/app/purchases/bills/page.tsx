@@ -1041,6 +1041,7 @@ function BillsContent() {
                             className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs text-slate-800 dark:text-slate-100 cursor-pointer"
                           >
                             <option value="TRUSTLY_PAYMENT">Trustly Payment</option>
+                            <option value="BANK_TRANSFER">Bank Transfer</option>
                             <option value="BANKGIRO">Bankgiro</option>
                             <option value="CARD_PAYMENT">Card Payment</option>
                             <option value="IBAN_TRANSFER">IBAN Transfer</option>
