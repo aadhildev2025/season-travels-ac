@@ -1,25 +1,9 @@
 import { Customer, Company } from '@/models';
 import { sendEmail } from '@/lib/email';
-import { SEASON_TRAVELS_LOGO_BASE64 } from '@/lib/pdf-assets';
 import { BIRTHDAY_CARD_IMAGE_BASE64 } from '@/lib/birthday-assets';
 
 const lastCheckCache = new Map<string, number>();
 const CHECK_COOLDOWN_MS = 5 * 60 * 1000; // 5 minutes
-
-function buildLogoAttachment() {
-  try {
-    const base64Data = SEASON_TRAVELS_LOGO_BASE64.replace(/^data:image\/\w+;base64,/, '');
-    return {
-      filename: 'seasontravels-logo.png',
-      content: Buffer.from(base64Data, 'base64'),
-      contentType: 'image/png',
-      contentDisposition: 'inline' as const,
-      cid: 'seasontravels_logo',
-    };
-  } catch {
-    return null;
-  }
-}
 
 function buildBirthdayCardAttachment() {
   try {
@@ -41,17 +25,13 @@ export async function sendBirthdayWishEmail(
   customerName = 'Valued Customer',
   branchName = 'Season Travels'
 ): Promise<{ success: boolean; error?: string }> {
-  const logoAttachment = buildLogoAttachment();
   const cardAttachment = buildBirthdayCardAttachment();
-  const emailAttachments = [logoAttachment, cardAttachment].filter(
-    (att): att is NonNullable<typeof att> => Boolean(att)
-  );
+  const emailAttachments = cardAttachment ? [cardAttachment] : [];
   const subject = 'Season Greeting from SeasonTravels';
 
   const html = `
     <div style="font-family: 'Segoe UI', Arial, sans-serif; max-width: 600px; margin: 0 auto; background-color: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden;">
-      <div style="background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%); padding: 28px 24px; text-align: center;">
-        ${logoAttachment ? `<img src="cid:seasontravels_logo" alt="Season Travels" style="max-height: 52px; margin-bottom: 12px;" />` : ''}
+      <div style="background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%); padding: 24px; text-align: center;">
         <h1 style="margin: 0; color: #ffffff; font-size: 20px; font-weight: 700; letter-spacing: 0.3px;">
           Season Greeting from SeasonTravels
         </h1>
