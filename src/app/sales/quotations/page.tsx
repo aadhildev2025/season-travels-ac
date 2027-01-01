@@ -217,12 +217,28 @@ function QuotationsContent() {
 
     if (res.success) {
       const createdInv = res.data;
+      if (createdInv?._id) {
+        setInvoicesList((prev) => [createdInv, ...prev.filter((inv) => inv._id !== createdInv._id)]);
+      }
+      setQuotations((prev) =>
+        prev.map((q) =>
+          q._id === quotationId
+            ? {
+                ...q,
+                status: 'INVOICED',
+                convertedInvoiceId: createdInv?._id,
+                convertedInvoiceNumber: createdInv?.invoiceNumber || invoiceNumber,
+              }
+            : q
+        )
+      );
       loadQuotations();
       if (selectedQuote && selectedQuote._id === quotationId) {
         setSelectedQuote({
           ...selectedQuote,
           status: 'INVOICED',
           convertedInvoiceId: createdInv?._id,
+          convertedInvoiceNumber: createdInv?.invoiceNumber || invoiceNumber,
         });
       }
       setTopNotification(`✓ Quotation converted to Invoice ${createdInv?.invoiceNumber || invoiceNumber}`);
@@ -1011,19 +1027,21 @@ function QuotationsContent() {
                                     (q.convertedInvoiceId && String(inv._id) === String(q.convertedInvoiceId)) ||
                                     (inv.quotationId && String(inv.quotationId) === String(q._id))
                                 );
-                                return linkedInv?.invoiceNumber ? (
+                                const invNumber = linkedInv?.invoiceNumber || q.convertedInvoiceNumber;
+                                const invTarget = linkedInv?._id || q.convertedInvoiceId || invNumber;
+                                return invNumber ? (
                                   <button
                                     type="button"
                                     onClick={(e) => {
                                       e.stopPropagation();
                                       router.push(
-                                        `/sales/invoices?invoice=${encodeURIComponent(linkedInv._id || linkedInv.invoiceNumber)}`
+                                        `/sales/invoices?invoice=${encodeURIComponent(invTarget)}`
                                       );
                                     }}
                                     className="font-bold text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer"
-                                    title={`Open Invoice ${linkedInv.invoiceNumber}`}
+                                    title={`Open Invoice ${invNumber}`}
                                   >
-                                    {linkedInv.invoiceNumber}
+                                    {invNumber}
                                   </button>
                                 ) : (
                                   '-'

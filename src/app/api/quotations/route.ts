@@ -143,9 +143,14 @@ export async function GET(req: NextRequest) {
     ]);
 
     const existingInvIds = new Set<string>();
+    const invById = new Map<string, any>();
     const invByQuoteId = new Map<string, any>();
     companyInvoices.forEach((inv: any) => {
-      if (inv._id) existingInvIds.add(String(inv._id));
+      if (inv._id) {
+        const idStr = String(inv._id);
+        existingInvIds.add(idStr);
+        invById.set(idStr, inv);
+      }
       if (inv.quotationId) invByQuoteId.set(String(inv.quotationId), inv);
     });
 
@@ -187,11 +192,14 @@ export async function GET(req: NextRequest) {
     const enrichedQuotations = quotations.map((q: any) => {
       const cust = q.customerId ? customerMap.get(String(q.customerId)) : null;
       const isOrphaned = orphanedSet.has(String(q._id));
-      const linkedInv = invByQuoteId.get(String(q._id));
+      const linkedInv =
+        (q.convertedInvoiceId ? invById.get(String(q.convertedInvoiceId)) : null) ||
+        invByQuoteId.get(String(q._id));
       return {
         ...q,
         status: isOrphaned ? 'DRAFT' : q.status,
         convertedInvoiceId: isOrphaned ? undefined : q.convertedInvoiceId || (linkedInv ? String(linkedInv._id) : undefined),
+        convertedInvoiceNumber: isOrphaned ? undefined : linkedInv?.invoiceNumber,
         customerName: cust?.displayName || cust?.fullName || q.customerName,
         customerEmail: cust?.email || q.customerEmail,
         customerMobile: cust?.mobile || q.customerMobile,
