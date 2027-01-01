@@ -382,6 +382,10 @@ export async function PUT(req: NextRequest) {
       return jsonSuccess({ ...(updated as any), payments: billPayments.length > 0 ? billPayments : [createdPayment] });
     }
 
+    if (payNotes !== undefined) {
+      updateData.notes = String(payNotes).trim();
+    }
+
     if (Array.isArray(updateData.items)) {
       updateData.items = updateData.items.map((it: any) => {
         const rawImg = String(it?.imageUrl || it?.logoUrl || '');
