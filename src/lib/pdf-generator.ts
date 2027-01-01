@@ -74,6 +74,18 @@ function getPdfImageFormat(dataUrl: string): 'PNG' | 'JPEG' | 'WEBP' {
   return 'PNG';
 }
 
+const resolvedLogoPromiseCache = new Map<string, Promise<string | null>>();
+
+async function fetchWithTimeout(url: string, timeoutMs = 3500): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export async function resolveAirlineLogo(item: any): Promise<string | null> {
   const customLogo = (item?.imageUrl || item?.logoUrl || '').trim();
   if (!customLogo) return null;
@@ -83,28 +95,39 @@ export async function resolveAirlineLogo(item: any): Promise<string | null> {
   }
 
   if (customLogo.startsWith('http://') || customLogo.startsWith('https://') || customLogo.startsWith('/')) {
-    try {
-      if (typeof window !== 'undefined') {
-        const res = await fetch(customLogo);
-        if (res.ok) {
-          const blob = await res.blob();
-          return new Promise((resolve) => {
-            const reader = new FileReader();
-            reader.onloadend = () => resolve(reader.result as string);
-            reader.onerror = () => resolve(null);
-            reader.readAsDataURL(blob);
-          });
+    const cached = resolvedLogoPromiseCache.get(customLogo);
+    if (cached) return cached;
+
+    const promise = (async () => {
+      try {
+        if (typeof window !== 'undefined') {
+          const res = await fetchWithTimeout(customLogo, 3500);
+          if (res.ok) {
+            const blob = await res.blob();
+            return await new Promise<string | null>((resolve) => {
+              const reader = new FileReader();
+              reader.onloadend = () => resolve(reader.result as string);
+              reader.onerror = () => resolve(null);
+              reader.readAsDataURL(blob);
+            });
+          }
+        } else {
+          const res = await fetchWithTimeout(customLogo, 3500);
+          if (res.ok) {
+            const arrayBuffer = await res.arrayBuffer();
+            const base64 = Buffer.from(arrayBuffer).toString('base64');
+            const contentType = res.headers.get('content-type') || 'image/png';
+            return `data:${contentType};base64,${base64}`;
+          }
         }
-      } else {
-        const res = await fetch(customLogo);
-        if (res.ok) {
-          const arrayBuffer = await res.arrayBuffer();
-          const base64 = Buffer.from(arrayBuffer).toString('base64');
-          const contentType = res.headers.get('content-type') || 'image/png';
-          return `data:${contentType};base64,${base64}`;
-        }
-      }
-    } catch {}
+      } catch {}
+      return null;
+    })();
+
+    resolvedLogoPromiseCache.set(customLogo, promise);
+    const result = await promise;
+    if (!result) resolvedLogoPromiseCache.delete(customLogo);
+    return result;
   }
 
   return null;

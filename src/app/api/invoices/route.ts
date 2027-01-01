@@ -71,11 +71,10 @@ export async function GET(req: NextRequest) {
         }
       });
       let nextNum = maxNum + 1;
-      const formattedNum = nextNum < 1000 ? String(nextNum).padStart(4, '0') : String(nextNum);
-      let invoiceNumber = `${prefix}${formattedNum}`;
+      let invoiceNumber = `${prefix}0${nextNum}`;
       while (await Invoice.exists({ companyId, invoiceNumber })) {
         nextNum++;
-        invoiceNumber = `${prefix}${nextNum < 1000 ? String(nextNum).padStart(4, '0') : nextNum}`;
+        invoiceNumber = `${prefix}0${nextNum}`;
       }
       return jsonSuccess({ invoiceNumber });
     }
@@ -254,11 +253,10 @@ export async function POST(req: NextRequest) {
       }
     } else {
       let nextNum = maxNum + 1;
-      const formattedNum = nextNum < 1000 ? String(nextNum).padStart(4, '0') : String(nextNum);
-      invoiceNumber = `${prefix}${formattedNum}`;
+      invoiceNumber = `${prefix}0${nextNum}`;
       while (await Invoice.exists({ companyId, invoiceNumber })) {
         nextNum++;
-        invoiceNumber = `${prefix}${nextNum < 1000 ? String(nextNum).padStart(4, '0') : nextNum}`;
+        invoiceNumber = `${prefix}0${nextNum}`;
       }
     }
 

@@ -97,10 +97,10 @@ export async function GET(req: NextRequest) {
         }
       });
       let nextNum = maxNum + 1;
-      let quotationNumber = `${prefix}${nextNum}`;
+      let quotationNumber = `${prefix}00${nextNum}`;
       while (await Quotation.exists({ companyId, quotationNumber })) {
         nextNum++;
-        quotationNumber = `${prefix}${nextNum}`;
+        quotationNumber = `${prefix}00${nextNum}`;
       }
       return jsonSuccess({ quotationNumber });
     }
@@ -273,10 +273,10 @@ export async function POST(req: NextRequest) {
         }
       });
       let nextNum = maxNum + 1;
-      quotationNumber = `${prefix}${nextNum}`;
+      quotationNumber = `${prefix}00${nextNum}`;
       while (await Quotation.exists({ companyId, quotationNumber })) {
         nextNum++;
-        quotationNumber = `${prefix}${nextNum}`;
+        quotationNumber = `${prefix}00${nextNum}`;
       }
     } else {
       quotationNumber = quotationNumber.replace(/^[A-Z]{2}-QT-/i, 'QT').replace(/-/g, '');
