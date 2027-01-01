@@ -202,9 +202,24 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [seedMessage, setSeedMessage] = useState('');
 
+  // Quick-select active users
+  const [quickUsers, setQuickUsers] = useState<Array<{ _id?: string; name: string; username: string; role: string }>>([
+    { name: 'Super Admin', username: 'admin', role: 'SUPER_ADMIN' },
+  ]);
+
   // Auto-sliding Carousel State
   const [activeSlide, setActiveSlide] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
+
+  useEffect(() => {
+    fetchApi<Array<{ _id?: string; name: string; username: string; role: string }>>('/api/auth/users', {
+      cache: 'no-store',
+    }).then((res) => {
+      if (res.success && Array.isArray(res.data) && res.data.length > 0) {
+        setQuickUsers(res.data.filter((u) => u.username));
+      }
+    }).catch(() => {});
+  }, []);
 
   useEffect(() => {
     if (isPaused) return;
@@ -349,24 +364,35 @@ export default function LoginPage() {
                 <span className="text-[10px] text-sky-600 dark:text-sky-400 font-mono">Select Username</span>
               </div>
 
-              <div className="grid grid-cols-1 gap-2">
-                <button
-                  type="button"
-                  onClick={() => fillUsername('admin')}
-                  className="flex items-center space-x-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 hover:bg-sky-50 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-800 text-left transition group cursor-pointer"
-                >
-                  <div className="w-7 h-7 rounded-lg bg-sky-500/10 text-sky-600 dark:text-sky-400 flex items-center justify-center text-xs font-bold shrink-0">
-                    SA
-                  </div>
-                  <div className="min-w-0">
-                    <div className="text-xs font-semibold text-slate-800 dark:text-slate-200 truncate group-hover:text-sky-600 dark:group-hover:text-sky-400">
-                      Super Admin
-                    </div>
-                    <div className="text-[10px] text-sky-600 dark:text-sky-400 font-mono truncate">
-                      @admin
-                    </div>
-                  </div>
-                </button>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-48 overflow-y-auto pr-0.5">
+                {quickUsers.map((u) => {
+                  const initials = String(u.name || u.username || 'U')
+                    .split(/\s+/)
+                    .filter(Boolean)
+                    .slice(0, 2)
+                    .map((p) => p[0]?.toUpperCase() || '')
+                    .join('') || 'U';
+                  return (
+                    <button
+                      key={u._id || u.username}
+                      type="button"
+                      onClick={() => fillUsername(u.username)}
+                      className="flex items-center space-x-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 hover:bg-sky-50 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-800 text-left transition group cursor-pointer"
+                    >
+                      <div className="w-7 h-7 rounded-lg bg-sky-500/10 text-sky-600 dark:text-sky-400 flex items-center justify-center text-xs font-bold shrink-0">
+                        {initials}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="text-xs font-semibold text-slate-800 dark:text-slate-200 truncate group-hover:text-sky-600 dark:group-hover:text-sky-400">
+                          {u.name}
+                        </div>
+                        <div className="text-[10px] text-sky-600 dark:text-sky-400 font-mono truncate">
+                          @{u.username}
+                        </div>
+                      </div>
+                    </button>
+                  );
+                })}
               </div>
             </div>
           </div>
