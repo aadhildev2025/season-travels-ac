@@ -819,61 +819,57 @@ function InvoicesContent() {
 
   const handleDownloadPDF = async (inv: any) => {
     const targetCompanyId = inv.companyId || selectedCompany?._id;
-    const needsHydration =
-      (Array.isArray(inv.attachments) && inv.attachments.some((a: any) => !a.dataUrl)) ||
-      (Array.isArray(inv.items) && inv.items.some((it: any) => !it.imageUrl && !it.logoUrl));
+    let freshCompany: any =
+      selectedCompany?._id === targetCompanyId
+        ? selectedCompany
+        : (companies || []).find((c: any) => c._id === targetCompanyId) || null;
+
+    const needsHydration = inv?._id && (!Array.isArray(inv.items) || inv.items.length === 0);
     const existingCust = customers.find((c) => c.customerId === inv.customerId || c._id === inv.customerId);
 
-    const [compRes, fullRes, qRes, custRes] = await Promise.all([
-      targetCompanyId ? fetchApi(`/api/companies?id=${targetCompanyId}`).catch(() => null) : Promise.resolve(null),
-      needsHydration ? fetchApi(`/api/invoices?id=${inv._id}`).catch(() => null) : Promise.resolve(null),
-      inv.quotationId ? fetchApi(`/api/quotations?companyId=${selectedCompany?._id}&id=${inv.quotationId}`).catch(() => null) : Promise.resolve(null),
-      !existingCust ? fetchApi(`/api/customers?companyId=${selectedCompany?._id}&search=${inv.customerId}`).catch(() => null) : Promise.resolve(null),
-    ]);
-
-    let freshCompany: any = selectedCompany;
-    if (compRes?.success && compRes.data) {
-      freshCompany = Array.isArray(compRes.data)
-        ? compRes.data.find((c: any) => c._id === targetCompanyId) || compRes.data[0]
-        : compRes.data;
-    }
-
     let fullInv = inv;
-    if (fullRes?.success && fullRes.data) {
-      fullInv = { ...inv, ...fullRes.data };
-      setViewInvoice((prev: any) => (prev?._id === inv._id ? { ...prev, ...fullRes.data } : prev));
-    }
-
-    let customer: any = existingCust;
-    if (!customer && custRes?.data?.customers) {
-      customer = custRes.data.customers.find((c: any) => c.customerId === inv.customerId || c._id === inv.customerId) || custRes.data.customers[0];
-    }
-
-    let quotationData: any = null;
-    if (qRes?.success && qRes.data) {
-      quotationData = qRes.data;
-      if (!customer || !customer.displayName) {
-        customer = {
-          displayName: quotationData.customerName,
-          fullName: quotationData.customerName,
-          email: quotationData.customerEmail,
-          mobile: quotationData.customerMobile,
-          companyName: customer?.companyName,
-          address: customer?.address,
-        };
+    if (needsHydration || !freshCompany) {
+      const [compRes, fullRes] = await Promise.all([
+        !freshCompany && targetCompanyId ? fetchApi(`/api/companies?id=${targetCompanyId}`).catch(() => null) : Promise.resolve(null),
+        needsHydration ? fetchApi(`/api/invoices?id=${inv._id}`).catch(() => null) : Promise.resolve(null),
+      ]);
+      if (compRes?.success && compRes.data) {
+        freshCompany = Array.isArray(compRes.data)
+          ? compRes.data.find((c: any) => c._id === targetCompanyId) || compRes.data[0]
+          : compRes.data;
+      }
+      if (fullRes?.success && fullRes.data) {
+        fullInv = { ...inv, ...fullRes.data };
+        setViewInvoice((prev: any) => (prev?._id === inv._id ? { ...prev, ...fullRes.data } : prev));
       }
     }
+
+    if (Array.isArray(fullInv.items) && itemLogosMap) {
+      fullInv = {
+        ...fullInv,
+        items: fullInv.items.map((it: any) => {
+          if (it.imageUrl || it.logoUrl) return it;
+          const nameKey = String(it.airlineName || it.itemName || '').trim().toUpperCase();
+          const codeKey = String(it.airlineCode || (nameKey.split(/\s+/)[0] || '')).trim().toUpperCase();
+          const mappedLogo = itemLogosMap[nameKey] || itemLogosMap[codeKey];
+          return mappedLogo ? { ...it, imageUrl: mappedLogo } : it;
+        }),
+      };
+    }
+
+    const customer: any = existingCust || {
+      displayName: fullInv.customerName || fullInv.customerId,
+      fullName: fullInv.customerName || fullInv.customerId,
+      email: fullInv.customerEmail,
+      mobile: fullInv.customerMobile,
+    };
+
     const invPayments = payments.filter((p: any) => p.invoiceId === fullInv._id);
     const doc = await generateInvoicePDF(
       fullInv,
-      freshCompany,
-      customer || {
-        displayName: fullInv.customerName || fullInv.customerId,
-        fullName: fullInv.customerName || fullInv.customerId,
-        email: fullInv.customerEmail,
-        mobile: fullInv.customerMobile,
-      },
-      quotationData,
+      freshCompany || selectedCompany,
+      customer,
+      null,
       invPayments
     );
     doc.save(`${fullInv.invoiceNumber}.pdf`);

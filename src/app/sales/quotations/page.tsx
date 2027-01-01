@@ -282,25 +282,40 @@ function QuotationsContent() {
   const handleDownloadPDF = async (quotation: any) => {
     if (!selectedCompany) return;
     const targetCompanyId = quotation.companyId || selectedCompany._id;
+    let freshCompany: any =
+      selectedCompany._id === targetCompanyId ? selectedCompany : null;
+
     const needsHydration =
-      quotation?._id &&
-      Array.isArray(quotation.items) &&
-      quotation.items.some((it: any) => !it.imageUrl && !it.logoUrl);
+      quotation?._id && (!Array.isArray(quotation.items) || quotation.items.length === 0);
 
-    const [qRes, compRes] = await Promise.all([
-      needsHydration ? fetchApi(`/api/quotations?companyId=${targetCompanyId}&id=${quotation._id}`).catch(() => null) : Promise.resolve(null),
-      fetchApi(`/api/companies?id=${targetCompanyId}`).catch(() => null),
-    ]);
+    if (needsHydration || !freshCompany) {
+      const [qRes, compRes] = await Promise.all([
+        needsHydration ? fetchApi(`/api/quotations?companyId=${targetCompanyId}&id=${quotation._id}`).catch(() => null) : Promise.resolve(null),
+        !freshCompany && targetCompanyId ? fetchApi(`/api/companies?id=${targetCompanyId}`).catch(() => null) : Promise.resolve(null),
+      ]);
+      if (qRes?.success && qRes.data) {
+        quotation = { ...quotation, ...qRes.data };
+      }
+      if (compRes?.success && compRes.data) {
+        freshCompany = Array.isArray(compRes.data)
+          ? compRes.data.find((c: any) => c._id === targetCompanyId) || compRes.data[0]
+          : compRes.data;
+      }
+    }
 
-    if (qRes?.success && qRes.data) {
-      quotation = { ...quotation, ...qRes.data };
+    if (Array.isArray(quotation.items) && itemLogosMap) {
+      quotation = {
+        ...quotation,
+        items: quotation.items.map((it: any) => {
+          if (it.imageUrl || it.logoUrl) return it;
+          const nameKey = String(it.airlineName || it.itemName || '').trim().toUpperCase();
+          const codeKey = String(it.airlineCode || (nameKey.split(/\s+/)[0] || '')).trim().toUpperCase();
+          const mappedLogo = itemLogosMap[nameKey] || itemLogosMap[codeKey];
+          return mappedLogo ? { ...it, imageUrl: mappedLogo } : it;
+        }),
+      };
     }
-    let freshCompany: any = selectedCompany;
-    if (compRes?.success && compRes.data) {
-      freshCompany = Array.isArray(compRes.data)
-        ? compRes.data.find((c: any) => c._id === targetCompanyId) || compRes.data[0]
-        : compRes.data;
-    }
+
     const cust = customers.find(
       (c) => c.customerId === quotation.customerId || c._id === quotation.customerId
     ) || {
@@ -308,7 +323,7 @@ function QuotationsContent() {
       email: quotation.customerEmail,
       mobile: quotation.customerMobile,
     };
-    const doc = await generateQuotationPDF(quotation, freshCompany, cust);
+    const doc = await generateQuotationPDF(quotation, freshCompany || selectedCompany, cust);
     doc.save(`${quotation.quotationNumber}.pdf`);
   };
 
