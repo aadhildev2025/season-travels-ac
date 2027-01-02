@@ -162,13 +162,10 @@ export function formatFlightItems(rawItems: any[]) {
     const rawItemName = (item.airlineName || item.itemName || '').toUpperCase().trim();
     const title = rawItemName || (airlineCode ? `${airlineCode} ADULT` : (item.route || 'ITEM').toUpperCase().trim());
 
-    const descLines: string[] = [];
-    if (item.description) {
-      item.description.split('\n').forEach((l: string) => {
-        const tr = l.trim();
-        if (tr) descLines.push(tr);
-      });
-    }
+    const rawDescLines = item.description ? String(item.description).split('\n').map((l: string) => l.trim()) : [];
+    while (rawDescLines.length > 0 && rawDescLines[0] === '') rawDescLines.shift();
+    while (rawDescLines.length > 0 && rawDescLines[rawDescLines.length - 1] === '') rawDescLines.pop();
+    const descLines = rawDescLines.filter(Boolean);
 
     const hasCustomDescription = descLines.length > 0;
     const isInfantOrChild = /\b(infant|infad|child|chd|inf)\b/i.test(title);
@@ -187,26 +184,13 @@ export function formatFlightItems(rawItems: any[]) {
       }
     }
 
-    const flightLines: string[] = [];
-    const bagAndIncLines: string[] = [];
-
-    descLines.forEach((l) => {
-      if (/baggage|\*\*|check[\s-]*in|boarding\s*pass|seat/i.test(l)) {
-        bagAndIncLines.push(l);
-      } else {
-        flightLines.push(l);
-      }
-    });
-
+    const orderedLines: string[] = [...rawDescLines];
     if (extraLines.length > 0) {
-      bagAndIncLines.push(...extraLines);
+      if (orderedLines.length > 0) orderedLines.push('');
+      orderedLines.push(...extraLines);
     }
 
-    const fullTextParts = [title, ...flightLines];
-    if (bagAndIncLines.length > 0) {
-      fullTextParts.push('');
-      fullTextParts.push(...bagAndIncLines);
-    }
+    const fullTextParts = [title, ...orderedLines];
 
     const unitPrice = item.rate || item.baseFare || item.unitPrice || item.total || 0;
     const qty = item.quantity || 1;
@@ -215,8 +199,8 @@ export function formatFlightItems(rawItems: any[]) {
     return {
       idx: idx + 1,
       title,
-      flightLines,
-      bagAndIncLines,
+      flightLines: orderedLines,
+      bagAndIncLines: [] as string[],
       fullText: fullTextParts.join('\n'),
       qty: Number(qty).toFixed(2),
       rate: Number(unitPrice).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
@@ -723,6 +707,10 @@ export async function generateInvoicePDF(
         doc.setTextColor(30, 30, 30);
 
         itemInfo.flightLines.forEach((fl: string, fIdx: number) => {
+          if (!fl) {
+            curY += 2.2;
+            return;
+          }
           const m = fl.match(FLIGHT_REGEX);
           if (m) {
             const segNum = m[1] || (fIdx + 1).toString();
@@ -1473,13 +1461,10 @@ export async function generateQuotationPDF(quotation: any, company: any, custome
     const title = rawItemName || (airlineCode ? `${airlineCode} ADULT` : (item.route || 'ITEM').toUpperCase().trim());
 
     // 2. Flight description segments
-    const descLines: string[] = [];
-    if (item.description) {
-      item.description.split('\n').forEach((l: string) => {
-        const tr = l.trim();
-        if (tr) descLines.push(tr);
-      });
-    }
+    const rawDescLines = item.description ? String(item.description).split('\n').map((l: string) => l.trim()) : [];
+    while (rawDescLines.length > 0 && rawDescLines[0] === '') rawDescLines.shift();
+    while (rawDescLines.length > 0 && rawDescLines[rawDescLines.length - 1] === '') rawDescLines.pop();
+    const descLines = rawDescLines.filter(Boolean);
 
     const hasCustomDescription = descLines.length > 0;
     const isInfantOrChild = /\b(infant|infad|child|chd|inf)\b/i.test(title);
@@ -1499,27 +1484,13 @@ export async function generateQuotationPDF(quotation: any, company: any, custome
       }
     }
 
-    // Separate flight description segments and baggage/inclusions
-    const flightLines: string[] = [];
-    const bagAndIncLines: string[] = [];
-
-    descLines.forEach((l) => {
-      if (/baggage|\*\*|check[\s-]*in|boarding\s*pass|seat/i.test(l)) {
-        bagAndIncLines.push(l);
-      } else {
-        flightLines.push(l);
-      }
-    });
-
+    const orderedLines: string[] = [...rawDescLines];
     if (extraLines.length > 0) {
-      bagAndIncLines.push(...extraLines);
+      if (orderedLines.length > 0) orderedLines.push('');
+      orderedLines.push(...extraLines);
     }
 
-    const fullTextParts = [title, ...flightLines];
-    if (bagAndIncLines.length > 0) {
-      fullTextParts.push(''); // blank line separation matching reference
-      fullTextParts.push(...bagAndIncLines);
-    }
+    const fullTextParts = [title, ...orderedLines];
 
     const unitPrice = item.rate || item.baseFare || item.unitPrice || item.total || 0;
     const qty = item.quantity || 1;
@@ -1528,8 +1499,8 @@ export async function generateQuotationPDF(quotation: any, company: any, custome
     return {
       idx: idx + 1,
       title,
-      flightLines,
-      bagAndIncLines,
+      flightLines: orderedLines,
+      bagAndIncLines: [] as string[],
       fullText: fullTextParts.join('\n'),
       qty: Number(qty).toFixed(2),
       rate: Number(unitPrice).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
@@ -1632,6 +1603,10 @@ export async function generateQuotationPDF(quotation: any, company: any, custome
         doc.setTextColor(30, 30, 30);
 
         itemInfo.flightLines.forEach((fl: string, fIdx: number) => {
+          if (!fl) {
+            curY += 2.2;
+            return;
+          }
           const m = fl.match(FLIGHT_REGEX);
           if (m) {
             const segNum = m[1] || (fIdx + 1).toString();
