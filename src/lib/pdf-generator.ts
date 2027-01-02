@@ -1696,6 +1696,16 @@ export async function generateQuotationPDF(quotation: any, company: any, custome
       totalBoxY + 5.8,
       { align: 'right' }
     );
+  } else {
+    totalBoxY = finalY + 4;
+    doc.setFillColor(245, 245, 245);
+    doc.rect(105, totalBoxY, 91, 8.5, 'F');
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(9.5);
+    doc.setTextColor(15, 23, 42);
+    doc.text('Total Quoted', 155, totalBoxY + 5.8, { align: 'right' });
+    doc.text(String(currency || 'SEK'), 194, totalBoxY + 5.8, { align: 'right' });
   }
 
   // 7. Terms & Conditions (only from branch PDF settings)
