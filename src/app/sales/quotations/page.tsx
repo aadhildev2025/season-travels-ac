@@ -931,7 +931,9 @@ function QuotationsContent() {
                       </div>
 
                       <div className="flex justify-between items-center p-2.5 rounded-lg bg-sky-50 border border-sky-200">
-                        <span className="font-bold text-slate-900">Total Quoted</span>
+                        <span className="font-bold text-slate-900">
+                          {selectedQuote.hideTotalOnPdf ? 'Quoted Currency' : 'Total Quoted'}
+                        </span>
                         <span className="font-mono font-black text-sky-600 text-sm">
                           {selectedQuote.hideTotalOnPdf
                             ? selectedQuote.currency

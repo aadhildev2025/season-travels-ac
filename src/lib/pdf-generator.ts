@@ -1704,7 +1704,7 @@ export async function generateQuotationPDF(quotation: any, company: any, custome
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(9.5);
     doc.setTextColor(15, 23, 42);
-    doc.text('Total Quoted', 155, totalBoxY + 5.8, { align: 'right' });
+    doc.text('Quoted Currency', 155, totalBoxY + 5.8, { align: 'right' });
     doc.text(String(currency || 'SEK'), 194, totalBoxY + 5.8, { align: 'right' });
   }
 
